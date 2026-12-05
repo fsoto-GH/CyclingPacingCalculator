@@ -58,6 +58,12 @@ const SEARCH_INDEX: SearchEntry[] = [
   // Features
   {
     catKey: "features",
+    secTitle: "Nutrition Settings",
+    keywords:
+      "nutrition fuel hydration sip cadence solid offset minimum gap concentration cap rolling window sweat rate sodium fluid deficit settings",
+  },
+  {
+    catKey: "features",
     secTitle: "Advanced Features & Permissions",
     keywords:
       "permission permissions gated restricted whitelist allowlist feature toggle account flag entitlement access denied forbidden 403 enable_google_maps enable_google_places google maps tiles terrain satellite dark google tile session places text search places_search_along_route maps api key places api key account access missing option missing map layers missing search help troubleshoot issue bug oauth redirect callback render github pages split origin cors support",
@@ -482,6 +488,20 @@ export default function LegendModal({ open, onClose }: LegendModalProps) {
 
               {/* ── Features ── */}
               <Category title="✨ Features" catKey="features">
+                <Section title="Nutrition Settings">
+                  <p>
+                    Settings can save defaults for the upcoming nutrition planner;
+                    they are not yet applied to a CPC split.
+                  </p>
+                  <ul>
+                    <li><strong>Sip cadence</strong> sets the interval between drinks; <strong>solid offset</strong> places gels or chews after a sip and must be shorter than the cadence.</li>
+                    <li><strong>Minimum solid gap</strong> spaces gels and chews. Individual item rules may impose a longer gap.</li>
+                    <li><strong>Concentration cap</strong> limits carbohydrate relative to fluid over the <strong>rolling window</strong>.</li>
+                    <li><strong>Sweat rate</strong> is fluid lost per hour; <strong>sweat sodium</strong> is its sodium concentration. Both are optional. Once the planner is connected, providing both will automatically set fluid and sodium targets.</li>
+                    <li><strong>Allowed fluid deficit</strong> is the fluid loss allowed over a split. A blank value means no deficit for that calculation.</li>
+                  </ul>
+                  <p>These are planning estimates, not medical guidance. Confirm labels and test your strategy in training.</p>
+                </Section>
                 <Section title="Advanced Features & Permissions">
                   <p>
                     Some advanced features are permission-based and only appear

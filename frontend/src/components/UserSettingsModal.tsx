@@ -13,6 +13,30 @@ import {
   type MapTileLayerKey,
 } from "../calculator/mapTileLayers";
 import type { UnitSystem } from "../types";
+import {
+  nutritionSettingsDraft,
+  parseNutritionSettings,
+  type NutritionSettingsDraft,
+} from "../nutritionSettings";
+
+const NUTRITION_FIELDS: {
+  key: keyof NutritionSettingsDraft;
+  label: string;
+  description: string;
+  min: number;
+  max?: number;
+  step: number | "any";
+  optional?: boolean;
+}[] = [
+  { key: "sipCadenceMin", label: "Sip cadence (min)", description: "Time between scheduled drink sips.", min: 1, max: 60, step: 1 },
+  { key: "solidOffsetMin", label: "Solid offset (min)", description: "Time after a sip to schedule a gel or chew; must be less than the cadence.", min: 0.01, step: "any" },
+  { key: "minSolidGapMin", label: "Minimum solid gap (min)", description: "Minimum time between gels and chews. Item-specific rules may require longer.", min: 0, max: 180, step: "any" },
+  { key: "concentrationCapPct", label: "Concentration cap (%)", description: "Maximum rolling carbohydrate-to-fluid concentration.", min: 5, max: 30, step: 0.5 },
+  { key: "rollingWindowMin", label: "Rolling window (min)", description: "Time window used to calculate concentration.", min: 10, max: 240, step: 10 },
+  { key: "sweatRateLph", label: "Sweat rate (L/h)", description: "Estimated fluid lost per hour; optional.", min: 0, step: "any", optional: true },
+  { key: "sweatSodiumMgL", label: "Sweat sodium (mg/L)", description: "Estimated sodium concentration of sweat; optional.", min: 0, step: "any", optional: true },
+  { key: "allowedDeficitL", label: "Allowed fluid deficit (L)", description: "Fluid loss allowed over a split; blank means no deficit.", min: 0, step: "any", optional: true },
+];
 
 // ── Radius helpers (mirrored from FindNearbyModal) ───────────────────────────
 
@@ -98,17 +122,23 @@ export default function UserSettingsModal({
       : "osm",
   );
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [nutritionDraft, setNutritionDraft] = useState(() =>
+    nutritionSettingsDraft(userSettings.nutrition),
+  );
 
   // Accordion section open/close state
   const [etaExpanded, setEtaExpanded] = useState(true);
   const [stopExpanded, setStopExpanded] = useState(false);
   const [mapExpanded, setMapExpanded] = useState(false);
+  const [nutritionExpanded, setNutritionExpanded] = useState(false);
 
   // Sync local state when modal opens
   useEffect(() => {
     if (!open) return;
     setEtaOpen(String(userSettings.etaMarginOpen));
     setEtaClose(String(userSettings.etaMarginClose));
+    setNutritionDraft(nutritionSettingsDraft(userSettings.nutrition));
     setSliderIndex(closestStepIndex(radiusM, steps));
     const def = userSettings.defaultMapStyle;
     setMapStyle(
@@ -143,7 +173,7 @@ export default function UserSettingsModal({
     setSelectedTypes(allSelected ? new Set() : new Set(AMENITY_LIST));
   }
 
-  function handleSave() {
+  async function handleSave() {
     const openN = parseInt(etaOpen, 10);
     const closeN = parseInt(etaClose, 10);
     if (
@@ -166,18 +196,34 @@ export default function UserSettingsModal({
       return;
     }
 
+    const nutrition = parseNutritionSettings(nutritionDraft);
+    if (nutrition.error) {
+      setNutritionExpanded(true);
+      setValidationError(nutrition.error);
+      return;
+    }
+
     setValidationError(null);
     const currentRadiusM = steps[sliderIndex];
     setRadiusM(currentRadiusM);
 
-    updateUserSettings({
-      etaMarginOpen: openN,
-      etaMarginClose: closeN,
-      stopTypes: [...selectedTypes],
-      stopRadiusM: currentRadiusM,
-      defaultMapStyle: mapStyle,
-    });
-    onClose();
+    setSaving(true);
+    try {
+      await updateUserSettings({
+        etaMarginOpen: openN,
+        etaMarginClose: closeN,
+        stopTypes: [...selectedTypes],
+        stopRadiusM: currentRadiusM,
+        defaultMapStyle: mapStyle,
+        nutrition: nutrition.settings,
+      });
+      onClose();
+    } catch (error) {
+      console.error("[user_settings] upsert failed:", error);
+      setValidationError("Could not sync settings to your account. Check your connection and try again.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   const currentRadiusM = steps[sliderIndex];
@@ -434,6 +480,52 @@ export default function UserSettingsModal({
             </div>
           </div>
         )}
+
+        <button
+          type="button"
+          className="section-action-row"
+          onClick={() => setNutritionExpanded((v) => !v)}
+          aria-expanded={nutritionExpanded}
+        >
+          <span className={`chevron${nutritionExpanded ? " open" : ""}`}>▶</span>
+          Nutrition
+        </button>
+        {nutritionExpanded && (
+          <div className="user-settings-section">
+            <p className="user-settings-hint">
+              Defaults for the upcoming nutrition planner. When connected, sweat
+              rate and sodium will automatically set fluid and sodium targets
+              when both are provided.
+            </p>
+            <div className="fields-grid fields-grid--2col">
+              {NUTRITION_FIELDS.map((field) => {
+                const id = `usm-nutrition-${field.key}`;
+                return (
+                  <div className="field" key={field.key}>
+                    <label htmlFor={id}>{field.label}</label>
+                    <input
+                      id={id}
+                      type="number"
+                      min={field.min}
+                      max={field.max}
+                      step={field.step}
+                      value={nutritionDraft[field.key]}
+                      placeholder={field.optional ? "Not set" : undefined}
+                      aria-describedby={`${id}-help`}
+                      onChange={(e) => setNutritionDraft((prev) => ({
+                        ...prev,
+                        [field.key]: e.target.value,
+                      }))}
+                    />
+                    <p className="nutrition-setting-description" id={`${id}-help`}>
+                      {field.description}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="legend-footer">
@@ -444,8 +536,9 @@ export default function UserSettingsModal({
           type="button"
           className="action-btn action-btn-export"
           onClick={handleSave}
+          disabled={saving}
         >
-          Save
+          {saving ? "Saving…" : "Save"}
         </button>
       </div>
     </dialog>

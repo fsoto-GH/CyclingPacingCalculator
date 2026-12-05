@@ -1,0 +1,95 @@
+// @vitest-environment happy-dom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AppSettingsContext, type AppSettingsContextValue } from "../AppSettingsContext";
+import { USER_SETTINGS_DEFAULTS } from "../userSettings";
+import UserSettingsModal from "./UserSettingsModal";
+
+describe("nutrition settings modal", () => {
+  let host: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", { value: true, configurable: true });
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    host.remove();
+    delete (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT;
+    vi.restoreAllMocks();
+  });
+
+  function renderModal(update: AppSettingsContextValue["updateUserSettings"], onClose: () => void) {
+    const context: AppSettingsContextValue = {
+      enableServerFunctions: true,
+      user: { id: "user", email: "", name: "", avatar_url: null },
+      setUser: () => {},
+      authLoading: false,
+      enableGoogleMaps: false,
+      enableGooglePlaces: false,
+      enableGoogleGeocoding: false,
+      enableRealtimeView: false,
+      userSettings: USER_SETTINGS_DEFAULTS,
+      updateUserSettings: update,
+    };
+    act(() => root.render(
+      <AppSettingsContext.Provider value={context}>
+        <UserSettingsModal open onClose={onClose} unitSystem="metric" />
+      </AppSettingsContext.Provider>,
+    ));
+    const button = [...host.querySelectorAll("button")].find((item) => item.textContent?.includes("Nutrition"));
+    expect(button).toBeDefined();
+    act(() => button?.click());
+  }
+
+  function fill(id: string, value: string) {
+    const input = host.querySelector<HTMLInputElement>(`#${id}`);
+    expect(input).not.toBeNull();
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
+      input?.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+
+  async function save() {
+    const button = [...host.querySelectorAll("button")].find((item) => item.textContent === "Save");
+    expect(button).toBeDefined();
+    await act(async () => { button?.click(); });
+  }
+
+  it("saves editable nutrition defaults and optional measurements", async () => {
+    const update = vi.fn().mockResolvedValue(undefined);
+    const close = vi.fn();
+    renderModal(update, close);
+    fill("usm-nutrition-sipCadenceMin", "12");
+    fill("usm-nutrition-solidOffsetMin", "6");
+    fill("usm-nutrition-sweatRateLph", "0.8");
+    fill("usm-nutrition-sweatSodiumMgL", "750");
+    await save();
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({
+      nutrition: expect.objectContaining({ sipCadenceMin: 12, solidOffsetMin: 6, sweatRateLph: 0.8, sweatSodiumMgL: 750 }),
+    }));
+    expect(close).toHaveBeenCalled();
+  });
+
+  it("does not save invalid values and shows account sync failures", async () => {
+    const update = vi.fn().mockRejectedValue(new Error("network"));
+    const close = vi.fn();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    renderModal(update, close);
+    fill("usm-nutrition-solidOffsetMin", "10");
+    await save();
+    expect(update).not.toHaveBeenCalled();
+    expect(host.querySelector(".fnm-validation-error")?.textContent).toContain("less than sip cadence");
+    fill("usm-nutrition-solidOffsetMin", "5");
+    await save();
+    expect(update).toHaveBeenCalledOnce();
+    expect(close).not.toHaveBeenCalled();
+    expect(host.querySelector(".fnm-validation-error")?.textContent).toContain("Could not sync");
+  });
+});

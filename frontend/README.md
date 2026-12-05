@@ -1,5 +1,12 @@
 # React + TypeScript + Vite
 
+## Nutrition planner package
+
+The frontend depends on the versioned tarball in `vendor`. To update it, build
+the package with `npm pack` from the nutrition project, place the new tarball in
+`vendor`, update the dependency in `package.json`, and run `npm install` to
+refresh the lockfile. The nutrition planner integration is still in development.
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:

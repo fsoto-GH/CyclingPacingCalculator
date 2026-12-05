@@ -32,7 +32,7 @@ export interface AppSettingsContextValue {
   /** Persisted user preferences (localStorage + DB for auth users). */
   userSettings: UserSettings;
   /** Update one or more settings fields. Writes through to localStorage and DB. */
-  updateUserSettings: (patch: Partial<UserSettings>) => void;
+  updateUserSettings: (patch: Partial<UserSettings>) => Promise<void>;
 }
 
 export const AppSettingsContext = createContext<AppSettingsContextValue>({
@@ -48,7 +48,7 @@ export const AppSettingsContext = createContext<AppSettingsContextValue>({
     ...USER_SETTINGS_DEFAULTS,
     settingsVersion: SETTINGS_VERSION,
   },
-  updateUserSettings: () => {},
+  updateUserSettings: async () => {},
 });
 
 export function useAppSettings(): AppSettingsContextValue {

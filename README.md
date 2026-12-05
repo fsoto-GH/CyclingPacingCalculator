@@ -167,7 +167,8 @@ When your account has `enable_google_places` enabled, a **Google Places text sea
 | `SUPABASE_URL`                 | Backend        | If SF=true             | Supabase project URL (for token verification)                                                                                                    |
 | `FRONTEND_URL`                 | Backend        | Yes (prod)             | Primary frontend origin used by CORS and auth flows                                                                                              |
 | `FRONTEND_URLS`                | Backend        | No                     | Comma-separated extra frontend origins (use when hosting on both Render and GitHub Pages)                                                        |
-| `DATABASE_URL_LOCAL`           | Backend        | If IS_LOCAL            | PostgreSQL connection string for local DB                                                                                                        |
+| `DATABASE_URL_LOCAL`           | Backend        | If IS_LOCAL            | Local DB connection string when running the API on the host (e.g. using `localhost`)                                                           |
+| `DATABASE_URL_DOCKER`          | Docker Compose | No                     | Optional local DB connection string for the API container; defaults to the `postgres` service. Overrides `DATABASE_URL_LOCAL` inside the container |
 | `DATABASE_URL_SUPABASE`        | Backend        | If !IS_LOCAL           | PostgreSQL connection string for Supabase DB                                                                                                     |
 | `IS_LOCAL`                     | Backend        | No                     | `true` = use local Docker DB; `false` = use Supabase DB                                                                                          |
 
@@ -198,6 +199,10 @@ Docker Compose is the easiest way to run everything together. The Docker build:
 1. Installs Node.js and builds the React frontend into `static/`
 2. Installs Python dependencies
 3. Starts the FastAPI server, which serves both the frontend (at `/`) and the API (at `/v1/...`)
+
+For local database mode, Compose connects the API to the `postgres` service by default.
+`DATABASE_URL_LOCAL` remains available for running the API on the host; set
+`DATABASE_URL_DOCKER` only if the container needs a different local database.
 
 ### Start
 

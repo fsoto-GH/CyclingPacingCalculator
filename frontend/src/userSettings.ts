@@ -1,4 +1,5 @@
 import type { MapTileLayerKey } from "./calculator/mapTileLayers";
+import { NUTRITION_DEFAULTS, type NutritionSettings } from "./nutritionSettings";
 
 export const SETTINGS_VERSION = 1;
 
@@ -12,28 +13,39 @@ export interface UserSettings {
   stopRadiusM?: number;
   /** Default map tile layer for all map components. */
   defaultMapStyle?: MapTileLayerKey;
+  nutrition: NutritionSettings;
 }
 
 export const USER_SETTINGS_DEFAULTS: UserSettings = {
   settingsVersion: SETTINGS_VERSION,
   etaMarginOpen: 15,
   etaMarginClose: 7,
+  nutrition: NUTRITION_DEFAULTS,
 };
 
 const LS_KEY = "user_settings_v1";
 
+export type StoredUserSettings = Omit<Partial<UserSettings>, "nutrition"> & {
+  nutrition?: Partial<NutritionSettings>;
+};
+
+export function normalizeUserSettings(settings: StoredUserSettings): UserSettings {
+  return {
+    ...USER_SETTINGS_DEFAULTS,
+    ...settings,
+    nutrition: { ...NUTRITION_DEFAULTS, ...settings.nutrition },
+    settingsVersion: SETTINGS_VERSION,
+  };
+}
+
 export function loadSettingsFromStorage(): UserSettings {
   try {
     const raw = localStorage.getItem(LS_KEY);
-    if (!raw) return { ...USER_SETTINGS_DEFAULTS };
-    const parsed = JSON.parse(raw) as Partial<UserSettings>;
-    return {
-      ...USER_SETTINGS_DEFAULTS,
-      ...parsed,
-      settingsVersion: SETTINGS_VERSION,
-    };
+    if (!raw) return normalizeUserSettings({});
+    const parsed = JSON.parse(raw) as StoredUserSettings;
+    return normalizeUserSettings(parsed);
   } catch {
-    return { ...USER_SETTINGS_DEFAULTS };
+    return normalizeUserSettings({});
   }
 }
 

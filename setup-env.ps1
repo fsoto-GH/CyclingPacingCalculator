@@ -83,7 +83,7 @@ Write-Host ""
 Write-Host "Database" -ForegroundColor Yellow
 $isLocal      = Ask "  Run against local Postgres container? (true/false)" "true"
 $dbUrl        = Ask "  DATABASE_URL (direct override, leave blank to use IS_LOCAL logic)" ""
-$dbUrlLocal   = Ask "  DATABASE_URL_LOCAL" "postgresql://pacing:pacing@localhost:5432/pacing"
+$dbUrlLocal   = Ask "  DATABASE_URL_LOCAL (API running on host; Docker uses its postgres service)" "postgresql://pacing:pacing@localhost:5432/pacing"
 $dbUrlSupa    = Ask "  DATABASE_URL_SUPABASE (Supabase connection string, optional)" ""
 
 Write-Host ""

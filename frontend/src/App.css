@@ -9740,6 +9740,13 @@ path.polyline-clickable {
   color: #f59e0b;
 }
 
+.nutrition-setting-description {
+  margin: 0.25rem 0 0;
+  color: #9ca3af;
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
 .intermediate-stop-asterisk {
   display: inline-flex;
   align-items: center;

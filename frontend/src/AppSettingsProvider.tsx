@@ -5,8 +5,8 @@ import { AppSettingsContext } from "./AppSettingsContext";
 import { SERVER_FUNCTIONS_ENABLED } from "./config";
 import {
   type UserSettings,
-  SETTINGS_VERSION,
-  USER_SETTINGS_DEFAULTS,
+  type StoredUserSettings,
+  normalizeUserSettings,
   loadSettingsFromStorage,
   saveSettingsToStorage,
 } from "./userSettings";
@@ -32,11 +32,7 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
     fetchUserSettings()
       .then((raw) => {
         if (!raw || Object.keys(raw).length === 0) return;
-        const merged: UserSettings = {
-          ...USER_SETTINGS_DEFAULTS,
-          ...(raw as Partial<UserSettings>),
-          settingsVersion: SETTINGS_VERSION,
-        };
+        const merged = normalizeUserSettings(raw as StoredUserSettings);
         setUserSettingsState(merged);
         saveSettingsToStorage(merged);
       })
@@ -45,22 +41,15 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
   }, [user?.id]);
 
   const updateUserSettings = useCallback(
-    (patch: Partial<UserSettings>) => {
-      setUserSettingsState((prev) => {
-        const next: UserSettings = { ...prev, ...patch };
-        saveSettingsToStorage(next);
-        if (SERVER_FUNCTIONS_ENABLED && user) {
-          putUserSettings(next as unknown as Record<string, unknown>).catch(
-            (err) => console.error("[user_settings] upsert failed:", err),
-          );
-        }
-        return next;
-      });
+    async (patch: Partial<UserSettings>) => {
+      const next: UserSettings = { ...userSettings, ...patch };
+      setUserSettingsState(next);
+      saveSettingsToStorage(next);
+      if (SERVER_FUNCTIONS_ENABLED && user) {
+        await putUserSettings({ ...next });
+      }
     },
-    // user is read inside the setState callback via closure — include it
-    // so the reference stays fresh after sign-in / sign-out.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [user?.id],
+    [user, userSettings],
   );
 
   // Hydrate user from the Supabase session on mount, and keep in sync.

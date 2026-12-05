@@ -18,6 +18,7 @@
     "@supabase/supabase-js": "^2.105.3",
     "@types/leaflet": "^1.9.21",
     "axios": "^1.14.0",
+    "fuel-hydration-scheduler": "file:vendor/fuel-hydration-scheduler-1.1.1.tgz",
     "leaflet": "^1.9.4",
     "opening_hours": "^3.12.0",
     "react": "^18.3.1",
