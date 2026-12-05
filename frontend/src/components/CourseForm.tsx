@@ -675,15 +675,32 @@ function convertCourseUnitValues(
   };
 }
 
+type AppTab = "course" | "fueling" | "race_sheet" | "realtime";
+
+/**
+ * Resolve a `?tab=` value to a tab id. Legacy names are kept as aliases so
+ * old shared links keep working: `planning` → `course`, `projections` →
+ * `race_sheet`. Unknown or missing values fall back to `course`.
+ */
+const TAB_PARAM_ALIASES = new Map<string, AppTab>([
+  ["course", "course"],
+  ["planning", "course"],
+  ["fueling", "fueling"],
+  ["race_sheet", "race_sheet"],
+  ["projections", "race_sheet"],
+  ["realtime", "realtime"],
+]);
+
+function parseTabParam(raw: string | null): AppTab {
+  return (raw && TAB_PARAM_ALIASES.get(raw.toLowerCase())) || "course";
+}
+
 export default function CourseForm() {
   const [form, setForm] = useState<CourseFormState>(loadSavedForm);
   const [result, setResult] = useState<CourseDetail | null>(null);
-  const [activeTab, setActiveTab] = useState<
-    "planning" | "projections" | "realtime"
-  >(() => {
-    const tab = new URLSearchParams(window.location.search).get("tab");
-    return tab === "projections" || tab === "realtime" ? tab : "planning";
-  });
+  const [activeTab, setActiveTab] = useState<AppTab>(() =>
+    parseTabParam(new URLSearchParams(window.location.search).get("tab")),
+  );
   const [, startTabTransition] = useTransition();
   const [apiError, setApiError] = useState<string | null>(null);
   const [touched, setTouched] = useState<Set<string>>(new Set());
@@ -710,7 +727,7 @@ export default function CourseForm() {
   const [navOpen, setNavOpen] = useState(false);
   useEffect(() => {
     const url = new URL(window.location.href);
-    if (activeTab === "planning") url.searchParams.delete("tab");
+    if (activeTab === "course") url.searchParams.delete("tab");
     else url.searchParams.set("tab", activeTab);
     window.history.replaceState({}, "", url.toString());
   }, [activeTab]);
@@ -1152,7 +1169,7 @@ export default function CourseForm() {
 
   useEffect(() => {
     if (!enableRealtimeView && activeTab === "realtime") {
-      setActiveTab("planning");
+      setActiveTab("course");
     }
   }, [enableRealtimeView, activeTab]);
 
@@ -3838,7 +3855,7 @@ export default function CourseForm() {
                     }
                   />
                 </button>
-                {activeTab === "planning" && isEditingCourseName ? (
+                {activeTab === "course" && isEditingCourseName ? (
                   <input
                     ref={courseNameInputRef}
                     className="split-header-name-input"
@@ -3858,15 +3875,15 @@ export default function CourseForm() {
                 ) : (
                   <span
                     className={
-                      activeTab === "planning"
+                      activeTab === "course"
                         ? "split-header-title split-header-title--editable"
                         : "split-header-title"
                     }
                     title={
-                      activeTab === "planning" ? "Click to rename" : undefined
+                      activeTab === "course" ? "Click to rename" : undefined
                     }
                     onClick={(e) => {
-                      if (activeTab !== "planning") return;
+                      if (activeTab !== "course") return;
                       e.stopPropagation();
                       setIsEditingCourseName(true);
                       setTimeout(() => courseNameInputRef.current?.focus(), 0);
@@ -3906,7 +3923,7 @@ export default function CourseForm() {
               onClick={(e) => e.stopPropagation()}
             >
               {/* ── Group 1: Reset, Save as, Update ── */}
-              {activeTab === "planning" && (
+              {activeTab === "course" && (
                 <button
                   className="segments-toggle-btn segments-toggle-btn--reset"
                   type="button"
@@ -3917,7 +3934,7 @@ export default function CourseForm() {
                 </button>
               )}
               {/* ── Group 2: Import & Export ── */}
-              {activeTab === "planning" && (
+              {activeTab === "course" && (
                 <button
                   type="button"
                   className="segments-toggle-btn segments-toggle-btn--import"
@@ -3927,7 +3944,7 @@ export default function CourseForm() {
                   <i className="fas fa-download"></i> Import
                 </button>
               )}
-              {activeTab === "projections" && !hourlyWeather && gpxTrack && (
+              {activeTab === "race_sheet" && !hourlyWeather && gpxTrack && (
                 <button
                   type="button"
                   className={`segments-toggle-btn segments-toggle-btn--forecast${weatherLoading ? " segments-toggle-btn--loading" : ""}`}
@@ -3948,7 +3965,7 @@ export default function CourseForm() {
                   )}
                 </button>
               )}
-              {activeTab === "projections" && gpxTrack && (
+              {activeTab === "race_sheet" && gpxTrack && (
                 <button
                   type="button"
                   className="segments-toggle-btn"
@@ -3973,7 +3990,7 @@ export default function CourseForm() {
               </button>
               {SERVER_FUNCTIONS_ENABLED &&
                 user &&
-                activeTab !== "projections" && (
+                activeTab !== "race_sheet" && (
                   <button
                     type="button"
                     className="segments-toggle-btn segments-toggle-btn--save"
@@ -3994,7 +4011,7 @@ export default function CourseForm() {
               {SERVER_FUNCTIONS_ENABLED &&
                 user &&
                 activePlan &&
-                activeTab !== "projections" && (
+                activeTab !== "race_sheet" && (
                   <button
                     type="button"
                     className="segments-toggle-btn segments-toggle-btn--save"
@@ -4220,25 +4237,39 @@ export default function CourseForm() {
             <button
               role="tab"
               type="button"
-              className={`app-tab-btn${activeTab === "planning" ? " active" : ""}`}
-              onClick={() => startTabTransition(() => setActiveTab("planning"))}
+              aria-selected={activeTab === "course"}
+              className={`app-tab-btn${activeTab === "course" ? " active" : ""}`}
+              onClick={() => startTabTransition(() => setActiveTab("course"))}
             >
-              <i className="fas fa-pencil-alt" /> Planning
+              <i className="fas fa-pencil-alt" /> Course
             </button>
             <button
               role="tab"
               type="button"
-              className={`app-tab-btn${activeTab === "projections" ? " active" : ""}`}
+              aria-selected={activeTab === "fueling"}
+              className={`app-tab-btn${activeTab === "fueling" ? " active" : ""}`}
+              onClick={() => startTabTransition(() => setActiveTab("fueling"))}
+            >
+              <i className="fas fa-utensils" /> Fueling
+            </button>
+            {/* Spacer: editable tabs (inputs) left, read-only views (outputs) right */}
+            <span className="app-tab-spacer" aria-hidden="true" />
+            <button
+              role="tab"
+              type="button"
+              aria-selected={activeTab === "race_sheet"}
+              className={`app-tab-btn${activeTab === "race_sheet" ? " active" : ""}`}
               onClick={() =>
-                startTabTransition(() => setActiveTab("projections"))
+                startTabTransition(() => setActiveTab("race_sheet"))
               }
             >
-              <i className="fas fa-chart-line" /> Projections
+              <i className="fas fa-file-alt" /> Race Sheet
             </button>
             {enableRealtimeView && (
               <button
                 role="tab"
                 type="button"
+                aria-selected={activeTab === "realtime"}
                 className={`app-tab-btn${activeTab === "realtime" ? " active" : ""}`}
                 onClick={() =>
                   startTabTransition(() => setActiveTab("realtime"))
@@ -4382,7 +4413,7 @@ export default function CourseForm() {
             </Suspense>
             <div
               className={
-                activeTab !== "planning" ? "tab-panel--hidden" : undefined
+                activeTab !== "course" ? "tab-panel--hidden" : undefined
               }
             >
               {/* Course Settings Card */}
@@ -4899,7 +4930,15 @@ export default function CourseForm() {
                 </div>
               </div>
             </div>
-            {activeTab === "projections" && (
+            {activeTab === "fueling" && (
+              <div className="fueling-tab">
+                <div className="fueling-tab-empty">
+                  <i className="fas fa-utensils" />
+                  <p>Fueling plan coming soon.</p>
+                </div>
+              </div>
+            )}
+            {activeTab === "race_sheet" && (
               <div className="projections-tab">
                 {result && (
                   <div className="course-proj-summary">

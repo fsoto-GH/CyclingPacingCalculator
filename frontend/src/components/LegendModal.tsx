@@ -87,9 +87,9 @@ const SEARCH_INDEX: SearchEntry[] = [
   },
   {
     catKey: "features",
-    secTitle: "Planning & Projections Tabs",
+    secTitle: "Course, Fueling & Race Sheet Tabs",
     keywords:
-      "tab planning projections results view switch layout pacing output",
+      "tab course fueling nutrition race sheet planning projections results view switch layout pacing output",
   },
   {
     catKey: "features",
@@ -161,7 +161,7 @@ const SEARCH_INDEX: SearchEntry[] = [
   },
   {
     catKey: "features",
-    secTitle: "Weather on the Projections Tab",
+    secTitle: "Weather on the Race Sheet Tab",
     keywords:
       "weather projections forecast archive open-meteo temperature wind humidity rain precipitation headwind tailwind crosswind segment split stats rainy splits avg humidity wind direction wind impact cardinal bearing hi lo high low range icon cloud conditions start endpoint samples",
   },
@@ -787,7 +787,7 @@ export default function LegendModal({ open, onClose }: LegendModalProps) {
                     </li>
                     <li>
                       <strong>GPX split export</strong> — download a trimmed GPX
-                      for any individual split from the Projections tab.
+                      for any individual split from the Race Sheet tab.
                     </li>
                     <li>
                       <strong>Distance validation</strong> — splits are checked
@@ -796,12 +796,15 @@ export default function LegendModal({ open, onClose }: LegendModalProps) {
                   </ul>
                 </Section>
 
-                <Section title="Planning & Projections Tabs">
-                  <p>The course is split into two tabs for clarity:</p>
+                <Section title="Course, Fueling & Race Sheet Tabs">
+                  <p>
+                    Tabs on the left are where you edit; tabs on the right are
+                    read-only views of the results:
+                  </p>
                   <ul>
                     <li>
                       <strong>
-                        <i className="fas fa-pencil-alt" /> Planning
+                        <i className="fas fa-pencil-alt" /> Course
                       </strong>{" "}
                       — edit segments and splits, configure speeds, rest stops,
                       and course settings. The course name and all toolbar
@@ -810,7 +813,13 @@ export default function LegendModal({ open, onClose }: LegendModalProps) {
                     </li>
                     <li>
                       <strong>
-                        <i className="fas fa-chart-line" /> Projections
+                        <i className="fas fa-utensils" /> Fueling
+                      </strong>{" "}
+                      — plan nutrition for each split.
+                    </li>
+                    <li>
+                      <strong>
+                        <i className="fas fa-file-alt" /> Race Sheet
                       </strong>{" "}
                       — view calculated results for every segment and split.
                       Each segment shows elapsed time, pace, start/end times,
@@ -824,9 +833,10 @@ export default function LegendModal({ open, onClose }: LegendModalProps) {
                     </li>
                   </ul>
                   <p>
-                    Calculation runs automatically as you edit in the Planning
+                    Calculation runs automatically as you edit in the Course
                     tab and results are immediately visible when you switch to
-                    Projections.
+                    Race Sheet. Older links using <code>?tab=planning</code> or{" "}
+                    <code>?tab=projections</code> still open the right tab.
                   </p>
                 </Section>
 
@@ -863,7 +873,7 @@ export default function LegendModal({ open, onClose }: LegendModalProps) {
 
                 <Section title="Insert Segment">
                   <p>
-                    Hover between any two segments in the Planning tab to reveal
+                    Hover between any two segments in the Course tab to reveal
                     a thin insertion zone with a <i className="fas fa-plus" />{" "}
                     button. Clicking it inserts a new blank segment at that
                     position without disrupting the rest of the course.
@@ -1027,11 +1037,11 @@ export default function LegendModal({ open, onClose }: LegendModalProps) {
                   </p>
                 </Section>
 
-                <Section title="Weather on the Projections Tab">
+                <Section title="Weather on the Race Sheet Tab">
                   <p>
                     When a <strong>start time</strong> and{" "}
                     <strong>GPS coordinates</strong> (from a loaded GPX) are
-                    available, the Projections tab fetches weather data for each
+                    available, the Race Sheet tab fetches weather data for each
                     split's start and endpoint points from{" "}
                     <strong>Open-Meteo</strong>. Dates within the 16-day
                     forecast window use the live forecast; earlier dates fall
@@ -1088,7 +1098,7 @@ export default function LegendModal({ open, onClose }: LegendModalProps) {
 
                 <Section title="Split Metrics Chart (SMC)">
                   <p>
-                    In <strong>Projections</strong> <em>More details</em>, the
+                    In <strong>Race Sheet</strong> <em>More details</em>, the
                     <strong> Split Metrics</strong> chart summarizes each split
                     in one view:
                   </p>

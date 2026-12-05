@@ -104,6 +104,49 @@ h1 {
   color: #ccc;
 }
 
+/* Pushes read-only view tabs (Race Sheet, Realtime) to the right */
+.app-tab-spacer {
+  flex: 1 1 auto;
+}
+
+@media (max-width: 560px) {
+  .app-tab-bar {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .app-tab-spacer {
+    flex: 0 0 1px;
+    align-self: center;
+    height: 1.25rem;
+    margin: 0 0.25rem;
+    background: #2e2e2e;
+  }
+
+  .app-tab-btn {
+    padding: 0.5rem 0.75rem;
+    white-space: nowrap;
+  }
+}
+
+/* ── Fueling tab ── */
+.fueling-tab {
+  padding: 0.75rem 1rem;
+}
+
+.fueling-tab-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 3rem 1rem;
+  color: #888;
+}
+
+.fueling-tab-empty i {
+  font-size: 1.5rem;
+}
+
 .app-tab-btn.active {
   color: #60a5fa;
   border-bottom-color: #60a5fa;
@@ -9524,9 +9567,14 @@ path.polyline-clickable {
 
 /* ── Race Plans modal specific ────────────────────────────────────────────── */
 
-/* Fixed body height to prevent layout jump while loading / paginating */
+.race-plan-modal {
+  box-sizing: border-box;
+  height: min(40rem, 85vh);
+}
+
 .race-plan-modal .race-plan-modal-body {
-  min-height: 14rem;
+  min-height: 0;
+  flex: 1 1 0;
 }
 
 /* Search form in modal header */
