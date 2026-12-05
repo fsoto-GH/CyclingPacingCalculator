@@ -12,6 +12,10 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(version),
   },
+  // The planner uses Vite's ?raw and ?url imports, which esbuild cannot pre-bundle.
+  optimizeDeps: {
+    exclude: ["fuel-hydration-scheduler", "fuel-hydration-scheduler/document"],
+  },
   server: {
     proxy: {
       "/v1": {
