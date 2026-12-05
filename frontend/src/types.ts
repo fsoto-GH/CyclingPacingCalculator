@@ -1,3 +1,5 @@
+import type { NutritionPlanDocument } from "fuel-hydration-scheduler";
+
 // ── Unit system (display-only toggle) ──
 export type UnitSystem = "imperial" | "metric";
 
@@ -210,6 +212,9 @@ export interface SplitForm {
   timezone: string; // IANA timezone override
   tzManuallySet?: boolean; // true when the user explicitly chose the tz (auto-detection will not override)
   notes?: string; // freeform rider notes, displayed in results
+  /** Optimized fueling plan for this split (Fueling tab). Its hourly rates and
+   *  inventory stay valid when the split's time changes; its schedule does not. */
+  nutrition?: NutritionPlanDocument;
 }
 
 export interface SegmentForm {

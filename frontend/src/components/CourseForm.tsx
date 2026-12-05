@@ -94,6 +94,10 @@ const FindNearbyModal = lazy(() => import("./FindNearbyModal"));
 const ConfirmModal = lazy(() => import("./ConfirmModal"));
 const ProjectionsView = lazy(() => import("./ProjectionsView"));
 const RealtimeView = lazy(() => import("./RealtimeView"));
+const FuelingView = lazy(() => import("./FuelingView"));
+const FuelingPlannerModal = lazy(() => import("./FuelingPlannerModal"));
+import type { FuelingPlannerTarget } from "./FuelingPlannerModal";
+import type { NutritionPlanDocument } from "fuel-hydration-scheduler";
 const GpxSearchModal = lazy(() => import("./GpxSearchModal"));
 const GpxExportModal = lazy(() => import("./GpxExportModal"));
 const ExportModal = lazy(() => import("./ExportModal"));
@@ -780,6 +784,35 @@ export default function CourseForm() {
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [realtimePlanId, setRealtimePlanId] = useState<string | null>(null);
+  const [fuelingTarget, setFuelingTarget] =
+    useState<FuelingPlannerTarget | null>(null);
+
+  /** Store (or with `undefined`, remove) one split's fueling plan. */
+  const setSplitNutrition = useCallback(
+    (
+      segIdx: number,
+      splitIdx: number,
+      nutrition: NutritionPlanDocument | undefined,
+    ) => {
+      setForm((prev) => ({
+        ...prev,
+        segments: prev.segments.map((seg, i) =>
+          i !== segIdx
+            ? seg
+            : {
+                ...seg,
+                splits: seg.splits.map((split, j) => {
+                  if (j !== splitIdx) return split;
+                  const next = { ...split, nutrition };
+                  if (!nutrition) delete next.nutrition;
+                  return next;
+                }),
+              },
+        ),
+      }));
+    },
+    [],
+  );
   const [autoNameDialog, setAutoNameDialog] = useState<{
     open: boolean;
     namedItems: string[];
@@ -4931,12 +4964,32 @@ export default function CourseForm() {
               </div>
             </div>
             {activeTab === "fueling" && (
-              <div className="fueling-tab">
-                <div className="fueling-tab-empty">
-                  <i className="fas fa-utensils" />
-                  <p>Fueling plan coming soon.</p>
-                </div>
-              </div>
+              <Suspense
+                fallback={<div className="map-loading">Loading…</div>}
+              >
+                <FuelingView
+                  result={result}
+                  form={form}
+                  onEditPlan={setFuelingTarget}
+                  onRemovePlan={(segIdx, splitIdx) =>
+                    setSplitNutrition(segIdx, splitIdx, undefined)
+                  }
+                />
+              </Suspense>
+            )}
+            {fuelingTarget && (
+              <Suspense fallback={null}>
+                <FuelingPlannerModal
+                  key={`${fuelingTarget.segIdx}:${fuelingTarget.splitIdx}`}
+                  target={fuelingTarget}
+                  settings={userSettings.nutrition}
+                  onSave={(target, document) => {
+                    setSplitNutrition(target.segIdx, target.splitIdx, document);
+                    setFuelingTarget(null);
+                  }}
+                  onClose={() => setFuelingTarget(null)}
+                />
+              </Suspense>
             )}
             {activeTab === "race_sheet" && (
               <div className="projections-tab">

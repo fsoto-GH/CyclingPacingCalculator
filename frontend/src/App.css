@@ -131,7 +131,364 @@ h1 {
 
 /* ── Fueling tab ── */
 .fueling-tab {
-  padding: 0.75rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem 1.25rem;
+  background: #1e1e1e;
+}
+
+.fueling-muted {
+  color: #888;
+  font-size: 0.8rem;
+}
+
+/* Panels mirror the Race Sheet's segment cards; split cards mirror the
+   Course tab's split cards. */
+.fueling-panel {
+  border: 1px solid #2e2e2e;
+  border-radius: 6px;
+  background: #1e1e1e;
+  overflow: hidden;
+}
+
+.fueling-panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.55rem 1rem;
+  background: #212121;
+}
+
+.fueling-panel-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.fueling-panel-title {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #d0d0d0;
+}
+
+.fueling-panel-body {
+  padding: 0.75rem 1rem 1rem;
+}
+
+.fueling-summary-hint {
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* Segments and splits reuse the Course tab's accordion classes
+   (.segment-form / .segment-header, .split-form / .split-header). */
+.fueling-toolbar {
+  margin-top: 0;
+}
+
+.fueling-segment .split-header-title {
+  color: #ccc;
+}
+
+.fueling-split-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.75rem;
+}
+
+.fueling-header-ratios {
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+
+.fueling-header-ratios .fueling-under {
+  color: #fbbf24;
+}
+
+.fueling-split--stale {
+  border-color: #78560f;
+}
+
+.fueling-split--invalid {
+  border-color: #7f1d1d;
+}
+
+.fueling-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.fueling-chip {
+  border-radius: 4px;
+  padding: 0.2rem 0.5rem;
+  background: #2a2a2a;
+  color: #9a9a9a;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.fueling-chip--error {
+  background: #2a1515;
+  border: 1px solid #7f1d1d;
+  color: #fca5a5;
+}
+
+.fueling-chip--time {
+  background: #1e3a5f;
+  color: #bfdbfe;
+}
+
+.fueling-chip--ok {
+  background: #14321f;
+  color: #86efac;
+}
+
+.fueling-chip--warn {
+  background: #2a2210;
+  border: 1px solid #78560f;
+  color: #fbbf24;
+}
+
+.fueling-split-note {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #b5b5b5;
+}
+
+.fueling-split-note--warn {
+  color: #fbbf24;
+}
+
+.fueling-split-note--error {
+  color: #fca5a5;
+}
+
+.fueling-meters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.fueling-meters--dimmed {
+  opacity: 0.55;
+}
+
+.fueling-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.78rem;
+}
+
+.fueling-meter-head {
+  display: flex;
+  justify-content: space-between;
+  color: #b5b5b5;
+}
+
+.fueling-ok {
+  color: #4ade80;
+}
+
+.fueling-under {
+  color: #fbbf24;
+}
+
+.fueling-meter-track {
+  height: 8px;
+  background: #2a2a2a;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.fueling-meter-fill {
+  height: 100%;
+  background: #4ade80;
+}
+
+.fueling-meter-fill--under {
+  background: #fbbf24;
+}
+
+.fueling-meter-detail {
+  color: #9a9a9a;
+}
+
+.fueling-cues summary {
+  cursor: pointer;
+  color: #93c5fd;
+  font-size: 0.82rem;
+}
+
+.fueling-cue-list {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.82rem;
+}
+
+.fueling-cue-list li {
+  display: grid;
+  grid-template-columns: 3.25rem 4.75rem 1fr;
+  gap: 0.5rem;
+  padding: 0.25rem 0.5rem;
+  background: #1f1f1f;
+  border-radius: 4px;
+}
+
+.fueling-cue-time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.fueling-cue-clock {
+  color: #9a9a9a;
+  font-variant-numeric: tabular-nums;
+}
+
+.fueling-split-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.fueling-split-actions .ghost-btn i {
+  margin-right: 0.35rem;
+}
+
+@media (max-width: 560px) {
+  .fueling-meters {
+    grid-template-columns: 1fr;
+    gap: 0.6rem;
+  }
+}
+
+/* Planner modal. The planner renders in a shadow root; its --fhs-* theme
+   tokens (see the fuel-hydration-scheduler README) map it onto this page's
+   palette, fonts, and radius. */
+.legend-modal.fueling-planner-modal {
+  max-width: 1200px;
+  width: 96vw;
+  height: 92vh;
+  max-height: 92vh;
+}
+
+.fueling-planner-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.fueling-planner-sub {
+  color: #9a9a9a;
+  font-size: 0.8rem;
+}
+
+.legend-body.fueling-planner-body {
+  padding: 0;
+}
+
+.fueling-planner-host {
+  --fhs-font: var(--font-body);
+  --fhs-font-display: var(--font-display);
+  --fhs-font-display-weight: 600;
+  --fhs-font-mono: var(--font-body);
+  --fhs-text-scale: 1.2;
+  --fhs-radius: 4px;
+
+  --fhs-bg: #1e1e1e;
+  --fhs-surface: #1a1a1a;
+  --fhs-surface-raised: #1f1f1f;
+  --fhs-surface-sunken: #161616;
+  --fhs-input-bg: #222222;
+  --fhs-input-border: #3a3a3a;
+
+  --fhs-ink: #ffffff;
+  --fhs-text: #b5b5b5;
+  --fhs-muted: #9a9a9a;
+  --fhs-faint: #888888;
+  --fhs-line: #2e2e2e;
+  --fhs-line-soft: #2a2a2a;
+
+  --fhs-accent: #4361ee;
+  --fhs-accent-hover: #3a56d4;
+  --fhs-accent-soft: rgba(96, 165, 250, 0.1);
+  --fhs-accent-border: #3a3a3a;
+  --fhs-on-accent: #ffffff;
+  --fhs-link: #60a5fa;
+  --fhs-focus: #4361ee;
+  --fhs-focus-ring: rgba(67, 97, 238, 0.25);
+  --fhs-highlight-bg: #1c2230;
+  --fhs-highlight-border: #2c3a55;
+
+  --fhs-warn: #fbbf24;
+  --fhs-warn-text: #fbbf24;
+  --fhs-warn-bg: #2a2210;
+  --fhs-warn-border: #78560f;
+  --fhs-success-text: #86efac;
+  --fhs-success-bg: #14321f;
+  --fhs-success-border: #4ade80;
+
+  --fhs-carbs: #60a5fa;
+  --fhs-sodium: #c084fc;
+  --fhs-fluid: #2dd4bf;
+  --fhs-water: #2dd4bf;
+  --fhs-chart-target: #6b6b6b;
+  --fhs-chart-grid: #2a2a2a;
+  --fhs-bottle-1: #1e40af;
+  --fhs-bottle-2: #2563eb;
+  --fhs-bottle-3: #3b82f6;
+  --fhs-bottle-empty: #2e2e2e;
+  --fhs-lane-text: #ffffff;
+  --fhs-gel: #c2410c;
+  --fhs-gel-soft: rgba(251, 146, 60, 0.15);
+  --fhs-chew: #4d7c0f;
+  --fhs-chew-soft: rgba(132, 204, 22, 0.15);
+  --fhs-bottle-soft: rgba(96, 165, 250, 0.15);
+  --fhs-water-soft: rgba(45, 212, 191, 0.15);
+}
+
+.fueling-planner-loading,
+.fueling-planner-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  color: #b5b5b5;
+}
+
+.fueling-planner-error {
+  margin: 1rem 1.25rem 0;
+  background: #2a1515;
+  border: 1px solid #7f1d1d;
+  border-radius: 4px;
+  color: #fca5a5;
+}
+
+.fueling-planner-error p {
+  margin: 0;
+}
+
+.fueling-planner-footer {
+  align-items: center;
+}
+
+.fueling-planner-hint {
+  flex: 1 1 auto;
+  color: #9a9a9a;
+  font-size: 0.82rem;
 }
 
 .fueling-tab-empty {
@@ -9507,12 +9864,14 @@ path.polyline-clickable {
   gap: 0.4rem;
 }
 
-.race-plan-delete-btn {
+.race-plan-delete-btn,
+.fueling-remove-btn {
   color: #f87171;
   border-color: #7f1d1d;
 }
 
-.race-plan-delete-btn:hover {
+.race-plan-delete-btn:hover,
+.fueling-remove-btn:hover {
   background: #450a0a;
   border-color: #f87171;
   color: #fff;

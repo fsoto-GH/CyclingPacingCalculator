@@ -490,14 +490,15 @@ export default function LegendModal({ open, onClose }: LegendModalProps) {
               <Category title="✨ Features" catKey="features">
                 <Section title="Nutrition Settings">
                   <p>
-                    Settings can save defaults for the upcoming nutrition planner;
-                    they are not yet applied to a CPC split.
+                    Sip cadence, solid offset, and minimum solid gap prefill each
+                    new split plan on the Fueling tab. The other nutrition
+                    settings are saved but not yet applied to split plans.
                   </p>
                   <ul>
                     <li><strong>Sip cadence</strong> sets the interval between drinks; <strong>solid offset</strong> places gels or chews after a sip and must be shorter than the cadence.</li>
                     <li><strong>Minimum solid gap</strong> spaces gels and chews. Individual item rules may impose a longer gap.</li>
                     <li><strong>Concentration cap</strong> limits carbohydrate relative to fluid over the <strong>rolling window</strong>.</li>
-                    <li><strong>Sweat rate</strong> is fluid lost per hour; <strong>sweat sodium</strong> is its sodium concentration. Both are optional. Once the planner is connected, providing both will automatically set fluid and sodium targets.</li>
+                    <li><strong>Sweat rate</strong> is fluid lost per hour; <strong>sweat sodium</strong> is its sodium concentration. Both are optional. Until they are applied automatically, use the planner’s sweat estimate to set a split’s fluid and sodium targets.</li>
                     <li><strong>Allowed fluid deficit</strong> is the fluid loss allowed over a split. A blank value means no deficit for that calculation.</li>
                   </ul>
                   <p>These are planning estimates, not medical guidance. Confirm labels and test your strategy in training.</p>
@@ -815,7 +816,13 @@ export default function LegendModal({ open, onClose }: LegendModalProps) {
                       <strong>
                         <i className="fas fa-utensils" /> Fueling
                       </strong>{" "}
-                      — plan nutrition for each split.
+                      — plan bottles, gels, chews, and salt for each split
+                      against hourly carb, fluid, and sodium targets. Each
+                      split card shows planned versus target totals and a cue
+                      list of when to eat. Plans are saved with the course.
+                      When a split&rsquo;s time changes, its card is marked{" "}
+                      <strong>Re-optimize</strong>: targets and inventory are
+                      kept, and only the schedule needs solving again.
                     </li>
                     <li>
                       <strong>
