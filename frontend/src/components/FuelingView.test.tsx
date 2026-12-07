@@ -26,7 +26,7 @@ function makeDocument(durationMin: number): NutritionPlanDocument {
     });
   }
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     solverVersion: "highs-js-1.16.0",
     solveMs: 1,
     config: {
@@ -34,10 +34,9 @@ function makeDocument(durationMin: number): NutritionPlanDocument {
       slotMin: 10,
       offsetMin: 5,
       solidGapMin: 30,
-      bottles: [{ volumeMl: 710 }],
-      carbsPerBottle: 105,
-      sodiumPerBottle: 1200,
-      sipsPerBottle: 12,
+      bottles: [
+        { id: "bottle-1", volumeMl: 710, carbs: 105, sodium: 1200, sips: 12 },
+      ],
       vestVolumeMl: 2000,
       vestSipMl: 30,
       concentrationCapPct: 12,
@@ -54,7 +53,6 @@ function makeDocument(durationMin: number): NutritionPlanDocument {
           portion: 1,
           waterNeededMl: 375,
           minGapMin: 30,
-          greedy: true,
         },
         {
           id: "chew",

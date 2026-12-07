@@ -11,7 +11,7 @@ import {
 
 function makeDocument(durationMin = 90): NutritionPlanDocument {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     solverVersion: "highs-js-1.16.0",
     solveMs: 12,
     config: {
@@ -19,10 +19,9 @@ function makeDocument(durationMin = 90): NutritionPlanDocument {
       slotMin: 10,
       offsetMin: 5,
       solidGapMin: 30,
-      bottles: [{ volumeMl: 710 }],
-      carbsPerBottle: 105,
-      sodiumPerBottle: 1200,
-      sipsPerBottle: 12,
+      bottles: [
+        { id: "bottle-1", volumeMl: 710, carbs: 105, sodium: 1200, sips: 12 },
+      ],
       vestVolumeMl: 2000,
       vestSipMl: 30,
       concentrationCapPct: 12,
@@ -54,7 +53,6 @@ function makeDocument(durationMin = 90): NutritionPlanDocument {
           portion: 1,
           waterNeededMl: 375,
           minGapMin: 30,
-          greedy: true,
         },
         {
           id: "chew",
@@ -155,7 +153,7 @@ describe("fuelingPlanStatus", () => {
   });
 
   it("reports an unreadable saved plan instead of throwing", () => {
-    const broken = { ...makeDocument(90), schemaVersion: 2 };
+    const broken = { ...makeDocument(90), schemaVersion: 1 };
     expect(fuelingPlanStatus(broken, 90)).toMatchObject({ kind: "invalid" });
     expect(fuelingPlanStatus({ nope: true }, 90).kind).toBe("invalid");
   });
