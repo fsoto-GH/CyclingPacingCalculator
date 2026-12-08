@@ -5,7 +5,19 @@ import { STOP_CATEGORIES, STOP_CATEGORY_BY_KEY } from "./stopCategories";
 
 /** Where a search looks: around one point, or along the split's route. */
 export type StopSearchWhere = "around" | "along";
-export type StopSearchPanel = "types" | "radius" | null;
+export type StopSearchPanel = "types" | "radius" | "anchor" | null;
+
+/** Which point a split map searches around. */
+export type StopSearchAnchorKind = "end" | "rest" | "intermediate" | "point";
+
+/** One choice in the search-point menu. */
+export interface StopSearchAnchorOption {
+  kind: StopSearchAnchorKind;
+  label: string;
+  /** Says where it is ("mi 52.3", a stop's name) or "not set". */
+  detail: string;
+  available: boolean;
+}
 
 export interface StopSearchCriteria {
   mode: StopSearchMode;

@@ -17,6 +17,7 @@ import {
   Popup,
   Circle,
   useMap,
+  useMapEvents,
   AttributionControl,
 } from "react-leaflet";
 import { divIcon, latLng } from "leaflet";
@@ -65,6 +66,8 @@ import { AmenityContext, type StopSearchMode } from "../amenityContext";
 import NearbySearchBar from "./NearbySearchBar";
 import {
   describeSearch,
+  type StopSearchAnchorKind,
+  type StopSearchAnchorOption,
   type StopSearchPanel,
   type StopSearchWhere,
 } from "../calculator/stopSearchSummary";
@@ -477,6 +480,16 @@ function ZoomableMarkers({
   );
 }
 
+/** While picking a search point, hands each map click to `onPick`. */
+function PickPointHandler({
+  onPick,
+}: {
+  onPick: (lat: number, lon: number) => void;
+}) {
+  useMapEvents({ click: (e) => onPick(e.latlng.lat, e.latlng.lng) });
+  return null;
+}
+
 function FitBounds({ bounds }: { bounds: LatLngBoundsExpression }) {
   const map = useMap();
   const hasFitRef = useRef(false);
@@ -629,6 +642,8 @@ export default function SplitEndpointMap({
   const [narrowMap, setNarrowMap] = useState(false);
   // Describes the search behind the listed results.
   const [lastSummary, setLastSummary] = useState("");
+  // True while the rider is picking a search point on the route.
+  const [picking, setPicking] = useState(false);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const searchAbortRef = useRef<AbortController | null>(null);
@@ -825,6 +840,71 @@ export default function SplitEndpointMap({
     return { lat: endLat, lon: endLon, label: "split end" };
   };
   const anchorPoint = pointFor(anchor);
+
+  const anchorOptions: StopSearchAnchorOption[] = [
+    ...(anchor.kind === "point"
+      ? [
+          {
+            kind: "point" as const,
+            label: "Route point",
+            detail: anchorPoint.label,
+            available: true,
+          },
+        ]
+      : []),
+    {
+      kind: "end",
+      label: "Split end",
+      detail: fmtCourseDist(endKm, unitSystem),
+      available: true,
+    },
+    {
+      kind: "rest",
+      label: "Rest stop",
+      detail: restStopCoords ? restStop?.name || "set" : "not set",
+      available: !!restStopCoords,
+    },
+    {
+      kind: "intermediate",
+      label: "Intermediate stop",
+      detail: intermediateStopCoords
+        ? intermediateStop?.name ||
+          (intermediateKm != null
+            ? fmtCourseDist(intermediateKm, unitSystem)
+            : "set")
+        : "not set",
+      available: !!intermediateStopCoords,
+    },
+  ];
+
+  const changeAnchor = (kind: StopSearchAnchorKind) => {
+    if (kind !== "point") setAnchor({ kind });
+  };
+
+  /** Makes the route point nearest a map click the search point. */
+  const pickPoint = (lat: number, lon: number) => {
+    setPicking(false);
+    const place = placeOnTrack(gpxTrack, lat, lon, startKm, endKm);
+    if (!place) return;
+    const onRoute = interpolateLatLon(gpxTrack, place.km);
+    setAnchor({
+      kind: "point",
+      lat: onRoute?.lat ?? lat,
+      lon: onRoute?.lon ?? lon,
+      km: place.km,
+    });
+    setWhere("around");
+    setBarExpanded(true);
+  };
+
+  useEffect(() => {
+    if (!picking) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPicking(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [picking]);
 
   useEffect(() => {
     const el = canvasRef.current;
@@ -1136,7 +1216,10 @@ export default function SplitEndpointMap({
 
   return (
     <div className="split-endpoint-map">
-      <div className="split-endpoint-map-canvas" ref={canvasRef}>
+      <div
+        className={`split-endpoint-map-canvas${picking ? " split-endpoint-map-canvas--picking" : ""}`}
+        ref={canvasRef}
+      >
         {/* Empty-result overlay removed — handled in the list panel below */}
 
         <MapContainer
@@ -1192,6 +1275,7 @@ export default function SplitEndpointMap({
                 onPolylineClick
                   ? {
                       click: (e) => {
+                        if (picking) return;
                         const { lat, lng: lon } = e.latlng;
                         setPendingClick({ lat, lon });
                       },
@@ -1246,6 +1330,8 @@ export default function SplitEndpointMap({
               }}
             />
           )}
+
+          {picking && <PickPointHandler onPick={pickPoint} />}
 
           {/* Search anchor popup from polyline click */}
           {pendingClick && onPolylineClick && (
@@ -1759,7 +1845,28 @@ export default function SplitEndpointMap({
             narrow={narrowMap}
             onSearch={runBarSearch}
             onPreviewRadius={setPreviewRadiusM}
+            anchorOptions={anchorOptions}
+            anchorKind={anchor.kind}
+            onAnchorChange={changeAnchor}
+            onPickPoint={() => {
+              setPicking(true);
+              setWhere("around");
+              setPendingClick(null);
+              if (narrowMap) setBarExpanded(false);
+            }}
           />
+        )}
+        {picking && (
+          <div
+            className={`split-map-pick-banner${narrowMap ? " split-map-pick-banner--top" : ""}`}
+            role="status"
+          >
+            <i className="fa-solid fa-crosshairs" aria-hidden="true" />
+            <span>Click the route to set the search point.</span>
+            <button type="button" onClick={() => setPicking(false)}>
+              Cancel
+            </button>
+          </div>
         )}
         <div className="split-map-controls-stack">
           <select

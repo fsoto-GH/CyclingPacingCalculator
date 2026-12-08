@@ -4,6 +4,8 @@ import { WARN_INDEX, fmtStep, stepsForUnit } from "../calculator/searchRadius";
 import {
   describeSearch,
   describeTypes,
+  type StopSearchAnchorKind,
+  type StopSearchAnchorOption,
   type StopSearchCriteria,
   type StopSearchPanel,
   type StopSearchWhere,
@@ -33,6 +35,12 @@ interface NearbySearchBarProps extends StopSearchCriteria {
   onSearch: () => void;
   /** The radius option under the pointer, to draw on the map; null when none. */
   onPreviewRadius?: (radiusM: number | null) => void;
+  /** The search-point menu's choices, and the one in use. */
+  anchorOptions: StopSearchAnchorOption[];
+  anchorKind: StopSearchAnchorKind;
+  onAnchorChange: (kind: StopSearchAnchorKind) => void;
+  /** Starts picking a search point on the route. */
+  onPickPoint: () => void;
 }
 
 /**
@@ -111,6 +119,28 @@ export default function NearbySearchBar(props: NearbySearchBarProps) {
     props.onPanelChange(panel === p ? null : p);
     if (p === "radius") props.onPreviewRadius?.(null);
   };
+
+  const aroundButton = (
+    <button
+      type="button"
+      aria-pressed={where === "around"}
+      aria-expanded={where === "around" ? panel === "anchor" : undefined}
+      title={where === "around" ? "Change the search point" : undefined}
+      onClick={() => {
+        if (where !== "around") {
+          props.onWhereChange("around");
+          return;
+        }
+        togglePanel("anchor");
+      }}
+    >
+      <i className="fa-solid fa-location-dot" aria-hidden="true" /> Around{" "}
+      {anchorLabel}
+      {where === "around" && (
+        <i className="fa-solid fa-chevron-down nsb-seg-caret" aria-hidden="true" />
+      )}
+    </button>
+  );
 
   const hint =
     where === "along"
@@ -245,13 +275,7 @@ export default function NearbySearchBar(props: NearbySearchBarProps) {
               role="group"
               aria-label="Search where"
             >
-              <button
-                type="button"
-                aria-pressed={where === "around"}
-                onClick={() => props.onWhereChange("around")}
-              >
-                Around {anchorLabel}
-              </button>
+              {aroundButton}
               <button
                 type="button"
                 aria-pressed={where === "along"}
@@ -264,10 +288,7 @@ export default function NearbySearchBar(props: NearbySearchBarProps) {
               </button>
             </div>
           ) : (
-            <span className="nsb-where">
-              <i className="fa-solid fa-location-dot" aria-hidden="true" />{" "}
-              Around {anchorLabel}
-            </span>
+            <div className="nsb-seg nsb-seg--small">{aroundButton}</div>
           )}
           {hint && <span className="nsb-hint">{hint}</span>}
         </div>
@@ -288,6 +309,45 @@ export default function NearbySearchBar(props: NearbySearchBarProps) {
                 Done
               </button>
             </div>
+          </div>
+        )}
+        {panel === "anchor" && where === "around" && (
+          <div
+            className="nsb-panel nsb-panel--anchor"
+            role="group"
+            aria-label="Search around"
+          >
+            <div className="nsb-panel-title">Search around</div>
+            {props.anchorOptions.map((o) => (
+              <button
+                key={o.kind}
+                type="button"
+                className="nsb-anchor-option"
+                aria-pressed={o.kind === props.anchorKind}
+                disabled={!o.available}
+                onClick={() => {
+                  props.onAnchorChange(o.kind);
+                  props.onPanelChange(null);
+                }}
+              >
+                <span>
+                  {o.kind === props.anchorKind ? "✓ " : ""}
+                  {o.label}
+                </span>
+                <span className="nsb-anchor-detail">{o.detail}</span>
+              </button>
+            ))}
+            <button
+              type="button"
+              className="nsb-anchor-option nsb-anchor-pick"
+              onClick={() => {
+                props.onPanelChange(null);
+                props.onPickPoint();
+              }}
+            >
+              <i className="fa-solid fa-crosshairs" aria-hidden="true" /> Pick
+              a point on the route…
+            </button>
           </div>
         )}
         {panel === "radius" && where === "around" && (

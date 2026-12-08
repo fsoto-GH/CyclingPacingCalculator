@@ -46,6 +46,14 @@ function show(over: Partial<Props> = {}) {
     narrow: false,
     onSearch: vi.fn(),
     onPreviewRadius: vi.fn(),
+    anchorOptions: [
+      { kind: "end", label: "Split end", detail: "mi 52.3", available: true },
+      { kind: "rest", label: "Rest stop", detail: "Shell", available: true },
+      { kind: "intermediate", label: "Intermediate stop", detail: "not set", available: false },
+    ],
+    anchorKind: "end",
+    onAnchorChange: vi.fn(),
+    onPickPoint: vi.fn(),
     ...over,
   };
   act(() => root.render(<NearbySearchBar {...props} />));
@@ -100,7 +108,7 @@ describe("NearbySearchBar", () => {
     show({ canText: false, canAlong: false });
     expect(host.textContent).not.toContain("Text");
     expect(host.textContent).not.toContain("Along this split");
-    expect(host.querySelector(".nsb-where")?.textContent).toContain("Around split end");
+    expect(button("Around split end")).toBeTruthy();
   });
 
   it("previews a radius under the pointer and picks it", () => {
@@ -116,5 +124,34 @@ describe("NearbySearchBar", () => {
     act(() => two.click());
     expect(p.onRadiusChange).toHaveBeenCalledWith(2 * 1609.34);
     expect(p.onPanelChange).toHaveBeenCalledWith(null);
+  });
+
+  it("opens the search-point menu from Around", () => {
+    const p = show();
+    act(() => button("Around split end").click());
+    expect(p.onPanelChange).toHaveBeenCalledWith("anchor");
+  });
+
+  it("lists the search points, with unset stops disabled", () => {
+    const p = show({ panel: "anchor" });
+    const options = [...host.querySelectorAll<HTMLButtonElement>(".nsb-anchor-option")];
+    expect(options.map((o) => o.textContent)).toEqual([
+      "✓ Split endmi 52.3",
+      "Rest stopShell",
+      "Intermediate stopnot set",
+      " Pick a point on the route…",
+    ]);
+    expect(options[2].disabled).toBe(true);
+    act(() => options[1].click());
+    expect(p.onAnchorChange).toHaveBeenCalledWith("rest");
+    act(() => options[3].click());
+    expect(p.onPickPoint).toHaveBeenCalled();
+  });
+
+  it("switches back to Around from along the split", () => {
+    const p = show({ mode: "text", text: "Walmart", where: "along" });
+    act(() => button("Around split end").click());
+    expect(p.onWhereChange).toHaveBeenCalledWith("around");
+    expect(p.onPanelChange).not.toHaveBeenCalledWith("anchor");
   });
 });

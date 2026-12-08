@@ -11389,3 +11389,128 @@ path.polyline-clickable {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.nsb-seg-caret {
+  margin-left: 6px;
+  font-size: 0.55rem;
+  color: #888888;
+}
+
+.nsb-panel--anchor {
+  display: flex;
+  flex-direction: column;
+  max-width: 300px;
+}
+
+.nsb-panel-title {
+  padding: 2px 8px 6px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #8a8a8a;
+}
+
+.nsb-anchor-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #e5e5e5;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nsb-anchor-option:hover:not(:disabled) {
+  background: #252525;
+}
+
+.nsb-anchor-option[aria-pressed="true"] {
+  background: #1c2820;
+  color: #6ee7b7;
+  font-weight: 600;
+}
+
+.nsb-anchor-option:disabled {
+  color: #666666;
+  cursor: not-allowed;
+}
+
+.nsb-anchor-detail {
+  color: #8a8a8a;
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 140px;
+}
+
+.nsb-anchor-pick {
+  justify-content: flex-start;
+  gap: 8px;
+  margin-top: 4px;
+  border-top: 1px solid #2e2e2e;
+  border-radius: 0 0 5px 5px;
+  color: #6ee7b7;
+  font-weight: 600;
+}
+
+.split-endpoint-map-canvas--picking .leaflet-container,
+.split-endpoint-map-canvas--picking .leaflet-interactive {
+  cursor: crosshair;
+}
+
+.split-map-pick-banner {
+  position: absolute;
+  left: 50%;
+  width: max-content;
+  bottom: 34px;
+  transform: translateX(-50%);
+  z-index: 1002;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 16px);
+  padding: 6px 8px 6px 12px;
+  background: rgba(24, 24, 24, 0.96);
+  border: 1px solid #6ee7b7;
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+  color: #e5e5e5;
+  font-size: 0.8rem;
+}
+
+.split-map-pick-banner--top {
+  top: 8px;
+  bottom: auto;
+  left: 8px;
+  right: 8px;
+  transform: none;
+  width: auto;
+  max-width: none;
+}
+
+.split-map-pick-banner span {
+  flex: 1;
+}
+
+.split-map-pick-banner .fa-crosshairs {
+  color: #6ee7b7;
+}
+
+.split-map-pick-banner button {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid #3a3a3a;
+  border-radius: 5px;
+  background: transparent;
+  color: #e5e5e5;
+  font: inherit;
+  cursor: pointer;
+}
