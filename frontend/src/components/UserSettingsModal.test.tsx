@@ -46,9 +46,21 @@ describe("nutrition settings modal", () => {
         <UserSettingsModal open onClose={onClose} unitSystem="metric" />
       </AppSettingsContext.Provider>,
     ));
-    const button = [...host.querySelectorAll("button")].find((item) => item.textContent?.includes("Nutrition"));
-    expect(button).toBeDefined();
-    act(() => button?.click());
+    openTab("Fueling");
+  }
+
+  function tabButton(label: string) {
+    const tab = [...host.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((item) => item.textContent === label);
+    expect(tab).toBeDefined();
+    return tab!;
+  }
+
+  function openTab(label: string) {
+    act(() => tabButton(label).click());
+  }
+
+  function shownPanel() {
+    return [...host.querySelectorAll<HTMLElement>('[role="tabpanel"]')].filter((panel) => !panel.hidden);
   }
 
   function fill(id: string, value: string) {
@@ -72,9 +84,10 @@ describe("nutrition settings modal", () => {
     renderModal(update, close);
     fill("usm-nutrition-sipCadenceMin", "12");
     fill("usm-nutrition-solidOffsetMin", "6");
+    fill("usm-nutrition-targetCarbsGph", "80");
+    openTab("Sweat");
     fill("usm-nutrition-sweatRateLph", "0.8");
     fill("usm-nutrition-sweatSodiumMgL", "750");
-    fill("usm-nutrition-targetCarbsGph", "80");
     fill("usm-nutrition-sodiumSharePct", "75");
     await save();
     expect(update).toHaveBeenCalledWith(expect.objectContaining({
@@ -110,5 +123,34 @@ describe("nutrition settings modal", () => {
       nutrition: expect.objectContaining({ targetCarbsGph: 70 }),
     }));
     expect(close).toHaveBeenCalled();
+  });
+  it("shows one tab's panel at a time", () => {
+    renderModal(vi.fn(), vi.fn());
+    expect(shownPanel()).toHaveLength(1);
+    expect(shownPanel()[0].id).toBe("usm-panel-fueling");
+    expect(tabButton("Fueling").getAttribute("aria-selected")).toBe("true");
+    openTab("Map");
+    expect(shownPanel()[0].id).toBe("usm-panel-map");
+    expect(tabButton("Fueling").getAttribute("aria-selected")).toBe("false");
+  });
+
+  it("moves between tabs with the arrow keys", () => {
+    renderModal(vi.fn(), vi.fn());
+    const tab = tabButton("Fueling");
+    act(() => { tab.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })); });
+    expect(shownPanel()[0].id).toBe("usm-panel-sweat");
+    act(() => { tabButton("Sweat").dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true })); });
+    expect(shownPanel()[0].id).toBe("usm-panel-stops");
+  });
+
+  it("opens the tab holding an invalid value on save", async () => {
+    const update = vi.fn().mockResolvedValue(undefined);
+    renderModal(update, vi.fn());
+    openTab("Sweat");
+    fill("usm-nutrition-sodiumSharePct", "150");
+    openTab("Map");
+    await save();
+    expect(update).not.toHaveBeenCalled();
+    expect(shownPanel()[0].id).toBe("usm-panel-sweat");
   });
 });

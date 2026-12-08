@@ -10108,32 +10108,122 @@ path.polyline-clickable {
 }
 
 /* ── UserSettingsModal ────────────────────────────────────────────────────── */
-.user-settings-modal {
-  min-width: min(480px, 96vw);
-  max-width: min(560px, 96vw);
+.legend-modal.user-settings-modal {
+  width: min(760px, 96vw);
+  max-width: none;
+  /* A fixed height, so switching tabs never resizes the dialog. */
+  height: min(640px, 88vh);
+  max-height: none;
+}
+
+.settings-layout {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.settings-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 0 0 168px;
+  padding: 0.75rem 0.5rem;
+  border-right: 1px solid #2a2a2a;
+  background: #1a1a1a;
+  overflow-y: auto;
+}
+
+.settings-tab {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: #aaaaaa;
+  font: inherit;
+  font-size: 0.88rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.settings-tab i {
+  width: 1.1rem;
+  text-align: center;
+  color: #6b7280;
+}
+
+.settings-tab:hover {
+  background: #252525;
+  color: #ffffff;
+}
+
+.settings-tab--active,
+.settings-tab--active:hover {
+  background: #232c3a;
+  color: #ffffff;
+  box-shadow: inset 3px 0 0 #60a5fa;
+}
+
+.settings-tab--active i {
+  color: #60a5fa;
+}
+
+.settings-tab:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: -2px;
 }
 
 .legend-body.user-settings-body {
-  padding: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 1rem 1.25rem 1.5rem;
 }
 
-/* Accordion rows inside the settings modal get more breathing room */
-.user-settings-body .section-action-row {
-  font-size: 0.88rem;
-  padding: 0.7rem 1.25rem;
-  border-bottom: 1px solid #2a2a2a;
-  color: #ccc;
-  margin: 0;
+.settings-panel-title {
+  margin: 0 0 0.25rem;
+  font-size: 1.05rem;
 }
 
-.user-settings-body .section-action-row:hover {
-  color: #fff;
-  background: #252525;
-}
+@media (max-width: 600px) {
+  .legend-modal.user-settings-modal {
+    height: 92vh;
+  }
 
-.user-settings-section {
-  padding: 0.75rem 1.25rem 0.9rem;
-  border-bottom: 1px solid #2a2a2a;
+  .settings-layout {
+    flex-direction: column;
+  }
+
+  .settings-tabs {
+    flex: 0 0 auto;
+    flex-direction: row;
+    gap: 0.25rem;
+    padding: 0.4rem 0.5rem;
+    border-right: none;
+    border-bottom: 1px solid #2a2a2a;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .settings-tab {
+    flex: 1 0 auto;
+    width: auto;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.45rem 0.6rem;
+    white-space: nowrap;
+  }
+
+  .settings-tab--active,
+  .settings-tab--active:hover {
+    box-shadow: inset 0 -3px 0 #60a5fa;
+  }
+
+  .legend-body.user-settings-body {
+    padding: 0.85rem 1rem 1.25rem;
+  }
 }
 
 .user-settings-hint {
@@ -10144,9 +10234,11 @@ path.polyline-clickable {
 }
 
 .user-settings-hint.user-settings-storage-note {
-  margin: 0;
-  padding: 0.6rem 1.25rem;
-  border-bottom: 1px solid #2a2a2a;
+  margin: 0 0 1rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid #2a2a2a;
+  border-radius: 6px;
+  background: #222222;
 }
 
 .user-settings-hint-warn {

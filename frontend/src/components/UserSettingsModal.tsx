@@ -1,4 +1,4 @@
-import { lazy, Suspense, useContext, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { AmenityContext } from "../amenityContext";
 import { useAppSettings } from "../AppSettingsContext";
 import {
@@ -106,6 +106,22 @@ const IMPERIAL_FIELD_TEXT: Partial<Record<keyof NutritionSettingsDraft, Pick<Nut
   sweatHeatSlopeLphPerC: { label: "Heat sensitivity (L/h per °F)", description: "Blank lets the log work it out from tests at least 9 °F apart; until then the rate stays flat.", min: 0, max: 0.11, step: 0.0025 },
 };
 
+// ── Tabs ─────────────────────────────────────────────────────────────────────
+
+type SettingsTab = "stops" | "map" | "fueling" | "sweat";
+
+const SETTINGS_TABS: { id: SettingsTab; label: string; icon: string; hint: string }[] = [
+  { id: "stops", label: "Rest stops", icon: "fa-store", hint: "How rest stops are found along the course, and when their ETA badges warn you." },
+  { id: "map", label: "Map", icon: "fa-map", hint: "Applied as the starting map style for all map views." },
+  { id: "fueling", label: "Fueling", icon: "fa-bottle-water", hint: "Defaults for new fueling plans. Plans you already made keep their own values." },
+  { id: "sweat", label: "Sweat", icon: "fa-droplet", hint: "Your sweat test and sweat log set the fluid and sodium that new plans start from." },
+];
+
+/** The tab holding the field a nutrition error is about. */
+function nutritionErrorTab(error: string): SettingsTab {
+  return /^(Sweat rate|Sodium replaced|Planning temperature|Heat sensitivity|Recency)/.test(error) ? "sweat" : "fueling";
+}
+
 // ── Radius helpers (mirrored from FindNearbyModal) ───────────────────────────
 
 const IMPERIAL_STEPS_MI = [0.5, 1, 2, 3, 5, 10, 15, 25];
@@ -196,11 +212,10 @@ export default function UserSettingsModal({
     shownNutritionDraft(nutritionSettingsDraft(userSettings.nutrition), unitSystem === "imperial"),
   );
 
-  // Accordion section open/close state
-  const [etaExpanded, setEtaExpanded] = useState(true);
-  const [stopExpanded, setStopExpanded] = useState(false);
-  const [mapExpanded, setMapExpanded] = useState(false);
-  const [nutritionExpanded, setNutritionExpanded] = useState(false);
+  // The tab shown; kept across opens, since the dialog stays mounted.
+  const [tab, setTab] = useState<SettingsTab>("stops");
+  const tabRefs = useRef<Partial<Record<SettingsTab, HTMLButtonElement | null>>>({});
+  const bodyRef = useRef<HTMLDivElement>(null);
   const [sweatLogOpen, setSweatLogOpen] = useState(false);
 
   // Sync local state when modal opens
@@ -219,6 +234,11 @@ export default function UserSettingsModal({
     setValidationError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  // Each tab starts at its top.
+  useEffect(() => {
+    bodyRef.current?.scrollTo?.({ top: 0 });
+  }, [tab]);
 
   // Open / close the native dialog
   useEffect(() => {
@@ -253,19 +273,21 @@ export default function UserSettingsModal({
       closeN < 0 ||
       !Number.isInteger(closeN)
     ) {
+      setTab("stops");
       setValidationError("ETA margins must be non-negative integers.");
       return;
     }
 
     const hasText = enableGooglePlaces && textQuery.trim().length > 0;
     if (!hasText && selectedTypes.size === 0) {
+      setTab("stops");
       setValidationError("Select at least one stop type.");
       return;
     }
 
     const nutrition = parseNutritionSettings(storedNutritionDraft(nutritionDraft, unitSystem === "imperial"));
     if (nutrition.error) {
-      setNutritionExpanded(true);
+      setTab(nutritionErrorTab(nutrition.error));
       setValidationError(nutrition.error);
       return;
     }
@@ -309,6 +331,308 @@ export default function UserSettingsModal({
     sweatSummary = `${sweatTests.length} test${sweatTests.length === 1 ? "" : "s"} logged. New plans use ${sweat.rateLph.toFixed(2)} L/h at ${Math.round(imperial ? cToF(at) : at)} ${imperial ? "°F" : "°C"}.`;
   }
 
+  const renderNutritionField = (baseField: NutritionField) => {
+    const field = imperial ? { ...baseField, ...IMPERIAL_FIELD_TEXT[baseField.key] } : baseField;
+    const id = `usm-nutrition-${field.key}`;
+    return (
+      <div className="field" key={field.key}>
+        <label htmlFor={id}>{field.label}</label>
+        <input
+          id={id}
+          type="number"
+          min={field.min}
+          max={field.max}
+          step={field.step}
+          value={nutritionDraft[field.key]}
+          placeholder={field.optional ? "Not set" : undefined}
+          aria-describedby={`${id}-help`}
+          onChange={(e) => setNutritionDraft((prev) => ({
+            ...prev,
+            [field.key]: e.target.value,
+          }))}
+        />
+        <p className="nutrition-setting-description" id={`${id}-help`}>
+          {field.description}
+        </p>
+      </div>
+    );
+  };
+
+  const panels: Record<SettingsTab, ReactNode> = {
+    stops: (
+      <>
+        <section className="nutrition-settings-group" aria-label="Search">
+          <h4 className="nutrition-settings-heading">Search</h4>
+          {/* Radius slider */}
+          <div className="fnm-radius-row">
+            <label className="fnm-radius-label" htmlFor="usm-radius-slider">
+              Search radius:{" "}
+              <strong>{fmtStep(currentRadiusM, unitSystem)}</strong>
+            </label>
+            <input
+              id="usm-radius-slider"
+              type="range"
+              className="fnm-radius-slider"
+              min={0}
+              max={steps.length - 1}
+              step={1}
+              value={sliderIndex}
+              onChange={(e) => setSliderIndex(Number(e.target.value))}
+            />
+            <div className="fnm-radius-ticks">
+              {steps.map((s, i) => (
+                <span
+                  key={i}
+                  className={i === sliderIndex ? "fnm-tick-active" : ""}
+                >
+                  {fmtStep(s, unitSystem)}
+                </span>
+              ))}
+            </div>
+            {sliderIndex >= WARN_INDEX ? (
+              <p className="fnm-radius-warn">
+                ⚠ Large radius — search may take a while.
+              </p>
+            ) : (
+              <p
+                className="fnm-radius-warn fnm-radius-warn--hidden"
+                aria-hidden="true"
+              >
+                &nbsp;
+              </p>
+            )}
+          </div>
+
+          {/* Stop type checkboxes */}
+          <div className="fnm-checks-header">
+            <span className="fnm-checks-title">Stop Types</span>
+            <button
+              type="button"
+              className="action-btn action-btn-export fnm-select-all-btn"
+              onClick={handleSelectAll}
+              disabled={textQuery.trim().length > 0}
+            >
+              {AMENITY_LIST.every((t) => selectedTypes.has(t))
+                ? "Deselect All"
+                : "Select All"}
+            </button>
+          </div>
+          <div className="fnm-checks">
+            {AMENITY_LIST.map((type) => (
+              <label
+                key={type}
+                className={`fnm-check-label${textQuery.trim().length > 0 ? " fnm-check-label--disabled" : ""}`}
+              >
+                <input
+                  type="checkbox"
+                  checked={selectedTypes.has(type)}
+                  onChange={(e) => handleToggleType(type, e.target.checked)}
+                  disabled={textQuery.trim().length > 0}
+                />
+                <span className="fnm-check-icon">
+                  {AMENITY_FA_ICONS[type] ? (
+                    <i
+                      className={`fa-solid ${AMENITY_FA_ICONS[type]}`}
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    (AMENITY_ICONS[type] ?? "📍")
+                  )}
+                </span>
+                <span className="fnm-check-text">
+                  {AMENITY_LABELS[type] ?? type}
+                </span>
+              </label>
+            ))}
+          </div>
+
+          {enableGooglePlaces && (
+            <div className="fnm-text-search-section">
+              <label
+                className="fnm-custom-label"
+                htmlFor="usm-text-query-input"
+              >
+                Google Places text search
+                <span className="fnm-custom-hint">
+                  {" "}
+                  — disables type checkboxes
+                </span>
+              </label>
+              <input
+                id="usm-text-query-input"
+                type="text"
+                className="fnm-custom-input"
+                value={textQuery}
+                onChange={(e) => setTextQuery(e.target.value)}
+                placeholder="e.g. Walmart, Starbucks, bike shop"
+              />
+              <p
+                className="user-settings-hint"
+                style={{ marginTop: "0.45rem", marginBottom: 0 }}
+              >
+                Text search applies to this session only and won&rsquo;t be
+                saved. Stop type checkboxes above are persisted to your
+                account.
+              </p>
+            </div>
+          )}
+        </section>
+        <section className="nutrition-settings-group" aria-label="ETA margins">
+          <h4 className="nutrition-settings-heading">ETA margins</h4>
+          <p className="nutrition-setting-description">
+            Time windows (in minutes) for the &ldquo;Near open&rdquo; and
+            &ldquo;Near close&rdquo; ETA badges on rest stops.
+          </p>
+          <div className="fields-grid">
+            <div className="field">
+              <label htmlFor="usm-eta-open">Near Open (min)</label>
+              <input
+                id="usm-eta-open"
+                type="number"
+                min="0"
+                step="1"
+                value={etaOpen}
+                onChange={(e) => setEtaOpen(e.target.value)}
+              />
+              {(() => {
+                const v = parseInt(etaOpen, 10);
+                if (
+                  etaOpen.trim() === "" ||
+                  isNaN(v) ||
+                  v < 0 ||
+                  !Number.isInteger(v)
+                )
+                  return (
+                    <span className="field-error">
+                      Must be a non-negative integer
+                    </span>
+                  );
+                return null;
+              })()}
+            </div>
+            <div className="field">
+              <label htmlFor="usm-eta-close">Near Close (min)</label>
+              <input
+                id="usm-eta-close"
+                type="number"
+                min="0"
+                step="1"
+                value={etaClose}
+                onChange={(e) => setEtaClose(e.target.value)}
+              />
+              {(() => {
+                const v = parseInt(etaClose, 10);
+                if (
+                  etaClose.trim() === "" ||
+                  isNaN(v) ||
+                  v < 0 ||
+                  !Number.isInteger(v)
+                )
+                  return (
+                    <span className="field-error">
+                      Must be a non-negative integer
+                    </span>
+                  );
+                return null;
+              })()}
+            </div>
+          </div>
+        </section>
+      </>
+    ),
+    map: (
+      <div className="field">
+        <label htmlFor="usm-map-style">Map style</label>
+        <select
+          id="usm-map-style"
+          value={mapStyle}
+          onChange={(e) => setMapStyle(e.target.value as MapTileLayerKey)}
+        >
+          {(Object.keys(MAP_TILE_LAYERS) as MapTileLayerKey[]).map(
+            (key) => {
+              const isGoogle = GOOGLE_TILE_LAYER_KEYS.has(key);
+              if (isGoogle && !enableGoogleMaps) return null;
+              return (
+                <option key={key} value={key}>
+                  {MAP_TILE_LAYERS[key].label}
+                </option>
+              );
+            },
+          )}
+        </select>
+      </div>
+    ),
+    fueling: (
+      <>
+        <div className="fields-grid fields-grid--2col">
+          <div className="field">
+            <label htmlFor="usm-nutrition-fluidUnits">Fluid units</label>
+            <select
+              id="usm-nutrition-fluidUnits"
+              value={nutritionDraft.fluidUnits}
+              aria-describedby="usm-nutrition-fluidUnits-help"
+              onChange={(e) => setNutritionDraft((prev) => ({
+                ...prev,
+                fluidUnits: e.target.value,
+              }))}
+            >
+              <option value="course">Match course units</option>
+              <option value="ml">Millilitres (ml)</option>
+              <option value="floz">Fluid ounces (fl oz)</option>
+            </select>
+            <p className="nutrition-setting-description" id="usm-nutrition-fluidUnits-help">
+              How the fueling planner shows volumes. Flipping its ml / fl oz switch sets this too.
+            </p>
+          </div>
+        </div>
+        {NUTRITION_GROUPS.filter((group) => !group.sweatLog).map((group) => (
+          <section className="nutrition-settings-group" key={group.title} aria-label={group.title}>
+            <h4 className="nutrition-settings-heading">{group.title}</h4>
+            {group.hint && <p className="nutrition-setting-description">{group.hint}</p>}
+            <div className="fields-grid fields-grid--2col">
+              {group.fields.map(renderNutritionField)}
+            </div>
+          </section>
+        ))}
+      </>
+    ),
+    sweat: (
+      <>
+        <div className="sweat-log-summary-row">
+          <p>{sweatSummary}</p>
+          <button type="button" className="action-btn" onClick={() => setSweatLogOpen(true)}>
+            Open sweat log
+          </button>
+        </div>
+        {NUTRITION_GROUPS.filter((group) => group.sweatLog).map((group) => (
+          <section className="nutrition-settings-group" key={group.title} aria-label={group.title}>
+            <h4 className="nutrition-settings-heading">{group.title}</h4>
+            {group.hint && <p className="nutrition-setting-description">{group.hint}</p>}
+            <div className="fields-grid fields-grid--2col">
+              {group.fields.map(renderNutritionField)}
+            </div>
+          </section>
+        ))}
+      </>
+    ),
+  };
+
+  function handleTabKey(e: KeyboardEvent) {
+    const keys = ["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft", "Home", "End"];
+    if (!keys.includes(e.key)) return;
+    e.preventDefault();
+    const i = SETTINGS_TABS.findIndex((t) => t.id === tab);
+    const n = SETTINGS_TABS.length;
+    const next =
+      e.key === "Home" ? 0
+      : e.key === "End" ? n - 1
+      : e.key === "ArrowDown" || e.key === "ArrowRight" ? (i + 1) % n
+      : (i - 1 + n) % n;
+    const id = SETTINGS_TABS[next].id;
+    setTab(id);
+    tabRefs.current[id]?.focus();
+  }
+
   return (
     <dialog
       ref={dialogRef}
@@ -322,333 +646,56 @@ export default function UserSettingsModal({
         </button>
       </div>
 
-      <div className="legend-body user-settings-body">
-        {!user && (
-          <p className="user-settings-hint user-settings-storage-note">
-            {enableServerFunctions
-              ? "Saved on this device. Sign in to keep them in sync across devices."
-              : "Saved on this device."}
-          </p>
-        )}
-        {/* ── ETA Margins ───────────────────────────────────────────── */}
-        <button
-          type="button"
-          className="section-action-row"
-          onClick={() => setEtaExpanded((v) => !v)}
-          aria-expanded={etaExpanded}
+      <div className="settings-layout">
+        <div
+          className="settings-tabs"
+          role="tablist"
+          aria-label="Settings sections"
+          aria-orientation="vertical"
+          onKeyDown={handleTabKey}
         >
-          <span className={`chevron${etaExpanded ? " open" : ""}`}>▶</span>
-          ETA Margins
-        </button>
-        {etaExpanded && (
-          <div className="user-settings-section">
-            <p className="user-settings-hint">
-              Time windows (in minutes) for the &ldquo;Near open&rdquo; and
-              &ldquo;Near close&rdquo; ETA badges on rest stops.
+          {SETTINGS_TABS.map((t) => (
+            <button
+              key={t.id}
+              ref={(el) => { tabRefs.current[t.id] = el; }}
+              type="button"
+              role="tab"
+              id={`usm-tab-${t.id}`}
+              aria-selected={tab === t.id}
+              aria-controls={`usm-panel-${t.id}`}
+              tabIndex={tab === t.id ? 0 : -1}
+              className={`settings-tab${tab === t.id ? " settings-tab--active" : ""}`}
+              onClick={() => setTab(t.id)}
+            >
+              <i className={`fa-solid ${t.icon}`} aria-hidden="true" />
+              <span>{t.label}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="legend-body user-settings-body" ref={bodyRef}>
+          {!user && (
+            <p className="user-settings-hint user-settings-storage-note">
+              {enableServerFunctions
+                ? "Saved on this device. Sign in to keep them in sync across devices."
+                : "Saved on this device."}
             </p>
-            <div className="fields-grid">
-              <div className="field">
-                <label htmlFor="usm-eta-open">Near Open (min)</label>
-                <input
-                  id="usm-eta-open"
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={etaOpen}
-                  onChange={(e) => setEtaOpen(e.target.value)}
-                />
-                {(() => {
-                  const v = parseInt(etaOpen, 10);
-                  if (
-                    etaOpen.trim() === "" ||
-                    isNaN(v) ||
-                    v < 0 ||
-                    !Number.isInteger(v)
-                  )
-                    return (
-                      <span className="field-error">
-                        Must be a non-negative integer
-                      </span>
-                    );
-                  return null;
-                })()}
-              </div>
-              <div className="field">
-                <label htmlFor="usm-eta-close">Near Close (min)</label>
-                <input
-                  id="usm-eta-close"
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={etaClose}
-                  onChange={(e) => setEtaClose(e.target.value)}
-                />
-                {(() => {
-                  const v = parseInt(etaClose, 10);
-                  if (
-                    etaClose.trim() === "" ||
-                    isNaN(v) ||
-                    v < 0 ||
-                    !Number.isInteger(v)
-                  )
-                    return (
-                      <span className="field-error">
-                        Must be a non-negative integer
-                      </span>
-                    );
-                  return null;
-                })()}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ── Stop Search Criteria ──────────────────────────────────── */}
-        <button
-          type="button"
-          className="section-action-row"
-          onClick={() => setStopExpanded((v) => !v)}
-          aria-expanded={stopExpanded}
-        >
-          <span className={`chevron${stopExpanded ? " open" : ""}`}>▶</span>
-          Stop Search Criteria
-        </button>
-        {stopExpanded && (
-          <div className="user-settings-section">
-            {/* Radius slider */}
-            <div className="fnm-radius-row">
-              <label className="fnm-radius-label" htmlFor="usm-radius-slider">
-                Search radius:{" "}
-                <strong>{fmtStep(currentRadiusM, unitSystem)}</strong>
-              </label>
-              <input
-                id="usm-radius-slider"
-                type="range"
-                className="fnm-radius-slider"
-                min={0}
-                max={steps.length - 1}
-                step={1}
-                value={sliderIndex}
-                onChange={(e) => setSliderIndex(Number(e.target.value))}
-              />
-              <div className="fnm-radius-ticks">
-                {steps.map((s, i) => (
-                  <span
-                    key={i}
-                    className={i === sliderIndex ? "fnm-tick-active" : ""}
-                  >
-                    {fmtStep(s, unitSystem)}
-                  </span>
-                ))}
-              </div>
-              {sliderIndex >= WARN_INDEX ? (
-                <p className="fnm-radius-warn">
-                  ⚠ Large radius — search may take a while.
-                </p>
-              ) : (
-                <p
-                  className="fnm-radius-warn fnm-radius-warn--hidden"
-                  aria-hidden="true"
-                >
-                  &nbsp;
-                </p>
-              )}
-            </div>
-
-            {/* Stop type checkboxes */}
-            <div className="fnm-checks-header">
-              <span className="fnm-checks-title">Stop Types</span>
-              <button
-                type="button"
-                className="action-btn action-btn-export fnm-select-all-btn"
-                onClick={handleSelectAll}
-                disabled={textQuery.trim().length > 0}
-              >
-                {AMENITY_LIST.every((t) => selectedTypes.has(t))
-                  ? "Deselect All"
-                  : "Select All"}
-              </button>
-            </div>
-            <div className="fnm-checks">
-              {AMENITY_LIST.map((type) => (
-                <label
-                  key={type}
-                  className={`fnm-check-label${textQuery.trim().length > 0 ? " fnm-check-label--disabled" : ""}`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={selectedTypes.has(type)}
-                    onChange={(e) => handleToggleType(type, e.target.checked)}
-                    disabled={textQuery.trim().length > 0}
-                  />
-                  <span className="fnm-check-icon">
-                    {AMENITY_FA_ICONS[type] ? (
-                      <i
-                        className={`fa-solid ${AMENITY_FA_ICONS[type]}`}
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      (AMENITY_ICONS[type] ?? "📍")
-                    )}
-                  </span>
-                  <span className="fnm-check-text">
-                    {AMENITY_LABELS[type] ?? type}
-                  </span>
-                </label>
-              ))}
-            </div>
-
-            {enableGooglePlaces && (
-              <div className="fnm-text-search-section">
-                <label
-                  className="fnm-custom-label"
-                  htmlFor="usm-text-query-input"
-                >
-                  Google Places text search
-                  <span className="fnm-custom-hint">
-                    {" "}
-                    — disables type checkboxes
-                  </span>
-                </label>
-                <input
-                  id="usm-text-query-input"
-                  type="text"
-                  className="fnm-custom-input"
-                  value={textQuery}
-                  onChange={(e) => setTextQuery(e.target.value)}
-                  placeholder="e.g. Walmart, Starbucks, bike shop"
-                />
-                <p
-                  className="user-settings-hint"
-                  style={{ marginTop: "0.45rem", marginBottom: 0 }}
-                >
-                  Text search applies to this session only and won&rsquo;t be
-                  saved. Stop type checkboxes above are persisted to your
-                  account.
-                </p>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ── Default Map Type ──────────────────────────────────────── */}
-        <button
-          type="button"
-          className="section-action-row"
-          onClick={() => setMapExpanded((v) => !v)}
-          aria-expanded={mapExpanded}
-        >
-          <span className={`chevron${mapExpanded ? " open" : ""}`}>▶</span>
-          Default Map Style
-        </button>
-        {mapExpanded && (
-          <div className="user-settings-section">
-            <p className="user-settings-hint">
-              Applied as the starting map style for all map views.
-            </p>
-            <div className="field">
-              <label htmlFor="usm-map-style">Map style</label>
-              <select
-                id="usm-map-style"
-                value={mapStyle}
-                onChange={(e) => setMapStyle(e.target.value as MapTileLayerKey)}
-              >
-                {(Object.keys(MAP_TILE_LAYERS) as MapTileLayerKey[]).map(
-                  (key) => {
-                    const isGoogle = GOOGLE_TILE_LAYER_KEYS.has(key);
-                    if (isGoogle && !enableGoogleMaps) return null;
-                    return (
-                      <option key={key} value={key}>
-                        {MAP_TILE_LAYERS[key].label}
-                      </option>
-                    );
-                  },
-                )}
-              </select>
-            </div>
-          </div>
-        )}
-
-        <button
-          type="button"
-          className="section-action-row"
-          onClick={() => setNutritionExpanded((v) => !v)}
-          aria-expanded={nutritionExpanded}
-        >
-          <span className={`chevron${nutritionExpanded ? " open" : ""}`}>▶</span>
-          Nutrition
-        </button>
-        {nutritionExpanded && (
-          <div className="user-settings-section">
-            <p className="user-settings-hint">
-              Defaults for new fueling plans. Plans you already made keep
-              their own values.
-            </p>
-            <div className="fields-grid fields-grid--2col">
-              <div className="field">
-                <label htmlFor="usm-nutrition-fluidUnits">Fluid units</label>
-                <select
-                  id="usm-nutrition-fluidUnits"
-                  value={nutritionDraft.fluidUnits}
-                  aria-describedby="usm-nutrition-fluidUnits-help"
-                  onChange={(e) => setNutritionDraft((prev) => ({
-                    ...prev,
-                    fluidUnits: e.target.value,
-                  }))}
-                >
-                  <option value="course">Match course units</option>
-                  <option value="ml">Millilitres (ml)</option>
-                  <option value="floz">Fluid ounces (fl oz)</option>
-                </select>
-                <p className="nutrition-setting-description" id="usm-nutrition-fluidUnits-help">
-                  How the fueling planner shows volumes. Flipping its ml / fl oz switch sets this too.
-                </p>
-              </div>
-            </div>
-            {NUTRITION_GROUPS.map((group) => (
-              <section className="nutrition-settings-group" key={group.title} aria-label={group.title}>
-                <h4 className="nutrition-settings-heading">{group.title}</h4>
-                {group.hint && <p className="nutrition-setting-description">{group.hint}</p>}
-                {group.sweatLog && (
-                  <div className="sweat-log-summary-row">
-                    <p>{sweatSummary}</p>
-                    <button type="button" className="action-btn" onClick={() => setSweatLogOpen(true)}>
-                      Open sweat log
-                    </button>
-                  </div>
-                )}
-                <div className="fields-grid fields-grid--2col">
-                  {group.fields.map((baseField) => {
-                    const field = imperial ? { ...baseField, ...IMPERIAL_FIELD_TEXT[baseField.key] } : baseField;
-                    const id = `usm-nutrition-${field.key}`;
-                    return (
-                      <div className="field" key={field.key}>
-                        <label htmlFor={id}>{field.label}</label>
-                        <input
-                          id={id}
-                          type="number"
-                          min={field.min}
-                          max={field.max}
-                          step={field.step}
-                          value={nutritionDraft[field.key]}
-                          placeholder={field.optional ? "Not set" : undefined}
-                          aria-describedby={`${id}-help`}
-                          onChange={(e) => setNutritionDraft((prev) => ({
-                            ...prev,
-                            [field.key]: e.target.value,
-                          }))}
-                        />
-                        <p className="nutrition-setting-description" id={`${id}-help`}>
-                          {field.description}
-                        </p>
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
-            ))}
-          </div>
-        )}
+          )}
+          {SETTINGS_TABS.map((t) => (
+            <section
+              key={t.id}
+              id={`usm-panel-${t.id}`}
+              role="tabpanel"
+              aria-labelledby={`usm-tab-${t.id}`}
+              className="settings-panel"
+              hidden={tab !== t.id}
+            >
+              <h3 className="settings-panel-title">{t.label}</h3>
+              <p className="user-settings-hint">{t.hint}</p>
+              {panels[t.id]}
+            </section>
+          ))}
+        </div>
       </div>
 
       {sweatLogOpen && (
