@@ -88,6 +88,7 @@ export default function NearbySearchBar(props: NearbySearchBarProps) {
     radiusM,
     where,
     anchorLabel,
+    alongLabel,
     canText,
     canAlong,
     googlePlaces,
@@ -341,7 +342,7 @@ export default function NearbySearchBar(props: NearbySearchBarProps) {
                   props.onPanelChange(null);
                 }}
               >
-                Along this split
+                Along {alongLabel ?? "this split"}
               </button>
             </div>
           ) : (

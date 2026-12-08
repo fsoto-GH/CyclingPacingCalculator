@@ -41,4 +41,18 @@ describe("describeSearch", () => {
       ),
     ).toBe("“Casey's” along this split");
   });
+  it("names the stretch when the along search starts partway", () => {
+    expect(
+      describeSearch(
+        {
+          ...base,
+          mode: "text",
+          text: "Casey's",
+          where: "along",
+          alongLabel: "mi 50.0 → end",
+        },
+        "imperial",
+      ),
+    ).toBe("“Casey's” along mi 50.0 → end");
+  });
 });

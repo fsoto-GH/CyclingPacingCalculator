@@ -27,6 +27,11 @@ export interface StopSearchCriteria {
   where: StopSearchWhere;
   /** Names the search point, e.g. "split end" or "mi 49.2". */
   anchorLabel: string;
+  /**
+   * Names the stretch an along search covers, e.g. "mi 49.2 → end".
+   * Leave it out for the whole split.
+   */
+  alongLabel?: string;
 }
 
 /** "Gas Station, Convenience +7", in the picker's order. */
@@ -47,6 +52,7 @@ export function describeSearch(
 ): string {
   const what =
     c.mode === "text" ? `“${c.text.trim()}”` : describeTypes(c.types);
-  if (c.where === "along") return `${what} along this split`;
+  if (c.where === "along")
+    return `${what} along ${c.alongLabel ?? "this split"}`;
   return `${what} · ${fmtStep(c.radiusM, unitSystem)} around ${c.anchorLabel}`;
 }

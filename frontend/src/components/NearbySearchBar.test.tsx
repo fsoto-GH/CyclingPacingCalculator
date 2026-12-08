@@ -112,6 +112,19 @@ describe("NearbySearchBar", () => {
     expect(host.querySelector(".nsb-radius-btn")).toBeNull();
   });
 
+  it("names the stretch an along search covers", () => {
+    show({ mode: "text", text: "Walmart", where: "along" });
+    expect(button("Along").textContent).toBe("Along this split");
+    show({
+      mode: "text",
+      text: "Walmart",
+      where: "along",
+      anchorLabel: "mi 50.0",
+      alongLabel: "mi 50.0 → end",
+    });
+    expect(button("Along").textContent).toBe("Along mi 50.0 → end");
+  });
+
   it("without Google Places, offers stop types around the point only", () => {
     show({ canText: false, canAlong: false });
     expect(host.textContent).not.toContain("Text");

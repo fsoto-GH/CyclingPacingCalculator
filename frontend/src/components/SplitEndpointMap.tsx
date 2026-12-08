@@ -877,6 +877,26 @@ export default function SplitEndpointMap({
   };
   const anchorPoint = pointFor(anchor);
 
+  // Along this split starts at the search point when it lies partway along
+  // the split (a picked point or the intermediate stop), so a rider can
+  // search, say, from mi 50 to the end. Otherwise it covers the whole split.
+  const anchorKm =
+    anchor.kind === "point"
+      ? (anchor.km ??
+        placeOnTrack(gpxTrack, anchor.lat, anchor.lon, startKm, endKm)?.km ??
+        null)
+      : anchor.kind === "intermediate"
+        ? (intermediateKm ?? null)
+        : null;
+  const alongFromKm =
+    anchorKm != null && anchorKm > startKm + 0.05 && anchorKm < endKm - 0.05
+      ? anchorKm
+      : startKm;
+  const alongLabel =
+    alongFromKm > startKm
+      ? `${fmtCourseDist(alongFromKm, unitSystem)} → end`
+      : undefined;
+
   const anchorOptions: StopSearchAnchorOption[] = [
     ...(anchor.kind === "point"
       ? [
@@ -953,7 +973,7 @@ export default function SplitEndpointMap({
   }, []);
 
   const handleSearchAlongRoute = useCallback(
-    (query: string, originPct: number) => {
+    (query: string, fromKm: number) => {
       const shouldPingBackend =
         !!user && enableServerFunctions && enableGooglePlaces;
       if (!shouldPingBackend) {
@@ -967,35 +987,20 @@ export default function SplitEndpointMap({
       setSearchLoading(true);
       setSearchError(null);
 
-      const slice = sliceTrackPoints(gpxTrack, startKm, endKm);
+      // Google has no way to search part of a route, so send only the
+      // stretch from fromKm to the split end.
+      const slice = sliceTrackPoints(gpxTrack, fromKm, endKm);
       const sampled = sampleTrackForRoute(slice, 1.0);
       const encodedPolyline = encodePolyline(sampled);
 
-      let originLat: number | undefined;
-      let originLon: number | undefined;
-      if (originPct > 0) {
-        const originKm = startKm + ((endKm - startKm) * originPct) / 100;
-        const pt = interpolateLatLon(gpxTrack, originKm);
-        if (pt) {
-          originLat = pt.lat;
-          originLon = pt.lon;
-        }
-      }
-
-      searchAlongRoute(
-        query,
-        encodedPolyline,
-        ctrl.signal,
-        originLat,
-        originLon,
-      )
+      searchAlongRoute(query, encodedPolyline, ctrl.signal)
         .then((raw) => {
           if (ctrl.signal.aborted) return;
           // Google gives no distances for route searches: measure each
           // place from the split's track and list them in riding order.
           const results: NearbyAmenity[] = raw.map((r) => {
             const a = fromApiResult(r);
-            const place = placeOnTrack(gpxTrack, a.lat, a.lon, startKm, endKm);
+            const place = placeOnTrack(gpxTrack, a.lat, a.lon, fromKm, endKm);
             return place
               ? { ...a, distanceM: Math.round(place.offRouteM), routeKm: place.km }
               : a;
@@ -1019,7 +1024,7 @@ export default function SplitEndpointMap({
         })
         .finally(() => setSearchLoading(false));
     },
-    [gpxTrack, startKm, endKm, user, enableServerFunctions, enableGooglePlaces],
+    [gpxTrack, endKm, user, enableServerFunctions, enableGooglePlaces],
   );
 
   const handleSearch = useCallback(
@@ -1207,7 +1212,7 @@ export default function SplitEndpointMap({
     setPreviewRadiusM(null);
     if (searchWhere === "along") {
       if (!what.text.trim()) return;
-      const key = `along:${startKm}-${endKm}:${searchKey(asStored({ ...what, mode: "text" }))}`;
+      const key = `along:${alongFromKm}-${endKm}:${searchKey(asStored({ ...what, mode: "text" }))}`;
       if (repeatOfLast(key)) {
         if (narrowMap) setBarExpanded(false);
         return;
@@ -1221,12 +1226,13 @@ export default function SplitEndpointMap({
             radiusM,
             where: "along",
             anchorLabel: anchorPoint.label,
+            alongLabel,
           },
           unitSystem,
         ),
       );
       rememberSearch({ ...what, mode: "text" });
-      handleSearchAlongRoute(what.text.trim(), 0);
+      handleSearchAlongRoute(what.text.trim(), alongFromKm);
     } else {
       searchAround(anchorPoint, what);
     }
@@ -1968,6 +1974,7 @@ export default function SplitEndpointMap({
             radiusM={radiusM}
             where={effectiveWhere}
             anchorLabel={anchorPoint.label}
+            alongLabel={alongLabel}
             onModeChange={setSearchMode}
             onTypesChange={setSelectedTypes}
             onTextChange={setTextQuery}
