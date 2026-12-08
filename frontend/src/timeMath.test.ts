@@ -111,7 +111,7 @@ describe("ratio and label formatting", () => {
       hoursLabelForEntry({ mode: "closed", opens: "00:00", closes: "00:00" }),
     ).toBe("Closed");
     expect(hoursLabelForEntry(hours("06:00", "22:00"))).toBe(
-      "6:00 AM - 10:00 PM",
+      "6:00 AM – 10:00 PM",
     );
   });
 });
