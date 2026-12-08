@@ -10,6 +10,8 @@ import {
   type StopSearchPanel,
   type StopSearchWhere,
 } from "../calculator/stopSearchSummary";
+import type { RecentStopSearch } from "../calculator/recentStopSearches";
+import { STOP_CATEGORY_BY_KEY } from "../calculator/stopCategories";
 import type { UnitSystem } from "../types";
 import { StopTypeChecks } from "./StopTypeChecks";
 
@@ -41,6 +43,10 @@ interface NearbySearchBarProps extends StopSearchCriteria {
   onAnchorChange: (kind: StopSearchAnchorKind) => void;
   /** Starts picking a search point on the route. */
   onPickPoint: () => void;
+  /** Recent searches on this device, newest first. */
+  recentSearches: RecentStopSearch[];
+  onRecent: (search: RecentStopSearch) => void;
+  onClearRecent: () => void;
 }
 
 /**
@@ -309,6 +315,48 @@ export default function NearbySearchBar(props: NearbySearchBarProps) {
                 Done
               </button>
             </div>
+          </div>
+        )}
+        {props.recentSearches.length > 0 && panel === null && (
+          <div className="nsb-row nsb-row--recent" role="group" aria-label="Recent searches">
+            <span className="nsb-recent-label">Recent:</span>
+            <div className="nsb-recent-chips">
+              {props.recentSearches.map((r) => {
+                const label =
+                  r.mode === "text"
+                    ? (r.text ?? "")
+                    : describeTypes(new Set(r.types));
+                return (
+                  <button
+                    key={`${r.mode}:${label}:${(r.types ?? []).join(",")}`}
+                    type="button"
+                    className="nsb-recent-chip"
+                    disabled={loading}
+                    title={
+                      r.mode === "text"
+                        ? `Search for “${label}”`
+                        : `Search for ${(r.types ?? [])
+                            .map((t) => STOP_CATEGORY_BY_KEY[t]?.label ?? t)
+                            .join(", ")}`
+                    }
+                    onClick={() => props.onRecent(r)}
+                  >
+                    {r.mode === "types" && (
+                      <i className="fa-solid fa-layer-group" aria-hidden="true" />
+                    )}
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              className="nsb-recent-clear"
+              onClick={props.onClearRecent}
+              title="Forget recent searches on this device"
+            >
+              Clear
+            </button>
           </div>
         )}
         {panel === "anchor" && where === "around" && (

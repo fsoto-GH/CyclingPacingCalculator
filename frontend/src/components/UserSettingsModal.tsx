@@ -176,10 +176,8 @@ export default function UserSettingsModal({
   } = useAppSettings();
   const {
     selectedTypes,
-    textQuery,
     radiusM,
     setSelectedTypes,
-    setTextQuery,
     setRadiusM,
   } = useContext(AmenityContext);
 
@@ -269,8 +267,7 @@ export default function UserSettingsModal({
       return;
     }
 
-    const hasText = enableGooglePlaces && textQuery.trim().length > 0;
-    if (!hasText && selectedTypes.size === 0) {
+    if (selectedTypes.size === 0) {
       setTab("stops");
       setValidationError("Select at least one stop type.");
       return;
@@ -401,7 +398,6 @@ export default function UserSettingsModal({
               type="button"
               className="action-btn action-btn-export fnm-select-all-btn"
               onClick={handleSelectAll}
-              disabled={textQuery.trim().length > 0}
             >
               {AMENITY_LIST.every((t) => selectedTypes.has(t))
                 ? "Deselect All"
@@ -411,40 +407,10 @@ export default function UserSettingsModal({
           <StopTypeChecks
           selected={selectedTypes}
           onChange={setSelectedTypes}
-          disabled={textQuery.trim().length > 0}
           googlePlaces={enableGooglePlaces}
         />
 
-          {enableGooglePlaces && (
-            <div className="fnm-text-search-section">
-              <label
-                className="fnm-custom-label"
-                htmlFor="usm-text-query-input"
-              >
-                Google Places text search
-                <span className="fnm-custom-hint">
-                  {" "}
-                  — disables type checkboxes
-                </span>
-              </label>
-              <input
-                id="usm-text-query-input"
-                type="text"
-                className="fnm-custom-input"
-                value={textQuery}
-                onChange={(e) => setTextQuery(e.target.value)}
-                placeholder="e.g. Walmart, Starbucks, bike shop"
-              />
-              <p
-                className="user-settings-hint"
-                style={{ marginTop: "0.45rem", marginBottom: 0 }}
-              >
-                Text search applies to this session only and won&rsquo;t be
-                saved. Stop type checkboxes above are persisted to your
-                account.
-              </p>
-            </div>
-          )}
+
         </section>
         <section className="nutrition-settings-group" aria-label="ETA margins">
           <h4 className="nutrition-settings-heading">ETA margins</h4>

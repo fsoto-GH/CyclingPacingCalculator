@@ -300,7 +300,10 @@ export default function TransitSegmentMap({
   );
 
   // ── Nearby search state ────────────────────────────────────────────────────
-  const { radiusM, selectedTypes, textQuery } = useContext(AmenityContext);
+  const { radiusM, selectedTypes, searchMode, textQuery: sharedText } =
+    useContext(AmenityContext);
+  // The shared text counts only while the search mode is Text.
+  const textQuery = searchMode === "text" ? sharedText : "";
   const {
     enableServerFunctions,
     enableGoogleMaps,

@@ -25,6 +25,8 @@ export default function FindNearbyModal({
   onSave,
 }: FindNearbyModalProps) {
   const {
+    searchMode,
+    setSearchMode,
     selectedTypes,
     textQuery,
     radiusM,
@@ -39,6 +41,8 @@ export default function FindNearbyModal({
   );
   const currentRadiusM = steps[sliderIndex];
   const dialogRef = useRef<HTMLDialogElement>(null);
+  // The text counts only while the shared search mode is Text.
+  const activeText = searchMode === "text" ? textQuery : "";
   const [validationError, setValidationError] = useState<string | null>(null);
 
   // Open the native dialog on mount
@@ -53,14 +57,14 @@ export default function FindNearbyModal({
   }
 
   function handleSave() {
-    const hasText = enableGooglePlaces && textQuery.trim().length > 0;
+    const hasText = enableGooglePlaces && activeText.trim().length > 0;
     if (!hasText && selectedTypes.size === 0) {
       setValidationError("Select at least one stop type.");
       return;
     }
     setValidationError(null);
     setRadiusM(currentRadiusM);
-    onSave?.(currentRadiusM, selectedTypes, textQuery);
+    onSave?.(currentRadiusM, selectedTypes, enableGooglePlaces ? activeText : "");
     onClose();
   }
 
@@ -123,7 +127,7 @@ export default function FindNearbyModal({
             type="button"
             className="action-btn action-btn-export fnm-select-all-btn"
             onClick={handleSelectAll}
-            disabled={textQuery.trim().length > 0}
+            disabled={activeText.trim().length > 0}
           >
             {AMENITY_LIST.every((t) => selectedTypes.has(t))
               ? "Deselect All"
@@ -133,7 +137,7 @@ export default function FindNearbyModal({
         <StopTypeChecks
           selected={selectedTypes}
           onChange={setSelectedTypes}
-          disabled={textQuery.trim().length > 0}
+          disabled={activeText.trim().length > 0}
           googlePlaces={enableGooglePlaces}
         />
 
@@ -150,8 +154,11 @@ export default function FindNearbyModal({
               id="fnm-text-query-input"
               type="text"
               className="fnm-custom-input"
-              value={textQuery}
-              onChange={(e) => setTextQuery(e.target.value)}
+              value={activeText}
+              onChange={(e) => {
+                setTextQuery(e.target.value);
+                setSearchMode(e.target.value.trim() ? "text" : "types");
+              }}
               placeholder="e.g. Walmart, Starbucks, bike shop"
             />
           </div>

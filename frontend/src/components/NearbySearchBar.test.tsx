@@ -54,6 +54,9 @@ function show(over: Partial<Props> = {}) {
     anchorKind: "end",
     onAnchorChange: vi.fn(),
     onPickPoint: vi.fn(),
+    recentSearches: [],
+    onRecent: vi.fn(),
+    onClearRecent: vi.fn(),
     ...over,
   };
   act(() => root.render(<NearbySearchBar {...props} />));
@@ -153,5 +156,25 @@ describe("NearbySearchBar", () => {
     act(() => button("Around split end").click());
     expect(p.onWhereChange).toHaveBeenCalledWith("around");
     expect(p.onPanelChange).not.toHaveBeenCalledWith("anchor");
+  });
+
+  it("runs and clears recent searches", () => {
+    const p = show({
+      recentSearches: [
+        { mode: "text", text: "Walmart" },
+        { mode: "types", types: ["fuel", "cafe"] },
+      ],
+    });
+    const chips = [...host.querySelectorAll<HTMLButtonElement>(".nsb-recent-chip")];
+    expect(chips.map((c) => c.textContent)).toEqual(["Walmart", "Gas Station, Café"]);
+    act(() => chips[1].click());
+    expect(p.onRecent).toHaveBeenCalledWith({ mode: "types", types: ["fuel", "cafe"] });
+    act(() => button("Clear").click());
+    expect(p.onClearRecent).toHaveBeenCalled();
+  });
+
+  it("hides recent searches while a panel is open", () => {
+    show({ panel: "radius", recentSearches: [{ mode: "text", text: "Walmart" }] });
+    expect(host.querySelector(".nsb-recent-chip")).toBeNull();
   });
 });

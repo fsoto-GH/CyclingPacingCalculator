@@ -1,5 +1,6 @@
 import { createContext } from "react";
 import { DEFAULT_STOP_TYPES } from "./calculator/stopCategories";
+import type { RecentStopSearch } from "./calculator/recentStopSearches";
 
 /** What the map search bar looks for: the selected stop types, or a text query. */
 export type StopSearchMode = "types" | "text";
@@ -13,6 +14,10 @@ interface AmenityContextValue {
   setSelectedTypes: (v: Set<string>) => void;
   setTextQuery: (v: string) => void;
   setRadiusM: (v: number) => void;
+  /** Recent searches on this device, newest first. */
+  recentSearches: RecentStopSearch[];
+  addRecentSearch: (s: RecentStopSearch) => void;
+  clearRecentSearches: () => void;
 }
 
 export const AmenityContext = createContext<AmenityContextValue>({
@@ -24,4 +29,7 @@ export const AmenityContext = createContext<AmenityContextValue>({
   setSelectedTypes: () => {},
   setTextQuery: () => {},
   setRadiusM: () => {},
+  recentSearches: [],
+  addRecentSearch: () => {},
+  clearRecentSearches: () => {},
 });

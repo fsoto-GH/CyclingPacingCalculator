@@ -11517,3 +11517,56 @@ path.polyline-clickable {
   font: inherit;
   cursor: pointer;
 }
+
+.nsb-row--recent {
+  font-size: 0.75rem;
+  color: #8a8a8a;
+}
+
+.nsb-recent-chips {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.nsb-recent-chip {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 200px;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid #3a3a3a;
+  border-radius: 12px;
+  background: transparent;
+  color: #cfcfcf;
+  font: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.nsb-recent-chip:hover:not(:disabled) {
+  border-color: #6ee7b7;
+  color: #e5e5e5;
+}
+
+.nsb-recent-chip .fa-layer-group {
+  font-size: 0.65rem;
+  color: #888888;
+}
+
+.nsb-recent-clear {
+  flex-shrink: 0;
+  border: 0;
+  background: transparent;
+  color: #888888;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}
