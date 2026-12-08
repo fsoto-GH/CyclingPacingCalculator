@@ -1,0 +1,120 @@
+// @vitest-environment happy-dom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import NearbySearchBar from "./NearbySearchBar";
+
+let host: HTMLDivElement;
+let root: Root;
+
+beforeEach(() => {
+  Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", { value: true, configurable: true });
+  host = document.createElement("div");
+  document.body.appendChild(host);
+  root = createRoot(host);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+});
+
+type Props = React.ComponentProps<typeof NearbySearchBar>;
+
+function show(over: Partial<Props> = {}) {
+  const props: Props = {
+    unitSystem: "imperial",
+    mode: "types",
+    types: new Set(["fuel"]),
+    text: "",
+    radiusM: 1609.34,
+    where: "around",
+    anchorLabel: "split end",
+    onModeChange: vi.fn(),
+    onTypesChange: vi.fn(),
+    onTextChange: vi.fn(),
+    onRadiusChange: vi.fn(),
+    onWhereChange: vi.fn(),
+    canText: true,
+    canAlong: true,
+    googlePlaces: true,
+    loading: false,
+    expanded: true,
+    onExpandedChange: vi.fn(),
+    panel: null,
+    onPanelChange: vi.fn(),
+    narrow: false,
+    onSearch: vi.fn(),
+    onPreviewRadius: vi.fn(),
+    ...over,
+  };
+  act(() => root.render(<NearbySearchBar {...props} />));
+  return props;
+}
+
+function button(text: string): HTMLButtonElement {
+  const b = [...host.querySelectorAll("button")].find((x) =>
+    x.textContent?.includes(text),
+  );
+  if (!b) throw new Error(`no button ${text}`);
+  return b;
+}
+
+describe("NearbySearchBar", () => {
+  it("collapses to a pill that names the search", () => {
+    const p = show({ expanded: false });
+    const pill = host.querySelector<HTMLButtonElement>(".nsb-pill")!;
+    expect(pill.textContent).toContain("Gas Station · 1 mi around split end");
+    act(() => pill.click());
+    expect(p.onExpandedChange).toHaveBeenCalledWith(true);
+  });
+
+  it("searches with the picked stop types", () => {
+    const p = show();
+    act(() => button("Search").click());
+    expect(p.onSearch).toHaveBeenCalled();
+    expect(button("Around split end").getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("needs text before a text search", () => {
+    show({ mode: "text", text: "  " });
+    expect(button("Search").disabled).toBe(true);
+  });
+
+  it("searches on Enter in the text box", () => {
+    const p = show({ mode: "text", text: "Walmart" });
+    const input = host.querySelector("input")!;
+    act(() => {
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    expect(p.onSearch).toHaveBeenCalled();
+  });
+
+  it("along the split, searches by text with no radius", () => {
+    show({ mode: "text", text: "Walmart", where: "along" });
+    expect(button("Stop types").disabled).toBe(true);
+    expect(host.querySelector(".nsb-radius-btn")).toBeNull();
+  });
+
+  it("without Google Places, offers stop types around the point only", () => {
+    show({ canText: false, canAlong: false });
+    expect(host.textContent).not.toContain("Text");
+    expect(host.textContent).not.toContain("Along this split");
+    expect(host.querySelector(".nsb-where")?.textContent).toContain("Around split end");
+  });
+
+  it("previews a radius under the pointer and picks it", () => {
+    const p = show({ panel: "radius" });
+    const two = [...host.querySelectorAll<HTMLButtonElement>(".nsb-radius-option")].find(
+      (b) => b.textContent?.startsWith("2 mi"),
+    )!;
+    act(() => {
+      two.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
+      two.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    });
+    expect(p.onPreviewRadius).toHaveBeenCalledWith(2 * 1609.34);
+    act(() => two.click());
+    expect(p.onRadiusChange).toHaveBeenCalledWith(2 * 1609.34);
+    expect(p.onPanelChange).toHaveBeenCalledWith(null);
+  });
+});

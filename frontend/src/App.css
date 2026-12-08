@@ -11033,3 +11033,359 @@ path.polyline-clickable {
 .split-map-amenity-credit a {
   color: inherit;
 }
+
+/* ── Stop search bar on the split map ─────────────────────────────────────── */
+.nsb-anchor {
+  position: absolute;
+  top: 10px;
+  left: 54px;
+  right: 144px;
+  z-index: 1001;
+  display: flex;
+  pointer-events: none;
+}
+
+.nsb-anchor--narrow:has(.nsb) {
+  left: 8px;
+  right: 8px;
+  top: 8px;
+}
+
+/* On a narrow map the collapsed pill sits at the bottom, clear of the zoom
+   buttons and map controls, so it has room to say what the search is. */
+.nsb-anchor--narrow:has(.nsb-pill) {
+  top: auto;
+  bottom: 34px;
+  left: 8px;
+  right: 8px;
+}
+
+.nsb,
+.nsb-pill {
+  pointer-events: auto;
+}
+
+.nsb {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  background: rgba(24, 24, 24, 0.96);
+  border: 1px solid #3a3a3a;
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+  color: #e5e5e5;
+  font-size: 0.82rem;
+}
+
+.nsb-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.nsb-anchor--narrow .nsb-row:first-child {
+  flex-wrap: wrap;
+}
+
+.nsb-anchor--narrow .nsb-text,
+.nsb-anchor--narrow .nsb-types-btn {
+  order: 5;
+  flex-basis: 100%;
+}
+
+.nsb-row--where {
+  flex-wrap: wrap;
+  color: #9a9a9a;
+  font-size: 0.75rem;
+}
+
+.nsb-seg {
+  display: flex;
+  flex-shrink: 0;
+  border: 1px solid #3a3a3a;
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.nsb-seg button {
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: #b5b5b5;
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.nsb-seg--small button {
+  height: 26px;
+  font-size: 0.75rem;
+}
+
+.nsb-seg button[aria-pressed="true"] {
+  background: #1c2820;
+  color: #6ee7b7;
+  font-weight: 600;
+}
+
+.nsb-seg button:disabled {
+  color: #5a5a5a;
+  cursor: not-allowed;
+}
+
+.nsb-seg button:hover:not(:disabled):not([aria-pressed="true"]) {
+  background: #252525;
+}
+
+.nsb-text,
+.nsb-types-btn,
+.nsb-radius-btn {
+  height: 30px;
+  box-sizing: border-box;
+  border: 1px solid #3a3a3a;
+  border-radius: 5px;
+  background: #111111;
+  color: #e5e5e5;
+  font: inherit;
+}
+
+.nsb-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+}
+
+.nsb-text:focus-within {
+  border-color: #6ee7b7;
+}
+
+.nsb-text > .fa-magnifying-glass {
+  color: #777777;
+  font-size: 0.75rem;
+}
+
+.nsb-text input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+  outline: none;
+}
+
+.nsb-clear {
+  border: 0;
+  background: transparent;
+  color: #888888;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+.nsb-types-btn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 8px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.nsb-types-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nsb-radius-btn {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.nsb-types-btn .fa-chevron-down,
+.nsb-radius-btn .fa-chevron-down {
+  font-size: 0.6rem;
+  color: #888888;
+}
+
+.nsb-types-btn[aria-expanded="true"],
+.nsb-radius-btn[aria-expanded="true"] {
+  border-color: #6ee7b7;
+}
+
+.nsb-search-btn {
+  flex-shrink: 0;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid #2d6a4f;
+  border-radius: 5px;
+  background: #2d6a4f;
+  color: #ecfdf5;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.nsb-search-btn:hover:not(:disabled) {
+  background: #357a5c;
+}
+
+.nsb-search-btn:disabled {
+  background: transparent;
+  border-color: #3a3a3a;
+  color: #666666;
+  cursor: not-allowed;
+}
+
+.nsb-collapse {
+  flex-shrink: 0;
+  width: 26px;
+  height: 30px;
+  border: 0;
+  background: transparent;
+  color: #888888;
+  cursor: pointer;
+}
+
+.nsb-anchor--narrow .nsb-collapse {
+  margin-left: auto;
+}
+
+.nsb-where {
+  color: #b5b5b5;
+}
+
+.nsb-hint {
+  color: #8a8a8a;
+}
+
+.nsb-panel {
+  border-top: 1px solid #2e2e2e;
+  padding-top: 8px;
+}
+
+.nsb-panel--types {
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.nsb-panel-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+
+.nsb-done-btn {
+  height: 28px;
+  padding: 0 14px;
+  border: 1px solid #2d6a4f;
+  border-radius: 5px;
+  background: transparent;
+  color: #6ee7b7;
+  font: inherit;
+  cursor: pointer;
+}
+
+.nsb-panel--radius {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.nsb-radius-option {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid #3a3a3a;
+  border-radius: 14px;
+  background: transparent;
+  color: #cfcfcf;
+  font: inherit;
+  cursor: pointer;
+}
+
+.nsb-radius-option:hover,
+.nsb-radius-option:focus-visible {
+  border-color: #f5a623;
+  background: rgba(245, 166, 35, 0.12);
+}
+
+.nsb-radius-option[aria-pressed="true"] {
+  border-color: #6ee7b7;
+  color: #6ee7b7;
+  font-weight: 600;
+}
+
+.nsb-radius-note {
+  font-size: 0.68rem;
+  color: #8a8a8a;
+}
+
+.nsb-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid #3a3a3a;
+  border-radius: 15px;
+  background: rgba(24, 24, 24, 0.94);
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.5);
+  color: #e5e5e5;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.nsb-pill:hover {
+  border-color: #6ee7b7;
+}
+
+.nsb-pill .fa-magnifying-glass {
+  color: #6ee7b7;
+}
+
+.nsb-pill .fa-chevron-down {
+  font-size: 0.6rem;
+  color: #888888;
+}
+
+.nsb-pill-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.split-map-amenity-heading {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.split-map-amenity-context {
+  font-size: 0.75rem;
+  color: #b5b5b5;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

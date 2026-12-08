@@ -1,0 +1,333 @@
+import { useEffect, useRef } from "react";
+import type { StopSearchMode } from "../amenityContext";
+import { WARN_INDEX, fmtStep, stepsForUnit } from "../calculator/searchRadius";
+import {
+  describeSearch,
+  describeTypes,
+  type StopSearchCriteria,
+  type StopSearchPanel,
+  type StopSearchWhere,
+} from "../calculator/stopSearchSummary";
+import type { UnitSystem } from "../types";
+import { StopTypeChecks } from "./StopTypeChecks";
+
+interface NearbySearchBarProps extends StopSearchCriteria {
+  unitSystem: UnitSystem;
+  onModeChange: (mode: StopSearchMode) => void;
+  onTypesChange: (types: Set<string>) => void;
+  onTextChange: (text: string) => void;
+  onRadiusChange: (radiusM: number) => void;
+  onWhereChange: (where: StopSearchWhere) => void;
+  /** Text search needs Google Places. */
+  canText: boolean;
+  /** Along-the-split search needs Google Places and a signed-in rider. */
+  canAlong: boolean;
+  googlePlaces: boolean;
+  loading: boolean;
+  expanded: boolean;
+  onExpandedChange: (expanded: boolean) => void;
+  panel: StopSearchPanel;
+  onPanelChange: (panel: StopSearchPanel) => void;
+  /** Lays the bar out for a narrow map. */
+  narrow: boolean;
+  onSearch: () => void;
+  /** The radius option under the pointer, to draw on the map; null when none. */
+  onPreviewRadius?: (radiusM: number | null) => void;
+}
+
+/**
+ * The stop search bar on a split's map. Expanded, it edits the criteria
+ * (stop types or text, radius, around a point or along the split); collapsed,
+ * it is a pill that still says what the search looks for.
+ */
+export default function NearbySearchBar(props: NearbySearchBarProps) {
+  const {
+    unitSystem,
+    mode,
+    types,
+    text,
+    radiusM,
+    where,
+    anchorLabel,
+    canText,
+    canAlong,
+    googlePlaces,
+    loading,
+    expanded,
+    panel,
+    narrow,
+  } = props;
+  const rootRef = useRef<HTMLDivElement>(null);
+  const textRef = useRef<HTMLInputElement>(null);
+  const steps = stepsForUnit(unitSystem);
+  const canSearch = mode === "text" ? text.trim().length > 0 : types.size > 0;
+
+  const { onPanelChange, onPreviewRadius } = props;
+  // Close an open panel on a click outside the bar or on Escape.
+  useEffect(() => {
+    if (!panel) return;
+    const close = () => {
+      onPanelChange(null);
+      onPreviewRadius?.(null);
+    };
+    const onDown = (e: PointerEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) close();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [panel, onPanelChange, onPreviewRadius]);
+
+  const summary = describeSearch(props, unitSystem);
+
+  if (!expanded) {
+    return (
+      <div
+        className={`nsb-anchor${narrow ? " nsb-anchor--narrow" : ""}`}
+        ref={rootRef}
+      >
+        <button
+          type="button"
+          className="nsb-pill"
+          onClick={() => props.onExpandedChange(true)}
+          title="Edit the stop search"
+          aria-label={`Stop search: ${summary}. Edit`}
+        >
+          <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
+          <span className="nsb-pill-text">{summary}</span>
+          <i className="fa-solid fa-chevron-down" aria-hidden="true" />
+        </button>
+      </div>
+    );
+  }
+
+  const togglePanel = (p: Exclude<StopSearchPanel, null>) => {
+    props.onPanelChange(panel === p ? null : p);
+    if (p === "radius") props.onPreviewRadius?.(null);
+  };
+
+  const hint =
+    where === "along"
+      ? "Text search, up to 20 results along the route."
+      : mode === "text"
+        ? "Google can include strong matches beyond the radius."
+        : null;
+
+  return (
+    <div
+      className={`nsb-anchor${narrow ? " nsb-anchor--narrow" : ""}`}
+      ref={rootRef}
+    >
+      <div className="nsb" role="search" aria-label="Stop search">
+        <div className="nsb-row">
+          {canText && (
+            <div className="nsb-seg" role="group" aria-label="Search by">
+              <button
+                type="button"
+                aria-pressed={mode === "types"}
+                disabled={where === "along"}
+                title={
+                  where === "along"
+                    ? "Along this split searches by text"
+                    : undefined
+                }
+                onClick={() => props.onModeChange("types")}
+              >
+                Stop types
+              </button>
+              <button
+                type="button"
+                aria-pressed={mode === "text"}
+                onClick={() => {
+                  props.onModeChange("text");
+                  props.onPanelChange(null);
+                  setTimeout(() => textRef.current?.focus(), 0);
+                }}
+              >
+                Text
+              </button>
+            </div>
+          )}
+          {mode === "text" ? (
+            <div className="nsb-text">
+              <i
+                className="fa-solid fa-magnifying-glass"
+                aria-hidden="true"
+              />
+              <input
+                ref={textRef}
+                type="text"
+                aria-label="Search for"
+                placeholder="e.g. Walmart, Starbucks, bike shop"
+                value={text}
+                onChange={(e) => props.onTextChange(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && canSearch && !loading)
+                    props.onSearch();
+                }}
+              />
+              {text && (
+                <button
+                  type="button"
+                  className="nsb-clear"
+                  aria-label="Clear text"
+                  onClick={() => {
+                    props.onTextChange("");
+                    textRef.current?.focus();
+                  }}
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="nsb-types-btn"
+              aria-expanded={panel === "types"}
+              onClick={() => togglePanel("types")}
+            >
+              <span className="nsb-types-text">{describeTypes(types)}</span>
+              <i className="fa-solid fa-chevron-down" aria-hidden="true" />
+            </button>
+          )}
+          {where === "around" && (
+            <button
+              type="button"
+              className="nsb-radius-btn"
+              aria-expanded={panel === "radius"}
+              aria-label={`Search radius ${fmtStep(radiusM, unitSystem)}`}
+              onClick={() => togglePanel("radius")}
+            >
+              {fmtStep(radiusM, unitSystem)}
+              <i className="fa-solid fa-chevron-down" aria-hidden="true" />
+            </button>
+          )}
+          <button
+            type="button"
+            className="nsb-search-btn"
+            disabled={!canSearch || loading}
+            title={
+              canSearch
+                ? undefined
+                : mode === "text"
+                  ? "Type what to search for"
+                  : "Pick at least one stop type"
+            }
+            onClick={props.onSearch}
+          >
+            {loading ? "Searching…" : "Search"}
+          </button>
+          <button
+            type="button"
+            className="nsb-collapse"
+            aria-label="Collapse the stop search"
+            title="Collapse"
+            onClick={() => {
+              props.onPanelChange(null);
+              props.onPreviewRadius?.(null);
+              props.onExpandedChange(false);
+            }}
+          >
+            <i className="fa-solid fa-chevron-up" aria-hidden="true" />
+          </button>
+        </div>
+        <div className="nsb-row nsb-row--where">
+          {canAlong ? (
+            <div
+              className="nsb-seg nsb-seg--small"
+              role="group"
+              aria-label="Search where"
+            >
+              <button
+                type="button"
+                aria-pressed={where === "around"}
+                onClick={() => props.onWhereChange("around")}
+              >
+                Around {anchorLabel}
+              </button>
+              <button
+                type="button"
+                aria-pressed={where === "along"}
+                onClick={() => {
+                  props.onWhereChange("along");
+                  props.onPanelChange(null);
+                }}
+              >
+                Along this split
+              </button>
+            </div>
+          ) : (
+            <span className="nsb-where">
+              <i className="fa-solid fa-location-dot" aria-hidden="true" />{" "}
+              Around {anchorLabel}
+            </span>
+          )}
+          {hint && <span className="nsb-hint">{hint}</span>}
+        </div>
+
+        {panel === "types" && mode === "types" && (
+          <div className="nsb-panel nsb-panel--types">
+            <StopTypeChecks
+              selected={types}
+              onChange={props.onTypesChange}
+              googlePlaces={googlePlaces}
+            />
+            <div className="nsb-panel-footer">
+              <button
+                type="button"
+                className="nsb-done-btn"
+                onClick={() => props.onPanelChange(null)}
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        )}
+        {panel === "radius" && where === "around" && (
+          <div
+            className="nsb-panel nsb-panel--radius"
+            role="group"
+            aria-label="Search radius"
+            onPointerLeave={() => props.onPreviewRadius?.(null)}
+          >
+            {steps.map((s, i) => {
+              const selected = Math.abs(s - radiusM) < 1;
+              return (
+                <button
+                  key={s}
+                  type="button"
+                  aria-pressed={selected}
+                  className="nsb-radius-option"
+                  onPointerEnter={() =>
+                    props.onPreviewRadius?.(selected ? null : s)
+                  }
+                  onFocus={() => props.onPreviewRadius?.(selected ? null : s)}
+                  onClick={() => {
+                    props.onRadiusChange(s);
+                    props.onPanelChange(null);
+                    props.onPreviewRadius?.(null);
+                  }}
+                >
+                  <span>
+                    {selected ? "✓ " : ""}
+                    {fmtStep(s, unitSystem)}
+                  </span>
+                  {i >= WARN_INDEX && (
+                    <span className="nsb-radius-note">slower</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

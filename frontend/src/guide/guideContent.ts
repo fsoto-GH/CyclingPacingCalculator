@@ -286,22 +286,25 @@ Change the two windows in **Settings → Rest stops**. Exported cue sheets alway
         id: "nearby-stops",
         title: "Finding Stops Nearby",
         summary: "Searching for places to stop around a split's endpoint or along the route.",
-        keywords: "find nearby search along route amenity overpass openstreetmap google places radius stop types water restroom toilets repair station bike shop lodging campground scout split endpoint map",
+        keywords: "find nearby search bar pill along route anchor amenity overpass openstreetmap google places radius stop types water restroom toilets repair station bike shop lodging campground scout split endpoint map",
         requires: ["gpx"],
         body: `
 With a GPX loaded, each split shows a map of its endpoint. From there you can search for places to stop and pick one to fill in the rest stop or intermediate stop.
+
+- The **search bar** at the top of the map always says what you're searching for: the stop types or text, the radius, and where. Pick **Stop types** or **Text**, choose the types or type the search, set the radius and press **Search**. Collapse it to a pill with the arrow; on a narrow screen it collapses after each search and sits at the bottom of the map. The search criteria are shared by every split; where to search is set per split.
+- **Around** names the point the search circles: the split end at first. **Nearby Stops** in the popup of the split end, a rest stop, an intermediate stop or a clicked route point searches around that point and makes it the split's search point. The circle on the map shows the radius, dotted for a text search, and hovering a radius option previews it.
 
 - **Nearby search** looks around the endpoint for the selected stop types, nearest first. They come in four groups:
   - **Food & drink:** gas station, convenience, grocery, general store, pharmacy, bakery, café, ice cream, fast food, food court and restaurant. All but general store and bakery are on by default.
   - **Water & rest:** drinking water, restroom and rest area.
   - **Bike:** bike shop and repair station.
   - **Overnight:** lodging and campground.
-- The default radius is 1 km; change the radius and types in **Settings → Rest stops** or from the map's criteria button. Large radii (5 mi / 10 km and up) can be slow, more so with many types.
+- The default radius is 1 mi (1.6 km); change the default radius and types in **Settings → Rest stops**, or change them for now in the search bar. Large radii (5 mi / 10 km and up) can be slow, more so with many types.
 - Results come from **OpenStreetMap** (Overpass) for everyone. With **Google Places** access, Google answers for shops, food and lodging, and OpenStreetMap still answers for drinking water, restrooms, rest areas and repair stations, which it maps better. If one source can't be reached, the other's results still show, with a note naming the types that are missing. Each list credits its sources.
 - On Google, **Restaurant** also finds fast food and cafés, because Google tags those as restaurants too.
 - Water, restrooms, rest areas, repair stations, lodging and campgrounds rarely post hours, so their results don't say "Hours unknown", and choosing one as a rest stop sets it open all day.
 - A **text search** (Google Places access) uses the radius as a preference, not a limit: Google can include strong matches beyond it. Those are listed last, under an **Outside** divider, and drawn fainter on the map.
-- **Search Along Route** (Google Places access) finds up to 20 results for a text query, such as "Walmart" or "bike shop", along the split. **Search from (% along split)** favours results near that point; 0% turns the bias off. For a thorough search, place an intermediate stop and search near it instead.
+- **Along this split** (Google Places access, signed in) finds up to 20 results for a text search, such as "Walmart" or "bike shop", along the split's route. Each result shows how far it is off the route and where along the course, and the list is in riding order. For a thorough search, search around a point instead.
 - The map can also show distance markers and the wind overlay, open the area in Google Maps (**Scout stops in Google Maps**), and go fullscreen.
 `,
       },
@@ -959,7 +962,7 @@ Signed out, settings are saved on this device. When you sign in, the newer copy 
 Some features need you to be **signed in** and are permission-based. They are on by default for signed-in accounts but can be turned off per account:
 
 - **Google Maps base maps** (Maps, Satellite, Terrain, Dark).
-- **Google Places search** — nearby stops from Google, **Search Along Route**, and the text search in Settings.
+- **Google Places search** — nearby stops from Google, and text search around a point or along a split.
 - **Server-side geocoding** — city labels through the app's server (Google as a fallback) instead of directly from Nominatim.
 
 Saved plans, sharing, settings sync and RideWithGPS route search also need the app's server; on builds without it, those buttons don't appear. If an option is missing, check that you're signed in; if it's still missing, it's turned off for your account.

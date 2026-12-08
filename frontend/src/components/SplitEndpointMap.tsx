@@ -15,10 +15,11 @@ import {
   Marker,
   Pane,
   Popup,
+  Circle,
   useMap,
   AttributionControl,
 } from "react-leaflet";
-import { divIcon } from "leaflet";
+import { divIcon, latLng } from "leaflet";
 import type {
   LatLngBoundsExpression,
   LatLngExpression,
@@ -60,17 +61,28 @@ import {
 } from "../calculator/mapTileLayers";
 import { getGoogleTileUrlTemplate } from "../calculator/googleTileSession";
 import type { NearbyAmenity } from "../calculator/nearbyStops";
-import { AmenityContext } from "../amenityContext";
-import FindNearbyModal from "./FindNearbyModal";
+import { AmenityContext, type StopSearchMode } from "../amenityContext";
+import NearbySearchBar from "./NearbySearchBar";
+import {
+  describeSearch,
+  type StopSearchPanel,
+  type StopSearchWhere,
+} from "../calculator/stopSearchSummary";
 import { ResultCredits } from "./ResultCredits";
 import { useAppSettings } from "../AppSettingsContext";
 import { searchAlongRoute, searchPlacesText } from "../api";
-import SearchAlongRouteModal from "./SearchAlongRouteModal";
 import { encodePolyline, sampleTrackForRoute } from "../utils";
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
+
+/** The point a split map searches around. */
+type SearchAnchor =
+  | { kind: "end" }
+  | { kind: "rest" }
+  | { kind: "intermediate" }
+  | { kind: "point"; lat: number; lon: number; km: number | null };
 
 function decimateTrack(track: GpxTrackPoint[]): [number, number][] {
   if (track.length === 0) return [];
@@ -572,7 +584,16 @@ export default function SplitEndpointMap({
   const [usedStopTarget, setUsedStopTarget] = useState<
     "main" | "intermediate" | null
   >(null);
-  const { radiusM, selectedTypes, textQuery } = useContext(AmenityContext);
+  const {
+    searchMode,
+    setSearchMode,
+    radiusM,
+    setRadiusM,
+    selectedTypes,
+    setSelectedTypes,
+    textQuery,
+    setTextQuery,
+  } = useContext(AmenityContext);
   const {
     user,
     enableServerFunctions,
@@ -589,8 +610,25 @@ export default function SplitEndpointMap({
   const [textRadiusM, setTextRadiusM] = useState<number | null>(null);
   const isOutsideRadius = (a: NearbyAmenity) =>
     searchKind === "text" && textRadiusM != null && a.distanceM > textRadiusM;
-  const [modalOpen, setModalOpen] = useState(false);
-  const [searchAlongRouteOpen, setSearchAlongRouteOpen] = useState(false);
+  // The search criteria are shared by every split map; where a map searches
+  // (its anchor, or along its route) is its own.
+  const canText = enableServerFunctions && enableGooglePlaces;
+  const canAlong = showPlanningControls && !!user && canText;
+  const [where, setWhere] = useState<StopSearchWhere>("around");
+  const effectiveWhere: StopSearchWhere = canAlong ? where : "around";
+  const effectiveMode: StopSearchMode =
+    effectiveWhere === "along" || (searchMode === "text" && canText)
+      ? "text"
+      : "types";
+  const [anchor, setAnchor] = useState<SearchAnchor>({ kind: "end" });
+  const [barExpanded, setBarExpanded] = useState(
+    () => typeof window === "undefined" || window.innerWidth >= 700,
+  );
+  const [barPanel, setBarPanel] = useState<StopSearchPanel>(null);
+  const [previewRadiusM, setPreviewRadiusM] = useState<number | null>(null);
+  const [narrowMap, setNarrowMap] = useState(false);
+  // Describes the search behind the listed results.
+  const [lastSummary, setLastSummary] = useState("");
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const searchAbortRef = useRef<AbortController | null>(null);
@@ -773,6 +811,31 @@ export default function SplitEndpointMap({
     ];
   }, [polyline, endLat, endLon, restStopCoords, intermediateStopCoords]);
 
+  const pointFor = (a: SearchAnchor) => {
+    if (a.kind === "point")
+      return {
+        lat: a.lat,
+        lon: a.lon,
+        label: a.km != null ? fmtCourseDist(a.km, unitSystem) : "route point",
+      };
+    if (a.kind === "rest" && restStopCoords)
+      return { ...restStopCoords, label: "rest stop" };
+    if (a.kind === "intermediate" && intermediateStopCoords)
+      return { ...intermediateStopCoords, label: "intermediate stop" };
+    return { lat: endLat, lon: endLon, label: "split end" };
+  };
+  const anchorPoint = pointFor(anchor);
+
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([entry]) =>
+      setNarrowMap(entry.contentRect.width < 600),
+    );
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   const handleSearchAlongRoute = useCallback(
     (query: string, originPct: number) => {
       const shouldPingBackend =
@@ -839,7 +902,7 @@ export default function SplitEndpointMap({
         })
         .finally(() => setSearchLoading(false));
     },
-    [gpxTrack, startKm, endKm],
+    [gpxTrack, startKm, endKm, user, enableServerFunctions, enableGooglePlaces],
   );
 
   const handleSearch = useCallback(
@@ -898,52 +961,109 @@ export default function SplitEndpointMap({
         setSearchLoading(false);
       }
     },
-    [radiusM, selectedTypes],
+    [radiusM, selectedTypes, enableServerFunctions, enableGooglePlaces, user],
   );
 
-  const runNearbySearch = useCallback(
-    (
-      anchorLat: number,
-      anchorLon: number,
-      _target: "main" | "intermediate",
-    ) => {
-      mapRef.current?.flyTo([anchorLat, anchorLon], 14, { animate: false });
-      searchCenterRef.current = { lat: anchorLat, lon: anchorLon };
-      if (textQuery.trim() && enableServerFunctions && enableGooglePlaces) {
-        searchAbortRef.current?.abort();
-        const ctrl = new AbortController();
-        searchAbortRef.current = ctrl;
-        setSearchLoading(true);
-        setSearchError(null);
-        searchPlacesText(
-          textQuery.trim(),
-          anchorLat,
-          anchorLon,
-          radiusM,
-          ctrl.signal,
-        )
-          .then((raw) => {
-            if (ctrl.signal.aborted) return;
-            const results: NearbyAmenity[] = raw.map(fromApiResult);
-            results.sort((a, b) => a.distanceM - b.distanceM);
-            setSearchKind("text");
-            setTextRadiusM(radiusM);
-            setAmenities(results);
-            setShowNearby(true);
-          })
-          .catch((err: unknown) => {
-            if ((err as { name?: string }).name === "AbortError") return;
-            setSearchError(
-              "Text search failed. Check your connection and try again.",
-            );
-          })
-          .finally(() => setSearchLoading(false));
-      } else {
-        handleSearch(undefined, undefined, anchorLat, anchorLon);
-      }
+  const runTextSearch = useCallback(
+    (query: string, lat: number, lon: number, r: number) => {
+      searchAbortRef.current?.abort();
+      const ctrl = new AbortController();
+      searchAbortRef.current = ctrl;
+      setSearchLoading(true);
+      setSearchError(null);
+      searchPlacesText(query, lat, lon, r, ctrl.signal)
+        .then((raw) => {
+          if (ctrl.signal.aborted) return;
+          const results: NearbyAmenity[] = raw.map(fromApiResult);
+          results.sort((a, b) => a.distanceM - b.distanceM);
+          setSearchKind("text");
+          setAmenities(results);
+          setShowNearby(true);
+        })
+        .catch((err: unknown) => {
+          if ((err as { name?: string }).name === "AbortError") return;
+          setSearchError(
+            "Text search failed. Check your connection and try again.",
+          );
+        })
+        .finally(() => setSearchLoading(false));
     },
-    [textQuery, enableGooglePlaces, radiusM, handleSearch],
+    [],
   );
+
+  /** Searches around one point with the shared criteria. */
+  const searchAround = (point: { lat: number; lon: number; label: string }) => {
+    if (effectiveMode === "text" && !textQuery.trim()) {
+      setBarExpanded(true);
+      return;
+    }
+    if (effectiveMode === "types" && selectedTypes.size === 0) {
+      setBarExpanded(true);
+      setBarPanel("types");
+      return;
+    }
+    // Fit the search circle in view, clear of the search bar (at the top on
+    // a wide map, a pill at the bottom on a narrow one).
+    mapRef.current?.fitBounds(
+      latLng(point.lat, point.lon).toBounds(radiusM * 2),
+      {
+        animate: false,
+        paddingTopLeft: [10, narrowMap ? 10 : 100],
+        paddingBottomRight: [10, narrowMap ? 50 : 10],
+      },
+    );
+    searchCenterRef.current = { lat: point.lat, lon: point.lon };
+    setTextRadiusM(radiusM);
+    setLastSummary(
+      describeSearch(
+        {
+          mode: effectiveMode,
+          types: selectedTypes,
+          text: textQuery,
+          radiusM,
+          where: "around",
+          anchorLabel: point.label,
+        },
+        unitSystem,
+      ),
+    );
+    if (effectiveMode === "text")
+      runTextSearch(textQuery.trim(), point.lat, point.lon, radiusM);
+    else handleSearch(radiusM, selectedTypes, point.lat, point.lon);
+  };
+
+  /** The bar's Search button. */
+  const runBarSearch = () => {
+    setBarPanel(null);
+    setPreviewRadiusM(null);
+    if (effectiveWhere === "along") {
+      if (!textQuery.trim()) return;
+      setLastSummary(
+        describeSearch(
+          {
+            mode: "text",
+            types: selectedTypes,
+            text: textQuery,
+            radiusM,
+            where: "along",
+            anchorLabel: anchorPoint.label,
+          },
+          unitSystem,
+        ),
+      );
+      handleSearchAlongRoute(textQuery.trim(), 0);
+    } else {
+      searchAround(anchorPoint);
+    }
+    if (narrowMap) setBarExpanded(false);
+  };
+
+  /** A popup's Nearby Stops button: make that point the anchor and search. */
+  const searchFrom = (a: SearchAnchor) => {
+    setAnchor(a);
+    setWhere("around");
+    searchAround(pointFor(a));
+  };
 
   function handleSelect(a: NearbyAmenity, target: "main" | "intermediate") {
     if (a.hours == null && stopTypeHasHours(a.amenity)) {
@@ -1081,6 +1201,52 @@ export default function SplitEndpointMap({
             />
           )}
 
+          {/* Search area: the radius around the anchor (dotted for text
+              search, where it is only a preference), and the radius option
+              under the pointer */}
+          {onSelectStop &&
+            effectiveWhere === "around" &&
+            (barExpanded || (showNearby && amenities !== null)) && (
+              <Circle
+                center={[anchorPoint.lat, anchorPoint.lon]}
+                radius={radiusM}
+                pathOptions={{
+                  color: "#7fb2f5",
+                  weight: 1.5,
+                  opacity: 0.75,
+                  fillOpacity: 0.04,
+                  dashArray: effectiveMode === "text" ? "2 6" : undefined,
+                  interactive: false,
+                }}
+              />
+            )}
+          {onSelectStop && effectiveWhere === "around" && previewRadiusM != null && (
+            <Circle
+              center={[anchorPoint.lat, anchorPoint.lon]}
+              radius={previewRadiusM}
+              pathOptions={{
+                color: "#f5a623",
+                weight: 1.5,
+                fillOpacity: 0.05,
+                dashArray: "2 6",
+                interactive: false,
+              }}
+            />
+          )}
+          {onSelectStop && anchor.kind === "point" && effectiveWhere === "around" && (
+            <CircleMarker
+              center={[anchorPoint.lat, anchorPoint.lon]}
+              radius={6}
+              pathOptions={{
+                color: "#6b8aff",
+                weight: 3,
+                fillColor: "#ffffff",
+                fillOpacity: 1,
+                interactive: false,
+              }}
+            />
+          )}
+
           {/* Search anchor popup from polyline click */}
           {pendingClick && onPolylineClick && (
             <Popup
@@ -1101,11 +1267,19 @@ export default function SplitEndpointMap({
                     type="button"
                     className="split-map-popup-btn split-map-popup-btn--grow"
                     onClick={() => {
-                      runNearbySearch(
-                        pendingClick.lat,
-                        pendingClick.lon,
-                        "intermediate",
-                      );
+                      searchFrom({
+                        kind: "point",
+                        lat: pendingClick.lat,
+                        lon: pendingClick.lon,
+                        km:
+                          placeOnTrack(
+                            gpxTrack,
+                            pendingClick.lat,
+                            pendingClick.lon,
+                            startKm,
+                            endKm,
+                          )?.km ?? null,
+                      });
                       setPendingClick(null);
                       mapRef.current?.closePopup();
                     }}
@@ -1115,20 +1289,6 @@ export default function SplitEndpointMap({
                       aria-hidden="true"
                     />{" "}
                     Nearby Stops
-                  </button>
-                  <button
-                    type="button"
-                    className="split-map-popup-btn split-map-popup-btn--icon"
-                    onClick={() => {
-                      searchCenterRef.current = {
-                        lat: pendingClick.lat,
-                        lon: pendingClick.lon,
-                      };
-                      setModalOpen(true);
-                    }}
-                    title="Configure stop criteria"
-                  >
-                    <i className="fa-solid fa-gear" aria-hidden="true" />
                   </button>
                 </div>
               </div>
@@ -1180,7 +1340,7 @@ export default function SplitEndpointMap({
                         type="button"
                         className="split-map-popup-btn split-map-popup-btn--grow"
                         onClick={() => {
-                          runNearbySearch(endLat, endLon, "main");
+                          searchFrom({ kind: "end" });
                           mapRef.current?.closePopup();
                         }}
                       >
@@ -1189,20 +1349,6 @@ export default function SplitEndpointMap({
                           aria-hidden="true"
                         />{" "}
                         Nearby Stops
-                      </button>
-                      <button
-                        type="button"
-                        className="split-map-popup-btn split-map-popup-btn--icon"
-                        onClick={() => {
-                          searchCenterRef.current = {
-                            lat: endLat,
-                            lon: endLon,
-                          };
-                          setModalOpen(true);
-                        }}
-                        title="Configure stop criteria"
-                      >
-                        <i className="fa-solid fa-gear" aria-hidden="true" />
                       </button>
                     </div>
                   )}
@@ -1251,7 +1397,7 @@ export default function SplitEndpointMap({
                         type="button"
                         className="split-map-popup-btn split-map-popup-btn--grow"
                         onClick={() => {
-                          runNearbySearch(endLat, endLon, "main");
+                          searchFrom({ kind: "end" });
                           mapRef.current?.closePopup();
                         }}
                       >
@@ -1260,20 +1406,6 @@ export default function SplitEndpointMap({
                           aria-hidden="true"
                         />{" "}
                         Nearby Stops
-                      </button>
-                      <button
-                        type="button"
-                        className="split-map-popup-btn split-map-popup-btn--icon"
-                        onClick={() => {
-                          searchCenterRef.current = {
-                            lat: endLat,
-                            lon: endLon,
-                          };
-                          setModalOpen(true);
-                        }}
-                        title="Configure stop criteria"
-                      >
-                        <i className="fa-solid fa-gear" aria-hidden="true" />
                       </button>
                     </div>
                   )}
@@ -1332,11 +1464,7 @@ export default function SplitEndpointMap({
                         type="button"
                         className="split-map-popup-btn split-map-popup-btn--grow"
                         onClick={() => {
-                          runNearbySearch(
-                            restStopCoords.lat,
-                            restStopCoords.lon,
-                            "main",
-                          );
+                          searchFrom({ kind: "rest" });
                           mapRef.current?.closePopup();
                         }}
                       >
@@ -1345,20 +1473,6 @@ export default function SplitEndpointMap({
                           aria-hidden="true"
                         />{" "}
                         Nearby Stops
-                      </button>
-                      <button
-                        type="button"
-                        className="split-map-popup-btn split-map-popup-btn--icon"
-                        onClick={() => {
-                          searchCenterRef.current = {
-                            lat: restStopCoords.lat,
-                            lon: restStopCoords.lon,
-                          };
-                          setModalOpen(true);
-                        }}
-                        title="Configure stop criteria"
-                      >
-                        <i className="fa-solid fa-gear" aria-hidden="true" />
                       </button>
                     </div>
                   )}
@@ -1422,11 +1536,7 @@ export default function SplitEndpointMap({
                         type="button"
                         className="split-map-popup-btn split-map-popup-btn--grow"
                         onClick={() => {
-                          runNearbySearch(
-                            intermediateStopCoords.lat,
-                            intermediateStopCoords.lon,
-                            "intermediate",
-                          );
+                          searchFrom({ kind: "intermediate" });
                           mapRef.current?.closePopup();
                         }}
                       >
@@ -1435,20 +1545,6 @@ export default function SplitEndpointMap({
                           aria-hidden="true"
                         />{" "}
                         Nearby Stops
-                      </button>
-                      <button
-                        type="button"
-                        className="split-map-popup-btn split-map-popup-btn--icon"
-                        onClick={() => {
-                          searchCenterRef.current = {
-                            lat: intermediateStopCoords.lat,
-                            lon: intermediateStopCoords.lon,
-                          };
-                          setModalOpen(true);
-                        }}
-                        title="Configure stop criteria"
-                      >
-                        <i className="fa-solid fa-gear" aria-hidden="true" />
                       </button>
                     </div>
                   )}
@@ -1638,6 +1734,33 @@ export default function SplitEndpointMap({
             })}
         </MapContainer>
 
+        {onSelectStop && (
+          <NearbySearchBar
+            unitSystem={unitSystem}
+            mode={effectiveMode}
+            types={selectedTypes}
+            text={textQuery}
+            radiusM={radiusM}
+            where={effectiveWhere}
+            anchorLabel={anchorPoint.label}
+            onModeChange={setSearchMode}
+            onTypesChange={setSelectedTypes}
+            onTextChange={setTextQuery}
+            onRadiusChange={setRadiusM}
+            onWhereChange={setWhere}
+            canText={canText}
+            canAlong={canAlong}
+            googlePlaces={enableGooglePlaces}
+            loading={searchLoading}
+            expanded={barExpanded}
+            onExpandedChange={setBarExpanded}
+            panel={barPanel}
+            onPanelChange={setBarPanel}
+            narrow={narrowMap}
+            onSearch={runBarSearch}
+            onPreviewRadius={setPreviewRadiusM}
+          />
+        )}
         <div className="split-map-controls-stack">
           <select
             className="split-map-tile-select"
@@ -1761,20 +1884,6 @@ export default function SplitEndpointMap({
               <i className="fa-solid fa-magnifying-glass-location" />
             </button>
           )}
-          {/* Search along route */}
-          {showPlanningControls &&
-            enableServerFunctions &&
-            enableGooglePlaces && (
-              <button
-                type="button"
-                className="split-map-reset-btn"
-                onClick={() => setSearchAlongRouteOpen(true)}
-                title="Search along route"
-                aria-label="Search along route"
-              >
-                <i className="fa-solid fa-binoculars" />
-              </button>
-            )}
           {/* Wind overlay toggle button */}
           {splitHourlyWeather && splitHourlyWeather.length > 0 && (
             <button
@@ -1824,10 +1933,11 @@ export default function SplitEndpointMap({
                 className="split-map-configure-link"
                 onClick={() => {
                   setSearchError(null);
-                  setModalOpen(true);
+                  setBarExpanded(true);
+                  setBarPanel("types");
                 }}
               >
-                Configure criteria first.
+                Choose stop types.
               </button>
             </>
           ) : (
@@ -1848,18 +1958,31 @@ export default function SplitEndpointMap({
       {showNearby && amenities !== null && showList && (
         <div className="split-map-amenity-list">
           <div className="split-map-amenity-header">
-            <span className="split-map-amenity-count">
-              {amenities.length} stop{amenities.length !== 1 ? "s" : ""} found
-            </span>
+            <div className="split-map-amenity-heading">
+              <span className="split-map-amenity-count">
+                {amenities.length} stop{amenities.length !== 1 ? "s" : ""}{" "}
+                found
+              </span>
+              {lastSummary && (
+                <span
+                  className="split-map-amenity-context"
+                  title={lastSummary}
+                >
+                  {lastSummary}
+                </span>
+              )}
+            </div>
             <div className="split-map-amenity-header-actions">
               <a
                 href={(() => {
                   const all = [...Array.from(selectedTypes)];
                   const query =
-                    all.length > 0
-                      ? all.map((t) => t.replace(/_/g, "+")).join("+")
-                      : "restaurants+gas+stations+supermarkets";
-                  return `https://www.google.com/maps/search/${query}/@${endLat},${endLon},14z`;
+                    effectiveMode === "text" && textQuery.trim()
+                      ? encodeURIComponent(textQuery.trim())
+                      : all.length > 0
+                        ? all.map((t) => t.replace(/_/g, "+")).join("+")
+                        : "restaurants+gas+stations+supermarkets";
+                  return `https://www.google.com/maps/search/${query}/@${anchorPoint.lat},${anchorPoint.lon},14z`;
                 })()}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -1868,14 +1991,6 @@ export default function SplitEndpointMap({
               >
                 <i className="fa-solid fa-map" aria-hidden="true" /> Scout
               </a>
-              <button
-                type="button"
-                className="split-map-amenity-action-btn"
-                onClick={() => setModalOpen(true)}
-                title="Update search criteria"
-              >
-                <i className="fa-solid fa-gear" aria-hidden="true" /> Update
-              </button>
               <button
                 type="button"
                 className="split-map-amenity-action-btn split-map-amenity-action-btn--close"
@@ -1892,7 +2007,7 @@ export default function SplitEndpointMap({
                 ? "No results found along the route. Try a different search term."
                 : searchKind === "text"
                   ? `No results found. Try a different search term or adjusting your search radius.`
-                  : `No stops found within ${fmtDist(radiusM, unitSystem)}. Try adjusting your search radius or stop types.`}
+                  : `No stops found within ${fmtDist(textRadiusM ?? radiusM, unitSystem)}. Try adjusting your search radius or stop types.`}
             </div>
           ) : (
             <>
@@ -2009,50 +2124,6 @@ export default function SplitEndpointMap({
           )}
           {amenities.length > 0 && <ResultCredits results={amenities} />}
         </div>
-      )}
-      {searchAlongRouteOpen && (
-        <SearchAlongRouteModal
-          open={searchAlongRouteOpen}
-          onClose={() => setSearchAlongRouteOpen(false)}
-          onSearch={handleSearchAlongRoute}
-        />
-      )}
-      {modalOpen && (
-        <FindNearbyModal
-          unitSystem={unitSystem}
-          onClose={() => setModalOpen(false)}
-          onSave={(r, types, tq) => {
-            if (tq.trim() && enableServerFunctions && enableGooglePlaces) {
-              // Text search via Google Places
-              searchAbortRef.current?.abort();
-              const ctrl = new AbortController();
-              searchAbortRef.current = ctrl;
-              setSearchLoading(true);
-              setSearchError(null);
-              const lat = searchCenterRef.current.lat;
-              const lon = searchCenterRef.current.lon;
-              searchPlacesText(tq.trim(), lat, lon, r, ctrl.signal)
-                .then((raw) => {
-                  if (ctrl.signal.aborted) return;
-                  const results: NearbyAmenity[] = raw.map(fromApiResult);
-                  results.sort((a, b) => a.distanceM - b.distanceM);
-                  setSearchKind("text");
-                  setTextRadiusM(r);
-                  setAmenities(results);
-                  setShowNearby(true);
-                })
-                .catch((err: unknown) => {
-                  if ((err as { name?: string }).name === "AbortError") return;
-                  setSearchError(
-                    "Text search failed. Check your connection and try again.",
-                  );
-                })
-                .finally(() => setSearchLoading(false));
-            } else {
-              handleSearch(r, types);
-            }
-          }}
-        />
       )}
       {confirmStop && (
         <dialog
