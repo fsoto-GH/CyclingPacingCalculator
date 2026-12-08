@@ -1,7 +1,6 @@
 import {
   Fragment,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -63,21 +62,22 @@ import {
 } from "../calculator/mapTileLayers";
 import { getGoogleTileUrlTemplate } from "../calculator/googleTileSession";
 import type { NearbyAmenity } from "../calculator/nearbyStops";
-import { AmenityContext, type StopSearchMode } from "../amenityContext";
 import {
-  MAX_SAVED,
-  sameSearch,
   searchKey,
-  toggleSaved,
   type RecentStopSearch,
 } from "../calculator/recentStopSearches";
-import { STOP_CATEGORIES } from "../calculator/stopCategories";
 import NearbySearchBar from "./NearbySearchBar";
 import {
+  asStored,
+  type SearchWhat,
+  useSearchBarLayout,
+  useStopSearchCriteria,
+} from "./useStopSearchBar";
+import {
   describeSearch,
+  fmtCourseDist,
   type StopSearchAnchorKind,
   type StopSearchAnchorOption,
-  type StopSearchPanel,
   type StopSearchWhere,
 } from "../calculator/stopSearchSummary";
 import { ResultCredits } from "./ResultCredits";
@@ -112,12 +112,6 @@ function decimateTrack(track: GpxTrackPoint[]): [number, number][] {
   return result;
 }
 
-/** A course position, e.g. "mi 84.2" or "km 135.5". */
-function fmtCourseDist(km: number, unitSystem: UnitSystem): string {
-  return unitSystem === "imperial"
-    ? `mi ${(km / 1.609344).toFixed(1)}`
-    : `km ${km.toFixed(1)}`;
-}
 
 function fmtDist(m: number, unitSystem: UnitSystem): string {
   if (unitSystem === "imperial") {
@@ -613,25 +607,11 @@ export default function SplitEndpointMap({
     "main" | "intermediate" | null
   >(null);
   const {
-    searchMode,
-    setSearchMode,
-    radiusM,
-    setRadiusM,
-    selectedTypes,
-    setSelectedTypes,
-    textQuery,
-    setTextQuery,
-    recentSearches,
-    addRecentSearch,
-    clearRecentSearches,
-  } = useContext(AmenityContext);
-  const {
     user,
     enableServerFunctions,
     enableGoogleMaps,
     enableGooglePlaces,
     userSettings,
-    updateUserSettings,
   } = useAppSettings();
   const [amenities, setAmenities] = useState<NearbyAmenity[] | null>(null);
   const [searchKind, setSearchKind] = useState<"nearby" | "text" | "route">(
@@ -644,21 +624,30 @@ export default function SplitEndpointMap({
     searchKind === "text" && textRadiusM != null && a.distanceM > textRadiusM;
   // The search criteria are shared by every split map; where a map searches
   // (its anchor, or along its route) is its own.
-  const canText = enableServerFunctions && enableGooglePlaces;
-  const canAlong = showPlanningControls && !!user && canText;
+  const canAlong =
+    showPlanningControls &&
+    !!user &&
+    enableServerFunctions &&
+    enableGooglePlaces;
   const [where, setWhere] = useState<StopSearchWhere>("around");
   const effectiveWhere: StopSearchWhere = canAlong ? where : "around";
-  const effectiveMode: StopSearchMode =
-    effectiveWhere === "along" || (searchMode === "text" && canText)
-      ? "text"
-      : "types";
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const {
+    radiusM,
+    selectedTypes,
+    textQuery,
+    setSearchMode,
+    mode: effectiveMode,
+    currentWhat,
+    remember: rememberSearch,
+    applySearch,
+    barProps,
+  } = useStopSearchCriteria({
+    // Along the split searches by text only.
+    forceText: effectiveWhere === "along",
+    onSyncError: setSearchError,
+  });
   const [anchor, setAnchor] = useState<SearchAnchor>({ kind: "end" });
-  const [barExpanded, setBarExpanded] = useState(
-    () => typeof window === "undefined" || window.innerWidth >= 700,
-  );
-  const [barPanel, setBarPanel] = useState<StopSearchPanel>(null);
-  const [previewRadiusM, setPreviewRadiusM] = useState<number | null>(null);
-  const [narrowMap, setNarrowMap] = useState(false);
   // Describes the search behind the listed results.
   const [lastSummary, setLastSummary] = useState("");
   // True while the rider is picking a search point on the route.
@@ -666,7 +655,6 @@ export default function SplitEndpointMap({
   // Bumped to make the bar focus its text box (see NearbySearchBar).
   const [focusTextRequest, setFocusTextRequest] = useState(0);
   const [searchLoading, setSearchLoading] = useState(false);
-  const [searchError, setSearchError] = useState<string | null>(null);
   const searchAbortRef = useRef<AbortController | null>(null);
   // What the last search looked for, where: running it again while its
   // results are on screen (or still loading) only shows them again.
@@ -690,18 +678,18 @@ export default function SplitEndpointMap({
   );
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<LeafletMap | null>(null);
+  const {
+    barExpanded,
+    setBarExpanded,
+    barPanel,
+    setBarPanel,
+    previewRadiusM,
+    setPreviewRadiusM,
+    narrowMap,
+    fitOptions,
+    circleFitPadding,
+  } = useSearchBarLayout(canvasRef);
 
-  /** Fit options that keep the route clear of the search bar or pill. */
-  const fitOptions = (): FitBoundsOptions => {
-    const canvas = canvasRef.current;
-    const bar = canvas?.querySelector(".nsb-anchor > *");
-    if (!canvas || !bar) return { padding: [20, 20] };
-    const c = canvas.getBoundingClientRect();
-    const b = bar.getBoundingClientRect();
-    return b.top - c.top < c.height / 2
-      ? { paddingTopLeft: [20, b.bottom - c.top + 10], paddingBottomRight: [20, 20] }
-      : { paddingTopLeft: [20, 20], paddingBottomRight: [20, c.bottom - b.top + 10] };
-  };
 
   // Rest stop coordinates come from form state (set by Overpass selection or
   // the forward-geocode effect below). Reads are passive — writes happen via
@@ -958,7 +946,8 @@ export default function SplitEndpointMap({
   ];
 
   const changeAnchor = (kind: StopSearchAnchorKind) => {
-    if (kind !== "point") setAnchor({ kind });
+    if (kind === "end" || kind === "rest" || kind === "intermediate")
+      setAnchor({ kind });
   };
 
   /** Makes the route point nearest a map click the search point. */
@@ -985,15 +974,6 @@ export default function SplitEndpointMap({
     return () => document.removeEventListener("keydown", onKey);
   }, [picking]);
 
-  useEffect(() => {
-    const el = canvasRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(([entry]) =>
-      setNarrowMap(entry.contentRect.width < 600),
-    );
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
 
   const handleSearchAlongRoute = useCallback(
     (query: string, fromKm: number) => {
@@ -1138,40 +1118,6 @@ export default function SplitEndpointMap({
     [],
   );
 
-  /** What a search looks for: the bar's criteria unless a recent search says otherwise. */
-  type SearchWhat = {
-    mode: StopSearchMode;
-    text: string;
-    types: ReadonlySet<string>;
-  };
-  const currentWhat = (): SearchWhat => ({
-    mode: effectiveMode,
-    text: textQuery,
-    types: selectedTypes,
-  });
-  const asStored = (what: SearchWhat): RecentStopSearch =>
-    what.mode === "text"
-      ? { mode: "text", text: what.text.trim() }
-      : {
-          mode: "types",
-          types: STOP_CATEGORIES.map((c) => c.key).filter((k) =>
-            what.types.has(k),
-          ),
-        };
-  const rememberSearch = (what: SearchWhat) => addRecentSearch(asStored(what));
-
-  // Saved searches live in the user settings, so they follow the account.
-  const savedSearches = userSettings.savedStopSearches ?? [];
-  const currentStored = asStored(currentWhat());
-  const currentSaved = savedSearches.some((r) => sameSearch(r, currentStored));
-  const saveSearches = (next: RecentStopSearch[]) => {
-    updateUserSettings({ savedStopSearches: next }).catch(() =>
-      setSearchError(
-        "Saved searches could not be synced to your account. They are kept on this device.",
-      ),
-    );
-  };
-
   /**
    * Says whether this search is the one already on screen or loading. If so,
    * shows its results again and returns true, so no second request goes out.
@@ -1203,11 +1149,7 @@ export default function SplitEndpointMap({
     // a wide map, a pill at the bottom on a narrow one).
     mapRef.current?.fitBounds(
       latLng(point.lat, point.lon).toBounds(radiusM * 2),
-      {
-        animate: false,
-        paddingTopLeft: [10, narrowMap ? 10 : 100],
-        paddingBottomRight: [10, narrowMap ? 50 : 10],
-      },
+      { animate: false, ...circleFitPadding() },
     );
     const key = `around:${point.lat.toFixed(6)},${point.lon.toFixed(6)}:${radiusM}:${searchKey(asStored(what))}`;
     if (repeatOfLast(key)) return;
@@ -1264,13 +1206,7 @@ export default function SplitEndpointMap({
 
   /** A recent-search chip: make it the bar's criteria and run it. */
   const runRecent = (r: RecentStopSearch) => {
-    const what: SearchWhat =
-      r.mode === "text"
-        ? { mode: "text", text: r.text ?? "", types: selectedTypes }
-        : { mode: "types", text: textQuery, types: new Set(r.types) };
-    setSearchMode(r.mode);
-    if (r.mode === "text") setTextQuery(what.text);
-    else setSelectedTypes(new Set(what.types));
+    const what = applySearch(r);
     // Along the split searches by text only.
     const searchWhere = r.mode === "types" ? "around" : effectiveWhere;
     setWhere(searchWhere);
@@ -2048,22 +1984,13 @@ export default function SplitEndpointMap({
 
         {onSelectStop && (
           <NearbySearchBar
+            {...barProps}
             unitSystem={unitSystem}
-            mode={effectiveMode}
-            types={selectedTypes}
-            text={textQuery}
-            radiusM={radiusM}
             where={effectiveWhere}
             anchorLabel={anchorPoint.label}
             alongLabel={alongLabel}
-            onModeChange={setSearchMode}
-            onTypesChange={setSelectedTypes}
-            onTextChange={setTextQuery}
-            onRadiusChange={setRadiusM}
             onWhereChange={setWhere}
-            canText={canText}
             canAlong={canAlong}
-            googlePlaces={enableGooglePlaces}
             loading={searchLoading}
             expanded={barExpanded}
             onExpandedChange={setBarExpanded}
@@ -2071,22 +1998,7 @@ export default function SplitEndpointMap({
             onPanelChange={setBarPanel}
             narrow={narrowMap}
             onSearch={() => runSearch(effectiveWhere)}
-            recentSearches={recentSearches.filter(
-              (r) => r.mode === "types" || canText,
-            )}
             onRecent={runRecent}
-            onClearRecent={clearRecentSearches}
-            savedSearches={savedSearches.filter(
-              (r) => r.mode === "types" || canText,
-            )}
-            currentSaved={currentSaved}
-            savedFull={savedSearches.length >= MAX_SAVED}
-            onToggleSave={() =>
-              saveSearches(toggleSaved(savedSearches, currentStored))
-            }
-            onRemoveSaved={(r) =>
-              saveSearches(savedSearches.filter((x) => !sameSearch(x, r)))
-            }
             onPreviewRadius={setPreviewRadiusM}
             anchorOptions={anchorOptions}
             anchorKind={anchor.kind}

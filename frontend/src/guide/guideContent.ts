@@ -255,6 +255,7 @@ A **transit segment** stands for travel you don't ride: a ferry, shuttle, train 
 - Set **Transit Time** (minutes) and **Distance**. The segment takes exactly that time and moves the course position by that distance; no pace is calculated.
 - Speed, Speed Delta, Down Time Ratio and their overrides are ignored. The next riding segment starts at the speed the previous riding segment ended with.
 - A transit segment can have a rest stop (e.g. a ferry terminal) with hours, sleep time and notes.
+- The transit segment's map has the same stop search bar as split maps, with the same criteria and saved and recent searches. **Around** searches the transit end at first; click it to search around the transit start or the rest stop instead. **Use** on a result sets the transit segment's rest stop.
 - Transit segments are left out of the Fueling tab and marked amber in cue sheets.
 `,
       },

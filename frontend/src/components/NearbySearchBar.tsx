@@ -48,10 +48,10 @@ interface NearbySearchBarProps extends StopSearchCriteria {
    * Where Along this split can start, and the one in use. "end" stands for
    * the whole split.
    */
-  alongOptions: StopSearchAnchorOption[];
-  alongKind: StopSearchAnchorKind;
+  alongOptions?: StopSearchAnchorOption[];
+  alongKind?: StopSearchAnchorKind;
   /** Starts picking a search point on the route. */
-  onPickPoint: () => void;
+  onPickPoint?: () => void;
   /**
    * Changes each time the map asks the rider to type: the text box then
    * takes the focus and briefly glows.
@@ -202,8 +202,9 @@ export default function NearbySearchBar(props: NearbySearchBarProps) {
   );
 
   const anchorChoices =
-    where === "along" ? props.alongOptions : props.anchorOptions;
-  const anchorChosen = where === "along" ? props.alongKind : props.anchorKind;
+    where === "along" ? (props.alongOptions ?? []) : props.anchorOptions;
+  const anchorChosen =
+    where === "along" ? (props.alongKind ?? "end") : props.anchorKind;
 
   const hint =
     where === "along"
@@ -512,17 +513,19 @@ export default function NearbySearchBar(props: NearbySearchBarProps) {
                 <span className="nsb-anchor-detail">{o.detail}</span>
               </button>
             ))}
-            <button
-              type="button"
-              className="nsb-anchor-option nsb-anchor-pick"
-              onClick={() => {
-                props.onPanelChange(null);
-                props.onPickPoint();
-              }}
-            >
-              <i className="fa-solid fa-crosshairs" aria-hidden="true" /> Pick
-              a point on the route…
-            </button>
+            {props.onPickPoint && (
+              <button
+                type="button"
+                className="nsb-anchor-option nsb-anchor-pick"
+                onClick={() => {
+                  props.onPanelChange(null);
+                  props.onPickPoint?.();
+                }}
+              >
+                <i className="fa-solid fa-crosshairs" aria-hidden="true" />{" "}
+                Pick a point on the route…
+              </button>
+            )}
           </div>
         )}
         {panel === "radius" && where === "around" && (

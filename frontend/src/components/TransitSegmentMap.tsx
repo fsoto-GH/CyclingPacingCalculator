@@ -1,6 +1,5 @@
 import {
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -13,11 +12,16 @@ import {
   CircleMarker,
   Marker,
   Popup,
+  Circle,
   useMap,
   AttributionControl,
 } from "react-leaflet";
-import { divIcon } from "leaflet";
-import type { LatLngBoundsExpression, LatLngExpression } from "leaflet";
+import { divIcon, latLng } from "leaflet";
+import type {
+  FitBoundsOptions,
+  LatLngBoundsExpression,
+  LatLngExpression,
+} from "leaflet";
 import type { Map as LeafletMap } from "leaflet";
 import type { GpxTrackPoint, RestStopForm, UnitSystem } from "../types";
 import { interpolateLatLon, sliceTrackPoints } from "../calculator/gpxParser";
@@ -49,8 +53,20 @@ import {
 } from "../calculator/nearbyStops";
 import { reverseGeocode } from "../calculator/geocode";
 import type { NearbyAmenity, WeekHours } from "../calculator/nearbyStops";
-import { AmenityContext } from "../amenityContext";
-import FindNearbyModal from "./FindNearbyModal";
+import NearbySearchBar from "./NearbySearchBar";
+import {
+  asStored,
+  type SearchWhat,
+  useSearchBarLayout,
+  useStopSearchCriteria,
+} from "./useStopSearchBar";
+import { searchKey, type RecentStopSearch } from "../calculator/recentStopSearches";
+import {
+  describeSearch,
+  fmtCourseDist,
+  type StopSearchAnchorKind,
+  type StopSearchAnchorOption,
+} from "../calculator/stopSearchSummary";
 import { ResultCredits } from "./ResultCredits";
 import { useAppSettings } from "../AppSettingsContext";
 import { searchPlacesText } from "../api";
@@ -227,7 +243,14 @@ function sanitizePoint(
   return point;
 }
 
-function FitBoundsOnMount({ bounds }: { bounds: LatLngBoundsExpression }) {
+function FitBoundsOnMount({
+  bounds,
+  options,
+}: {
+  bounds: LatLngBoundsExpression;
+  /** Padding that keeps the route clear of the search bar. */
+  options: () => FitBoundsOptions;
+}) {
   const map = useMap();
   const hasFitRef = useRef(false);
   useEffect(() => {
@@ -248,7 +271,7 @@ function FitBoundsOnMount({ bounds }: { bounds: LatLngBoundsExpression }) {
         return;
       }
       try {
-        map.fitBounds(bounds, { padding: [24, 24] });
+        map.fitBounds(bounds, options());
         hasFitRef.current = true;
       } catch {
         // Hidden or not-ready maps can transiently throw; retry next frame.
@@ -261,9 +284,12 @@ function FitBoundsOnMount({ bounds }: { bounds: LatLngBoundsExpression }) {
       cancelled = true;
       if (rafId !== null) cancelAnimationFrame(rafId);
     };
-  }, [map, bounds]);
+  }, [map, bounds]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }
+
+/** Where the transit map searches: the transit end unless the rider picks. */
+type TransitAnchor = "end" | "start" | "rest";
 
 // ── Props ─────────────────────────────────────────────────────────────────────
 
@@ -300,10 +326,6 @@ export default function TransitSegmentMap({
   );
 
   // ── Nearby search state ────────────────────────────────────────────────────
-  const { radiusM, selectedTypes, searchMode, textQuery: sharedText } =
-    useContext(AmenityContext);
-  // The shared text counts only while the search mode is Text.
-  const textQuery = searchMode === "text" ? sharedText : "";
   const {
     enableServerFunctions,
     enableGoogleMaps,
@@ -318,9 +340,38 @@ export default function TransitSegmentMap({
   const [amenities, setAmenities] = useState<NearbyAmenity[] | null>(null);
   const [showNearby, setShowNearby] = useState(false);
   const [showList, setShowList] = useState(false);
-  const [modalOpen, setModalOpen] = useState(false);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
+  // The search criteria are shared with the split maps; where this map
+  // searches is its own.
+  const {
+    radiusM,
+    selectedTypes,
+    textQuery,
+    mode: searchMode,
+    currentWhat,
+    remember: rememberSearch,
+    applySearch,
+    barProps,
+  } = useStopSearchCriteria({ onSyncError: setSearchError });
+  const {
+    barExpanded,
+    setBarExpanded,
+    barPanel,
+    setBarPanel,
+    previewRadiusM,
+    setPreviewRadiusM,
+    narrowMap,
+    fitOptions,
+    circleFitPadding,
+  } = useSearchBarLayout(canvasRef);
+  const [anchor, setAnchor] = useState<TransitAnchor>("end");
+  // Describes the search behind the listed results.
+  const [lastSummary, setLastSummary] = useState("");
+  // What the last search looked for, where; running it again while its
+  // results are on screen (or loading) only shows them again. Cleared when
+  // a search fails, so a retry always asks again.
+  const lastRunRef = useRef<string | null>(null);
   const searchAbortRef = useRef<AbortController | null>(null);
   const [confirmStop, setConfirmStop] = useState<NearbyAmenity | null>(null);
   const confirmDialogRef = useRef<HTMLDialogElement>(null);
@@ -416,6 +467,7 @@ export default function TransitSegmentMap({
     setShowNearby(false);
     setSearchError(null);
     searchAbortRef.current?.abort();
+    lastRunRef.current = null;
   }, [endKm]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Rest stop ──────────────────────────────────────────────────────────────
@@ -503,68 +555,85 @@ export default function TransitSegmentMap({
   }, [invalidateVisibleMap]);
 
   // ── Nearby search handlers ─────────────────────────────────────────────────
-  const handleSearch = useCallback(
-    async (overrideRadius?: number, overrideTypes?: Set<string>) => {
-      const searchRadius = overrideRadius ?? radiusM;
-      const searchTypes = overrideTypes ?? selectedTypes;
-      const tq = textQuery.trim();
+  const anchorPoint =
+    anchor === "start" && startPoint
+      ? { ...startPoint, label: "transit start" }
+      : anchor === "rest" && restStopCoords
+        ? { ...restStopCoords, label: "rest stop" }
+        : { lat: endLat, lon: endLon, label: "transit end" };
+  const anchorOptions: StopSearchAnchorOption[] = [
+    {
+      kind: "end",
+      label: "Transit end",
+      detail: fmtCourseDist(safeEndKm ?? 0, unitSystem),
+      available: true,
+    },
+    {
+      kind: "start",
+      label: "Transit start",
+      detail: fmtCourseDist(safeStartKm ?? 0, unitSystem),
+      available: true,
+    },
+    {
+      kind: "rest",
+      label: "Rest stop",
+      detail: restStopCoords ? restStop?.name || "set" : "not set",
+      available: !!restStopCoords,
+    },
+  ];
+  const changeAnchor = (kind: StopSearchAnchorKind) => {
+    if (kind === "end" || kind === "start" || kind === "rest") setAnchor(kind);
+  };
 
+  /** Runs one search: by text through Google, or by stop types. */
+  const fetchStops = useCallback(
+    async (lat: number, lon: number, radius: number, what: SearchWhat) => {
       searchAbortRef.current?.abort();
       const ctrl = new AbortController();
       searchAbortRef.current = ctrl;
       setSearchLoading(true);
       setSearchError(null);
-
-      // Text search takes priority when Google Places is enabled and a query is set.
-      if (tq && enableServerFunctions && enableGooglePlaces) {
-        searchPlacesText(tq, endLat, endLon, searchRadius, ctrl.signal)
-          .then((raw) => {
-            if (ctrl.signal.aborted) return;
-            const results: NearbyAmenity[] = raw
-              .map(fromApiResult)
-              .sort((a, b) => a.distanceM - b.distanceM);
-            setAmenities(results);
-            setShowNearby(true);
-            setShowList(true);
-          })
-          .catch((err: unknown) => {
-            if ((err as { name?: string }).name === "AbortError") return;
-            setSearchError(
-              "Text search failed. Check your connection and try again.",
-            );
-          })
-          .finally(() => setSearchLoading(false));
-        return;
-      }
-
-      const all = [...searchTypes];
-      if (all.length === 0) {
-        setSearchLoading(false);
-        setSearchError("NO_TYPES");
-        return;
-      }
-
       try {
-        const found = await queryNearbyAmenities(
-          endLat,
-          endLon,
-          searchRadius,
-          enableServerFunctions,
-          enableGooglePlaces,
-          user,
-          ctrl.signal,
-          all,
-        );
-        if (ctrl.signal.aborted) return;
-        const results = sortByHoursThenDistance(found.results);
-        setSearchError(unavailableNotice(found.unavailable));
+        let results: NearbyAmenity[];
+        if (what.mode === "text") {
+          const raw = await searchPlacesText(
+            what.text.trim(),
+            lat,
+            lon,
+            radius,
+            ctrl.signal,
+          );
+          if (ctrl.signal.aborted) return;
+          results = raw
+            .map(fromApiResult)
+            .sort((a, b) => a.distanceM - b.distanceM);
+        } else {
+          const found = await queryNearbyAmenities(
+            lat,
+            lon,
+            radius,
+            enableServerFunctions,
+            enableGooglePlaces,
+            user,
+            ctrl.signal,
+            [...what.types],
+          );
+          if (ctrl.signal.aborted) return;
+          results = sortByHoursThenDistance(found.results);
+          setSearchError(unavailableNotice(found.unavailable));
+        }
         setAmenities(results);
         setShowNearby(true);
         setShowList(true);
       } catch (err: unknown) {
         if ((err as { name?: string }).name === "AbortError") return;
+        lastRunRef.current = null;
         const msg = (err as { message?: string }).message ?? "";
-        if (msg.startsWith("OVERPASS_OOM:")) {
+        if (what.mode === "text") {
+          setSearchError(
+            "Text search failed. Check your connection and try again.",
+          );
+        } else if (msg.startsWith("OVERPASS_OOM:")) {
           setSearchError(
             "Search exceeded available memory — try a smaller radius or fewer stop types.",
           );
@@ -572,21 +641,54 @@ export default function TransitSegmentMap({
           setSearchError("Search failed. Check your connection and try again.");
         }
       } finally {
-        setSearchLoading(false);
+        if (!ctrl.signal.aborted) setSearchLoading(false);
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [
-      endLat,
-      endLon,
-      radiusM,
-      selectedTypes,
-      textQuery,
-      enableServerFunctions,
-      enableGooglePlaces,
-      user,
-    ],
+    [enableServerFunctions, enableGooglePlaces, user],
   );
+
+  /** Runs a search from the bar around the search point. */
+  const runSearch = (what: SearchWhat = currentWhat()) => {
+    setBarPanel(null);
+    setPreviewRadiusM(null);
+    if (what.mode === "text" && !what.text.trim()) {
+      setBarExpanded(true);
+      return;
+    }
+    if (what.mode === "types" && what.types.size === 0) {
+      setBarExpanded(true);
+      setBarPanel("types");
+      return;
+    }
+    const point = anchorPoint;
+    // Fit the search circle in view, clear of the search bar.
+    mapRef.current?.fitBounds(
+      latLng(point.lat, point.lon).toBounds(radiusM * 2),
+      { animate: false, ...circleFitPadding() },
+    );
+    if (narrowMap) setBarExpanded(false);
+    const key = `${point.lat.toFixed(6)},${point.lon.toFixed(6)}:${radiusM}:${searchKey(asStored(what))}`;
+    if (key === lastRunRef.current) {
+      if (searchLoading) return;
+      if (amenities !== null) {
+        setShowNearby(true);
+        setShowList(true);
+        return;
+      }
+    }
+    lastRunRef.current = key;
+    setLastSummary(
+      describeSearch(
+        { ...what, radiusM, where: "around", anchorLabel: point.label },
+        unitSystem,
+      ),
+    );
+    rememberSearch(what);
+    fetchStops(point.lat, point.lon, radiusM, what);
+  };
+
+  /** A recent or saved search chip: make it the bar's criteria and run it. */
+  const runRecent = (r: RecentStopSearch) => runSearch(applySearch(r));
 
   function handleSelect(a: NearbyAmenity) {
     if (a.hours == null && stopTypeHasHours(a.amenity)) {
@@ -664,7 +766,7 @@ export default function TransitSegmentMap({
           style={{ height: "100%", width: "100%" }}
         >
           <AttributionControl position="bottomleft" />
-          <FitBoundsOnMount bounds={bounds} />
+          <FitBoundsOnMount bounds={bounds} options={fitOptions} />
           <MapVisibilityInvalidator />
           <ScrollWheelActivator />
           {activeTileUrl != null && (
@@ -780,6 +882,37 @@ export default function TransitSegmentMap({
             </Marker>
           )}
 
+          {/* Search area: the radius around the search point (dotted for
+              text search, where it is only a preference), and the radius
+              option under the pointer */}
+          {interactive && (barExpanded || (showNearby && amenities !== null)) && (
+            <Circle
+              center={[anchorPoint.lat, anchorPoint.lon]}
+              radius={radiusM}
+              pathOptions={{
+                color: "#7fb2f5",
+                weight: 1.5,
+                opacity: 0.75,
+                fillOpacity: 0.04,
+                dashArray: searchMode === "text" ? "2 6" : undefined,
+                interactive: false,
+              }}
+            />
+          )}
+          {interactive && previewRadiusM != null && (
+            <Circle
+              center={[anchorPoint.lat, anchorPoint.lon]}
+              radius={previewRadiusM}
+              pathOptions={{
+                color: "#f5a623",
+                weight: 1.5,
+                fillOpacity: 0.05,
+                dashArray: "2 6",
+                interactive: false,
+              }}
+            />
+          )}
+
           {/* Nearby amenity pins */}
           {showNearby &&
             safeAmenities?.map((a) => (
@@ -859,6 +992,29 @@ export default function TransitSegmentMap({
             ))}
         </MapContainer>
 
+        {interactive && (
+          <NearbySearchBar
+            {...barProps}
+            unitSystem={unitSystem}
+            where="around"
+            anchorLabel={anchorPoint.label}
+            onWhereChange={() => {}}
+            canAlong={false}
+            loading={searchLoading}
+            expanded={barExpanded}
+            onExpandedChange={setBarExpanded}
+            panel={barPanel}
+            onPanelChange={setBarPanel}
+            narrow={narrowMap}
+            onSearch={() => runSearch()}
+            onRecent={runRecent}
+            onPreviewRadius={setPreviewRadiusM}
+            anchorOptions={anchorOptions}
+            anchorKind={anchor}
+            onAnchorChange={changeAnchor}
+          />
+        )}
+
         <div className="split-map-controls-stack">
           <select
             className="split-map-tile-select"
@@ -914,7 +1070,7 @@ export default function TransitSegmentMap({
             type="button"
             className="split-map-reset-btn"
             onClick={() =>
-              mapRef.current?.fitBounds(bounds, { padding: [24, 24] })
+              mapRef.current?.fitBounds(bounds, fitOptions())
             }
             title="Reset view"
             aria-label="Reset map view"
@@ -936,60 +1092,6 @@ export default function TransitSegmentMap({
           )}
         </div>
 
-        {/* Right-side overlay: nearby stops + external map links */}
-        <div className="split-map-right-stack">
-          {interactive && (
-            <button
-              type="button"
-              className="split-map-nearby-fab"
-              onClick={
-                amenities !== null && !showNearby
-                  ? () => setShowNearby(true)
-                  : showNearby
-                    ? () => setShowNearby(false)
-                    : () => handleSearch()
-              }
-              disabled={searchLoading}
-              title={
-                searchLoading
-                  ? "Searching…"
-                  : amenities !== null && !showNearby
-                    ? "Show nearby results"
-                    : showNearby
-                      ? "Hide nearby results"
-                      : "Search for nearby stops"
-              }
-            >
-              {searchLoading ? (
-                <>
-                  <i
-                    className="fa-solid fa-circle-notch fa-spin"
-                    aria-hidden="true"
-                  />{" "}
-                  Searching…
-                </>
-              ) : amenities !== null && !showNearby ? (
-                <>
-                  <i className="fa-solid fa-eye" aria-hidden="true" /> Show
-                  Stops
-                </>
-              ) : showNearby ? (
-                <>
-                  <i className="fa-solid fa-eye-slash" aria-hidden="true" />{" "}
-                  Hide Results
-                </>
-              ) : (
-                <>
-                  <i
-                    className="fa-solid fa-magnifying-glass"
-                    aria-hidden="true"
-                  />{" "}
-                  Nearby Stops
-                </>
-              )}
-            </button>
-          )}
-        </div>
       </div>
       {/* end canvas */}
 
@@ -1004,10 +1106,11 @@ export default function TransitSegmentMap({
                 className="split-map-configure-link"
                 onClick={() => {
                   setSearchError(null);
-                  setModalOpen(true);
+                  setBarExpanded(true);
+                  setBarPanel("types");
                 }}
               >
-                Configure criteria first.
+                Choose stop types.
               </button>
             </>
           ) : (
@@ -1028,19 +1131,31 @@ export default function TransitSegmentMap({
       {showNearby && amenities !== null && showList && (
         <div className="split-map-amenity-list">
           <div className="split-map-amenity-header">
-            <span className="split-map-amenity-count">
-              {safeAmenities?.length ?? 0} stop
-              {(safeAmenities?.length ?? 0) !== 1 ? "s" : ""} found
-            </span>
+            <div className="split-map-amenity-heading">
+              <span className="split-map-amenity-count">
+                {safeAmenities?.length ?? 0} stop
+                {(safeAmenities?.length ?? 0) !== 1 ? "s" : ""} found
+              </span>
+              {lastSummary && (
+                <span
+                  className="split-map-amenity-context"
+                  title={lastSummary}
+                >
+                  {lastSummary}
+                </span>
+              )}
+            </div>
             <div className="split-map-amenity-header-actions">
               <a
                 href={(() => {
                   const all = [...Array.from(selectedTypes)];
                   const query =
-                    all.length > 0
-                      ? all.map((t) => t.replace(/_/g, "+")).join("+")
-                      : "restaurants+gas+stations+supermarkets";
-                  return `https://www.google.com/maps/search/${query}/@${endLat},${endLon},14z`;
+                    searchMode === "text" && textQuery.trim()
+                      ? encodeURIComponent(textQuery.trim())
+                      : all.length > 0
+                        ? all.map((t) => t.replace(/_/g, "+")).join("+")
+                        : "restaurants+gas+stations+supermarkets";
+                  return `https://www.google.com/maps/search/${query}/@${anchorPoint.lat},${anchorPoint.lon},14z`;
                 })()}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -1049,14 +1164,6 @@ export default function TransitSegmentMap({
               >
                 <i className="fa-solid fa-map" aria-hidden="true" /> Scout
               </a>
-              <button
-                type="button"
-                className="split-map-amenity-action-btn"
-                onClick={() => setModalOpen(true)}
-                title="Update search criteria"
-              >
-                <i className="fa-solid fa-gear" aria-hidden="true" /> Update
-              </button>
               <button
                 type="button"
                 className="split-map-amenity-action-btn split-map-amenity-action-btn--close"
@@ -1138,41 +1245,6 @@ export default function TransitSegmentMap({
             <ResultCredits results={safeAmenities} />
           )}
         </div>
-      )}
-
-      {/* Find nearby criteria modal */}
-      {modalOpen && (
-        <FindNearbyModal
-          unitSystem={unitSystem}
-          onClose={() => setModalOpen(false)}
-          onSave={(r, types, tq) => {
-            if (tq.trim() && enableServerFunctions && enableGooglePlaces) {
-              searchAbortRef.current?.abort();
-              const ctrl = new AbortController();
-              searchAbortRef.current = ctrl;
-              setSearchLoading(true);
-              setSearchError(null);
-              searchPlacesText(tq.trim(), endLat, endLon, r, ctrl.signal)
-                .then((raw) => {
-                  if (ctrl.signal.aborted) return;
-                  const results: NearbyAmenity[] = raw.map(fromApiResult);
-                  results.sort((a, b) => a.distanceM - b.distanceM);
-                  setAmenities(results);
-                  setShowNearby(true);
-                  setShowList(true);
-                })
-                .catch((err: unknown) => {
-                  if ((err as { name?: string }).name === "AbortError") return;
-                  setSearchError(
-                    "Text search failed. Check your connection and try again.",
-                  );
-                })
-                .finally(() => setSearchLoading(false));
-            } else {
-              handleSearch(r, types);
-            }
-          }}
-        />
       )}
 
       {/* Confirm no-hours stop */}

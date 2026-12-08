@@ -8,7 +8,12 @@ export type StopSearchWhere = "around" | "along";
 export type StopSearchPanel = "types" | "radius" | "anchor" | null;
 
 /** Which point a split map searches around. */
-export type StopSearchAnchorKind = "end" | "rest" | "intermediate" | "point";
+export type StopSearchAnchorKind =
+  | "end"
+  | "start"
+  | "rest"
+  | "intermediate"
+  | "point";
 
 /** One choice in the search-point menu. */
 export interface StopSearchAnchorOption {
@@ -55,4 +60,11 @@ export function describeSearch(
   if (c.where === "along")
     return `${what} along ${c.alongLabel ?? "this split"}`;
   return `${what} · ${fmtStep(c.radiusM, unitSystem)} around ${c.anchorLabel}`;
+}
+
+/** A course position, e.g. "mi 84.2" or "km 135.5". */
+export function fmtCourseDist(km: number, unitSystem: UnitSystem): string {
+  return unitSystem === "imperial"
+    ? `mi ${(km / 1.609344).toFixed(1)}`
+    : `km ${km.toFixed(1)}`;
 }
