@@ -24,6 +24,12 @@ export function normalizeFluidUnits(value: unknown): FluidUnitsPreference {
 }
 
 export interface NutritionSettings {
+  /** Starting hourly rates for a new plan; null leaves the rate to the sweat test (fluid, sodium) or 0. */
+  targetCarbsGph: number | null;
+  targetSodiumMgph: number | null;
+  targetFluidMlph: number | null;
+  /** Share of sweat sodium a sweat-test fill replaces, 0–100. */
+  sodiumSharePct: number;
   sipCadenceMin: number;
   solidOffsetMin: number;
   minSolidGapMin: number;
@@ -36,6 +42,10 @@ export interface NutritionSettings {
 }
 
 export const NUTRITION_DEFAULTS: NutritionSettings = {
+  targetCarbsGph: null,
+  targetSodiumMgph: null,
+  targetFluidMlph: null,
+  sodiumSharePct: 100,
   sipCadenceMin: 10,
   solidOffsetMin: 5,
   minSolidGapMin: 30,
@@ -50,7 +60,12 @@ export const NUTRITION_DEFAULTS: NutritionSettings = {
 export type NutritionSettingsDraft = { [K in keyof NutritionSettings]: string };
 
 export function nutritionSettingsDraft(settings: NutritionSettings): NutritionSettingsDraft {
+  const optional = (value: number | null) => (value == null ? "" : String(value));
   return {
+    targetCarbsGph: optional(settings.targetCarbsGph),
+    targetSodiumMgph: optional(settings.targetSodiumMgph),
+    targetFluidMlph: optional(settings.targetFluidMlph),
+    sodiumSharePct: String(settings.sodiumSharePct),
     sipCadenceMin: String(settings.sipCadenceMin),
     solidOffsetMin: String(settings.solidOffsetMin),
     minSolidGapMin: String(settings.minSolidGapMin),
@@ -68,6 +83,10 @@ export function parseNutritionSettings(
 ): { settings: NutritionSettings; error?: never } | { error: string; settings?: never } {
   const required = (value: string) => value.trim() === "" ? NaN : Number(value);
   const optional = (value: string) => value.trim() === "" ? null : Number(value);
+  const targetCarbsGph = optional(draft.targetCarbsGph);
+  const targetSodiumMgph = optional(draft.targetSodiumMgph);
+  const targetFluidMlph = optional(draft.targetFluidMlph);
+  const sodiumSharePct = required(draft.sodiumSharePct);
   const sipCadenceMin = required(draft.sipCadenceMin);
   const solidOffsetMin = required(draft.solidOffsetMin);
   const minSolidGapMin = required(draft.minSolidGapMin);
@@ -77,6 +96,14 @@ export function parseNutritionSettings(
   const sweatSodiumMgL = optional(draft.sweatSodiumMgL);
   const allowedDeficitL = optional(draft.allowedDeficitL);
 
+  if ([targetCarbsGph, targetSodiumMgph, targetFluidMlph].some(
+    (value) => value !== null && (!Number.isFinite(value) || value < 0),
+  )) {
+    return { error: "Hourly carbs, sodium, and fluid must be non-negative numbers or blank." };
+  }
+  if (!Number.isFinite(sodiumSharePct) || sodiumSharePct < 0 || sodiumSharePct > 100) {
+    return { error: "Sodium replaced must be 0–100%." };
+  }
   if (!Number.isInteger(sipCadenceMin) || sipCadenceMin < 1 || sipCadenceMin > 60) {
     return { error: "Sip cadence must be a whole number from 1 to 60 minutes." };
   }
@@ -99,6 +126,7 @@ export function parseNutritionSettings(
   }
   return {
     settings: {
+      targetCarbsGph, targetSodiumMgph, targetFluidMlph, sodiumSharePct,
       sipCadenceMin, solidOffsetMin, minSolidGapMin, concentrationCapPct,
       rollingWindowMin, sweatRateLph, sweatSodiumMgL, allowedDeficitL,
       fluidUnits: normalizeFluidUnits(draft.fluidUnits),

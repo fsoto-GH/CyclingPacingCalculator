@@ -182,7 +182,14 @@ export function planCues(
  */
 export function plannerDefaults(settings: NutritionSettings) {
   const ml = (litres: number | null) => (litres == null ? undefined : litres * 1000);
+  const rates = {
+    carbsGph: settings.targetCarbsGph ?? undefined,
+    sodiumMgph: settings.targetSodiumMgph ?? undefined,
+    fluidMlph: settings.targetFluidMlph ?? undefined,
+  };
+  const set = Object.fromEntries(Object.entries(rates).filter(([, value]) => value != null));
   return {
+    targets: Object.keys(set).length ? set : undefined,
     slotMin: settings.sipCadenceMin,
     offsetMin: settings.solidOffsetMin,
     solidGapMin: settings.minSolidGapMin,
@@ -191,5 +198,6 @@ export function plannerDefaults(settings: NutritionSettings) {
     sweatRateMlph: ml(settings.sweatRateLph),
     sweatSodiumMgL: settings.sweatSodiumMgL ?? undefined,
     allowedDeficitMl: ml(settings.allowedDeficitL),
+    sodiumSharePct: settings.sodiumSharePct,
   };
 }

@@ -19,7 +19,7 @@ import {
   type NutritionSettingsDraft,
 } from "../nutritionSettings";
 
-const NUTRITION_FIELDS: {
+type NutritionField = {
   key: keyof NutritionSettingsDraft;
   label: string;
   description: string;
@@ -27,15 +27,42 @@ const NUTRITION_FIELDS: {
   max?: number;
   step: number | "any";
   optional?: boolean;
-}[] = [
-  { key: "sipCadenceMin", label: "Sip cadence (min)", description: "Time between scheduled drink sips.", min: 1, max: 60, step: 1 },
-  { key: "solidOffsetMin", label: "Solid offset (min)", description: "Time after a sip to schedule a gel or chew; must be less than the cadence.", min: 0.01, step: "any" },
-  { key: "minSolidGapMin", label: "Minimum solid gap (min)", description: "Minimum time between gels and chews. Item-specific rules may require longer.", min: 0, max: 180, step: "any" },
-  { key: "concentrationCapPct", label: "Concentration cap (%)", description: "Maximum rolling carbohydrate-to-fluid concentration.", min: 5, max: 30, step: 0.5 },
-  { key: "rollingWindowMin", label: "Rolling window (min)", description: "Time window used to calculate concentration.", min: 10, max: 240, step: 10 },
-  { key: "sweatRateLph", label: "Sweat rate (L/h)", description: "Estimated fluid lost per hour; optional.", min: 0, step: "any", optional: true },
-  { key: "sweatSodiumMgL", label: "Sweat sodium (mg/L)", description: "Estimated sodium concentration of sweat; optional.", min: 0, step: "any", optional: true },
-  { key: "allowedDeficitL", label: "Allowed fluid deficit (L)", description: "Fluid loss allowed over a split; blank means no deficit.", min: 0, step: "any", optional: true },
+};
+
+const NUTRITION_GROUPS: { title: string; hint?: string; fields: NutritionField[] }[] = [
+  {
+    title: "Hourly targets",
+    hint: "Starting rates for every hour of a new plan; change any hour in the planner. Leave fluid or sodium blank to fill it from your sweat test.",
+    fields: [
+      { key: "targetCarbsGph", label: "Carbs (g/h)", description: "Blank starts at 0.", min: 0, step: "any", optional: true },
+      { key: "targetSodiumMgph", label: "Sodium (mg/h)", description: "Blank uses the sweat test, else 0.", min: 0, step: "any", optional: true },
+      { key: "targetFluidMlph", label: "Fluid (ml/h)", description: "Blank uses the sweat test, else 0.", min: 0, step: "any", optional: true },
+    ],
+  },
+  {
+    title: "Sweat test",
+    fields: [
+      { key: "sweatRateLph", label: "Sweat rate (L/h)", description: "Estimated fluid lost per hour; optional.", min: 0, step: "any", optional: true },
+      { key: "allowedDeficitL", label: "Allowed fluid deficit (L)", description: "Fluid loss allowed over a split; blank means no deficit.", min: 0, step: "any", optional: true },
+      { key: "sweatSodiumMgL", label: "Sweat sodium (mg/L)", description: "Estimated sodium concentration of sweat; optional.", min: 0, step: "any", optional: true },
+      { key: "sodiumSharePct", label: "Sodium replaced (%)", description: "Share of sweat sodium that filled sodium targets put back; 100 replaces all of it.", min: 0, max: 100, step: 5 },
+    ],
+  },
+  {
+    title: "Schedule",
+    fields: [
+      { key: "sipCadenceMin", label: "Sip cadence (min)", description: "Time between scheduled drink sips.", min: 1, max: 60, step: 1 },
+      { key: "solidOffsetMin", label: "Solid offset (min)", description: "Time after a sip to schedule a gel or chew; must be less than the cadence.", min: 0.01, step: "any" },
+      { key: "minSolidGapMin", label: "Minimum solid gap (min)", description: "Minimum time between gels and chews. Item-specific rules may require longer.", min: 0, max: 180, step: "any" },
+    ],
+  },
+  {
+    title: "Absorption limits",
+    fields: [
+      { key: "concentrationCapPct", label: "Concentration cap (%)", description: "Maximum rolling carbohydrate-to-fluid concentration.", min: 5, max: 30, step: 0.5 },
+      { key: "rollingWindowMin", label: "Rolling window (min)", description: "Time window used to calculate concentration.", min: 10, max: 240, step: 10 },
+    ],
+  },
 ];
 
 // ── Radius helpers (mirrored from FindNearbyModal) ───────────────────────────
@@ -493,9 +520,8 @@ export default function UserSettingsModal({
         {nutritionExpanded && (
           <div className="user-settings-section">
             <p className="user-settings-hint">
-              Defaults for new fueling plans. With a sweat rate set, a new
-              plan fills its fluid targets from it (minus the allowed deficit);
-              add sweat sodium and it fills sodium targets too.
+              Defaults for new fueling plans. Plans you already made keep
+              their own values.
             </p>
             <div className="fields-grid fields-grid--2col">
               <div className="field">
@@ -517,32 +543,40 @@ export default function UserSettingsModal({
                   How the fueling planner shows volumes. Flipping its ml / fl oz switch sets this too.
                 </p>
               </div>
-              {NUTRITION_FIELDS.map((field) => {
-                const id = `usm-nutrition-${field.key}`;
-                return (
-                  <div className="field" key={field.key}>
-                    <label htmlFor={id}>{field.label}</label>
-                    <input
-                      id={id}
-                      type="number"
-                      min={field.min}
-                      max={field.max}
-                      step={field.step}
-                      value={nutritionDraft[field.key]}
-                      placeholder={field.optional ? "Not set" : undefined}
-                      aria-describedby={`${id}-help`}
-                      onChange={(e) => setNutritionDraft((prev) => ({
-                        ...prev,
-                        [field.key]: e.target.value,
-                      }))}
-                    />
-                    <p className="nutrition-setting-description" id={`${id}-help`}>
-                      {field.description}
-                    </p>
-                  </div>
-                );
-              })}
             </div>
+            {NUTRITION_GROUPS.map((group) => (
+              <section className="nutrition-settings-group" key={group.title} aria-label={group.title}>
+                <h4 className="nutrition-settings-heading">{group.title}</h4>
+                {group.hint && <p className="nutrition-setting-description">{group.hint}</p>}
+                <div className="fields-grid fields-grid--2col">
+                  {group.fields.map((field) => {
+                    const id = `usm-nutrition-${field.key}`;
+                    return (
+                      <div className="field" key={field.key}>
+                        <label htmlFor={id}>{field.label}</label>
+                        <input
+                          id={id}
+                          type="number"
+                          min={field.min}
+                          max={field.max}
+                          step={field.step}
+                          value={nutritionDraft[field.key]}
+                          placeholder={field.optional ? "Not set" : undefined}
+                          aria-describedby={`${id}-help`}
+                          onChange={(e) => setNutritionDraft((prev) => ({
+                            ...prev,
+                            [field.key]: e.target.value,
+                          }))}
+                        />
+                        <p className="nutrition-setting-description" id={`${id}-help`}>
+                          {field.description}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            ))}
           </div>
         )}
       </div>

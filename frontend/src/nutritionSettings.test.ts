@@ -34,6 +34,14 @@ describe("nutrition settings", () => {
       .toEqual({ settings: { ...NUTRITION_DEFAULTS, sipCadenceMin: 12, solidOffsetMin: 6, sweatRateLph: 0, sweatSodiumMgL: 750 } });
   });
 
+  it("keeps hourly targets optional and the sodium share whole", () => {
+    expect(NUTRITION_DEFAULTS).toMatchObject({ targetCarbsGph: null, targetSodiumMgph: null, targetFluidMlph: null, sodiumSharePct: 100 });
+    const draft = nutritionSettingsDraft(NUTRITION_DEFAULTS);
+    expect(draft).toMatchObject({ targetCarbsGph: "", sodiumSharePct: "100" });
+    expect(parseNutritionSettings({ ...draft, targetCarbsGph: "80", targetSodiumMgph: "0", sodiumSharePct: "75" }).settings)
+      .toMatchObject({ targetCarbsGph: 80, targetSodiumMgph: 0, targetFluidMlph: null, sodiumSharePct: 75 });
+  });
+
   it("rejects invalid cadence, spacing, rules, and optional measurements", () => {
     const draft = nutritionSettingsDraft(NUTRITION_DEFAULTS);
     for (const invalid of [
@@ -44,6 +52,9 @@ describe("nutrition settings", () => {
       { rollingWindowMin: "15" },
       { sweatRateLph: "-0.1" },
       { sweatSodiumMgL: "Infinity" },
+      { targetCarbsGph: "-5" },
+      { sodiumSharePct: "120" },
+      { sodiumSharePct: "" },
     ]) {
       expect(parseNutritionSettings({ ...draft, ...invalid }).error).toBeTruthy();
     }

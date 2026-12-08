@@ -70,9 +70,11 @@ describe("nutrition settings modal", () => {
     fill("usm-nutrition-solidOffsetMin", "6");
     fill("usm-nutrition-sweatRateLph", "0.8");
     fill("usm-nutrition-sweatSodiumMgL", "750");
+    fill("usm-nutrition-targetCarbsGph", "80");
+    fill("usm-nutrition-sodiumSharePct", "75");
     await save();
     expect(update).toHaveBeenCalledWith(expect.objectContaining({
-      nutrition: expect.objectContaining({ sipCadenceMin: 12, solidOffsetMin: 6, sweatRateLph: 0.8, sweatSodiumMgL: 750 }),
+      nutrition: expect.objectContaining({ sipCadenceMin: 12, solidOffsetMin: 6, sweatRateLph: 0.8, sweatSodiumMgL: 750, targetCarbsGph: 80, targetSodiumMgph: null, sodiumSharePct: 75 }),
     }));
     expect(close).toHaveBeenCalled();
   });

@@ -188,6 +188,7 @@ describe("planCues", () => {
 describe("plannerDefaults", () => {
   it("passes cadence, absorption limits and the sweat test in planner units", () => {
     expect(plannerDefaults(NUTRITION_DEFAULTS)).toEqual({
+      targets: undefined,
       slotMin: 10,
       offsetMin: 5,
       solidGapMin: 30,
@@ -196,10 +197,18 @@ describe("plannerDefaults", () => {
       sweatRateMlph: undefined,
       sweatSodiumMgL: undefined,
       allowedDeficitMl: undefined,
+      sodiumSharePct: 100,
     });
     expect(
       plannerDefaults({ ...NUTRITION_DEFAULTS, sweatRateLph: 0.9, sweatSodiumMgL: 700, allowedDeficitL: 0 }),
     ).toMatchObject({ sweatRateMlph: 900, sweatSodiumMgL: 700, allowedDeficitMl: 0 });
+  });
+
+  it("passes only the hourly targets the rider set, so the sweat test fills the rest", () => {
+    expect(plannerDefaults({ ...NUTRITION_DEFAULTS, targetCarbsGph: 80, sodiumSharePct: 60 }))
+      .toMatchObject({ targets: { carbsGph: 80 }, sodiumSharePct: 60 });
+    expect(plannerDefaults({ ...NUTRITION_DEFAULTS, targetCarbsGph: 0, targetFluidMlph: 750 }).targets)
+      .toEqual({ carbsGph: 0, fluidMlph: 750 });
   });
 });
 

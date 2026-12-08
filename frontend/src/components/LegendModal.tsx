@@ -60,7 +60,7 @@ const SEARCH_INDEX: SearchEntry[] = [
     catKey: "features",
     secTitle: "Nutrition Settings",
     keywords:
-      "nutrition fuel hydration sip cadence solid offset minimum gap concentration cap rolling window sweat rate sodium fluid deficit settings",
+      "nutrition fuel hydration hourly targets carbs sodium replaced share sip cadence solid offset minimum gap concentration cap rolling window sweat rate sodium fluid deficit settings",
   },
   {
     catKey: "features",
@@ -490,15 +490,17 @@ export default function LegendModal({ open, onClose }: LegendModalProps) {
               <Category title="✨ Features" catKey="features">
                 <Section title="Nutrition Settings">
                   <p>
-                    Sip cadence, solid offset, and minimum solid gap prefill each
-                    new split plan on the Fueling tab. The other nutrition
-                    settings are saved but not yet applied to split plans.
+                    These settings prefill each new split plan on the Fueling
+                    tab. Plans you already made keep their own values, and you
+                    can change any of them in the planner.
                   </p>
                   <ul>
+                    <li><strong>Hourly targets</strong> (carbs, sodium, fluid) start every hour of a new plan. Leave sodium or fluid blank to fill it from your sweat test; carbs left blank start at 0.</li>
+                    <li><strong>Sodium replaced</strong> is the share of the sodium you sweat out that a sweat-test fill puts back: 100% replaces all of it.</li>
                     <li><strong>Sip cadence</strong> sets the interval between drinks; <strong>solid offset</strong> places gels or chews after a sip and must be shorter than the cadence.</li>
                     <li><strong>Minimum solid gap</strong> spaces gels and chews. Individual item rules may impose a longer gap.</li>
                     <li><strong>Concentration cap</strong> limits carbohydrate relative to fluid over the <strong>rolling window</strong>.</li>
-                    <li><strong>Sweat rate</strong> is fluid lost per hour; <strong>sweat sodium</strong> is its sodium concentration. Both are optional. Until they are applied automatically, use the planner’s sweat estimate to set a split’s fluid and sodium targets.</li>
+                    <li><strong>Sweat rate</strong> is fluid lost per hour; <strong>sweat sodium</strong> is its sodium concentration. Both are optional. With a sweat rate, new plans fill fluid targets from it (minus the allowed deficit); with sweat sodium too, they fill sodium targets.</li>
                     <li><strong>Allowed fluid deficit</strong> is the fluid loss allowed over a split. A blank value means no deficit for that calculation.</li>
                   </ul>
                   <p>These are planning estimates, not medical guidance. Confirm labels and test your strategy in training.</p>
