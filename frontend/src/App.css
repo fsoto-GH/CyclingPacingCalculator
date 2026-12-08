@@ -8638,6 +8638,12 @@ a.split-map-popup-name-link {
 
 .split-map-popup-btn-row .split-map-popup-btn {
   margin-top: 0;
+  white-space: nowrap;
+}
+
+/* The Route Point popup's buttons, one per line so it stays narrow. */
+.split-map-popup-btn-row--stack {
+  flex-direction: column;
 }
 
 .split-map-popup-btn--grow {

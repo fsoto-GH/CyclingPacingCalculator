@@ -1267,6 +1267,26 @@ export default function SplitEndpointMap({
     runSearch(searchWhere, what);
   };
 
+  /**
+   * The Route Point popup's Along button: start Along this split at that
+   * point. It doesn't search, so the rider can type what to look for first.
+   */
+  const alongFrom = (a: SearchAnchor) => {
+    setAnchor(a);
+    setWhere("along");
+    setSearchMode("text");
+    setBarPanel(null);
+    setBarExpanded(true);
+  };
+
+  /** A clicked route point as a search point, with its course position. */
+  const pendingPoint = (p: { lat: number; lon: number }): SearchAnchor => ({
+    kind: "point",
+    lat: p.lat,
+    lon: p.lon,
+    km: placeOnTrack(gpxTrack, p.lat, p.lon, startKm, endKm)?.km ?? null,
+  });
+
   /** A popup's Nearby Stops button: make that point the anchor and search. */
   const searchFrom = (a: SearchAnchor) => {
     setAnchor(a);
@@ -1506,24 +1526,12 @@ export default function SplitEndpointMap({
                     Google Maps ↗
                   </a>
                 </div>
-                <div className="split-map-popup-btn-row">
+                <div className="split-map-popup-btn-row split-map-popup-btn-row--stack">
                   <button
                     type="button"
                     className="split-map-popup-btn split-map-popup-btn--grow"
                     onClick={() => {
-                      searchFrom({
-                        kind: "point",
-                        lat: pendingClick.lat,
-                        lon: pendingClick.lon,
-                        km:
-                          placeOnTrack(
-                            gpxTrack,
-                            pendingClick.lat,
-                            pendingClick.lon,
-                            startKm,
-                            endKm,
-                          )?.km ?? null,
-                      });
+                      searchFrom(pendingPoint(pendingClick));
                       setPendingClick(null);
                       mapRef.current?.closePopup();
                     }}
@@ -1534,6 +1542,21 @@ export default function SplitEndpointMap({
                     />{" "}
                     Nearby Stops
                   </button>
+                  {canAlong && (
+                    <button
+                      type="button"
+                      className="split-map-popup-btn split-map-popup-btn--grow"
+                      title="Search along the split from this point to its end"
+                      onClick={() => {
+                        alongFrom(pendingPoint(pendingClick));
+                        setPendingClick(null);
+                        mapRef.current?.closePopup();
+                      }}
+                    >
+                      <i className="fa-solid fa-route" aria-hidden="true" />{" "}
+                      Along from here
+                    </button>
+                  )}
                 </div>
               </div>
             </Popup>
