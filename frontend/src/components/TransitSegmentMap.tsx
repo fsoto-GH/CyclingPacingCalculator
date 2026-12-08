@@ -16,7 +16,7 @@ import {
   useMap,
   AttributionControl,
 } from "react-leaflet";
-import { divIcon, latLng } from "leaflet";
+import { latLng } from "leaflet";
 import type {
   FitBoundsOptions,
   LatLngBoundsExpression,
@@ -41,17 +41,12 @@ import {
 } from "../calculator/mapTileLayers";
 import { getGoogleTileUrlTemplate } from "../calculator/googleTileSession";
 import {
-  AMENITY_FA_ICONS,
-  AMENITY_LABELS,
-  AMENITY_COLORS,
   queryNearbyAmenities,
   fromApiResult,
   sortByHoursThenDistance,
-  stopTypeHasHours,
   unavailableNotice,
 } from "../calculator/nearbyStops";
-import { reverseGeocode } from "../calculator/geocode";
-import type { NearbyAmenity, WeekHours } from "../calculator/nearbyStops";
+import type { NearbyAmenity } from "../calculator/nearbyStops";
 import NearbySearchBar from "./NearbySearchBar";
 import {
   asStored,
@@ -67,144 +62,22 @@ import {
   type StopSearchAnchorOption,
 } from "../calculator/stopSearchSummary";
 import { ResultCredits } from "./ResultCredits";
+import {
+  amenityPin,
+  googleMapsSearchUrl,
+  scoutMapsUrl,
+} from "../calculator/stopResultFormat";
+import { useStopPicker, type StopTarget } from "./useStopPicker";
+import {
+  NoHoursConfirmDialog,
+  StopResultPopup,
+  StopResultRow,
+  StopResultsHeader,
+} from "./StopResultViews";
 import { useAppSettings } from "../AppSettingsContext";
 import { searchPlacesText } from "../api";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
-
-const DAY_ABBR = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
-function fmtTimeCompact(hhmm: string): string {
-  const [hStr, mStr] = hhmm.split(":");
-  const h = parseInt(hStr, 10);
-  const m = parseInt(mStr, 10);
-  const suffix = h < 12 ? "a" : "p";
-  const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
-  return m === 0
-    ? `${h12}${suffix}`
-    : `${h12}:${String(m).padStart(2, "0")}${suffix}`;
-}
-
-function googleMapsSearchUrl(
-  name: string,
-  lat: number,
-  lon: number,
-  placeId?: string | null,
-): string {
-  if (placeId) {
-    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name)}&query_place_id=${placeId}`;
-  }
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${lat},${lon}`)}`;
-}
-
-function dayEntryKey(e: WeekHours[0]): string {
-  return `${e.mode}|${e.opens}|${e.closes}`;
-}
-
-/** Returns a compact human-readable hours summary, e.g. "24/7", "Mon-Fri: 8a-9p · Sat-Sun: 9a-6p" */
-function formatHoursCompact(hours: WeekHours | null): string {
-  if (!hours) return "";
-  if (hours.every((h) => h.mode === "24h")) return "24/7";
-  if (hours.every((h) => h.mode === "closed")) return "Closed all week";
-
-  const groups: { label: string; entry: WeekHours[0] }[] = [];
-  let start = 0;
-  for (let i = 1; i <= 7; i++) {
-    if (i === 7 || dayEntryKey(hours[i]) !== dayEntryKey(hours[start])) {
-      const entry = hours[start];
-      const label =
-        start === i - 1
-          ? DAY_ABBR[start]
-          : `${DAY_ABBR[start]}-${DAY_ABBR[i - 1]}`;
-      groups.push({ label, entry });
-      start = i;
-    }
-  }
-  return groups
-    .map((g) => {
-      if (g.entry.mode === "24h") return `${g.label}: 24h`;
-      if (g.entry.mode === "closed") return `${g.label}: Closed`;
-      return `${g.label}: ${fmtTimeCompact(g.entry.opens)}-${fmtTimeCompact(g.entry.closes)}`;
-    })
-    .join(" · ");
-}
-
-function makeAmenityIcon(amenity: string, hasHours: boolean, is24h = false) {
-  const faIcon = AMENITY_FA_ICONS[amenity] ?? "fa-location-dot";
-  const color = AMENITY_COLORS[amenity] ?? "#94a3b8";
-  const cls = is24h
-    ? "split-amenity-pin split-amenity-pin--24h"
-    : `split-amenity-pin${hasHours ? "" : " split-amenity-pin--no-hours"}`;
-  const style = is24h
-    ? `background:linear-gradient(135deg,${color} 50%,#4ade80 50%);color:#fff;border-color:rgba(255,255,255,0.3)`
-    : `color:${color}`;
-  return divIcon({
-    html: `<div class="${cls}" style="${style}"><i class="fa-solid ${faIcon}"></i></div>`,
-    className: "",
-    iconSize: [22, 22],
-    iconAnchor: [11, 11],
-    popupAnchor: [0, -13],
-  });
-}
-
-/**
- * A stop type's Font Awesome icon, as on the split maps; places of no known
- * stop type (common in text search) get a map pin.
- */
-function AmenityFaIcon({
-  amenity,
-  className,
-}: {
-  amenity: string;
-  className?: string;
-}) {
-  const fa = AMENITY_FA_ICONS[amenity] ?? "fa-location-dot";
-  return (
-    <i
-      className={`fa-solid ${fa}${className ? " " + className : ""}`}
-      aria-hidden="true"
-    />
-  );
-}
-
-/** Compact hours grid for the map popup */
-function PopupHoursGrid({ hours }: { hours: WeekHours }) {
-  if (hours.every((h) => h.mode === "24h")) {
-    return (
-      <span className="popup-hours-badge popup-hours-badge--open">
-        <i className="fa-solid fa-clock" aria-hidden="true" /> Open 24/7
-      </span>
-    );
-  }
-  if (hours.every((h) => h.mode === "closed")) {
-    return (
-      <span className="popup-hours-badge popup-hours-badge--closed">
-        <i className="fa-solid fa-clock" aria-hidden="true" /> Closed
-      </span>
-    );
-  }
-  return (
-    <table className="popup-hours-table">
-      <tbody>
-        {hours.map((entry, idx) => (
-          <tr
-            key={idx}
-            className={`popup-hours-row popup-hours-row--${entry.mode}`}
-          >
-            <td className="popup-hours-day">{DAY_ABBR[idx]}</td>
-            <td className="popup-hours-time">
-              {entry.mode === "24h"
-                ? "24h"
-                : entry.mode === "closed"
-                  ? "Closed"
-                  : `${fmtTimeCompact(entry.opens)}-${fmtTimeCompact(entry.closes)}`}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
 
 function formatDistFromKm(km: number, unitSystem: UnitSystem): string {
   if (unitSystem === "imperial") {
@@ -372,17 +245,11 @@ export default function TransitSegmentMap({
   // a search fails, so a retry always asks again.
   const lastRunRef = useRef<string | null>(null);
   const searchAbortRef = useRef<AbortController | null>(null);
-  const [confirmStop, setConfirmStop] = useState<NearbyAmenity | null>(null);
-  const confirmDialogRef = useRef<HTMLDialogElement>(null);
-  const [usedStopId, setUsedStopId] = useState<number | null>(null);
-  const usedStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Abort in-flight requests on unmount
   useEffect(
     () => () => {
       searchAbortRef.current?.abort();
-      if (usedStopTimerRef.current !== null)
-        clearTimeout(usedStopTimerRef.current);
     },
     [],
   );
@@ -689,59 +556,19 @@ export default function TransitSegmentMap({
   /** A recent or saved search chip: make it the bar's criteria and run it. */
   const runRecent = (r: RecentStopSearch) => runSearch(applySearch(r));
 
-  function handleSelect(a: NearbyAmenity) {
-    if (a.hours == null && stopTypeHasHours(a.amenity)) {
-      setConfirmStop(a);
-      setTimeout(() => confirmDialogRef.current?.showModal(), 0);
-      return;
-    }
-    doSelect(a);
-  }
-
-  function doSelect(a: NearbyAmenity) {
-    if (!isValidLatLon(a.lat, a.lon)) return;
-    mapRef.current?.flyTo([a.lat, a.lon], 14, { animate: false });
-    const patch: Partial<RestStopForm> = {
-      enabled: true,
-      name: a.name,
-      lat: a.lat,
-      lon: a.lon,
-      googlePlaceId: a.placeId ?? undefined,
-      ...(a.placeId
-        ? {
-            alt: `https://www.google.com/maps/search/?api=1&query=bp&query_place_id=${a.placeId}`,
-          }
-        : {}),
-    };
-    if (a.hours) {
-      patch.sameHoursEveryDay = false;
-      patch.perDay = a.hours;
-    } else {
-      // No hours data: water, toilets and lodging are taken as open all
-      // day; anything else defaults to "same daily hours" and "closed".
-      patch.sameHoursEveryDay = true;
-      patch.allDays = stopTypeHasHours(a.amenity)
-        ? { mode: "closed", opens: "06:00", closes: "22:00" }
-        : { mode: "24h", opens: "00:00", closes: "00:00" };
-    }
-    if (a.streetLine && (a.hasLocality || a.placeId)) {
-      onSelectStop?.({ ...patch, address: a.address });
-      return;
-    }
-    if (a.streetLine) {
-      reverseGeocode(a.lat, a.lon).then((cityState) => {
-        const address = cityState
-          ? `${a.streetLine}, ${cityState}`
-          : a.streetLine;
-        onSelectStop?.({ ...patch, address });
-      });
-      return;
-    }
-    onSelectStop?.({
-      ...patch,
-      address: a.address || `${a.lat.toFixed(6)}, ${a.lon.toFixed(6)}`,
-    });
-  }
+  // The transit segment has one stop a result can be used as: its rest stop.
+  const stopTargets: StopTarget[] = onSelectStop
+    ? [
+        {
+          key: "main",
+          label: "Rest",
+          popupLabel: "Rest Stop",
+          icon: "fa-bookmark",
+          select: onSelectStop,
+        },
+      ]
+    : [];
+  const picker = useStopPicker(stopTargets, mapRef);
 
   // ── Render ─────────────────────────────────────────────────────────────────
   if (!startPoint || !endPoint || !bounds) {
@@ -918,74 +745,15 @@ export default function TransitSegmentMap({
               <Marker
                 key={a.id}
                 position={[a.lat, a.lon]}
-                icon={makeAmenityIcon(
-                  a.amenity,
-                  a.hours != null || !stopTypeHasHours(a.amenity),
-                  a.hours?.every((d) => d.mode === "24h") ?? false,
-                )}
+                icon={amenityPin(a)}
               >
                 <Popup>
-                  <div className="split-map-popup">
-                    <div className="split-map-popup-title">
-                      <AmenityFaIcon
-                        amenity={a.amenity}
-                        className="split-map-popup-type-icon"
-                      />
-                      {a.placeId ? (
-                        <a
-                          href={`https://www.google.com/maps/search/?api=1&query=bp&query_place_id=${a.placeId}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="split-map-popup-name-link"
-                        >
-                          <strong>{a.name}</strong>
-                        </a>
-                      ) : (
-                        <strong>{a.name}</strong>
-                      )}
-                    </div>
-                    <div className="split-map-popup-type-badge">
-                      {AMENITY_LABELS[a.amenity] ?? (a.amenity || "Place")}
-                    </div>
-                    <div className="split-map-popup-meta">
-                      <i
-                        className="fa-solid fa-location-dot split-map-popup-row-icon"
-                        aria-hidden="true"
-                      />
-                      {fmtDist(a.distanceM, unitSystem)} away
-                    </div>
-                    {a.address && (
-                      <div className="split-map-popup-addr" title={a.address}>
-                        {a.address}
-                      </div>
-                    )}
-                    <div className="split-map-popup-hours">
-                      {a.hours ? (
-                        <PopupHoursGrid hours={a.hours} />
-                      ) : a.rawHours ? (
-                        <span className="split-map-popup-hours-raw">
-                          <i
-                            className="fa-solid fa-clock split-map-popup-row-icon"
-                            aria-hidden="true"
-                          />
-                          {a.rawHours}
-                        </span>
-                      ) : null}
-                    </div>
-                    {interactive && (
-                      <button
-                        type="button"
-                        className="split-map-popup-btn"
-                        onClick={() => handleSelect(a)}
-                      >
-                        <i
-                          className="fa-solid fa-bookmark"
-                          aria-hidden="true"
-                        />{" "}
-                        Use as rest stop
-                      </button>
-                    )}
-                  </div>
+                  <StopResultPopup
+                    a={a}
+                    unitSystem={unitSystem}
+                    targets={stopTargets}
+                    onPick={picker.pick}
+                  />
                 </Popup>
               </Marker>
             ))}
@@ -1129,50 +897,17 @@ export default function TransitSegmentMap({
       {/* Amenity list */}
       {showNearby && amenities !== null && showList && (
         <div className="split-map-amenity-list">
-          <div className="split-map-amenity-header">
-            <div className="split-map-amenity-heading">
-              <span className="split-map-amenity-count">
-                {safeAmenities?.length ?? 0} stop
-                {(safeAmenities?.length ?? 0) !== 1 ? "s" : ""} found
-              </span>
-              {lastSummary && (
-                <span
-                  className="split-map-amenity-context"
-                  title={lastSummary}
-                >
-                  {lastSummary}
-                </span>
-              )}
-            </div>
-            <div className="split-map-amenity-header-actions">
-              <a
-                href={(() => {
-                  const all = [...Array.from(selectedTypes)];
-                  const query =
-                    searchMode === "text" && textQuery.trim()
-                      ? encodeURIComponent(textQuery.trim())
-                      : all.length > 0
-                        ? all.map((t) => t.replace(/_/g, "+")).join("+")
-                        : "restaurants+gas+stations+supermarkets";
-                  return `https://www.google.com/maps/search/${query}/@${anchorPoint.lat},${anchorPoint.lon},14z`;
-                })()}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="split-map-amenity-action-btn split-map-amenity-scout-link"
-                title="Scout stops in Google Maps"
-              >
-                <i className="fa-solid fa-map" aria-hidden="true" /> Scout
-              </a>
-              <button
-                type="button"
-                className="split-map-amenity-action-btn split-map-amenity-action-btn--close"
-                onClick={() => setShowNearby(false)}
-                title="Hide results"
-              >
-                ✕
-              </button>
-            </div>
-          </div>
+          <StopResultsHeader
+            count={safeAmenities?.length ?? 0}
+            summary={lastSummary}
+            scoutUrl={scoutMapsUrl(
+              searchMode === "text" ? textQuery : null,
+              selectedTypes,
+              anchorPoint.lat,
+              anchorPoint.lon,
+            )}
+            onClose={() => setShowNearby(false)}
+          />
           {(safeAmenities?.length ?? 0) === 0 ? (
             <div className="split-map-amenity-empty">
               No stops found within {fmtDist(radiusM, unitSystem)}. Try
@@ -1180,64 +915,14 @@ export default function TransitSegmentMap({
             </div>
           ) : (
             safeAmenities?.map((a) => (
-              <div key={a.id} className="split-map-amenity-row">
-                <span className="split-map-amenity-icon">
-                  <AmenityFaIcon amenity={a.amenity} />
-                </span>
-                <div className="split-map-amenity-info">
-                  <span className="split-map-amenity-name">{a.name}</span>
-                  <span className="split-map-amenity-meta">
-                    {AMENITY_LABELS[a.amenity] ?? (a.amenity || "Place")} ·{" "}
-                    {fmtDist(a.distanceM, unitSystem)}
-                  </span>
-                  {a.hours ? (
-                    <span
-                      className="split-map-amenity-hours"
-                      title={a.rawHours ?? undefined}
-                    >
-                      {formatHoursCompact(a.hours)}
-                    </span>
-                  ) : a.rawHours ? (
-                    <span
-                      className="split-map-amenity-hours split-map-amenity-hours--raw"
-                      title={a.rawHours}
-                    >
-                      {a.rawHours}
-                    </span>
-                  ) : !stopTypeHasHours(a.amenity) ? null : (
-                    <span className="split-map-amenity-no-hours">
-                      <i
-                        className="fa-solid fa-clock-rotate-left"
-                        aria-hidden="true"
-                      />{" "}
-                      Hours unknown
-                    </span>
-                  )}
-                  {a.address && (
-                    <span className="split-map-amenity-addr" title={a.address}>
-                      {a.address}
-                    </span>
-                  )}
-                </div>
-                {interactive && (
-                  <button
-                    type="button"
-                    className={`split-map-amenity-use-btn${usedStopId === a.id ? " split-map-amenity-use-btn--used" : ""}`}
-                    onClick={() => {
-                      handleSelect(a);
-                      if (usedStopTimerRef.current !== null)
-                        clearTimeout(usedStopTimerRef.current);
-                      setUsedStopId(a.id);
-                      usedStopTimerRef.current = setTimeout(
-                        () => setUsedStopId(null),
-                        1500,
-                      );
-                    }}
-                  >
-                    {usedStopId === a.id ? "✓" : "Use"}
-                  </button>
-                )}
-              </div>
+              <StopResultRow
+                key={a.id}
+                a={a}
+                unitSystem={unitSystem}
+                targets={stopTargets}
+                onPick={picker.pick}
+                flashed={picker.flashed}
+              />
             ))
           )}
           {safeAmenities && safeAmenities.length > 0 && (
@@ -1246,62 +931,12 @@ export default function TransitSegmentMap({
         </div>
       )}
 
-      {/* Confirm no-hours stop */}
-      {confirmStop && (
-        <dialog
-          ref={confirmDialogRef}
-          className="legend-modal no-hours-confirm"
-          onClose={() => setConfirmStop(null)}
-        >
-          <div className="legend-header">
-            <h2>Hours Unknown</h2>
-            <button
-              className="legend-close"
-              onClick={() => {
-                confirmDialogRef.current?.close();
-                setConfirmStop(null);
-              }}
-              aria-label="Close"
-            >
-              ✕
-            </button>
-          </div>
-          <div className="legend-body no-hours-confirm__body">
-            <p>
-              <strong>{confirmStop.name}</strong> has no listed hours in
-              OpenStreetMap. Visit its Google Maps page to look up hours, then
-              enter them manually after adding the stop.
-            </p>
-            <a
-              href={googleMapsSearchUrl(
-                confirmStop.name,
-                confirmStop.lat,
-                confirmStop.lon,
-                confirmStop.placeId,
-              )}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="no-hours-confirm__maps-link"
-            >
-              <i className="fa-solid fa-map" aria-hidden="true" /> Open Google
-              Maps to look up hours
-            </a>
-          </div>
-          <div className="legend-footer">
-            <button
-              type="button"
-              className="action-btn action-btn-export"
-              onClick={() => {
-                const stop = confirmStop;
-                confirmDialogRef.current?.close();
-                setConfirmStop(null);
-                doSelect(stop);
-              }}
-            >
-              Use Anyway
-            </button>
-          </div>
-        </dialog>
+      {picker.confirmStop && (
+        <NoHoursConfirmDialog
+          stop={picker.confirmStop}
+          onUseAnyway={picker.useAnyway}
+          onCancel={picker.cancelConfirm}
+        />
       )}
     </div>
   );

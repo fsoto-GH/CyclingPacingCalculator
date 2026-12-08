@@ -1,0 +1,79 @@
+// @vitest-environment happy-dom
+import { describe, expect, it, vi } from "vitest";
+import type { DayHoursEntry } from "../types";
+import type { NearbyAmenity, WeekHours } from "./nearbyStops";
+import {
+  applyAmenityAsStop,
+  formatHoursCompact,
+  needsHoursConfirm,
+  scoutMapsUrl,
+} from "./stopResultFormat";
+
+vi.mock("./geocode", () => ({
+  reverseGeocode: vi.fn(async () => "Mackinaw City, MI"),
+}));
+
+const open = (opens: string, closes: string): DayHoursEntry => ({ mode: "open", opens, closes });
+const allDay: DayHoursEntry = { mode: "24h", opens: "00:00", closes: "00:00" };
+const week = (...d: DayHoursEntry[]) => d as WeekHours;
+
+function amenity(over: Partial<NearbyAmenity> = {}): NearbyAmenity {
+  return {
+    id: 1, name: "Shell", amenity: "fuel", distanceM: 300, lat: 45.8, lon: -84.7,
+    address: "1 Main St, St Ignace, MI", streetLine: "1 Main St", hasLocality: true,
+    hours: null, rawHours: null, placeId: null, source: "osm", ...over,
+  };
+}
+
+describe("formatHoursCompact", () => {
+  it("groups equal days with en dashes", () => {
+    const wk = open("08:00", "21:00");
+    const we = open("09:30", "18:00");
+    expect(formatHoursCompact(week(wk, wk, wk, wk, wk, we, we))).toBe(
+      "Mon–Fri: 8a–9p · Sat–Sun: 9:30a–6p",
+    );
+  });
+  it("says 24/7 when open all week", () => {
+    expect(formatHoursCompact(week(allDay, allDay, allDay, allDay, allDay, allDay, allDay))).toBe("24/7");
+  });
+});
+
+describe("needsHoursConfirm", () => {
+  it("asks only for stop types that keep hours", () => {
+    expect(needsHoursConfirm(amenity())).toBe(true);
+    expect(needsHoursConfirm(amenity({ amenity: "drinking_water" }))).toBe(false);
+    expect(needsHoursConfirm(amenity({ hours: week(allDay, allDay, allDay, allDay, allDay, allDay, allDay) }))).toBe(false);
+  });
+});
+
+describe("applyAmenityAsStop", () => {
+  it("applies a complete address right away", () => {
+    const apply = vi.fn();
+    applyAmenityAsStop(amenity({ placeId: "abc" }), apply);
+    expect(apply).toHaveBeenCalledTimes(1);
+    expect(apply.mock.calls[0][0]).toMatchObject({
+      name: "Shell", address: "1 Main St, St Ignace, MI", googlePlaceId: "abc",
+      sameHoursEveryDay: true, allDays: { mode: "closed" },
+    });
+    expect(apply.mock.calls[0][0].alt).toContain("query_place_id=abc");
+  });
+  it("looks up the town when only the street is known", async () => {
+    const apply = vi.fn();
+    applyAmenityAsStop(amenity({ hasLocality: false }), apply);
+    expect(apply).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
+    expect(apply.mock.calls[0][0].address).toBe("1 Main St, Mackinaw City, MI");
+  });
+  it("takes water as open all day", () => {
+    const apply = vi.fn();
+    applyAmenityAsStop(amenity({ amenity: "drinking_water", streetLine: "", address: "" }), apply);
+    expect(apply.mock.calls[0][0]).toMatchObject({ allDays: { mode: "24h" }, address: "45.800000, -84.700000" });
+  });
+});
+
+describe("scoutMapsUrl", () => {
+  it("prefers the text query, then the stop types", () => {
+    expect(scoutMapsUrl(" 24 hour gas ", ["fuel"], 1, 2)).toBe("https://www.google.com/maps/search/24%20hour%20gas/@1,2,14z");
+    expect(scoutMapsUrl(null, ["fuel", "fast_food"], 1, 2)).toBe("https://www.google.com/maps/search/fuel+fast+food/@1,2,14z");
+  });
+});
