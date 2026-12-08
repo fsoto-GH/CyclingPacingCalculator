@@ -15,3 +15,18 @@ body {
 #root {
   min-height: 100vh;
 }
+
+/* Keep the scrollbar's space reserved so locking scroll doesn't shift the page. */
+html {
+  scrollbar-gutter: stable;
+}
+
+/* While a modal dialog is open, the page behind it doesn't scroll. */
+html:has(dialog:modal) {
+  overflow: hidden;
+}
+
+/* Scrolling past the end of a dialog doesn't hand the scroll to the page. */
+dialog {
+  overscroll-behavior: contain;
+}
