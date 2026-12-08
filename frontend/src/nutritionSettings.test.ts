@@ -4,6 +4,7 @@ import {
   NUTRITION_DEFAULTS,
   nutritionSettingsDraft,
   parseNutritionSettings,
+  resolveFluidUnits,
 } from "./nutritionSettings";
 import {
   loadSettingsFromStorage,
@@ -46,5 +47,27 @@ describe("nutrition settings", () => {
     ]) {
       expect(parseNutritionSettings({ ...draft, ...invalid }).error).toBeTruthy();
     }
+  });
+
+  it("follows the course's units for fluid unless the rider picked one", () => {
+    expect(NUTRITION_DEFAULTS.fluidUnits).toBe("course");
+    expect(resolveFluidUnits("course", "imperial")).toBe("floz");
+    expect(resolveFluidUnits("course", "metric")).toBe("ml");
+    expect(resolveFluidUnits("ml", "imperial")).toBe("ml");
+    expect(resolveFluidUnits("floz", "metric")).toBe("floz");
+
+    const draft = nutritionSettingsDraft(NUTRITION_DEFAULTS);
+    expect(parseNutritionSettings({ ...draft, fluidUnits: "floz" }).settings?.fluidUnits).toBe("floz");
+    expect(parseNutritionSettings({ ...draft, fluidUnits: "cups" }).settings?.fluidUnits).toBe("course");
+    expect(normalizeUserSettings({ nutrition: { fluidUnits: "cups" as never } }).nutrition.fluidUnits).toBe("course");
+  });
+
+  it("keeps saved fuel items apart from the nutrition settings", () => {
+    const items = [{ id: "saved-1", kind: "salt" as const, label: "Tab", sodium: 300, minGapMin: 0 }];
+    const settings = normalizeUserSettings({ fuelSavedItems: items });
+    expect(settings.fuelSavedItems).toEqual(items);
+    expect(normalizeUserSettings({ fuelSavedItems: "nope" as never }).fuelSavedItems).toBeUndefined();
+    saveSettingsToStorage(settings);
+    expect(loadSettingsFromStorage().fuelSavedItems).toEqual(items);
   });
 });

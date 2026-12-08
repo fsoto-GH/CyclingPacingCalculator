@@ -3,6 +3,8 @@ import type { NutritionPlanDocument } from "fuel-hydration-scheduler";
 import {
   formatDurationMin,
   formatElapsedMin,
+  formatFluid,
+  formatFluidTotal,
   fuelingPlanStatus,
   planCues,
   planTotals,
@@ -165,10 +167,23 @@ describe("planCues", () => {
       { tMin: 15, items: ["Gel", "Vest water 120 ml"] },
       { tMin: 45, items: ["Salt tab ×2"] },
     ]);
+    expect(planCues(makeDocument(), false, "floz")[0].items).toEqual([
+      "Gel",
+      "Vest water 4.1 fl oz",
+    ]);
     expect(planCues(makeDocument(), true)[0]).toEqual({
       tMin: 0,
       items: ["Bottle 1 sip"],
     });
+  });
+});
+
+describe("fluid formatting", () => {
+  it("writes small volumes and totals in either unit", () => {
+    expect(formatFluid(120, "ml")).toBe("120 ml");
+    expect(formatFluid(621, "floz")).toBe("21 fl oz");
+    expect(formatFluidTotal(2621, "ml")).toBe("2.62 L");
+    expect(formatFluidTotal(2621, "floz")).toBe("89 fl oz");
   });
 });
 

@@ -194,6 +194,21 @@ describe("Fueling tab", () => {
     );
     expect(first.getAttribute("aria-expanded")).toBe("true");
     expect(host.textContent).toContain("Cue list");
+    expect(host.querySelector(".fueling-summary")?.textContent).toMatch(/\d\.\d\d L/);
+
+    act(() =>
+      root.render(
+        <FuelingView
+          result={result}
+          form={withPlans(baseForm, { "0:0": makeDocument(firstDuration) })}
+          fluidUnits="floz"
+          onEditPlan={() => {}}
+          onRemovePlan={() => {}}
+        />,
+      ),
+    );
+    expect(host.querySelector(".fueling-summary")?.textContent).toMatch(/\d fl oz \/ [\d,]+ fl oz/);
+    expect(host.querySelector(".fueling-summary")?.textContent).not.toMatch(/\d L\b/);
 
     clickButton("Collapse");
     expect(splitHeaders()).toHaveLength(0);
@@ -282,6 +297,10 @@ describe("Fueling tab", () => {
         <FuelingPlannerModal
           target={target}
           settings={USER_SETTINGS_DEFAULTS.nutrition}
+          units="ml"
+          savedItems={[]}
+          onUnitsChange={() => {}}
+          onSavedItemsChange={() => {}}
           onSave={onSave}
           onClose={() => {}}
         />,
@@ -317,6 +336,10 @@ describe("Fueling tab", () => {
         <FuelingPlannerModal
           target={target}
           settings={USER_SETTINGS_DEFAULTS.nutrition}
+          units="ml"
+          savedItems={[]}
+          onUnitsChange={() => {}}
+          onSavedItemsChange={() => {}}
           onSave={() => {}}
           onClose={() => {}}
         />,
@@ -357,6 +380,10 @@ describe("Fueling tab", () => {
         <FuelingPlannerModal
           target={target}
           settings={USER_SETTINGS_DEFAULTS.nutrition}
+          units="ml"
+          savedItems={[]}
+          onUnitsChange={() => {}}
+          onSavedItemsChange={() => {}}
           onSave={onSave}
           onClose={() => {}}
         />,
@@ -371,5 +398,62 @@ describe("Fueling tab", () => {
     expect(host.querySelector(".fueling-planner-hint")?.textContent).toContain(
       "90.4 minutes",
     );
+  });
+
+  it("opens in the given units and reports units and saved-item changes without remounting", async () => {
+    const onUnitsChange = vi.fn();
+    const onSavedItemsChange = vi.fn();
+    const target: FuelingPlannerTarget = {
+      segIdx: 0,
+      splitIdx: 0,
+      title: "Split 1",
+      subtitle: "",
+      durationMin: 90,
+    };
+    const savedItems = [
+      { id: "saved-1", kind: "solid" as const, label: "Gel", carbs: 45, sodium: 100, portion: 1 as const, minGapMin: 0 },
+    ];
+    const render = (units: "ml" | "floz", items = savedItems) =>
+      root.render(
+        <FuelingPlannerModal
+          target={target}
+          settings={USER_SETTINGS_DEFAULTS.nutrition}
+          units={units}
+          savedItems={items}
+          onUnitsChange={onUnitsChange}
+          onSavedItemsChange={onSavedItemsChange}
+          onSave={() => {}}
+          onClose={() => {}}
+        />,
+      );
+    await act(async () => render("floz"));
+    const plannerHost = host.querySelector(".fueling-planner-host");
+    await act(() =>
+      vi.waitFor(() =>
+        expect(plannerHost?.shadowRoot?.childElementCount).toBeGreaterThan(0),
+      ),
+    );
+    const shadow = plannerHost!.shadowRoot!;
+    expect(shadow.querySelector('[data-units="floz"]')?.getAttribute("aria-pressed")).toBe("true");
+    const tile = shadow.querySelector<HTMLButtonElement>('[data-action="add-saved"]');
+    expect(tile?.textContent).toContain("Gel · 45 g · 100 mg");
+    act(() => tile?.click());
+    // A remount would replace the planner's UI and empty section 02.
+    const shell = shadow.querySelector(".app-shell");
+    const packed = () => shadow.querySelectorAll('#inventory [data-list="solids"] .pack-row').length;
+    expect(packed()).toBe(1);
+
+    act(() => shadow.querySelector<HTMLButtonElement>('[data-units="ml"]')?.click());
+    expect(onUnitsChange).toHaveBeenCalledWith("ml");
+    // The host stores the choice and re-renders with it: the planner stays mounted.
+    await act(async () => render("ml"));
+    expect(shadow.querySelector(".app-shell")).toBe(shell);
+    expect(packed()).toBe(1);
+
+    act(() => shadow.querySelector<HTMLButtonElement>('[data-action="forget-saved"]')?.click());
+    expect(onSavedItemsChange).toHaveBeenCalledWith([]);
+    await act(async () => render("ml", []));
+    expect(shadow.querySelector(".app-shell")).toBe(shell);
+    expect(packed()).toBe(1);
   });
 });

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type {
   NutritionPlanDocument,
+  NutritionSavedItem,
   PlannerInstance,
 } from "fuel-hydration-scheduler";
 import { isPlanStale } from "fuel-hydration-scheduler/document";
@@ -20,6 +21,14 @@ export interface FuelingPlannerTarget {
 interface FuelingPlannerModalProps {
   target: FuelingPlannerTarget | null;
   settings: NutritionSettings;
+  /** Volume units the planner opens in. */
+  units: "ml" | "floz";
+  /** The rider's saved fuel items, offered in the planner's add lists. */
+  savedItems: NutritionSavedItem[];
+  /** The rider flipped the planner's units switch. */
+  onUnitsChange: (units: "ml" | "floz") => void;
+  /** The rider saved, edited, or forgot a fuel item. */
+  onSavedItemsChange: (items: NutritionSavedItem[]) => void;
   onSave: (
     target: FuelingPlannerTarget,
     document: NutritionPlanDocument,
@@ -36,6 +45,10 @@ interface FuelingPlannerModalProps {
 export default function FuelingPlannerModal({
   target,
   settings,
+  units,
+  savedItems,
+  onUnitsChange,
+  onSavedItemsChange,
   onSave,
   onClose,
 }: FuelingPlannerModalProps) {
@@ -51,6 +64,12 @@ export default function FuelingPlannerModal({
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   const open = target !== null;
+
+  // Units, saved items, and their callbacks change while the planner is open
+  // (the planner itself changes them). Read them through a ref so those
+  // changes never remount the planner and lose unsaved work.
+  const live = useRef({ settings, units, savedItems, onUnitsChange, onSavedItemsChange });
+  live.current = { settings, units, savedItems, onUnitsChange, onSavedItemsChange };
 
   useEffect(() => {
     const el = dialogRef.current;
@@ -77,8 +96,12 @@ export default function FuelingPlannerModal({
           const planner = mountPlanner(host, {
             embedded: true,
             durationMin: target.durationMin,
-            defaults: plannerDefaults(settings),
+            defaults: plannerDefaults(live.current.settings),
             document,
+            units: live.current.units,
+            savedItems: live.current.savedItems,
+            onUnitsChange: (next) => live.current.onUnitsChange(next),
+            onSavedItemsChange: (items) => live.current.onSavedItemsChange(items),
             onChange: () => {
               setCanSave(false);
               setDirty(true);
@@ -120,7 +143,7 @@ export default function FuelingPlannerModal({
       plannerRef.current?.destroy();
       plannerRef.current = null;
     };
-  }, [target, startFresh, settings]);
+  }, [target, startFresh]);
 
   const requestClose = () => {
     if (dirty) setConfirmDiscard(true);

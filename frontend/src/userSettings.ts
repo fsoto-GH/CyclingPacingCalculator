@@ -1,5 +1,10 @@
 import type { MapTileLayerKey } from "./calculator/mapTileLayers";
-import { NUTRITION_DEFAULTS, type NutritionSettings } from "./nutritionSettings";
+import type { NutritionSavedItem } from "fuel-hydration-scheduler";
+import {
+  normalizeFluidUnits,
+  NUTRITION_DEFAULTS,
+  type NutritionSettings,
+} from "./nutritionSettings";
 
 export const SETTINGS_VERSION = 1;
 
@@ -14,6 +19,12 @@ export interface UserSettings {
   /** Default map tile layer for all map components. */
   defaultMapStyle?: MapTileLayerKey;
   nutrition: NutritionSettings;
+  /**
+   * Fuel items saved with ☆ in the fueling planner. Kept apart from
+   * `nutrition` so saving the Settings dialog never touches them. The planner
+   * validates the list when it mounts and drops entries it can't use.
+   */
+  fuelSavedItems?: NutritionSavedItem[];
 }
 
 export const USER_SETTINGS_DEFAULTS: UserSettings = {
@@ -33,7 +44,12 @@ export function normalizeUserSettings(settings: StoredUserSettings): UserSetting
   return {
     ...USER_SETTINGS_DEFAULTS,
     ...settings,
-    nutrition: { ...NUTRITION_DEFAULTS, ...settings.nutrition },
+    nutrition: {
+      ...NUTRITION_DEFAULTS,
+      ...settings.nutrition,
+      fluidUnits: normalizeFluidUnits(settings.nutrition?.fluidUnits),
+    },
+    fuelSavedItems: Array.isArray(settings.fuelSavedItems) ? settings.fuelSavedItems : undefined,
     settingsVersion: SETTINGS_VERSION,
   };
 }

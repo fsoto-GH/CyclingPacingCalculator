@@ -498,6 +498,25 @@ export default function UserSettingsModal({
               when both are provided.
             </p>
             <div className="fields-grid fields-grid--2col">
+              <div className="field">
+                <label htmlFor="usm-nutrition-fluidUnits">Fluid units</label>
+                <select
+                  id="usm-nutrition-fluidUnits"
+                  value={nutritionDraft.fluidUnits}
+                  aria-describedby="usm-nutrition-fluidUnits-help"
+                  onChange={(e) => setNutritionDraft((prev) => ({
+                    ...prev,
+                    fluidUnits: e.target.value,
+                  }))}
+                >
+                  <option value="course">Match course units</option>
+                  <option value="ml">Millilitres (ml)</option>
+                  <option value="floz">Fluid ounces (fl oz)</option>
+                </select>
+                <p className="nutrition-setting-description" id="usm-nutrition-fluidUnits-help">
+                  How the fueling planner shows volumes. Flipping its ml / fl oz switch sets this too.
+                </p>
+              </div>
               {NUTRITION_FIELDS.map((field) => {
                 const id = `usm-nutrition-${field.key}`;
                 return (

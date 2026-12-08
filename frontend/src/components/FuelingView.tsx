@@ -1,4 +1,6 @@
 import {
+  createContext,
+  useContext,
   useEffect,
   useMemo,
   useState,
@@ -18,19 +20,26 @@ import {
   addTotals,
   formatDurationMin,
   formatElapsedMin,
+  formatFluidTotal,
   fuelingPlanStatus,
   planCues,
   splitDurationMin,
   UNDER_TARGET_RATIO,
+  type FluidUnits,
   type FuelingPlanStatus,
   type PlanTotals,
 } from "../fueling";
 import type { FuelingPlannerTarget } from "./FuelingPlannerModal";
 import ConfirmModal from "./ConfirmModal";
 
+/** Fluid display units for everything inside the Fueling tab. */
+const FluidUnitsContext = createContext<FluidUnits>("ml");
+
 interface FuelingViewProps {
   result: CourseDetail | null;
   form: CourseForm;
+  /** Resolved from the rider's fluid-units preference and the course units. */
+  fluidUnits?: FluidUnits;
   onEditPlan: (target: FuelingPlannerTarget) => void;
   onRemovePlan: (segIdx: number, splitIdx: number) => void;
 }
@@ -62,9 +71,6 @@ function fmtG(g: number) {
 function fmtMg(mg: number) {
   return `${Math.round(mg).toLocaleString()} mg`;
 }
-function fmtL(ml: number) {
-  return `${(ml / 1000).toFixed(2)} L`;
-}
 
 function clockTime(startIso: string, tMin: number, tz: string) {
   return new Date(Date.parse(startIso) + tMin * 60_000).toLocaleTimeString(
@@ -84,6 +90,7 @@ function NutrientMeters({
   totals: PlanTotals;
   dimmed?: boolean;
 }) {
+  const units = useContext(FluidUnitsContext);
   const meters = [
     {
       label: "Carbs",
@@ -95,7 +102,7 @@ function NutrientMeters({
       label: "Fluid",
       planned: totals.planned.fluid,
       target: totals.target.fluid,
-      fmt: fmtL,
+      fmt: (ml: number) => formatFluidTotal(ml, units),
     },
     {
       label: "Sodium",
@@ -153,7 +160,8 @@ function CueList({
   startIso: string;
   tz: string;
 }) {
-  const cues = planCues(document);
+  const units = useContext(FluidUnitsContext);
+  const cues = planCues(document, false, units);
   const bottles = document.config.bottles.length;
   return (
     <details className="fueling-cues">
@@ -466,6 +474,7 @@ function FuelingSplit({
 export default function FuelingView({
   result,
   form,
+  fluidUnits = "ml",
   onEditPlan,
   onRemovePlan,
 }: FuelingViewProps) {
@@ -566,107 +575,109 @@ export default function FuelingView({
   };
 
   return (
-    <div className="fueling-tab">
-      <section
-        className="fueling-panel fueling-summary"
-        aria-labelledby="fueling-summary-title"
-      >
-        <div className="fueling-panel-header">
-          <div className="fueling-panel-titles">
-            <h3 id="fueling-summary-title" className="fueling-panel-title">
-              Course fueling
-            </h3>
-            <span className="fueling-muted">
-              {summary.planned} of {summary.eligible}{" "}
-              {summary.eligible === 1 ? "split" : "splits"} planned
-            </span>
-          </div>
-          <div className="fueling-chips">
-            {summary.stale > 0 && (
-              <span className="fueling-chip fueling-chip--warn">
-                {summary.stale}{" "}
-                {summary.stale === 1 ? "plan needs" : "plans need"}{" "}
-                re-optimizing
-              </span>
-            )}
-            {summary.under > 0 && (
-              <span className="fueling-chip fueling-chip--warn">
-                {summary.under} {summary.under === 1 ? "split" : "splits"} under
-                target
-              </span>
-            )}
-          </div>
-        </div>
-        <div className="fueling-panel-body">
-          {summary.planned > 0 ? (
-            <NutrientMeters totals={summary.totals} />
-          ) : (
-            <p className="fueling-muted fueling-summary-hint">
-              Plan each split’s bottles, gels, chews, and salt against hourly
-              targets. Plans are saved with the course. If a split’s time
-              changes later, its targets and inventory are kept and only the
-              schedule needs optimizing again. Sip cadence and spacing defaults
-              come from Settings.
-            </p>
-          )}
-        </div>
-      </section>
-
-      <div className="segments-toolbar fueling-toolbar">
-        <div className="segments-toolbar-left">
-          <button
-            type="button"
-            className="segments-toggle-btn"
-            onClick={() => setCollapseAllSignal((n) => n + 1)}
-            title="Collapse all segments and their splits"
-          >
-            <i className="fa-solid fa-caret-right"></i> Collapse
-          </button>
-          <button
-            type="button"
-            className="segments-toggle-btn"
-            onClick={() => setExpandAllSignal((n) => n + 1)}
-            title="Expand all segments"
-          >
-            <i className="fa-solid fa-caret-down"></i> Expand
-          </button>
-        </div>
-      </div>
-
-      {segments.map((seg) => (
-        <FuelingSegment
-          key={seg.segIdx}
-          seg={seg}
-          collapseSignal={collapseAllSignal}
-          expandSignal={expandAllSignal}
+    <FluidUnitsContext.Provider value={fluidUnits}>
+      <div className="fueling-tab">
+        <section
+          className="fueling-panel fueling-summary"
+          aria-labelledby="fueling-summary-title"
         >
-          {(segColor) =>
-            seg.rows.map((row) => (
-              <FuelingSplit
-                key={`${row.segIdx}-${row.splitIdx}`}
-                row={row}
-                courseTz={form.timezone}
-                dLabel={dLabel}
-                segColor={segColor}
-                onEdit={() => onEditPlan(editTarget(row))}
-                onRemove={() => setRemoving(row)}
-              />
-            ))
-          }
-        </FuelingSegment>
-      ))}
+          <div className="fueling-panel-header">
+            <div className="fueling-panel-titles">
+              <h3 id="fueling-summary-title" className="fueling-panel-title">
+                Course fueling
+              </h3>
+              <span className="fueling-muted">
+                {summary.planned} of {summary.eligible}{" "}
+                {summary.eligible === 1 ? "split" : "splits"} planned
+              </span>
+            </div>
+            <div className="fueling-chips">
+              {summary.stale > 0 && (
+                <span className="fueling-chip fueling-chip--warn">
+                  {summary.stale}{" "}
+                  {summary.stale === 1 ? "plan needs" : "plans need"}{" "}
+                  re-optimizing
+                </span>
+              )}
+              {summary.under > 0 && (
+                <span className="fueling-chip fueling-chip--warn">
+                  {summary.under} {summary.under === 1 ? "split" : "splits"}{" "}
+                  under target
+                </span>
+              )}
+            </div>
+          </div>
+          <div className="fueling-panel-body">
+            {summary.planned > 0 ? (
+              <NutrientMeters totals={summary.totals} />
+            ) : (
+              <p className="fueling-muted fueling-summary-hint">
+                Plan each split’s bottles, gels, chews, and salt against hourly
+                targets. Plans are saved with the course. If a split’s time
+                changes later, its targets and inventory are kept and only the
+                schedule needs optimizing again. Sip cadence and spacing
+                defaults come from Settings.
+              </p>
+            )}
+          </div>
+        </section>
 
-      <ConfirmModal
-        open={removing !== null}
-        title="Remove fueling plan?"
-        message={`The fueling plan for ${removing?.name ?? "this split"} will be removed from the course.`}
-        confirmLabel="Remove"
-        onConfirm={() => {
-          if (removing) onRemovePlan(removing.segIdx, removing.splitIdx);
-          setRemoving(null);
-        }}
-        onCancel={() => setRemoving(null)}
-      />
-    </div>
+        <div className="segments-toolbar fueling-toolbar">
+          <div className="segments-toolbar-left">
+            <button
+              type="button"
+              className="segments-toggle-btn"
+              onClick={() => setCollapseAllSignal((n) => n + 1)}
+              title="Collapse all segments and their splits"
+            >
+              <i className="fa-solid fa-caret-right"></i> Collapse
+            </button>
+            <button
+              type="button"
+              className="segments-toggle-btn"
+              onClick={() => setExpandAllSignal((n) => n + 1)}
+              title="Expand all segments"
+            >
+              <i className="fa-solid fa-caret-down"></i> Expand
+            </button>
+          </div>
+        </div>
+
+        {segments.map((seg) => (
+          <FuelingSegment
+            key={seg.segIdx}
+            seg={seg}
+            collapseSignal={collapseAllSignal}
+            expandSignal={expandAllSignal}
+          >
+            {(segColor) =>
+              seg.rows.map((row) => (
+                <FuelingSplit
+                  key={`${row.segIdx}-${row.splitIdx}`}
+                  row={row}
+                  courseTz={form.timezone}
+                  dLabel={dLabel}
+                  segColor={segColor}
+                  onEdit={() => onEditPlan(editTarget(row))}
+                  onRemove={() => setRemoving(row)}
+                />
+              ))
+            }
+          </FuelingSegment>
+        ))}
+
+        <ConfirmModal
+          open={removing !== null}
+          title="Remove fueling plan?"
+          message={`The fueling plan for ${removing?.name ?? "this split"} will be removed from the course.`}
+          confirmLabel="Remove"
+          onConfirm={() => {
+            if (removing) onRemovePlan(removing.segIdx, removing.splitIdx);
+            setRemoving(null);
+          }}
+          onCancel={() => setRemoving(null)}
+        />
+      </div>
+    </FluidUnitsContext.Provider>
   );
 }

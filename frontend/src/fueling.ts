@@ -9,6 +9,21 @@ import type { SplitDetail } from "./types";
 /** The planner solves splits of 1 minute to 24 hours. */
 export const MAX_FUELING_DURATION_MIN = 1440;
 
+export type FluidUnits = "ml" | "floz";
+const ML_PER_FL_OZ = 29.5735295625;
+
+/** A small volume as the planner writes it: whole ml, or fl oz to one decimal. */
+export function formatFluid(ml: number, units: FluidUnits): string {
+  if (units === "floz") return `${(Math.round((ml / ML_PER_FL_OZ) * 10) / 10).toLocaleString()} fl oz`;
+  return `${Math.round(ml).toLocaleString()} ml`;
+}
+
+/** A split or course total: litres to two decimals, or whole fl oz. */
+export function formatFluidTotal(ml: number, units: FluidUnits): string {
+  if (units === "floz") return `${Math.round(ml / ML_PER_FL_OZ).toLocaleString()} fl oz`;
+  return `${(ml / 1000).toFixed(2)} L`;
+}
+
 /** Coverage below this share of a target is flagged on the Fueling tab. */
 export const UNDER_TARGET_RATIO = 0.9;
 
@@ -141,6 +156,7 @@ export interface CueLine {
 export function planCues(
   document: NutritionPlanDocument,
   includeSips = false,
+  units: FluidUnits = "ml",
 ): CueLine[] {
   const byMinute = new Map<number, string[]>();
   for (const event of [...document.events].sort((a, b) => a.tMin - b.tMin)) {
@@ -150,7 +166,7 @@ export function planCues(
       event.kind === "sip"
         ? `Bottle ${event.bottleNumber} sip`
         : event.kind === "water"
-          ? `Vest water ${Math.round(event.fluid * event.qty)} ml`
+          ? `Vest water ${formatFluid(event.fluid * event.qty, units)}`
           : `${event.label}${event.qty > 1 ? ` ×${event.qty}` : ""}`;
     const items = byMinute.get(tMin) ?? [];
     items.push(text);

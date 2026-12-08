@@ -1,3 +1,28 @@
+import type { UnitSystem } from "./types";
+
+/**
+ * How the fueling planner shows fluid volumes. "course" follows the course's
+ * unit system (imperial → fl oz, metric → ml); "ml" and "floz" are a rider's
+ * own choice, set by flipping the planner's switch or in Settings.
+ */
+export type FluidUnitsPreference = "course" | "ml" | "floz";
+export const FLUID_UNITS_PREFERENCES: FluidUnitsPreference[] = ["course", "ml", "floz"];
+
+/** The planner's display units for a preference and the course's unit system. */
+export function resolveFluidUnits(
+  preference: FluidUnitsPreference,
+  unitSystem: UnitSystem,
+): "ml" | "floz" {
+  if (preference === "ml" || preference === "floz") return preference;
+  return unitSystem === "imperial" ? "floz" : "ml";
+}
+
+export function normalizeFluidUnits(value: unknown): FluidUnitsPreference {
+  return FLUID_UNITS_PREFERENCES.includes(value as FluidUnitsPreference)
+    ? (value as FluidUnitsPreference)
+    : "course";
+}
+
 export interface NutritionSettings {
   sipCadenceMin: number;
   solidOffsetMin: number;
@@ -7,6 +32,7 @@ export interface NutritionSettings {
   sweatRateLph: number | null;
   sweatSodiumMgL: number | null;
   allowedDeficitL: number | null;
+  fluidUnits: FluidUnitsPreference;
 }
 
 export const NUTRITION_DEFAULTS: NutritionSettings = {
@@ -18,6 +44,7 @@ export const NUTRITION_DEFAULTS: NutritionSettings = {
   sweatRateLph: null,
   sweatSodiumMgL: null,
   allowedDeficitL: null,
+  fluidUnits: "course",
 };
 
 export type NutritionSettingsDraft = { [K in keyof NutritionSettings]: string };
@@ -32,6 +59,7 @@ export function nutritionSettingsDraft(settings: NutritionSettings): NutritionSe
     sweatRateLph: settings.sweatRateLph == null ? "" : String(settings.sweatRateLph),
     sweatSodiumMgL: settings.sweatSodiumMgL == null ? "" : String(settings.sweatSodiumMgL),
     allowedDeficitL: settings.allowedDeficitL == null ? "" : String(settings.allowedDeficitL),
+    fluidUnits: settings.fluidUnits,
   };
 }
 
@@ -73,6 +101,7 @@ export function parseNutritionSettings(
     settings: {
       sipCadenceMin, solidOffsetMin, minSolidGapMin, concentrationCapPct,
       rollingWindowMin, sweatRateLph, sweatSodiumMgL, allowedDeficitL,
+      fluidUnits: normalizeFluidUnits(draft.fluidUnits),
     },
   };
 }

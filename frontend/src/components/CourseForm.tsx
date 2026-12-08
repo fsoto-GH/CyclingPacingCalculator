@@ -98,6 +98,7 @@ const FuelingView = lazy(() => import("./FuelingView"));
 const FuelingPlannerModal = lazy(() => import("./FuelingPlannerModal"));
 import type { FuelingPlannerTarget } from "./FuelingPlannerModal";
 import type { NutritionPlanDocument } from "fuel-hydration-scheduler";
+import { resolveFluidUnits } from "../nutritionSettings";
 const GpxSearchModal = lazy(() => import("./GpxSearchModal"));
 const GpxExportModal = lazy(() => import("./GpxExportModal"));
 const ExportModal = lazy(() => import("./ExportModal"));
@@ -1196,7 +1197,8 @@ export default function CourseForm() {
     // Run once on mount only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const { user, userSettings, enableRealtimeView } = useAppSettings();
+  const { user, userSettings, updateUserSettings, enableRealtimeView } =
+    useAppSettings();
   const { login, logout } = useAuth();
   const { setSelectedTypes, setRadiusM } = React.useContext(AmenityContext);
 
@@ -4970,6 +4972,10 @@ export default function CourseForm() {
                 <FuelingView
                   result={result}
                   form={form}
+                  fluidUnits={resolveFluidUnits(
+                    userSettings.nutrition.fluidUnits,
+                    form.unitSystem,
+                  )}
                   onEditPlan={setFuelingTarget}
                   onRemovePlan={(segIdx, splitIdx) =>
                     setSplitNutrition(segIdx, splitIdx, undefined)
@@ -4983,6 +4989,26 @@ export default function CourseForm() {
                   key={`${fuelingTarget.segIdx}:${fuelingTarget.splitIdx}`}
                   target={fuelingTarget}
                   settings={userSettings.nutrition}
+                  units={resolveFluidUnits(
+                    userSettings.nutrition.fluidUnits,
+                    form.unitSystem,
+                  )}
+                  savedItems={userSettings.fuelSavedItems ?? []}
+                  onUnitsChange={(units) => {
+                    // Flipping the switch makes it the rider's own choice,
+                    // kept across courses until reset in Settings.
+                    updateUserSettings({
+                      nutrition: { ...userSettings.nutrition, fluidUnits: units },
+                    }).catch((error) =>
+                      console.warn("[user_settings] units not synced:", error),
+                    );
+                  }}
+                  onSavedItemsChange={(items) => {
+                    updateUserSettings({ fuelSavedItems: items }).catch(
+                      (error) =>
+                        console.warn("[user_settings] saved items not synced:", error),
+                    );
+                  }}
                   onSave={(target, document) => {
                     setSplitNutrition(target.segIdx, target.splitIdx, document);
                     setFuelingTarget(null);

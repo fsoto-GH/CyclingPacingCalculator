@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { syncUser, fetchUserSettings, putUserSettings } from "./api";
 import { AppSettingsContext } from "./AppSettingsContext";
@@ -40,16 +40,22 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
+  // The newest settings, so back-to-back updates (e.g. from the fueling
+  // planner) each build on the previous one rather than on a stale render.
+  const latestSettings = useRef(userSettings);
+  latestSettings.current = userSettings;
+
   const updateUserSettings = useCallback(
     async (patch: Partial<UserSettings>) => {
-      const next: UserSettings = { ...userSettings, ...patch };
+      const next: UserSettings = { ...latestSettings.current, ...patch };
+      latestSettings.current = next;
       setUserSettingsState(next);
       saveSettingsToStorage(next);
       if (SERVER_FUNCTIONS_ENABLED && user) {
         await putUserSettings({ ...next });
       }
     },
-    [user, userSettings],
+    [user],
   );
 
   // Hydrate user from the Supabase session on mount, and keep in sync.
