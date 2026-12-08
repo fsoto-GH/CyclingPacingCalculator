@@ -45,6 +45,7 @@ const SplitEndpointMap = lazy(() => import("./SplitEndpointMap"));
 const TransitSegmentMap = lazy(() => import("./TransitSegmentMap"));
 import { SteepBadge, GradeDistributionBar } from "./GradeTooltip";
 import MapErrorBoundary from "./MapErrorBoundary";
+import { HoursCheckedNote } from "./HoursCheckedNote";
 
 interface EtaInfo {
   status: "open" | "near-open" | "near-close" | "closed";
@@ -1849,6 +1850,7 @@ function ProjectionSegment({
                             {transitFormSplit.rest_stop.address}
                           </div>
                         )}
+                        <HoursCheckedNote stop={transitFormSplit.rest_stop} />
                       </div>
                       {transitEtaInfo && (
                         <div
@@ -3159,6 +3161,7 @@ function ProjectionSplit({
                           {formSplit.intermediate_stop.address}
                         </div>
                       )}
+                      <HoursCheckedNote stop={formSplit.intermediate_stop} />
                     </div>
                     {intermHoursInfo && (
                       <div
@@ -3220,6 +3223,7 @@ function ProjectionSplit({
                           {formSplit.rest_stop.address}
                         </div>
                       )}
+                      <HoursCheckedNote stop={formSplit.rest_stop} />
                     </div>
                     {etaInfo && (
                       <div

@@ -159,6 +159,9 @@ export interface RestStopForm {
   lat?: number;
   lon?: number;
   googlePlaceId?: string | null;
+  /** When the hours were last confirmed (ISO time): picked from a search,
+   *  checked against Google, or edited by hand. */
+  hoursCheckedAt?: string;
   sameHoursEveryDay: boolean;
   allDays: DayHoursEntry; // used when sameHoursEveryDay
   perDay: [
@@ -181,6 +184,9 @@ export interface IntermediateRestStopForm {
   lat?: number;
   lon?: number;
   googlePlaceId?: string | null;
+  /** When the hours were last confirmed (ISO time): picked from a search,
+   *  checked against Google, or edited by hand. */
+  hoursCheckedAt?: string;
   sameHoursEveryDay: boolean;
   allDays: DayHoursEntry;
   perDay: [

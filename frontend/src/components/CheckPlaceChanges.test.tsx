@@ -67,7 +67,9 @@ describe("CheckPlaceChanges", () => {
     act(() => boxes[1].click()); // leave the address as saved
     const applyBtn = Array.from(host.querySelectorAll("button")).find((b) => b.textContent === "Apply selected")!;
     act(() => applyBtn.click());
-    expect(onApply).toHaveBeenCalledWith({ googlePlaceId: "new_id_456", name: "Shell Express" });
+    expect(onApply).toHaveBeenCalledWith({
+      googlePlaceId: "new_id_456", name: "Shell Express", hoursCheckedAt: expect.any(String),
+    });
   });
 
   it("says so when nothing changed, and warns when the place is gone", async () => {
@@ -77,7 +79,8 @@ describe("CheckPlaceChanges", () => {
     await clickCheck();
     expect(host.textContent).toContain("No changes since you saved this stop.");
     act(() => (Array.from(host.querySelectorAll("button")).find((b) => b.textContent === "Done")!).click());
-    expect(onApply).not.toHaveBeenCalled();
+    // Nothing changed, but the hours are now confirmed.
+    expect(onApply).toHaveBeenCalledWith({ hoursCheckedAt: expect.any(String) });
     expect(host.querySelector(".place-changes")).toBeNull();
 
     fetchPlaceDetails.mockResolvedValue({ ...found({}), status: "not_found" });

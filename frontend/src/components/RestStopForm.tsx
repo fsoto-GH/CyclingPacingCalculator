@@ -5,6 +5,8 @@ import DayHoursInput from "./DayHoursInput";
 import { parseHighPrecisionCoordinateAddress } from "../calculator/geocode";
 import { TitleWithHelp } from "./HelpLink";
 import CheckPlaceChanges from "./CheckPlaceChanges";
+import { HiddenStopHint } from "./HiddenStopHint";
+import { cloneRestStop } from "../defaults";
 import {
   formatHoursCompact,
   stopWeek,
@@ -84,6 +86,7 @@ export default function RestStopFormComponent({
       sameHoursEveryDay: draftSame,
       allDays: draftAllDays,
       perDay: draftPerDay,
+      hoursCheckedAt: new Date().toISOString(),
     });
     setModalOpen(false);
   };
@@ -114,6 +117,10 @@ export default function RestStopFormComponent({
             <span className="toggle-thumb" />
           </label>
         </div>
+      )}
+
+      {!hideToggle && (
+        <HiddenStopHint value={value} empty={cloneRestStop} onChange={onChange} />
       )}
 
       {(hideToggle || value.enabled) && (

@@ -7116,6 +7116,20 @@ dialog {
   font-size: 0.76rem;
 }
 
+/* Hours not confirmed lately; app only, not printed */
+.split-results-rs-checked {
+  margin-top: 0.15rem;
+  color: #fbbf24;
+  font-size: 0.72rem;
+  cursor: help;
+}
+
+@media print {
+  .split-results-rs-checked {
+    display: none;
+  }
+}
+
 .split-results-rs-notes {
   color: #94a3b8;
   font-size: 0.76rem;
@@ -11758,4 +11772,70 @@ button.rs-check-changes:disabled {
   display: flex;
   justify-content: flex-end;
   gap: 0.5rem;
+}
+
+/* ── Hidden stops that still hold details ── */
+.rs-hidden-hint {
+  margin: 0.35rem 0 0.15rem;
+  font-size: 0.75rem;
+  color: #94a3b8;
+}
+
+.rs-hidden-hint__name {
+  color: #cbd5e1;
+}
+
+.rs-hidden-hint__btn {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: #60a5fa;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.rs-hidden-hint__btn:hover {
+  color: #93c5fd;
+}
+
+.hidden-stops-notice {
+  margin-top: 0.9rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  background: rgba(148, 163, 184, 0.06);
+  font-size: 0.82rem;
+  color: #cbd5e1;
+}
+
+.hidden-stops-notice__title {
+  margin: 0 0 0.4rem;
+  font-weight: 600;
+}
+
+.hidden-stops-notice__list {
+  margin: 0 0 0.55rem;
+  padding-left: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.hidden-stops-notice__link {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: #60a5fa;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.hidden-stops-notice__link:hover {
+  color: #93c5fd;
+}
+
+.hidden-stops-notice__name {
+  color: #94a3b8;
 }

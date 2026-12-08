@@ -156,6 +156,7 @@ export function applyAmenityAsStop(
     lon: a.lon,
     googlePlaceId: a.placeId ?? undefined,
     ...(a.placeId ? { alt: googlePlaceUrl(a.placeId) } : {}),
+    hoursCheckedAt: new Date().toISOString(),
   };
   if (a.hours) {
     patch.sameHoursEveryDay = false;

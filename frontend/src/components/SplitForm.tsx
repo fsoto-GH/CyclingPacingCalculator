@@ -16,7 +16,11 @@ import {
   findNearestTrackPoint,
   getTrackPointHighlightIndices,
 } from "../calculator/gpxParser";
-import { DEFAULT_INTERMEDIATE_REST_STOP } from "../defaults";
+import {
+  cloneIntermediateRestStop,
+  DEFAULT_INTERMEDIATE_REST_STOP,
+} from "../defaults";
+import { HiddenStopHint } from "./HiddenStopHint";
 import {
   buildDetailedNearDetail,
   checkArrivalVsHoursDetailed,
@@ -1417,6 +1421,17 @@ export default function SplitFormComponent({
                 etaInfo={etaInfo}
               />
 
+              {/* A split too short for an intermediate stop can still hold one's
+                  details from before it was shortened. */}
+              {!intermediateAvailable && (
+                <HiddenStopHint
+                  value={intermediateStop}
+                  empty={cloneIntermediateRestStop}
+                  onChange={(v) => update({ intermediate_stop: v })}
+                  note="Intermediate stop details kept (split too short for one)"
+                />
+              )}
+
               {/* Intermediate rest stop — only available when split > 20 mi */}
               {intermediateAvailable && (
                 <div className="rs-section">
@@ -1503,6 +1518,12 @@ export default function SplitFormComponent({
                     </label>
                   </div>
 
+                  <HiddenStopHint
+                    value={intermediateStop}
+                    empty={cloneIntermediateRestStop}
+                    onChange={(v) => update({ intermediate_stop: v })}
+                  />
+
                   {intermediateStop.enabled && (
                     <div className="rs-section-body">
                       {/* Rest stop form for the intermediate stop */}
@@ -1518,6 +1539,7 @@ export default function SplitFormComponent({
                           lat: intermediateStop.lat,
                           lon: intermediateStop.lon,
                           googlePlaceId: intermediateStop.googlePlaceId,
+                          hoursCheckedAt: intermediateStop.hoursCheckedAt,
                           sameHoursEveryDay: intermediateStop.sameHoursEveryDay,
                           allDays: intermediateStop.allDays,
                           perDay: intermediateStop.perDay,
@@ -1540,6 +1562,7 @@ export default function SplitFormComponent({
                               lat: rs.lat,
                               lon: rs.lon,
                               googlePlaceId: rs.googlePlaceId,
+                              hoursCheckedAt: rs.hoursCheckedAt,
                               sameHoursEveryDay: rs.sameHoursEveryDay,
                               allDays: rs.allDays,
                               perDay: rs.perDay,

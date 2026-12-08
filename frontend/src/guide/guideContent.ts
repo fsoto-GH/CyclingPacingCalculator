@@ -270,6 +270,7 @@ Each split can end at a **Rest Stop** and can contain one **Intermediate Rest St
 - A stop has a **Name**, **Address**, optional **Alt URL**, and **Hours**: either the same hours every day or per day (Monday–Sunday). Each day is open between two times, **24h**, or **Closed**. A closing time earlier than the opening time means it closes after midnight.
 - Stops picked from a nearby search fill in the name, address, location and (when known) hours.
 - A stop picked from Google has **Check for changes** next to *Open in Google Maps* (signed in, with Google Places on). It looks the place up again and lists what differs from what you saved: name, address, a move of more than 50 m, or hours. Untick any you want to keep, then **Apply selected**. Nothing changes until you do, so a plan keeps the hours it was made with. It also warns when Google lists the place as temporarily or permanently closed, or no longer lists it.
+- The app notes when a stop's hours were last confirmed: when it was picked from a search, checked for changes, or its hours were edited. If that was over 90 days ago, the Race Sheet shows **Hours checked 4 mo ago** under the stop (a Google stop with no date shows **Hours not checked**). This note is only in the app, not in exports or printouts.
 - The intermediate stop's position comes from its location on the route; its arrival time is estimated from your pace along the split.
 
 #### ETA badges
@@ -917,7 +918,7 @@ Actions: **Download HTML**, **Open for Print / PDF** and **Download TXT**.
         id: "saved-plans",
         title: "Saved Plans & Sharing",
         summary: "Saving plans to your account and sharing them by link.",
-        keywords: "save update my plans share url link race_plan public private copy make public recipient",
+        keywords: "save update my plans share url link race_plan public private copy make public recipient hidden stop clear clean remove details",
         requires: ["signed-in"],
         body: `
 Signed in, **Save** stores the course in your account, public or private. Once a plan is loaded, **Update** saves changes to it and **Save as…** makes a copy. A dot next to the course name means unsaved changes; a lock shows whether the plan is public. **My Plans** in the top bar lists, loads and deletes your plans.
@@ -927,6 +928,10 @@ Signed in, **Save** stores the course in your account, public or private. Once a
 - Only **public** plans open for other people. For a private plan you can still copy the link (others see "plan not found") or choose **Make public & copy link**.
 - A plan made from an uploaded GPX doesn't include the map: the recipient must load the same GPX. Connect a RideWithGPS route and update the plan to avoid this.
 - With a RideWithGPS route, the recipient must log in to RideWithGPS for the route to load.
+
+#### Hidden stops
+
+Switching a rest stop or intermediate stop off only hides it: its name, address and hours stay in the plan. A hidden stop that still has details says **Hidden — details kept** under its switch, with **Clear** (and a short **Undo**). **Save**, **Share** and the validation status dialog list every such stop: click one to jump to its split, or **Remove all** to clear them before saving or sharing a clean plan.
 `,
       },
     ],

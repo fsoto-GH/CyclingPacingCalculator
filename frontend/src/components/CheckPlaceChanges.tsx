@@ -98,7 +98,11 @@ function PlaceChangesDialog({
     ref.current?.close();
     onClose();
   };
-  const quiet = result === "error" ? {} : result.quiet;
+  // A completed check confirms the hours, changed or not.
+  const quiet: Partial<RestStopForm> =
+    result === "error" || result.gone
+      ? {}
+      : { ...result.quiet, hoursCheckedAt: new Date().toISOString() };
   const apply = () => {
     const patch = changes
       .filter((c) => picked.has(c.key))

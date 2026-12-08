@@ -24,7 +24,7 @@ export const DEFAULT_REST_STOP: RestStopForm = {
   ],
 };
 
-function cloneRestStop(): RestStopForm {
+export function cloneRestStop(): RestStopForm {
   return {
     ...DEFAULT_REST_STOP,
     allDays: { ...DEFAULT_REST_STOP.allDays },
@@ -53,7 +53,7 @@ export const DEFAULT_INTERMEDIATE_REST_STOP: IntermediateRestStopForm = {
   ],
 };
 
-function cloneIntermediateRestStop(): IntermediateRestStopForm {
+export function cloneIntermediateRestStop(): IntermediateRestStopForm {
   return {
     ...DEFAULT_INTERMEDIATE_REST_STOP,
     allDays: { ...DEFAULT_INTERMEDIATE_REST_STOP.allDays },

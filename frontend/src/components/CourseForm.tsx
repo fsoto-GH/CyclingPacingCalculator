@@ -38,6 +38,12 @@ import {
 import { makeDefaultSplit } from "../defaults";
 import { serializeCourse } from "../serialization";
 import { createRacePlan, updateRacePlan, getRacePlan } from "../api";
+import {
+  clearHiddenStops,
+  findHiddenStops,
+  type HiddenStop,
+} from "../calculator/hiddenStops";
+import { HiddenStopsNotice } from "./HiddenStopsNotice";
 import type { RacePlanSummary } from "../api";
 import { processCourse, CalcError } from "../calculator/courseProcessor";
 import {
@@ -926,6 +932,40 @@ export default function CourseForm() {
   useEffect(() => {
     if (mapNavTarget) setMapNavTarget(null);
   }, [mapNavTarget]);
+
+  // ── Hidden stops that still hold details ──────────────────────────────────
+  // Listed in the save, share and validation dialogs, each a link to its
+  // split, with one button to clear them all (and a short-lived Undo).
+  const hiddenStops = useMemo(() => findHiddenStops(form), [form]);
+  const [hiddenStopsUndo, setHiddenStopsUndo] =
+    useState<CourseFormState | null>(null);
+  // Undo restores the whole plan, so it only lasts while the dialog is open.
+  useEffect(() => {
+    if (!savePlanOpen && !shareModalOpen && !validationDialogOpen)
+      setHiddenStopsUndo(null);
+  }, [savePlanOpen, shareModalOpen, validationDialogOpen]);
+  const goToHiddenStop = (h: HiddenStop) => {
+    setSavePlanOpen(false);
+    setShareModalOpen(false);
+    setValidationDialogOpen(false);
+    setActiveTab("course");
+    handleMapMarkerClick(h.segIdx, h.splitIdx);
+  };
+  const hiddenStopsNotice = (
+    <HiddenStopsNotice
+      stops={hiddenStops}
+      canUndo={hiddenStopsUndo !== null}
+      onGoTo={goToHiddenStop}
+      onRemoveAll={() => {
+        setHiddenStopsUndo(form);
+        setForm(clearHiddenStops(form));
+      }}
+      onUndo={() => {
+        if (hiddenStopsUndo) setForm(hiddenStopsUndo);
+        setHiddenStopsUndo(null);
+      }}
+    />
+  );
 
   // ── Auto-geocode rest stop addresses that are missing coordinates ──────────
   // Build a stable key from the subset of splits that need geocoding.  When
@@ -4130,6 +4170,7 @@ export default function CourseForm() {
               {savePlanError && (
                 <p className="field-error-msg">{savePlanError}</p>
               )}
+              {hiddenStopsNotice}
             </div>
           </dialog>
 
@@ -4193,6 +4234,7 @@ export default function CourseForm() {
                   </button>
                 )}
               </div>
+              {hiddenStopsNotice}
             </div>
           </dialog>
 
@@ -4262,6 +4304,7 @@ export default function CourseForm() {
                         )}
                       </>
                     )}
+                    {hiddenStopsNotice}
                   </div>
                 </>
               );
