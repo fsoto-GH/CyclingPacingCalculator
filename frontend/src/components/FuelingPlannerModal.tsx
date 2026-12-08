@@ -7,6 +7,7 @@ import type {
 import { isPlanStale } from "fuel-hydration-scheduler/document";
 import type { NutritionSettings } from "../nutritionSettings";
 import { plannerDefaults } from "../fueling";
+import type { SweatTest } from "../sweatLog";
 import ConfirmModal from "./ConfirmModal";
 
 export interface FuelingPlannerTarget {
@@ -21,6 +22,8 @@ export interface FuelingPlannerTarget {
 interface FuelingPlannerModalProps {
   target: FuelingPlannerTarget | null;
   settings: NutritionSettings;
+  /** The rider's sweat log, read when Settings has no sweat rate typed in. */
+  sweatTests?: SweatTest[];
   /** Volume units the planner opens in. */
   units: "ml" | "floz";
   /** The rider's saved fuel items, offered in the planner's add lists. */
@@ -45,6 +48,7 @@ interface FuelingPlannerModalProps {
 export default function FuelingPlannerModal({
   target,
   settings,
+  sweatTests,
   units,
   savedItems,
   onUnitsChange,
@@ -68,8 +72,8 @@ export default function FuelingPlannerModal({
   // Units, saved items, and their callbacks change while the planner is open
   // (the planner itself changes them). Read them through a ref so those
   // changes never remount the planner and lose unsaved work.
-  const live = useRef({ settings, units, savedItems, onUnitsChange, onSavedItemsChange });
-  live.current = { settings, units, savedItems, onUnitsChange, onSavedItemsChange };
+  const live = useRef({ settings, sweatTests, units, savedItems, onUnitsChange, onSavedItemsChange });
+  live.current = { settings, sweatTests, units, savedItems, onUnitsChange, onSavedItemsChange };
 
   useEffect(() => {
     const el = dialogRef.current;
@@ -96,7 +100,7 @@ export default function FuelingPlannerModal({
           const planner = mountPlanner(host, {
             embedded: true,
             durationMin: target.durationMin,
-            defaults: plannerDefaults(live.current.settings),
+            defaults: plannerDefaults(live.current.settings, live.current.sweatTests),
             document,
             units: live.current.units,
             savedItems: live.current.savedItems,

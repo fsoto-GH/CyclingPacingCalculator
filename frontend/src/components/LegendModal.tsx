@@ -60,7 +60,7 @@ const SEARCH_INDEX: SearchEntry[] = [
     catKey: "features",
     secTitle: "Nutrition Settings",
     keywords:
-      "nutrition fuel hydration hourly targets carbs sodium replaced share sip cadence solid offset minimum gap concentration cap rolling window sweat rate sodium fluid deficit settings",
+      "nutrition fuel hydration hourly targets carbs sodium replaced share sweat log planning temperature heat sensitivity sip cadence solid offset minimum gap concentration cap rolling window sweat rate sodium fluid deficit settings",
   },
   {
     catKey: "features",
@@ -501,6 +501,7 @@ export default function LegendModal({ open, onClose }: LegendModalProps) {
                     <li><strong>Minimum solid gap</strong> spaces gels and chews. Individual item rules may impose a longer gap.</li>
                     <li><strong>Concentration cap</strong> limits carbohydrate relative to fluid over the <strong>rolling window</strong>.</li>
                     <li><strong>Sweat rate</strong> is fluid lost per hour; <strong>sweat sodium</strong> is its sodium concentration. Both are optional. With a sweat rate, new plans fill fluid targets from it (minus the allowed deficit); with sweat sodium too, they fill sodium targets.</li>
+                    <li><strong>Sweat log</strong> (Settings → Nutrition → Open sweat log) keeps your sweat tests: weight before and after, fluid drunk and temperature. With tests at least 5 °C (9 °F) apart it fits a line of sweat rate against temperature; new plans read it at your <strong>planning temperature</strong>. A sweat rate typed in Settings always takes priority, and <strong>heat sensitivity</strong> sets the line's slope yourself.</li>
                     <li><strong>Allowed fluid deficit</strong> is the fluid loss allowed over a split. A blank value means no deficit for that calculation.</li>
                   </ul>
                   <p>These are planning estimates, not medical guidance. Confirm labels and test your strategy in training.</p>

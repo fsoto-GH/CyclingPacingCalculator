@@ -5,6 +5,7 @@ import {
   NUTRITION_DEFAULTS,
   type NutritionSettings,
 } from "./nutritionSettings";
+import { normalizeSweatTests, type SweatTest } from "./sweatLog";
 
 export const SETTINGS_VERSION = 1;
 
@@ -25,6 +26,8 @@ export interface UserSettings {
    * validates the list when it mounts and drops entries it can't use.
    */
   fuelSavedItems?: NutritionSavedItem[];
+  /** The rider's sweat tests; saved from the Sweat log dialog, not Settings' Save. */
+  sweatTests?: SweatTest[];
   /** When the rider last changed a setting (ISO time); absent until they do. */
   updatedAt?: string;
 }
@@ -52,6 +55,7 @@ export function normalizeUserSettings(settings: StoredUserSettings): UserSetting
       fluidUnits: normalizeFluidUnits(settings.nutrition?.fluidUnits),
     },
     fuelSavedItems: Array.isArray(settings.fuelSavedItems) ? settings.fuelSavedItems : undefined,
+    sweatTests: normalizeSweatTests(settings.sweatTests),
     updatedAt: typeof settings.updatedAt === "string" ? settings.updatedAt : undefined,
     settingsVersion: SETTINGS_VERSION,
   };

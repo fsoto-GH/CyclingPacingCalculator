@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useContext, useEffect, useRef, useState } from "react";
 import { AmenityContext } from "../amenityContext";
 import { useAppSettings } from "../AppSettingsContext";
 import {
@@ -18,6 +18,9 @@ import {
   parseNutritionSettings,
   type NutritionSettingsDraft,
 } from "../nutritionSettings";
+import { cToF, fToC, planSweat } from "../sweatLog";
+
+const SweatLogModal = lazy(() => import("./SweatLogModal"));
 
 type NutritionField = {
   key: keyof NutritionSettingsDraft;
@@ -29,7 +32,7 @@ type NutritionField = {
   optional?: boolean;
 };
 
-const NUTRITION_GROUPS: { title: string; hint?: string; fields: NutritionField[] }[] = [
+const NUTRITION_GROUPS: { title: string; hint?: string; sweatLog?: boolean; fields: NutritionField[] }[] = [
   {
     title: "Hourly targets",
     hint: "Starting rates for every hour of a new plan; change any hour in the planner. Leave fluid or sodium blank to fill it from your sweat test.",
@@ -41,11 +44,15 @@ const NUTRITION_GROUPS: { title: string; hint?: string; fields: NutritionField[]
   },
   {
     title: "Sweat test",
+    sweatLog: true,
     fields: [
-      { key: "sweatRateLph", label: "Sweat rate (L/h)", description: "Estimated fluid lost per hour; optional.", min: 0, step: "any", optional: true },
+      { key: "sweatRateLph", label: "Sweat rate (L/h)", description: "Fluid lost per hour. Typed in, it replaces your sweat log; blank uses the log.", min: 0, step: "any", optional: true },
       { key: "allowedDeficitL", label: "Allowed fluid deficit (L)", description: "Fluid loss allowed over a split; blank means no deficit.", min: 0, step: "any", optional: true },
-      { key: "sweatSodiumMgL", label: "Sweat sodium (mg/L)", description: "Estimated sodium concentration of sweat; optional.", min: 0, step: "any", optional: true },
+      { key: "sweatSodiumMgL", label: "Sweat sodium (mg/L)", description: "Sodium per litre of sweat. Blank uses the average of logged tests that have it.", min: 0, step: "any", optional: true },
       { key: "sodiumSharePct", label: "Sodium replaced (%)", description: "Share of sweat sodium that filled sodium targets put back; 100 replaces all of it.", min: 0, max: 100, step: 5 },
+      { key: "sweatPlanTempC", label: "Planning temperature (°C)", description: "Temperature new plans read your sweat log at. Blank uses your tests' average.", min: -30, max: 55, step: 0.5, optional: true },
+      { key: "sweatHeatSlopeLphPerC", label: "Heat sensitivity (L/h per °C)", description: "Blank lets the log work it out from tests at least 5 °C apart; until then the rate stays flat.", min: 0, max: 0.2, step: 0.005, optional: true },
+      { key: "sweatLogHalfLifeDays", label: "Recency half-life (days)", description: "A test this many days old counts half as much. Blank counts every test equally.", min: 1, max: 730, step: 1, optional: true },
     ],
   },
   {
@@ -64,6 +71,40 @@ const NUTRITION_GROUPS: { title: string; hint?: string; fields: NutritionField[]
     ],
   },
 ];
+
+/**
+ * Settings store temperatures in °C; an imperial course shows the planning
+ * temperature and heat sensitivity in °F instead. These convert the two
+ * draft fields between the stored and the shown units.
+ */
+function convertDraftText(text: string, convert: (n: number) => number, places: number): string {
+  if (text.trim() === "" || !Number.isFinite(Number(text))) return text;
+  return String(Math.round(convert(Number(text)) * 10 ** places) / 10 ** places);
+}
+
+function shownNutritionDraft(draft: NutritionSettingsDraft, imperial: boolean): NutritionSettingsDraft {
+  if (!imperial) return draft;
+  return {
+    ...draft,
+    sweatPlanTempC: convertDraftText(draft.sweatPlanTempC, cToF, 1),
+    sweatHeatSlopeLphPerC: convertDraftText(draft.sweatHeatSlopeLphPerC, (perC) => perC * 5 / 9, 4),
+  };
+}
+
+function storedNutritionDraft(draft: NutritionSettingsDraft, imperial: boolean): NutritionSettingsDraft {
+  if (!imperial) return draft;
+  return {
+    ...draft,
+    sweatPlanTempC: convertDraftText(draft.sweatPlanTempC, fToC, 2),
+    sweatHeatSlopeLphPerC: convertDraftText(draft.sweatHeatSlopeLphPerC, (perF) => perF * 9 / 5, 5),
+  };
+}
+
+/** Labels and help for the two temperature fields on an imperial course. */
+const IMPERIAL_FIELD_TEXT: Partial<Record<keyof NutritionSettingsDraft, Pick<NutritionField, "label" | "description" | "min" | "max" | "step">>> = {
+  sweatPlanTempC: { label: "Planning temperature (°F)", description: "Temperature new plans read your sweat log at. Blank uses your tests' average.", min: -22, max: 131, step: 1 },
+  sweatHeatSlopeLphPerC: { label: "Heat sensitivity (L/h per °F)", description: "Blank lets the log work it out from tests at least 9 °F apart; until then the rate stays flat.", min: 0, max: 0.11, step: 0.0025 },
+};
 
 // ── Radius helpers (mirrored from FindNearbyModal) ───────────────────────────
 
@@ -152,7 +193,7 @@ export default function UserSettingsModal({
   const [validationError, setValidationError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [nutritionDraft, setNutritionDraft] = useState(() =>
-    nutritionSettingsDraft(userSettings.nutrition),
+    shownNutritionDraft(nutritionSettingsDraft(userSettings.nutrition), unitSystem === "imperial"),
   );
 
   // Accordion section open/close state
@@ -160,13 +201,14 @@ export default function UserSettingsModal({
   const [stopExpanded, setStopExpanded] = useState(false);
   const [mapExpanded, setMapExpanded] = useState(false);
   const [nutritionExpanded, setNutritionExpanded] = useState(false);
+  const [sweatLogOpen, setSweatLogOpen] = useState(false);
 
   // Sync local state when modal opens
   useEffect(() => {
     if (!open) return;
     setEtaOpen(String(userSettings.etaMarginOpen));
     setEtaClose(String(userSettings.etaMarginClose));
-    setNutritionDraft(nutritionSettingsDraft(userSettings.nutrition));
+    setNutritionDraft(shownNutritionDraft(nutritionSettingsDraft(userSettings.nutrition), unitSystem === "imperial"));
     setSliderIndex(closestStepIndex(radiusM, steps));
     const def = userSettings.defaultMapStyle;
     setMapStyle(
@@ -221,7 +263,7 @@ export default function UserSettingsModal({
       return;
     }
 
-    const nutrition = parseNutritionSettings(nutritionDraft);
+    const nutrition = parseNutritionSettings(storedNutritionDraft(nutritionDraft, unitSystem === "imperial"));
     if (nutrition.error) {
       setNutritionExpanded(true);
       setValidationError(nutrition.error);
@@ -252,6 +294,20 @@ export default function UserSettingsModal({
   }
 
   const currentRadiusM = steps[sliderIndex];
+  // The fit settings as typed so far, so the log reflects them before Save.
+  const draftNutrition = parseNutritionSettings(storedNutritionDraft(nutritionDraft, unitSystem === "imperial")).settings
+    ?? userSettings.nutrition;
+  const sweatTests = userSettings.sweatTests ?? [];
+  const sweat = planSweat(draftNutrition, sweatTests);
+  const imperial = unitSystem === "imperial";
+  let sweatSummary: string;
+  if (!sweatTests.length) sweatSummary = "No sweat tests logged yet.";
+  else if (sweat.rateSource === "settings") sweatSummary = `${sweatTests.length} test${sweatTests.length === 1 ? "" : "s"} logged; the sweat rate below replaces them.`;
+  else if (sweat.rateLph == null) sweatSummary = `${sweatTests.length} test${sweatTests.length === 1 ? "" : "s"} logged, none in use.`;
+  else {
+    const at = sweat.atTempC ?? 0;
+    sweatSummary = `${sweatTests.length} test${sweatTests.length === 1 ? "" : "s"} logged. New plans use ${sweat.rateLph.toFixed(2)} L/h at ${Math.round(imperial ? cToF(at) : at)} ${imperial ? "°F" : "°C"}.`;
+  }
 
   return (
     <dialog
@@ -553,8 +609,17 @@ export default function UserSettingsModal({
               <section className="nutrition-settings-group" key={group.title} aria-label={group.title}>
                 <h4 className="nutrition-settings-heading">{group.title}</h4>
                 {group.hint && <p className="nutrition-setting-description">{group.hint}</p>}
+                {group.sweatLog && (
+                  <div className="sweat-log-summary-row">
+                    <p>{sweatSummary}</p>
+                    <button type="button" className="action-btn" onClick={() => setSweatLogOpen(true)}>
+                      Open sweat log
+                    </button>
+                  </div>
+                )}
                 <div className="fields-grid fields-grid--2col">
-                  {group.fields.map((field) => {
+                  {group.fields.map((baseField) => {
+                    const field = imperial ? { ...baseField, ...IMPERIAL_FIELD_TEXT[baseField.key] } : baseField;
                     const id = `usm-nutrition-${field.key}`;
                     return (
                       <div className="field" key={field.key}>
@@ -585,6 +650,19 @@ export default function UserSettingsModal({
           </div>
         )}
       </div>
+
+      {sweatLogOpen && (
+        <Suspense fallback={null}>
+          <SweatLogModal
+            open
+            onClose={() => setSweatLogOpen(false)}
+            imperial={imperial}
+            tests={sweatTests}
+            settings={draftNutrition}
+            onChange={(tests) => updateUserSettings({ sweatTests: tests })}
+          />
+        </Suspense>
+      )}
 
       <div className="legend-footer">
         {validationError && (

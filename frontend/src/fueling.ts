@@ -1,3 +1,4 @@
+import { planSweat, type SweatTest } from "./sweatLog";
 import type { NutritionPlanDocument } from "fuel-hydration-scheduler";
 import {
   isPlanStale,
@@ -177,10 +178,12 @@ export function planCues(
 
 /**
  * Planner defaults from the user's nutrition settings: cadence and spacing,
- * absorption limits, and the sweat test (in ml). When the sweat test is set,
- * the planner fills a new plan's fluid and sodium targets from it.
+ * absorption limits, and the sweat test (in ml). The sweat rate and sodium
+ * are the ones typed in Settings, else read from the sweat log (planSweat).
+ * With a sweat rate, the planner fills a new plan's fluid and sodium targets.
  */
-export function plannerDefaults(settings: NutritionSettings) {
+export function plannerDefaults(settings: NutritionSettings, sweatTests?: SweatTest[], today?: string) {
+  const sweat = planSweat(settings, sweatTests, today);
   const ml = (litres: number | null) => (litres == null ? undefined : litres * 1000);
   const rates = {
     carbsGph: settings.targetCarbsGph ?? undefined,
@@ -195,8 +198,8 @@ export function plannerDefaults(settings: NutritionSettings) {
     solidGapMin: settings.minSolidGapMin,
     concentrationCapPct: settings.concentrationCapPct,
     rollingWindowMin: settings.rollingWindowMin,
-    sweatRateMlph: ml(settings.sweatRateLph),
-    sweatSodiumMgL: settings.sweatSodiumMgL ?? undefined,
+    sweatRateMlph: ml(sweat.rateLph),
+    sweatSodiumMgL: sweat.sodiumMgL ?? undefined,
     allowedDeficitMl: ml(settings.allowedDeficitL),
     sodiumSharePct: settings.sodiumSharePct,
   };

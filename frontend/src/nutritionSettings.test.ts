@@ -109,6 +109,6 @@ describe("settings on sign-in", () => {
     const other = settingsOnSignIn(device("2026-07-01T00:00:00.000Z"), account, "someone-else", "rider");
     expect(other).toMatchObject({ upload: false, settings: { etaMarginOpen: 10 } });
     expect(settingsOnSignIn(device("2026-07-01T00:00:00.000Z"), {}, "someone-else", "rider"))
-      .toEqual({ settings: { ...USER_SETTINGS_DEFAULTS, fuelSavedItems: undefined, updatedAt: undefined }, upload: false });
+      .toEqual({ settings: { ...USER_SETTINGS_DEFAULTS, fuelSavedItems: undefined, sweatTests: undefined, updatedAt: undefined }, upload: false });
   });
 });

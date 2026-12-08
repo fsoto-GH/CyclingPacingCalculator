@@ -4985,6 +4985,7 @@ export default function CourseForm() {
                   key={`${fuelingTarget.segIdx}:${fuelingTarget.splitIdx}`}
                   target={fuelingTarget}
                   settings={userSettings.nutrition}
+                  sweatTests={userSettings.sweatTests}
                   units={resolveFluidUnits(
                     userSettings.nutrition.fluidUnits,
                     form.unitSystem,

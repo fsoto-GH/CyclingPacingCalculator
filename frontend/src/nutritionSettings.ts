@@ -38,6 +38,12 @@ export interface NutritionSettings {
   sweatRateLph: number | null;
   sweatSodiumMgL: number | null;
   allowedDeficitL: number | null;
+  /** Temperature (°C) new plans read the sweat log at; null uses the log's average. */
+  sweatPlanTempC: number | null;
+  /** The rider's own heat sensitivity (L/h per °C); null lets the log fit it. */
+  sweatHeatSlopeLphPerC: number | null;
+  /** A sweat test this many days old counts half; null weights all equally. */
+  sweatLogHalfLifeDays: number | null;
   fluidUnits: FluidUnitsPreference;
 }
 
@@ -54,6 +60,9 @@ export const NUTRITION_DEFAULTS: NutritionSettings = {
   sweatRateLph: null,
   sweatSodiumMgL: null,
   allowedDeficitL: null,
+  sweatPlanTempC: null,
+  sweatHeatSlopeLphPerC: null,
+  sweatLogHalfLifeDays: 42,
   fluidUnits: "course",
 };
 
@@ -74,6 +83,9 @@ export function nutritionSettingsDraft(settings: NutritionSettings): NutritionSe
     sweatRateLph: settings.sweatRateLph == null ? "" : String(settings.sweatRateLph),
     sweatSodiumMgL: settings.sweatSodiumMgL == null ? "" : String(settings.sweatSodiumMgL),
     allowedDeficitL: settings.allowedDeficitL == null ? "" : String(settings.allowedDeficitL),
+    sweatPlanTempC: optional(settings.sweatPlanTempC),
+    sweatHeatSlopeLphPerC: optional(settings.sweatHeatSlopeLphPerC),
+    sweatLogHalfLifeDays: optional(settings.sweatLogHalfLifeDays),
     fluidUnits: settings.fluidUnits,
   };
 }
@@ -95,6 +107,9 @@ export function parseNutritionSettings(
   const sweatRateLph = optional(draft.sweatRateLph);
   const sweatSodiumMgL = optional(draft.sweatSodiumMgL);
   const allowedDeficitL = optional(draft.allowedDeficitL);
+  const sweatPlanTempC = optional(draft.sweatPlanTempC);
+  const sweatHeatSlopeLphPerC = optional(draft.sweatHeatSlopeLphPerC);
+  const sweatLogHalfLifeDays = optional(draft.sweatLogHalfLifeDays);
 
   if ([targetCarbsGph, targetSodiumMgph, targetFluidMlph].some(
     (value) => value !== null && (!Number.isFinite(value) || value < 0),
@@ -124,8 +139,18 @@ export function parseNutritionSettings(
   )) {
     return { error: "Sweat rate, sweat sodium, and fluid deficit must be non-negative numbers or blank." };
   }
+  if (sweatPlanTempC !== null && (!Number.isFinite(sweatPlanTempC) || sweatPlanTempC < -30 || sweatPlanTempC > 55)) {
+    return { error: "Planning temperature must be between -30 and 55 °C, or blank." };
+  }
+  if (sweatHeatSlopeLphPerC !== null && (!Number.isFinite(sweatHeatSlopeLphPerC) || sweatHeatSlopeLphPerC < 0 || sweatHeatSlopeLphPerC > 0.2)) {
+    return { error: "Heat sensitivity must be 0–0.2 L/h per °C, or blank." };
+  }
+  if (sweatLogHalfLifeDays !== null && (!Number.isFinite(sweatLogHalfLifeDays) || sweatLogHalfLifeDays < 1 || sweatLogHalfLifeDays > 730)) {
+    return { error: "Recency half-life must be 1–730 days, or blank." };
+  }
   return {
     settings: {
+      sweatPlanTempC, sweatHeatSlopeLphPerC, sweatLogHalfLifeDays,
       targetCarbsGph, targetSodiumMgph, targetFluidMlph, sodiumSharePct,
       sipCadenceMin, solidOffsetMin, minSolidGapMin, concentrationCapPct,
       rollingWindowMin, sweatRateLph, sweatSodiumMgL, allowedDeficitL,

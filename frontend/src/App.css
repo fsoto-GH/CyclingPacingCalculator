@@ -10213,3 +10213,179 @@ path.polyline-clickable {
 .projections-view .proj-split-header-status .intermediate-stop-asterisk {
   margin-inline: 0;
 }
+/* ── Sweat log ─────────────────────────────────────────────────────────── */
+
+.sweat-log-modal {
+  max-width: 720px;
+}
+
+.legend-body.sweat-log-body {
+  padding: 0.9rem 1.25rem 1.1rem;
+  overflow-y: auto;
+}
+
+.sweat-log-summary {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.sweat-log-warning {
+  margin: 0 0 0.5rem;
+  padding: 0.45rem 0.6rem;
+  border-left: 3px solid #fbbf24;
+  background: #2a2210;
+  color: #fde68a;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.sweat-chart {
+  position: relative;
+  margin: 0.5rem 0 0.75rem;
+}
+
+.sweat-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.sweat-chart-grid { stroke: #2a2a2a; stroke-width: 1; }
+.sweat-chart-tick { fill: #9ca3af; font-size: 11px; }
+.sweat-chart-axis { fill: #9ca3af; font-size: 11px; }
+.sweat-chart-band { fill: rgba(45, 212, 191, 0.14); }
+.sweat-chart-line { stroke: #2dd4bf; stroke-width: 2; stroke-linecap: round; }
+.sweat-chart-hold { stroke: #2dd4bf; stroke-width: 2; stroke-dasharray: 4 4; opacity: 0.6; }
+.sweat-chart-plan { stroke: #9ca3af; stroke-width: 1; stroke-dasharray: 3 3; }
+.sweat-chart-plan-dot { fill: #ffffff; stroke: #1e1e1e; stroke-width: 2; }
+.sweat-chart-dot { fill: #2dd4bf; stroke: #1e1e1e; stroke-width: 2; }
+.sweat-chart-dot--out { stroke: #9ca3af; stroke-width: 1.5; }
+.sweat-chart-hit { fill: transparent; cursor: default; }
+
+.sweat-chart-tip {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 12px));
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid #3a3a3a;
+  border-radius: 4px;
+  background: #111111;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.sweat-chart-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-top: 0.25rem;
+  color: #9ca3af;
+  font-size: 0.75rem;
+}
+
+.sweat-chart-key span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.sweat-chart-key i { display: inline-block; }
+.sweat-key-dot { width: 9px; height: 9px; border-radius: 50%; background: #2dd4bf; }
+.sweat-key-dot--out { background: transparent; border: 1.5px solid #9ca3af; }
+.sweat-key-line { width: 16px; height: 2px; background: #2dd4bf; }
+.sweat-key-hold { width: 16px; border-top: 2px dashed #2dd4bf; opacity: 0.6; }
+.sweat-key-plan { width: 0; height: 12px; border-left: 1px dashed #9ca3af; }
+
+.sweat-log-table-wrap {
+  overflow-x: auto;
+  margin-bottom: 0.75rem;
+}
+
+.sweat-log-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.sweat-log-table th,
+.sweat-log-table td {
+  padding: 0.35rem 0.5rem;
+  border-bottom: 1px solid #2a2a2a;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.sweat-log-table th {
+  color: #9ca3af;
+  font-weight: 600;
+  font-size: 0.75rem;
+}
+
+.sweat-log-row--out td { color: #888888; }
+
+@media (max-width: 520px) {
+  .sweat-log-table th,
+  .sweat-log-table td { padding: 0.35rem 0.3rem; }
+  .sweat-col-time { display: none; }
+}
+
+.sweat-log-actions { text-align: right; }
+
+.sweat-text-btn {
+  border: none;
+  background: none;
+  padding: 0.15rem 0.35rem;
+  color: #60a5fa;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sweat-text-btn:hover { text-decoration: underline; }
+.sweat-text-btn--danger { color: #f87171; }
+
+.sweat-log-form {
+  margin-top: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #2a2a2a;
+}
+
+.sweat-log-form .field input[type="date"] {
+  width: 100%;
+  height: 30px;
+  padding: 0 0.5rem;
+  border: 1px solid #3a3a3a;
+  border-radius: 4px;
+  background: #222222;
+  color: #ffffff;
+  font-size: 0.85rem;
+}
+
+.sweat-log-preview {
+  margin: 0.25rem 0 0.75rem;
+  color: #2dd4bf;
+  font-size: 0.85rem;
+}
+
+.sweat-log-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.sweat-log-summary-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin: 0 0 0.75rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #2a2a2a;
+  border-radius: 6px;
+  background: #222222;
+}
+
+.sweat-log-summary-row p {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
