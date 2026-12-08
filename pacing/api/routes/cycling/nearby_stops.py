@@ -483,3 +483,88 @@ async def places_text_search(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail=f"Places text search failed: {exc}",
         )
+
+
+# ── Place details: "check for changes" on a saved stop ──────────────────────
+
+PLACE_DETAILS_FIELDS = (
+    "id,displayName,formattedAddress,location,"
+    "regularOpeningHours,businessStatus"
+)
+
+
+class PlaceDetails(BaseModel):
+    # "found", or "not_found" when Google no longer knows the place ID.
+    status: str
+    # Google can give a place a new ID; this is the one to keep.
+    place_id: Optional[str] = None
+    name: Optional[str] = None
+    address: Optional[str] = None
+    lat: Optional[float] = None
+    lon: Optional[float] = None
+    hours: Optional[list] = None
+    raw_hours: Optional[str] = None
+    # OPERATIONAL, CLOSED_TEMPORARILY or CLOSED_PERMANENTLY.
+    business_status: Optional[str] = None
+
+
+async def _get_place_details(place_id: str) -> PlaceDetails:
+    """Google Place Details (New): GET places/{id}."""
+    headers = {
+        "X-Goog-Api-Key": settings.google_api_key or "",
+        "X-Goog-FieldMask": PLACE_DETAILS_FIELDS,
+    }
+    async with httpx.AsyncClient(timeout=10) as client:
+        resp = await client.get(
+            f"https://places.googleapis.com/v1/places/{place_id}", headers=headers
+        )
+    # Obsolete IDs answer 404; IDs Google can no longer read answer 400.
+    if resp.status_code in (400, 404):
+        return PlaceDetails(status="not_found")
+    try:
+        resp.raise_for_status()
+    except httpx.HTTPStatusError as exc:
+        raise RuntimeError(
+            f"Google Place Details HTTP {exc.response.status_code}: {exc.response.text}"
+        )
+    return _place_details_from_google(resp.json())
+
+
+def _place_details_from_google(place: dict) -> PlaceDetails:
+    loc = place.get("location") or {}
+    oh = place.get("regularOpeningHours")
+    raw = (oh or {}).get("weekdayDescriptions") or []
+    return PlaceDetails(
+        status="found",
+        place_id=place.get("id") or None,
+        name=(place.get("displayName") or {}).get("text") or None,
+        address=place.get("formattedAddress") or None,
+        lat=loc.get("latitude"),
+        lon=loc.get("longitude"),
+        hours=_parse_google_hours(oh) if oh else None,
+        raw_hours="; ".join(raw) if raw else None,
+        business_status=place.get("businessStatus") or None,
+    )
+
+
+@router.get("/place_details", response_model=PlaceDetails)
+async def place_details(
+    place_id: str = Query(..., min_length=10, max_length=300, pattern=r"^[A-Za-z0-9_-]+$"),
+    current_user: CurrentUser = Depends(get_google_places_user),
+):
+    """
+    Google's current details for a saved stop's place ID, so the rider can
+    compare them with what they saved. Requires enable_google_places = True.
+    """
+    if not settings.google_api_key:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Google Places is not configured on this server.",
+        )
+    try:
+        return await _get_place_details(place_id)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Place details failed: {exc}",
+        )

@@ -179,6 +179,33 @@ export async function searchPlacesText(
   return resp.data;
 }
 
+/** Google's current details for a saved stop (see stopPlaceDiff). */
+export interface PlaceDetailsResult {
+  /** "not_found" when Google no longer knows the place ID. */
+  status: "found" | "not_found";
+  /** Google can give a place a new ID; this is the one to keep. */
+  place_id: string | null;
+  name: string | null;
+  address: string | null;
+  lat: number | null;
+  lon: number | null;
+  hours: Array<{ mode: string; opens: string; closes: string }> | null;
+  raw_hours: string | null;
+  /** OPERATIONAL, CLOSED_TEMPORARILY or CLOSED_PERMANENTLY. */
+  business_status: string | null;
+}
+
+export async function fetchPlaceDetails(
+  placeId: string,
+  signal?: AbortSignal,
+): Promise<PlaceDetailsResult> {
+  const resp = await axios.get<PlaceDetailsResult>(
+    "/v1/cycling/place_details",
+    { params: { place_id: placeId }, signal, headers: await authHeader() },
+  );
+  return resp.data;
+}
+
 export async function searchAlongRoute(
   query: string,
   encodedPolyline: string,

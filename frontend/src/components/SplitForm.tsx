@@ -1410,6 +1410,7 @@ export default function SplitFormComponent({
               {/* Rest stop */}
               <RestStopFormComponent
                 prefix={`${prefix}-rs`}
+                unitSystem={unitSystem}
                 value={value.rest_stop}
                 onChange={(rs) => update({ rest_stop: rs })}
                 addressLoading={addressLoading}
@@ -1507,6 +1508,7 @@ export default function SplitFormComponent({
                       {/* Rest stop form for the intermediate stop */}
                       <RestStopFormComponent
                         prefix={`${prefix}-interm-rs`}
+                        unitSystem={unitSystem}
                         hideToggle
                         value={{
                           enabled: true,

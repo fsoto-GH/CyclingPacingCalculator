@@ -859,6 +859,7 @@ export default function SegmentFormComponent({
 
                   <RestStopFormComponent
                     prefix={`${prefix}-transit-rs`}
+                    unitSystem={unitSystem}
                     value={transitSplit.rest_stop}
                     etaInfo={transitEtaInfo}
                     onChange={(rs) =>

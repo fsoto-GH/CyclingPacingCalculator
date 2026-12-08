@@ -11671,3 +11671,91 @@ path.polyline-clickable {
 .nsb-saved-remove:hover {
   color: #fca5a5;
 }
+
+/* ── Check a saved stop against Google ── */
+button.rs-check-changes {
+  margin-left: 0.4rem;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+button.rs-check-changes:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.place-changes {
+  max-width: 460px;
+}
+
+.place-changes__body p {
+  margin: 0 0 0.75rem;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: #cbd5e1;
+}
+
+.place-changes__warn {
+  padding: 0.5rem 0.65rem;
+  border: 1px solid rgba(245, 166, 35, 0.4);
+  border-radius: 6px;
+  background: rgba(245, 166, 35, 0.1);
+  color: #fcd34d !important;
+}
+
+.place-changes__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.place-changes__row {
+  display: grid;
+  grid-template-columns: auto 4.5rem 1fr;
+  gap: 0.5rem;
+  align-items: start;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.place-changes__row input {
+  margin-top: 0.15rem;
+}
+
+.place-changes__field {
+  font-weight: 600;
+  font-size: 0.85rem;
+  color: #e2e8f0;
+}
+
+.place-changes__vals {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.8rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.place-changes__saved {
+  color: #94a3b8;
+}
+
+.place-changes__saved s {
+  text-decoration-color: rgba(148, 163, 184, 0.6);
+}
+
+.place-changes__now {
+  color: #86efac;
+}
+
+.place-changes .legend-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}

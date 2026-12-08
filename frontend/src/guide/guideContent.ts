@@ -263,12 +263,13 @@ A **transit segment** stands for travel you don't ride: a ferry, shuttle, train 
         id: "rest-stops",
         title: "Rest Stops & Open Hours",
         summary: "Adding stops, their opening hours, and what the Open / Near / Closed badges mean.",
-        keywords: "rest stop intermediate open closed near open near close hours schedule day badge margin eta 24h overnight",
+        keywords: "rest stop intermediate open closed near open near close hours schedule day badge margin eta 24h overnight check for changes google refresh update permanently closed",
         body: `
 Each split can end at a **Rest Stop** and can contain one **Intermediate Rest Stop** (for splits of at least 20 mi / 32 km).
 
 - A stop has a **Name**, **Address**, optional **Alt URL**, and **Hours**: either the same hours every day or per day (Monday–Sunday). Each day is open between two times, **24h**, or **Closed**. A closing time earlier than the opening time means it closes after midnight.
 - Stops picked from a nearby search fill in the name, address, location and (when known) hours.
+- A stop picked from Google has **Check for changes** next to *Open in Google Maps* (signed in, with Google Places on). It looks the place up again and lists what differs from what you saved: name, address, a move of more than 50 m, or hours. Untick any you want to keep, then **Apply selected**. Nothing changes until you do, so a plan keeps the hours it was made with. It also warns when Google lists the place as temporarily or permanently closed, or no longer lists it.
 - The intermediate stop's position comes from its location on the route; its arrival time is estimated from your pace along the split.
 
 #### ETA badges

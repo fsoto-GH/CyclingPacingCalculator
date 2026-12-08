@@ -13,7 +13,7 @@ vi.mock("./geocode", () => ({
   reverseGeocode: vi.fn(async () => "Mackinaw City, MI"),
 }));
 
-const open = (opens: string, closes: string): DayHoursEntry => ({ mode: "open", opens, closes });
+const open = (opens: string, closes: string): DayHoursEntry => ({ mode: "hours", opens, closes });
 const allDay: DayHoursEntry = { mode: "24h", opens: "00:00", closes: "00:00" };
 const week = (...d: DayHoursEntry[]) => d as WeekHours;
 

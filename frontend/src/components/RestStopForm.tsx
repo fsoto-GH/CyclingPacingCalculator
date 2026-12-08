@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import type { RestStopForm, DayHoursEntry } from "../types";
+import type { RestStopForm, DayHoursEntry, UnitSystem } from "../types";
 import { FieldError } from "./FieldError";
 import DayHoursInput from "./DayHoursInput";
 import { parseHighPrecisionCoordinateAddress } from "../calculator/geocode";
 import { TitleWithHelp } from "./HelpLink";
+import CheckPlaceChanges from "./CheckPlaceChanges";
 
 interface EtaInfo {
   status: "open" | "near-open" | "near-close" | "closed";
@@ -22,6 +23,8 @@ interface RestStopFormProps {
   etaInfo?: EtaInfo | null;
   /** When true, hides the enable/disable toggle row (for embedded use). */
   hideToggle?: boolean;
+  /** Units for distances in "Check for changes". */
+  unitSystem?: UnitSystem;
 }
 
 const DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -73,6 +76,7 @@ export default function RestStopFormComponent({
   addressLoading,
   etaInfo,
   hideToggle = false,
+  unitSystem = "imperial",
 }: RestStopFormProps) {
   const update = (patch: Partial<RestStopForm>) =>
     onChange({ ...value, ...patch });
@@ -244,6 +248,11 @@ export default function RestStopFormComponent({
                 Open in Google Maps
               </a>
             )}
+            <CheckPlaceChanges
+              stop={value}
+              unitSystem={unitSystem}
+              onApply={update}
+            />
           </div>
 
           {/* Hours — summary + edit icon */}

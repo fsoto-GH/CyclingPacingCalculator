@@ -227,3 +227,112 @@ def test_endpoint_names_unavailable_stop_types_in_a_header(sources, monkeypatch)
     assert resp.status_code == 200
     assert [r["amenity"] for r in resp.json()] == ["fuel"]
     assert resp.headers[ns.UNAVAILABLE_HEADER] == "drinking_water"
+
+
+# ── Place details ────────────────────────────────────────────────────────────
+
+class _FakeResp:
+    def __init__(self, status_code: int, body: dict | None = None):
+        self.status_code = status_code
+        self._body = body or {}
+        self.text = "err"
+
+    def json(self):
+        return self._body
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            import httpx
+            raise httpx.HTTPStatusError("bad", request=None, response=self)
+
+
+@pytest.fixture
+def google_get(monkeypatch):
+    """Fake httpx GET to Google; set reply[0] to the response to give."""
+    sent: dict = {}
+    reply: list = [_FakeResp(200, {})]
+
+    class FakeClient:
+        def __init__(self, *a, **k):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def get(self, url, headers=None):
+            sent["url"] = url
+            sent["headers"] = headers
+            return reply[0]
+
+    monkeypatch.setattr(ns.httpx, "AsyncClient", FakeClient)
+    monkeypatch.setattr(ns.settings, "google_api_key", "test-key")
+    return sent, reply
+
+
+def _details_client(places: bool = True):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from pacing.api.auth.deps import CurrentUser, get_current_user
+
+    app = FastAPI()
+    app.include_router(ns.router)
+    app.dependency_overrides[get_current_user] = lambda: CurrentUser(
+        id="u1", email="rider@example.com", name="Rider", enable_google_places=places
+    )
+    return TestClient(app)
+
+
+def test_place_details_returns_current_name_hours_and_status(google_get):
+    sent, reply = google_get
+    reply[0] = _FakeResp(200, {
+        "id": "ChIJnew_id_123",
+        "displayName": {"text": "Shell Express"},
+        "formattedAddress": "1 Main St, St Ignace, MI",
+        "location": {"latitude": 45.87, "longitude": -84.73},
+        "businessStatus": "CLOSED_TEMPORARILY",
+        "regularOpeningHours": {
+            "periods": [{"open": {"day": 0, "hour": 0, "minute": 0}}],
+            "weekdayDescriptions": ["Monday: Open 24 hours"],
+        },
+    })
+    resp = _details_client().get("/v1/cycling/place_details", params={"place_id": "ChIJold_id_123"})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert sent["url"].endswith("/places/ChIJold_id_123")
+    assert "businessStatus" in sent["headers"]["X-Goog-FieldMask"]
+    assert body["status"] == "found"
+    assert body["place_id"] == "ChIJnew_id_123"
+    assert body["name"] == "Shell Express"
+    assert body["business_status"] == "CLOSED_TEMPORARILY"
+    assert body["hours"][0]["mode"] == "24h" and len(body["hours"]) == 7
+
+
+def test_place_details_without_hours(google_get):
+    _, reply = google_get
+    reply[0] = _FakeResp(200, {"id": "ChIJabc_12345", "displayName": {"text": "Park"}})
+    body = _details_client().get("/v1/cycling/place_details", params={"place_id": "ChIJabc_12345"}).json()
+    assert body["status"] == "found" and body["hours"] is None and body["raw_hours"] is None
+
+
+@pytest.mark.parametrize("code", [400, 404])
+def test_place_details_reports_a_place_google_no_longer_knows(google_get, code):
+    _, reply = google_get
+    reply[0] = _FakeResp(code)
+    body = _details_client().get("/v1/cycling/place_details", params={"place_id": "ChIJgone_1234"}).json()
+    assert body == {**body, "status": "not_found", "name": None}
+
+
+def test_place_details_other_google_errors_are_502(google_get):
+    _, reply = google_get
+    reply[0] = _FakeResp(500)
+    resp = _details_client().get("/v1/cycling/place_details", params={"place_id": "ChIJabc_12345"})
+    assert resp.status_code == 502
+
+
+def test_place_details_rejects_odd_ids_and_users_without_places(google_get):
+    assert _details_client().get("/v1/cycling/place_details", params={"place_id": "../../x/yyyyyyyy"}).status_code == 422
+    assert _details_client(places=False).get("/v1/cycling/place_details", params={"place_id": "ChIJabc_12345"}).status_code == 403
