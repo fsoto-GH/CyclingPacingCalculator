@@ -818,13 +818,12 @@ export default function TransitSegmentMap({
                         aria-hidden="true"
                       />
                       {fmtDist(a.distanceM, unitSystem)} away
-                      {a.address && (
-                        <span className="split-map-popup-addr">
-                          {" "}
-                          · {a.address}
-                        </span>
-                      )}
                     </div>
+                    {a.address && (
+                      <div className="split-map-popup-addr" title={a.address}>
+                        {a.address}
+                      </div>
+                    )}
                     <div className="split-map-popup-hours">
                       {a.hours ? (
                         <PopupHoursGrid hours={a.hours} />

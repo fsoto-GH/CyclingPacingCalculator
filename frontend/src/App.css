@@ -8533,9 +8533,8 @@ a.split-map-popup-name-link {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 180px;
-  display: inline-block;
-  vertical-align: bottom;
+  max-width: 260px;
+  margin: -2px 0 4px 18px;
 }
 
 .split-map-popup-hours {

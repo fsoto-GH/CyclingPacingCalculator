@@ -1501,13 +1501,12 @@ export default function SplitEndpointMap({
                       {a.routeKm != null
                         ? `${fmtDist(a.distanceM, unitSystem)} off route · at ${fmtCourseDist(a.routeKm, unitSystem)}`
                         : `${fmtDist(a.distanceM, unitSystem)} away`}
-                      {a.address && (
-                        <span className="split-map-popup-addr">
-                          {" "}
-                          · {a.address}
-                        </span>
-                      )}
                     </div>
+                    {a.address && (
+                      <div className="split-map-popup-addr" title={a.address}>
+                        {a.address}
+                      </div>
+                    )}
                     <div className="split-map-popup-hours">
                       {a.hours ? (
                         <SemPopupHoursGrid hours={a.hours} />
