@@ -2,9 +2,10 @@ import type { StopSearchMode } from "../amenityContext";
 import { STOP_CATEGORY_BY_KEY } from "./stopCategories";
 
 /**
- * Recent stop searches and the bar's own text and mode, kept on this device
- * only. A recent search records what was looked for, not where: the search
- * point belongs to each split.
+ * Recent and saved stop searches, and the bar's own text and mode. Recent
+ * searches and the bar stay on this device; saved searches live in the user
+ * settings, which sync to the rider's account. A search records what was
+ * looked for, not where: the search point belongs to each split.
  */
 export interface RecentStopSearch {
   mode: StopSearchMode;
@@ -17,8 +18,15 @@ export interface RecentStopSearch {
 export const RECENT_KEY = "nearby_recent_v1";
 export const BAR_STATE_KEY = "nearby_search_v1";
 export const MAX_RECENT = 8;
+export const MAX_SAVED = 12;
 
-function recentKey(r: RecentStopSearch): string {
+/** Says whether two searches look for the same thing. */
+export function sameSearch(a: RecentStopSearch, b: RecentStopSearch): boolean {
+  return searchKey(a) === searchKey(b);
+}
+
+/** A key that is equal for two searches that look for the same thing. */
+export function searchKey(r: RecentStopSearch): string {
   return r.mode === "text"
     ? `text:${(r.text ?? "").trim().toLowerCase()}`
     : `types:${[...(r.types ?? [])].sort().join(",")}`;
@@ -36,18 +44,21 @@ function isValid(r: unknown): r is RecentStopSearch {
   );
 }
 
+function cleanSearch(search: RecentStopSearch): RecentStopSearch {
+  return search.mode === "text"
+    ? { mode: "text", text: (search.text ?? "").trim() }
+    : { mode: "types", types: [...(search.types ?? [])] };
+}
+
 /** Puts a search first, drops an earlier copy of it, and keeps MAX_RECENT. */
 export function addRecent(
   list: readonly RecentStopSearch[],
   search: RecentStopSearch,
 ): RecentStopSearch[] {
-  const entry: RecentStopSearch =
-    search.mode === "text"
-      ? { mode: "text", text: (search.text ?? "").trim() }
-      : { mode: "types", types: [...(search.types ?? [])] };
+  const entry = cleanSearch(search);
   if (!isValid(entry)) return [...list];
-  const key = recentKey(entry);
-  return [entry, ...list.filter((r) => recentKey(r) !== key)].slice(
+  const key = searchKey(entry);
+  return [entry, ...list.filter((r) => searchKey(r) !== key)].slice(
     0,
     MAX_RECENT,
   );
@@ -94,4 +105,27 @@ export function saveBarState(state: StopSearchBarState): void {
   } catch {
     // Storage unavailable: the bar starts fresh next visit.
   }
+}
+
+/** Keeps the valid saved searches from stored settings. */
+export function normalizeSavedSearches(
+  value: unknown,
+): RecentStopSearch[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  return value.filter(isValid).map(cleanSearch).slice(0, MAX_SAVED);
+}
+
+/**
+ * Saves a search at the end of the list, or removes it if already saved.
+ * Past MAX_SAVED, or for an empty search, the list is returned unchanged.
+ */
+export function toggleSaved(
+  list: readonly RecentStopSearch[],
+  search: RecentStopSearch,
+): RecentStopSearch[] {
+  const entry = cleanSearch(search);
+  if (list.some((r) => sameSearch(r, entry)))
+    return list.filter((r) => !sameSearch(r, entry));
+  if (!isValid(entry) || list.length >= MAX_SAVED) return [...list];
+  return [...list, entry];
 }

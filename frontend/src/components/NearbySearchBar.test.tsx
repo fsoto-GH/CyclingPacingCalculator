@@ -57,6 +57,11 @@ function show(over: Partial<Props> = {}) {
     recentSearches: [],
     onRecent: vi.fn(),
     onClearRecent: vi.fn(),
+    savedSearches: [],
+    currentSaved: false,
+    savedFull: false,
+    onToggleSave: vi.fn(),
+    onRemoveSaved: vi.fn(),
     ...over,
   };
   act(() => root.render(<NearbySearchBar {...props} />));
@@ -176,5 +181,38 @@ describe("NearbySearchBar", () => {
   it("hides recent searches while a panel is open", () => {
     show({ panel: "radius", recentSearches: [{ mode: "text", text: "Walmart" }] });
     expect(host.querySelector(".nsb-recent-chip")).toBeNull();
+  });
+
+  it("saves the current search with the star", () => {
+    const p = show();
+    const star = host.querySelector<HTMLButtonElement>(".nsb-save-btn")!;
+    expect(star.getAttribute("aria-pressed")).toBe("false");
+    act(() => star.click());
+    expect(p.onToggleSave).toHaveBeenCalled();
+  });
+
+  it("cannot save an empty search or past the limit", () => {
+    show({ mode: "text", text: "" });
+    expect(host.querySelector<HTMLButtonElement>(".nsb-save-btn")!.disabled).toBe(true);
+    show({ savedFull: true });
+    expect(host.querySelector<HTMLButtonElement>(".nsb-save-btn")!.disabled).toBe(true);
+    show({ savedFull: true, currentSaved: true });
+    expect(host.querySelector<HTMLButtonElement>(".nsb-save-btn")!.disabled).toBe(false);
+  });
+
+  it("lists saved searches first, without repeating them under Recent", () => {
+    const walmart = { mode: "text" as const, text: "Walmart" };
+    const p = show({
+      savedSearches: [walmart],
+      recentSearches: [{ mode: "text", text: "walmart" }, { mode: "text", text: "Casey's" }],
+    });
+    const groups = [...host.querySelectorAll(".nsb-chip-group")];
+    expect(groups.map((g) => g.getAttribute("aria-label"))).toEqual([
+      "Saved searches",
+      "Recent searches",
+    ]);
+    expect(groups[1].textContent).not.toContain("walmart");
+    act(() => host.querySelector<HTMLButtonElement>(".nsb-saved-remove")!.click());
+    expect(p.onRemoveSaved).toHaveBeenCalledWith(walmart);
   });
 });

@@ -11570,3 +11570,70 @@ path.polyline-clickable {
   cursor: pointer;
   text-decoration: underline;
 }
+
+.nsb-save-btn {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border: 1px solid #3a3a3a;
+  border-radius: 5px;
+  background: transparent;
+  color: #b5b5b5;
+  cursor: pointer;
+}
+
+.nsb-save-btn[aria-pressed="true"] {
+  color: #fbbf24;
+  border-color: #6b5517;
+}
+
+.nsb-save-btn:hover:not(:disabled) {
+  border-color: #fbbf24;
+}
+
+.nsb-save-btn:disabled {
+  color: #555555;
+  cursor: not-allowed;
+}
+
+.nsb-chip-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.nsb-chip-group + .nsb-chip-group {
+  margin-left: 8px;
+}
+
+.nsb-saved-chip {
+  display: flex;
+  flex-shrink: 0;
+  border: 1px solid #3a3a3a;
+  border-radius: 12px;
+  background: #222222;
+}
+
+.nsb-saved-chip .nsb-recent-chip {
+  border: 0;
+  padding-right: 4px;
+}
+
+.nsb-saved-chip .fa-star {
+  font-size: 0.65rem;
+  color: #fbbf24;
+}
+
+.nsb-saved-remove {
+  border: 0;
+  background: transparent;
+  color: #777777;
+  font-size: 0.7rem;
+  padding: 0 8px 0 2px;
+  cursor: pointer;
+}
+
+.nsb-saved-remove:hover {
+  color: #fca5a5;
+}

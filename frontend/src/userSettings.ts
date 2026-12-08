@@ -6,6 +6,10 @@ import {
   type NutritionSettings,
 } from "./nutritionSettings";
 import { normalizeSweatTests, type SweatTest } from "./sweatLog";
+import {
+  normalizeSavedSearches,
+  type RecentStopSearch,
+} from "./calculator/recentStopSearches";
 
 export const SETTINGS_VERSION = 1;
 
@@ -17,6 +21,8 @@ export interface UserSettings {
   stopTypes?: string[];
   /** Persisted nearby-stop search radius in metres. */
   stopRadiusM?: number;
+  /** Stop searches starred in the map's search bar, in the order saved. */
+  savedStopSearches?: RecentStopSearch[];
   /** Default map tile layer for all map components. */
   defaultMapStyle?: MapTileLayerKey;
   nutrition: NutritionSettings;
@@ -56,6 +62,7 @@ export function normalizeUserSettings(settings: StoredUserSettings): UserSetting
     },
     fuelSavedItems: Array.isArray(settings.fuelSavedItems) ? settings.fuelSavedItems : undefined,
     sweatTests: normalizeSweatTests(settings.sweatTests),
+    savedStopSearches: normalizeSavedSearches(settings.savedStopSearches),
     updatedAt: typeof settings.updatedAt === "string" ? settings.updatedAt : undefined,
     settingsVersion: SETTINGS_VERSION,
   };

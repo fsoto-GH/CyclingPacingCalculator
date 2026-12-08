@@ -64,7 +64,13 @@ import {
 import { getGoogleTileUrlTemplate } from "../calculator/googleTileSession";
 import type { NearbyAmenity } from "../calculator/nearbyStops";
 import { AmenityContext, type StopSearchMode } from "../amenityContext";
-import type { RecentStopSearch } from "../calculator/recentStopSearches";
+import {
+  MAX_SAVED,
+  sameSearch,
+  searchKey,
+  toggleSaved,
+  type RecentStopSearch,
+} from "../calculator/recentStopSearches";
 import { STOP_CATEGORIES } from "../calculator/stopCategories";
 import NearbySearchBar from "./NearbySearchBar";
 import {
@@ -625,6 +631,7 @@ export default function SplitEndpointMap({
     enableGoogleMaps,
     enableGooglePlaces,
     userSettings,
+    updateUserSettings,
   } = useAppSettings();
   const [amenities, setAmenities] = useState<NearbyAmenity[] | null>(null);
   const [searchKind, setSearchKind] = useState<"nearby" | "text" | "route">(
@@ -659,6 +666,10 @@ export default function SplitEndpointMap({
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const searchAbortRef = useRef<AbortController | null>(null);
+  // What the last search looked for, where: running it again while its
+  // results are on screen (or still loading) only shows them again.
+  // Cleared when a search fails, so a retry always asks again.
+  const lastRunRef = useRef<string | null>(null);
   const [confirmStop, setConfirmStop] = useState<NearbyAmenity | null>(null);
   const confirmDialogRef = useRef<HTMLDialogElement>(null);
   const [usedStopId, setUsedStopId] = useState<number | null>(null);
@@ -793,6 +804,7 @@ export default function SplitEndpointMap({
     setShowNearby(false);
     setSearchError(null);
     searchAbortRef.current?.abort();
+    lastRunRef.current = null;
   }, [endLat, endLon]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Track slice: full split from startKm to endKm
@@ -1000,6 +1012,7 @@ export default function SplitEndpointMap({
         })
         .catch((err: unknown) => {
           if ((err as { name?: string }).name === "AbortError") return;
+          lastRunRef.current = null;
           setSearchError(
             "Route search failed. Check your connection and try again.",
           );
@@ -1053,6 +1066,7 @@ export default function SplitEndpointMap({
         setAmenities(results);
         setShowNearby(true);
       } catch (err: unknown) {
+        lastRunRef.current = null;
         const msg = (err as { message?: string }).message ?? "";
         if (msg.startsWith("OVERPASS_OOM:")) {
           setSearchError(
@@ -1086,6 +1100,7 @@ export default function SplitEndpointMap({
         })
         .catch((err: unknown) => {
           if ((err as { name?: string }).name === "AbortError") return;
+          lastRunRef.current = null;
           setSearchError(
             "Text search failed. Check your connection and try again.",
           );
@@ -1106,17 +1121,41 @@ export default function SplitEndpointMap({
     text: textQuery,
     types: selectedTypes,
   });
-  const rememberSearch = (what: SearchWhat) =>
-    addRecentSearch(
-      what.mode === "text"
-        ? { mode: "text", text: what.text }
-        : {
-            mode: "types",
-            types: STOP_CATEGORIES.map((c) => c.key).filter((k) =>
-              what.types.has(k),
-            ),
-          },
+  const asStored = (what: SearchWhat): RecentStopSearch =>
+    what.mode === "text"
+      ? { mode: "text", text: what.text.trim() }
+      : {
+          mode: "types",
+          types: STOP_CATEGORIES.map((c) => c.key).filter((k) =>
+            what.types.has(k),
+          ),
+        };
+  const rememberSearch = (what: SearchWhat) => addRecentSearch(asStored(what));
+
+  // Saved searches live in the user settings, so they follow the account.
+  const savedSearches = userSettings.savedStopSearches ?? [];
+  const currentStored = asStored(currentWhat());
+  const currentSaved = savedSearches.some((r) => sameSearch(r, currentStored));
+  const saveSearches = (next: RecentStopSearch[]) => {
+    updateUserSettings({ savedStopSearches: next }).catch(() =>
+      setSearchError(
+        "Saved searches could not be synced to your account. They are kept on this device.",
+      ),
     );
+  };
+
+  /**
+   * Says whether this search is the one already on screen or loading. If so,
+   * shows its results again and returns true, so no second request goes out.
+   */
+  const repeatOfLast = (key: string): boolean => {
+    if (key !== lastRunRef.current) return false;
+    if (searchLoading) return true;
+    if (amenities === null) return false;
+    setShowNearby(true);
+    setShowList(true);
+    return true;
+  };
 
   /** Searches around one point. */
   const searchAround = (
@@ -1142,6 +1181,9 @@ export default function SplitEndpointMap({
         paddingBottomRight: [10, narrowMap ? 50 : 10],
       },
     );
+    const key = `around:${point.lat.toFixed(6)},${point.lon.toFixed(6)}:${radiusM}:${searchKey(asStored(what))}`;
+    if (repeatOfLast(key)) return;
+    lastRunRef.current = key;
     searchCenterRef.current = { lat: point.lat, lon: point.lon };
     setTextRadiusM(radiusM);
     setLastSummary(
@@ -1165,6 +1207,12 @@ export default function SplitEndpointMap({
     setPreviewRadiusM(null);
     if (searchWhere === "along") {
       if (!what.text.trim()) return;
+      const key = `along:${startKm}-${endKm}:${searchKey(asStored({ ...what, mode: "text" }))}`;
+      if (repeatOfLast(key)) {
+        if (narrowMap) setBarExpanded(false);
+        return;
+      }
+      lastRunRef.current = key;
       setLastSummary(
         describeSearch(
           {
@@ -1940,6 +1988,17 @@ export default function SplitEndpointMap({
             )}
             onRecent={runRecent}
             onClearRecent={clearRecentSearches}
+            savedSearches={savedSearches.filter(
+              (r) => r.mode === "types" || canText,
+            )}
+            currentSaved={currentSaved}
+            savedFull={savedSearches.length >= MAX_SAVED}
+            onToggleSave={() =>
+              saveSearches(toggleSaved(savedSearches, currentStored))
+            }
+            onRemoveSaved={(r) =>
+              saveSearches(savedSearches.filter((x) => !sameSearch(x, r)))
+            }
             onPreviewRadius={setPreviewRadiusM}
             anchorOptions={anchorOptions}
             anchorKind={anchor.kind}

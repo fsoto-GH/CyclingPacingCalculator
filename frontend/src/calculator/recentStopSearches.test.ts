@@ -3,7 +3,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   MAX_RECENT,
   RECENT_KEY,
+  MAX_SAVED,
   addRecent,
+  normalizeSavedSearches,
+  toggleSaved,
   loadBarState,
   loadRecent,
   saveBarState,
@@ -65,5 +68,28 @@ describe("storage", () => {
     expect(loadBarState()).toEqual({ mode: "types", text: "" });
     saveBarState({ mode: "text", text: "Walmart" });
     expect(loadBarState()).toEqual({ mode: "text", text: "Walmart" });
+  });
+});
+
+describe("saved searches", () => {
+  it("toggles a search in and out, matching case-insensitively", () => {
+    let list = toggleSaved([], { mode: "text", text: " Walmart " });
+    expect(list).toEqual([{ mode: "text", text: "Walmart" }]);
+    list = toggleSaved(list, { mode: "text", text: "walmart" });
+    expect(list).toEqual([]);
+  });
+
+  it(`stops at ${MAX_SAVED}`, () => {
+    let list = toggleSaved([], { mode: "text", text: "q0" });
+    for (let i = 1; i < 20; i++) list = toggleSaved(list, { mode: "text", text: `q${i}` });
+    expect(list).toHaveLength(MAX_SAVED);
+    expect(list[list.length - 1].text).toBe(`q${MAX_SAVED - 1}`);
+  });
+
+  it("keeps only valid entries from settings", () => {
+    expect(normalizeSavedSearches(undefined)).toBeUndefined();
+    expect(
+      normalizeSavedSearches([{ mode: "types", types: ["fuel"] }, { mode: "text" }, null]),
+    ).toEqual([{ mode: "types", types: ["fuel"] }]);
   });
 });

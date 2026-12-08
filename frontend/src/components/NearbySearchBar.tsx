@@ -10,7 +10,10 @@ import {
   type StopSearchPanel,
   type StopSearchWhere,
 } from "../calculator/stopSearchSummary";
-import type { RecentStopSearch } from "../calculator/recentStopSearches";
+import {
+  sameSearch,
+  type RecentStopSearch,
+} from "../calculator/recentStopSearches";
 import { STOP_CATEGORY_BY_KEY } from "../calculator/stopCategories";
 import type { UnitSystem } from "../types";
 import { StopTypeChecks } from "./StopTypeChecks";
@@ -47,6 +50,28 @@ interface NearbySearchBarProps extends StopSearchCriteria {
   recentSearches: RecentStopSearch[];
   onRecent: (search: RecentStopSearch) => void;
   onClearRecent: () => void;
+  /** Starred searches from the user settings, in the order saved. */
+  savedSearches: RecentStopSearch[];
+  /** Whether the bar's current search is one of them. */
+  currentSaved: boolean;
+  /** True when no more searches can be saved. */
+  savedFull: boolean;
+  onToggleSave: () => void;
+  onRemoveSaved: (search: RecentStopSearch) => void;
+}
+
+function searchLabel(r: RecentStopSearch): string {
+  return r.mode === "text" ? (r.text ?? "") : describeTypes(new Set(r.types));
+}
+
+function searchTitle(r: RecentStopSearch): string {
+  return r.mode === "text"
+    ? `“${r.text ?? ""}”`
+    : (r.types ?? []).map((t) => STOP_CATEGORY_BY_KEY[t]?.label ?? t).join(", ");
+}
+
+function searchChipKey(r: RecentStopSearch): string {
+  return `${r.mode}:${r.text ?? ""}:${(r.types ?? []).join(",")}`;
 }
 
 /**
@@ -99,6 +124,10 @@ export default function NearbySearchBar(props: NearbySearchBarProps) {
   }, [panel, onPanelChange, onPreviewRadius]);
 
   const summary = describeSearch(props, unitSystem);
+  // A saved search shows once, among the saved ones.
+  const recent = props.recentSearches.filter(
+    (r) => !props.savedSearches.some((sv) => sameSearch(sv, r)),
+  );
 
   if (!expanded) {
     return (
@@ -262,6 +291,28 @@ export default function NearbySearchBar(props: NearbySearchBarProps) {
           </button>
           <button
             type="button"
+            className="nsb-save-btn"
+            aria-pressed={props.currentSaved}
+            disabled={!canSearch || (!props.currentSaved && props.savedFull)}
+            aria-label={
+              props.currentSaved ? "Remove from saved searches" : "Save this search"
+            }
+            title={
+              props.currentSaved
+                ? "Remove from saved searches"
+                : props.savedFull
+                  ? "Saved searches are full; remove one first"
+                  : "Save this search"
+            }
+            onClick={props.onToggleSave}
+          >
+            <i
+              className={`fa-${props.currentSaved ? "solid" : "regular"} fa-star`}
+              aria-hidden="true"
+            />
+          </button>
+          <button
+            type="button"
             className="nsb-collapse"
             aria-label="Collapse the stop search"
             title="Collapse"
@@ -317,48 +368,82 @@ export default function NearbySearchBar(props: NearbySearchBarProps) {
             </div>
           </div>
         )}
-        {props.recentSearches.length > 0 && panel === null && (
-          <div className="nsb-row nsb-row--recent" role="group" aria-label="Recent searches">
-            <span className="nsb-recent-label">Recent:</span>
-            <div className="nsb-recent-chips">
-              {props.recentSearches.map((r) => {
-                const label =
-                  r.mode === "text"
-                    ? (r.text ?? "")
-                    : describeTypes(new Set(r.types));
-                return (
-                  <button
-                    key={`${r.mode}:${label}:${(r.types ?? []).join(",")}`}
-                    type="button"
-                    className="nsb-recent-chip"
-                    disabled={loading}
-                    title={
-                      r.mode === "text"
-                        ? `Search for “${label}”`
-                        : `Search for ${(r.types ?? [])
-                            .map((t) => STOP_CATEGORY_BY_KEY[t]?.label ?? t)
-                            .join(", ")}`
-                    }
-                    onClick={() => props.onRecent(r)}
+        {(props.savedSearches.length > 0 || recent.length > 0) &&
+          panel === null && (
+            <div className="nsb-row nsb-row--recent">
+              <div className="nsb-recent-chips">
+                {props.savedSearches.length > 0 && (
+                  <div
+                    className="nsb-chip-group"
+                    role="group"
+                    aria-label="Saved searches"
                   >
-                    {r.mode === "types" && (
-                      <i className="fa-solid fa-layer-group" aria-hidden="true" />
-                    )}
-                    {label}
-                  </button>
-                );
-              })}
+                    <span className="nsb-recent-label">Saved:</span>
+                    {props.savedSearches.map((r) => (
+                      <span key={searchChipKey(r)} className="nsb-saved-chip">
+                        <button
+                          type="button"
+                          className="nsb-recent-chip"
+                          disabled={loading}
+                          title={`Search for ${searchTitle(r)}`}
+                          onClick={() => props.onRecent(r)}
+                        >
+                          <i className="fa-solid fa-star" aria-hidden="true" />
+                          {searchLabel(r)}
+                        </button>
+                        <button
+                          type="button"
+                          className="nsb-saved-remove"
+                          aria-label={`Remove saved search ${searchLabel(r)}`}
+                          title="Remove from saved searches"
+                          onClick={() => props.onRemoveSaved(r)}
+                        >
+                          ✕
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {recent.length > 0 && (
+                  <div
+                    className="nsb-chip-group"
+                    role="group"
+                    aria-label="Recent searches"
+                  >
+                    <span className="nsb-recent-label">Recent:</span>
+                    {recent.map((r) => (
+                      <button
+                        key={searchChipKey(r)}
+                        type="button"
+                        className="nsb-recent-chip"
+                        disabled={loading}
+                        title={`Search for ${searchTitle(r)}`}
+                        onClick={() => props.onRecent(r)}
+                      >
+                        {r.mode === "types" && (
+                          <i
+                            className="fa-solid fa-layer-group"
+                            aria-hidden="true"
+                          />
+                        )}
+                        {searchLabel(r)}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              {recent.length > 0 && (
+                <button
+                  type="button"
+                  className="nsb-recent-clear"
+                  onClick={props.onClearRecent}
+                  title="Forget recent searches on this device"
+                >
+                  Clear
+                </button>
+              )}
             </div>
-            <button
-              type="button"
-              className="nsb-recent-clear"
-              onClick={props.onClearRecent}
-              title="Forget recent searches on this device"
-            >
-              Clear
-            </button>
-          </div>
-        )}
+          )}
         {panel === "anchor" && where === "around" && (
           <div
             className="nsb-panel nsb-panel--anchor"

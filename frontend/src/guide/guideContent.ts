@@ -286,12 +286,13 @@ Change the two windows in **Settings → Rest stops**. Exported cue sheets alway
         id: "nearby-stops",
         title: "Finding Stops Nearby",
         summary: "Searching for places to stop around a split's endpoint or along the route.",
-        keywords: "find nearby search bar pill recent along route anchor amenity overpass openstreetmap google places radius stop types water restroom toilets repair station bike shop lodging campground scout split endpoint map",
+        keywords: "find nearby search bar pill recent saved star along route anchor amenity overpass openstreetmap google places radius stop types water restroom toilets repair station bike shop lodging campground scout split endpoint map",
         requires: ["gpx"],
         body: `
 With a GPX loaded, each split shows a map of its endpoint. From there you can search for places to stop and pick one to fill in the rest stop or intermediate stop.
 
 - The **search bar** at the top of the map always says what you're searching for: the stop types or text, the radius, and where. Pick **Stop types** or **Text**, choose the types or type the search, set the radius and press **Search**. Collapse it to a pill with the arrow; on a narrow screen it collapses after each search and sits at the bottom of the map. The search criteria are shared by every split; where to search is set per split.
+- The **☆** next to Search saves the current search (up to 12). **Saved** searches come first in the chip row, are stored with your settings (synced to your account when signed in), and are removed with their **✕** or by clicking ☆ again.
 - **Recent** lists your last 8 searches as chips; click one to run it again. They, and the bar's text and mode, stay on this device only. **Clear** forgets them.
 - **Around** names the point the search circles: the split end at first. Click it to choose the split end, the rest stop or the intermediate stop, or **Pick a point on the route…** and click the route (Esc cancels). **Nearby Stops** in the popup of the split end, a rest stop, an intermediate stop or a clicked route point searches around that point and makes it the split's search point. The circle on the map shows the radius, dotted for a text search, and hovering a radius option previews it.
 
