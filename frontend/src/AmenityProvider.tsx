@@ -1,13 +1,13 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { AMENITY_LIST } from "./calculator/nearbyStops";
+import { DEFAULT_STOP_TYPES } from "./calculator/stopCategories";
 import { AmenityContext } from "./amenityContext";
 import { loadSettingsFromStorage } from "./userSettings";
 
 export function AmenityProvider({ children }: { children: ReactNode }) {
   const [selectedTypes, setSelectedTypes] = useState<Set<string>>(() => {
     const saved = loadSettingsFromStorage().stopTypes;
-    return saved && saved.length > 0 ? new Set(saved) : new Set(AMENITY_LIST);
+    return saved && saved.length > 0 ? new Set(saved) : new Set(DEFAULT_STOP_TYPES);
   });
   const [textQuery, setTextQuery] = useState("");
   const [radiusM, setRadiusM] = useState(

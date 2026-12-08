@@ -129,7 +129,12 @@ export interface NearbyAmenityResult {
   hours?: Array<{ mode: string; opens: string; closes: string }> | null;
   raw_hours?: string | null;
   place_id?: string | null;
+  /** "google" or "osm", for attribution. */
+  source?: "google" | "osm" | null;
 }
+
+/** Response header naming stop types the backend couldn't search. */
+const UNAVAILABLE_HEADER = "x-stop-search-unavailable";
 
 export async function getNearbyStops(
   lat: number,
@@ -137,7 +142,7 @@ export async function getNearbyStops(
   radiusM: number,
   amenityFilter?: string[],
   signal?: AbortSignal,
-): Promise<NearbyAmenityResult[]> {
+): Promise<{ results: NearbyAmenityResult[]; unavailable: string[] }> {
   const params: Record<string, string | number> = {
     lat,
     lon,
@@ -150,7 +155,10 @@ export async function getNearbyStops(
     "/v1/cycling/nearby_stops",
     { params, signal, headers: await authHeader() },
   );
-  return resp.data;
+  const header = resp.headers?.[UNAVAILABLE_HEADER];
+  const unavailable =
+    typeof header === "string" ? header.split(",").filter(Boolean) : [];
+  return { results: resp.data, unavailable };
 }
 
 export async function searchPlacesText(

@@ -1,0 +1,24 @@
+{
+  "_comment": "Stop types for the nearby-stop search. Order is the labelling priority. 'source' is the preferred source when Google is on; without Google everything comes from OSM. The frontend keeps a copy in frontend/src/calculator/stopCategories.ts, and stopCategories.test.ts fails when the two differ.",
+  "defaults": ["cafe", "convenience", "fast_food", "food_court", "fuel", "supermarket", "ice_cream", "pharmacy", "restaurant"],
+  "categories": [
+    {"key": "fuel", "group": "food", "source": "google", "google": ["gas_station", "truck_stop"], "osm": [["amenity", "fuel"]], "hasHours": true, "requiresName": true},
+    {"key": "convenience", "group": "food", "source": "google", "google": ["convenience_store"], "osm": [["shop", "convenience"]], "hasHours": true, "requiresName": true},
+    {"key": "supermarket", "group": "food", "source": "google", "google": ["supermarket", "grocery_store"], "osm": [["shop", "supermarket"]], "hasHours": true, "requiresName": true},
+    {"key": "general_store", "group": "food", "source": "google", "google": ["general_store", "market"], "osm": [["shop", "general"]], "hasHours": true, "requiresName": true},
+    {"key": "pharmacy", "group": "food", "source": "google", "google": ["pharmacy", "drugstore"], "osm": [["amenity", "pharmacy"], ["shop", "chemist"]], "hasHours": true, "requiresName": true},
+    {"key": "bakery", "group": "food", "source": "google", "google": ["bakery"], "osm": [["shop", "bakery"]], "hasHours": true, "requiresName": true},
+    {"key": "cafe", "group": "food", "source": "google", "google": ["cafe", "coffee_shop"], "osm": [["amenity", "cafe"]], "hasHours": true, "requiresName": true},
+    {"key": "ice_cream", "group": "food", "source": "google", "google": ["ice_cream_shop"], "osm": [["amenity", "ice_cream"]], "hasHours": true, "requiresName": true},
+    {"key": "fast_food", "group": "food", "source": "google", "google": ["fast_food_restaurant"], "osm": [["amenity", "fast_food"]], "hasHours": true, "requiresName": true},
+    {"key": "food_court", "group": "food", "source": "google", "google": ["food_court"], "osm": [["amenity", "food_court"]], "hasHours": true, "requiresName": true},
+    {"key": "restaurant", "group": "food", "source": "google", "google": ["restaurant"], "osm": [["amenity", "restaurant"]], "hasHours": true, "requiresName": true},
+    {"key": "drinking_water", "group": "rest", "source": "osm", "google": [], "osm": [["amenity", "drinking_water"]], "hasHours": false, "requiresName": false},
+    {"key": "restroom", "group": "rest", "source": "osm", "google": ["public_bathroom"], "osm": [["amenity", "toilets"]], "hasHours": false, "requiresName": false},
+    {"key": "rest_area", "group": "rest", "source": "osm", "google": ["rest_stop"], "osm": [["highway", "rest_area"], ["highway", "services"]], "hasHours": false, "requiresName": false},
+    {"key": "bike_shop", "group": "bike", "source": "google", "google": ["bicycle_store"], "osm": [["shop", "bicycle"]], "hasHours": true, "requiresName": true},
+    {"key": "repair_station", "group": "bike", "source": "osm", "google": [], "osm": [["amenity", "bicycle_repair_station"]], "hasHours": false, "requiresName": false},
+    {"key": "lodging", "group": "overnight", "source": "google", "google": ["lodging", "hotel", "motel"], "osm": [["tourism", "hotel"], ["tourism", "motel"], ["tourism", "hostel"], ["tourism", "guest_house"]], "hasHours": false, "requiresName": true},
+    {"key": "campground", "group": "overnight", "source": "google", "google": ["campground"], "osm": [["tourism", "camp_site"]], "hasHours": false, "requiresName": true}
+  ]
+}

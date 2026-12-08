@@ -42,11 +42,16 @@ import {
   AMENITY_LABELS,
   AMENITY_COLORS,
   queryNearbyAmenities,
+  fromApiResult,
+  sortByHoursThenDistance,
+  stopTypeHasHours,
+  unavailableNotice,
 } from "../calculator/nearbyStops";
 import { reverseGeocode } from "../calculator/geocode";
 import type { NearbyAmenity, WeekHours } from "../calculator/nearbyStops";
 import { AmenityContext } from "../amenityContext";
 import FindNearbyModal from "./FindNearbyModal";
+import { ResultCredits } from "./ResultCredits";
 import { useAppSettings } from "../AppSettingsContext";
 import { searchPlacesText } from "../api";
 
@@ -513,20 +518,7 @@ export default function TransitSegmentMap({
           .then((raw) => {
             if (ctrl.signal.aborted) return;
             const results: NearbyAmenity[] = raw
-              .map((a) => ({
-                id: a.id,
-                name: a.name,
-                amenity: a.amenity,
-                distanceM: a.distance_m,
-                lat: a.lat,
-                lon: a.lon,
-                address: a.address,
-                streetLine: a.street_line,
-                hasLocality: a.has_locality,
-                hours: a.hours ? (a.hours as WeekHours) : null,
-                rawHours: a.raw_hours ?? null,
-                placeId: a.place_id ?? null,
-              }))
+              .map(fromApiResult)
               .sort((a, b) => a.distanceM - b.distanceM);
             setAmenities(results);
             setShowNearby(true);
@@ -550,7 +542,7 @@ export default function TransitSegmentMap({
       }
 
       try {
-        let results = await queryNearbyAmenities(
+        const found = await queryNearbyAmenities(
           endLat,
           endLon,
           searchRadius,
@@ -561,15 +553,8 @@ export default function TransitSegmentMap({
           all,
         );
         if (ctrl.signal.aborted) return;
-        const byDistThenName = (a: NearbyAmenity, b: NearbyAmenity) =>
-          a.distanceM - b.distanceM || a.name.localeCompare(b.name);
-        const withHours = results
-          .filter((r) => r.hours != null)
-          .sort(byDistThenName);
-        const noHours = results
-          .filter((r) => r.hours == null)
-          .sort(byDistThenName);
-        results = [...withHours, ...noHours];
+        const results = sortByHoursThenDistance(found.results);
+        setSearchError(unavailableNotice(found.unavailable));
         setAmenities(results);
         setShowNearby(true);
         setShowList(true);
@@ -601,7 +586,7 @@ export default function TransitSegmentMap({
   );
 
   function handleSelect(a: NearbyAmenity) {
-    if (a.hours == null) {
+    if (a.hours == null && stopTypeHasHours(a.amenity)) {
       setConfirmStop(a);
       setTimeout(() => confirmDialogRef.current?.showModal(), 0);
       return;
@@ -628,8 +613,12 @@ export default function TransitSegmentMap({
       patch.sameHoursEveryDay = false;
       patch.perDay = a.hours;
     } else {
+      // No hours data: water, toilets and lodging are taken as open all
+      // day; anything else defaults to "same daily hours" and "closed".
       patch.sameHoursEveryDay = true;
-      patch.allDays = { mode: "closed", opens: "06:00", closes: "22:00" };
+      patch.allDays = stopTypeHasHours(a.amenity)
+        ? { mode: "closed", opens: "06:00", closes: "22:00" }
+        : { mode: "24h", opens: "00:00", closes: "00:00" };
     }
     if (a.streetLine && (a.hasLocality || a.placeId)) {
       onSelectStop?.({ ...patch, address: a.address });
@@ -796,7 +785,7 @@ export default function TransitSegmentMap({
                 position={[a.lat, a.lon]}
                 icon={makeAmenityIcon(
                   a.amenity,
-                  a.hours != null,
+                  a.hours != null || !stopTypeHasHours(a.amenity),
                   a.hours?.every((d) => d.mode === "24h") ?? false,
                 )}
               >
@@ -1107,7 +1096,7 @@ export default function TransitSegmentMap({
                     >
                       {a.rawHours}
                     </span>
-                  ) : (
+                  ) : !stopTypeHasHours(a.amenity) ? null : (
                     <span className="split-map-amenity-no-hours">
                       <i
                         className="fa-solid fa-clock-rotate-left"
@@ -1143,6 +1132,9 @@ export default function TransitSegmentMap({
               </div>
             ))
           )}
+          {safeAmenities && safeAmenities.length > 0 && (
+            <ResultCredits results={safeAmenities} />
+          )}
         </div>
       )}
 
@@ -1161,20 +1153,7 @@ export default function TransitSegmentMap({
               searchPlacesText(tq.trim(), endLat, endLon, r, ctrl.signal)
                 .then((raw) => {
                   if (ctrl.signal.aborted) return;
-                  const results: NearbyAmenity[] = raw.map((a) => ({
-                    id: a.id,
-                    name: a.name,
-                    amenity: a.amenity,
-                    distanceM: a.distance_m,
-                    lat: a.lat,
-                    lon: a.lon,
-                    address: a.address,
-                    streetLine: a.street_line,
-                    hasLocality: a.has_locality,
-                    hours: a.hours ? (a.hours as WeekHours) : null,
-                    rawHours: a.raw_hours ?? null,
-                    placeId: a.place_id ?? null,
-                  }));
+                  const results: NearbyAmenity[] = raw.map(fromApiResult);
                   results.sort((a, b) => a.distanceM - b.distanceM);
                   setAmenities(results);
                   setShowNearby(true);

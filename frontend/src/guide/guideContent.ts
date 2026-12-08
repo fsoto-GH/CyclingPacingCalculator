@@ -286,13 +286,21 @@ Change the two windows in **Settings → Rest stops**. Exported cue sheets alway
         id: "nearby-stops",
         title: "Finding Stops Nearby",
         summary: "Searching for places to stop around a split's endpoint or along the route.",
-        keywords: "find nearby search along route amenity overpass google places radius stop types scout split endpoint map",
+        keywords: "find nearby search along route amenity overpass openstreetmap google places radius stop types water restroom toilets repair station bike shop lodging campground scout split endpoint map",
         requires: ["gpx"],
         body: `
 With a GPX loaded, each split shows a map of its endpoint. From there you can search for places to stop and pick one to fill in the rest stop or intermediate stop.
 
-- **Nearby search** looks around the endpoint for the selected stop types: café, convenience store, fast food, food court, fuel, supermarket, ice cream, pharmacy and restaurant. The default radius is 1 km; change the radius and types in **Settings → Rest stops** or from the map's criteria button. Large radii (5 mi / 10 km and up) can be slow.
-- Results come from **OpenStreetMap** (Overpass) for everyone, or from **Google Places** for signed-in accounts with access.
+- **Nearby search** looks around the endpoint for the selected stop types, nearest first. They come in four groups:
+  - **Food & drink:** gas station, convenience, grocery, general store, pharmacy, bakery, café, ice cream, fast food, food court and restaurant. All but general store and bakery are on by default.
+  - **Water & rest:** drinking water, restroom and rest area.
+  - **Bike:** bike shop and repair station.
+  - **Overnight:** lodging and campground.
+- The default radius is 1 km; change the radius and types in **Settings → Rest stops** or from the map's criteria button. Large radii (5 mi / 10 km and up) can be slow, more so with many types.
+- Results come from **OpenStreetMap** (Overpass) for everyone. With **Google Places** access, Google answers for shops, food and lodging, and OpenStreetMap still answers for drinking water, restrooms, rest areas and repair stations, which it maps better. If one source can't be reached, the other's results still show, with a note naming the types that are missing. Each list credits its sources.
+- On Google, **Restaurant** also finds fast food and cafés, because Google tags those as restaurants too.
+- Water, restrooms, rest areas, repair stations, lodging and campgrounds rarely post hours, so their results don't say "Hours unknown", and choosing one as a rest stop sets it open all day.
+- A **text search** (Google Places access) uses the radius as a preference, not a limit: Google can include strong matches beyond it. Those are listed last, under an **Outside** divider, and drawn fainter on the map.
 - **Search Along Route** (Google Places access) finds up to 20 results for a text query, such as "Walmart" or "bike shop", along the split. **Search from (% along split)** favours results near that point; 0% turns the bias off. For a thorough search, place an intermediate stop and search near it instead.
 - The map can also show distance markers and the wind overlay, open the area in Google Maps (**Scout stops in Google Maps**), and go fullscreen.
 `,

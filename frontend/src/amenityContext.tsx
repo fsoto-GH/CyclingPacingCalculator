@@ -1,5 +1,5 @@
 import { createContext } from "react";
-import { AMENITY_LIST } from "./calculator/nearbyStops";
+import { DEFAULT_STOP_TYPES } from "./calculator/stopCategories";
 
 interface AmenityContextValue {
   selectedTypes: Set<string>;
@@ -11,7 +11,7 @@ interface AmenityContextValue {
 }
 
 export const AmenityContext = createContext<AmenityContextValue>({
-  selectedTypes: new Set(AMENITY_LIST),
+  selectedTypes: new Set(DEFAULT_STOP_TYPES),
   textQuery: "",
   radiusM: 1609.34,
   setSelectedTypes: () => {},

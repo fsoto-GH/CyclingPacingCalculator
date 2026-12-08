@@ -13,7 +13,7 @@ export interface UserSettings {
   settingsVersion: number;
   etaMarginOpen: number;
   etaMarginClose: number;
-  /** Persisted amenity stop types. Undefined = use all (default). */
+  /** Persisted stop types (stopCategories.ts keys). Undefined = DEFAULT_STOP_TYPES. */
   stopTypes?: string[];
   /** Persisted nearby-stop search radius in metres. */
   stopRadiusM?: number;

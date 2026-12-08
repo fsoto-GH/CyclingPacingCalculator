@@ -1,12 +1,7 @@
 import { lazy, Suspense, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { AmenityContext } from "../amenityContext";
 import { useAppSettings } from "../AppSettingsContext";
-import {
-  AMENITY_LIST,
-  AMENITY_FA_ICONS,
-  AMENITY_ICONS,
-  AMENITY_LABELS,
-} from "../calculator/nearbyStops";
+import { AMENITY_LIST } from "../calculator/nearbyStops";
 import {
   MAP_TILE_LAYERS,
   GOOGLE_TILE_LAYER_KEYS,
@@ -20,6 +15,7 @@ import {
 } from "../nutritionSettings";
 import { cToF, fToC, planSweat } from "../sweatLog";
 import { TitleWithHelp } from "./HelpLink";
+import { StopTypeChecks } from "./StopTypeChecks";
 
 const SweatLogModal = lazy(() => import("./SweatLogModal"));
 
@@ -249,12 +245,6 @@ export default function UserSettingsModal({
     else if (!open && el.open) el.close();
   }, [open]);
 
-  function handleToggleType(type: string, checked: boolean) {
-    const next = new Set(selectedTypes);
-    if (checked) next.add(type);
-    else next.delete(type);
-    setSelectedTypes(next);
-  }
 
   function handleSelectAll() {
     const allSelected = AMENITY_LIST.every((t) => selectedTypes.has(t));
@@ -418,34 +408,12 @@ export default function UserSettingsModal({
                 : "Select All"}
             </button>
           </div>
-          <div className="fnm-checks">
-            {AMENITY_LIST.map((type) => (
-              <label
-                key={type}
-                className={`fnm-check-label${textQuery.trim().length > 0 ? " fnm-check-label--disabled" : ""}`}
-              >
-                <input
-                  type="checkbox"
-                  checked={selectedTypes.has(type)}
-                  onChange={(e) => handleToggleType(type, e.target.checked)}
-                  disabled={textQuery.trim().length > 0}
-                />
-                <span className="fnm-check-icon">
-                  {AMENITY_FA_ICONS[type] ? (
-                    <i
-                      className={`fa-solid ${AMENITY_FA_ICONS[type]}`}
-                      aria-hidden="true"
-                    />
-                  ) : (
-                    (AMENITY_ICONS[type] ?? "📍")
-                  )}
-                </span>
-                <span className="fnm-check-text">
-                  {AMENITY_LABELS[type] ?? type}
-                </span>
-              </label>
-            ))}
-          </div>
+          <StopTypeChecks
+          selected={selectedTypes}
+          onChange={setSelectedTypes}
+          disabled={textQuery.trim().length > 0}
+          googlePlaces={enableGooglePlaces}
+        />
 
           {enableGooglePlaces && (
             <div className="fnm-text-search-section">

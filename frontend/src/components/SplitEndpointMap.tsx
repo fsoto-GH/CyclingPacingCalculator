@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useCallback,
   useContext,
   useEffect,
@@ -35,7 +36,12 @@ import { sliceTrackPoints, interpolateLatLon } from "../calculator/gpxParser";
 import {
   AMENITY_LABELS,
   AMENITY_COLORS,
+  AMENITY_FA_ICONS,
   queryNearbyAmenities,
+  fromApiResult,
+  sortByHoursThenDistance,
+  stopTypeHasHours,
+  unavailableNotice,
 } from "../calculator/nearbyStops";
 import { reverseGeocode } from "../calculator/geocode";
 import {
@@ -52,6 +58,7 @@ import { getGoogleTileUrlTemplate } from "../calculator/googleTileSession";
 import type { NearbyAmenity } from "../calculator/nearbyStops";
 import { AmenityContext } from "../amenityContext";
 import FindNearbyModal from "./FindNearbyModal";
+import { ResultCredits } from "./ResultCredits";
 import { useAppSettings } from "../AppSettingsContext";
 import { searchAlongRoute, searchPlacesText } from "../api";
 import SearchAlongRouteModal from "./SearchAlongRouteModal";
@@ -161,27 +168,19 @@ function makeIntermediateStopIcon() {
   });
 }
 
-const AMENITY_FA_ICONS: Record<string, string> = {
-  fuel: "fa-gas-pump",
-  supermarket: "fa-cart-shopping",
-  convenience: "fa-store",
-  pharmacy: "fa-pills",
-  fast_food: "fa-burger",
-  cafe: "fa-mug-hot",
-  restaurant: "fa-utensils",
-  drinking_water: "fa-droplet",
-  vending_machine: "fa-coins",
-  bench: "fa-person-walking",
-  ice_cream: "fa-ice-cream",
-  food_court: "fa-bowl-food",
-};
 
-function makeAmenityIcon(amenity: string, hasHours: boolean, is24h = false) {
+function makeAmenityIcon(
+  amenity: string,
+  hasHours: boolean,
+  is24h = false,
+  outsideRadius = false,
+) {
   const faIcon = AMENITY_FA_ICONS[amenity] ?? "fa-location-dot";
   const color = AMENITY_COLORS[amenity] ?? "#94a3b8";
-  const cls = is24h
+  const base = is24h
     ? "split-amenity-pin split-amenity-pin--24h"
     : `split-amenity-pin${hasHours ? "" : " split-amenity-pin--no-hours"}`;
+  const cls = outsideRadius ? `${base} split-amenity-pin--outside` : base;
   const style = is24h
     ? `background:linear-gradient(135deg,${color} 50%,#4ade80 50%);color:#fff;border-color:rgba(255,255,255,0.3)`
     : `color:${color}`;
@@ -574,6 +573,11 @@ export default function SplitEndpointMap({
   const [searchKind, setSearchKind] = useState<"nearby" | "text" | "route">(
     "nearby",
   );
+  // Radius of the last text search. Google treats it as a preference, so
+  // results beyond it are kept but marked.
+  const [textRadiusM, setTextRadiusM] = useState<number | null>(null);
+  const isOutsideRadius = (a: NearbyAmenity) =>
+    searchKind === "text" && textRadiusM != null && a.distanceM > textRadiusM;
   const [modalOpen, setModalOpen] = useState(false);
   const [searchAlongRouteOpen, setSearchAlongRouteOpen] = useState(false);
   const [searchLoading, setSearchLoading] = useState(false);
@@ -797,20 +801,7 @@ export default function SplitEndpointMap({
       )
         .then((raw) => {
           if (ctrl.signal.aborted) return;
-          const results: NearbyAmenity[] = raw.map((a) => ({
-            id: a.id,
-            name: a.name,
-            amenity: a.amenity,
-            distanceM: a.distance_m,
-            lat: a.lat,
-            lon: a.lon,
-            address: a.address,
-            streetLine: a.street_line,
-            hasLocality: a.has_locality,
-            hours: a.hours ? (a.hours as WeekHours) : null,
-            rawHours: a.raw_hours ?? null,
-            placeId: a.place_id ?? null,
-          }));
+          const results: NearbyAmenity[] = raw.map(fromApiResult);
           setSearchKind("route");
           setAmenities(results);
           setShowNearby(true);
@@ -854,7 +845,7 @@ export default function SplitEndpointMap({
       setSearchError(null);
 
       try {
-        let results = await queryNearbyAmenities(
+        const found = await queryNearbyAmenities(
           lat,
           lon,
           searchRadius,
@@ -865,15 +856,8 @@ export default function SplitEndpointMap({
           all,
         );
         if (ctrl.signal.aborted) return;
-        const byDistThenName = (a: NearbyAmenity, b: NearbyAmenity) =>
-          a.distanceM - b.distanceM || a.name.localeCompare(b.name);
-        const withHours = results
-          .filter((r) => r.hours != null)
-          .sort(byDistThenName);
-        const noHours = results
-          .filter((r) => r.hours == null)
-          .sort(byDistThenName);
-        results = [...withHours, ...noHours];
+        const results = sortByHoursThenDistance(found.results);
+        setSearchError(unavailableNotice(found.unavailable));
         setSearchKind("nearby");
         setAmenities(results);
         setShowNearby(true);
@@ -916,22 +900,10 @@ export default function SplitEndpointMap({
         )
           .then((raw) => {
             if (ctrl.signal.aborted) return;
-            const results: NearbyAmenity[] = raw.map((a) => ({
-              id: a.id,
-              name: a.name,
-              amenity: a.amenity,
-              distanceM: a.distance_m,
-              lat: a.lat,
-              lon: a.lon,
-              address: a.address,
-              streetLine: a.street_line,
-              hasLocality: a.has_locality,
-              hours: a.hours ? (a.hours as WeekHours) : null,
-              rawHours: a.raw_hours ?? null,
-              placeId: a.place_id ?? null,
-            }));
+            const results: NearbyAmenity[] = raw.map(fromApiResult);
             results.sort((a, b) => a.distanceM - b.distanceM);
             setSearchKind("text");
+            setTextRadiusM(radiusM);
             setAmenities(results);
             setShowNearby(true);
           })
@@ -950,7 +922,7 @@ export default function SplitEndpointMap({
   );
 
   function handleSelect(a: NearbyAmenity, target: "main" | "intermediate") {
-    if (a.hours == null) {
+    if (a.hours == null && stopTypeHasHours(a.amenity)) {
       setConfirmStop(a);
       setConfirmTarget(target);
       // showModal on next tick so the ref is rendered
@@ -982,8 +954,12 @@ export default function SplitEndpointMap({
       patch.perDay = a.hours;
     } else {
       // No hours data — default to "same daily hours" and "closed"
+      // No hours data: water, toilets and lodging are taken as open all
+      // day; anything else defaults to "same daily hours" and "closed".
       patch.sameHoursEveryDay = true;
-      patch.allDays = { mode: "closed", opens: "06:00", closes: "22:00" };
+      patch.allDays = stopTypeHasHours(a.amenity)
+        ? { mode: "closed", opens: "06:00", closes: "22:00" }
+        : { mode: "24h", opens: "00:00", closes: "00:00" };
     }
     if (a.streetLine && (a.hasLocality || a.placeId)) {
       callback({
@@ -1465,8 +1441,9 @@ export default function SplitEndpointMap({
                 position={[a.lat, a.lon]}
                 icon={makeAmenityIcon(
                   a.amenity,
-                  a.hours != null,
+                  a.hours != null || !stopTypeHasHours(a.amenity),
                   a.hours?.every((d) => d.mode === "24h") ?? false,
+                  isOutsideRadius(a),
                 )}
               >
                 <Popup>
@@ -1893,8 +1870,27 @@ export default function SplitEndpointMap({
                   : `No stops found within ${fmtDist(radiusM, unitSystem)}. Try adjusting your search radius or stop types.`}
             </div>
           ) : (
-            amenities.map((a) => (
-              <div key={a.id} className="split-map-amenity-row">
+            <>
+            {searchKind === "route" && (
+              <div className="split-map-amenity-divider" role="note">
+                Results are near the route, not within a set distance.
+              </div>
+            )}
+            {amenities.map((a, i) => (
+              <Fragment key={a.id}>
+              {isOutsideRadius(a) &&
+                (i === 0 || !isOutsideRadius(amenities[i - 1])) && (
+                  <div className="split-map-amenity-divider" role="note">
+                    <strong>
+                      Outside {fmtDist(textRadiusM ?? 0, unitSystem)}.
+                    </strong>{" "}
+                    Google can include strong matches beyond the search
+                    radius.
+                  </div>
+                )}
+              <div
+                className={`split-map-amenity-row${isOutsideRadius(a) ? " split-map-amenity-row--outside" : ""}`}
+              >
                 <span className="split-map-amenity-icon">
                   <i
                     className={`fa-solid ${AMENITY_FA_ICONS[a.amenity] ?? "fa-location-dot"}`}
@@ -1921,7 +1917,7 @@ export default function SplitEndpointMap({
                     >
                       {a.rawHours}
                     </span>
-                  ) : (
+                  ) : !stopTypeHasHours(a.amenity) ? null : (
                     <span className="split-map-amenity-no-hours">
                       <i
                         className="fa-solid fa-clock-rotate-left"
@@ -1979,8 +1975,11 @@ export default function SplitEndpointMap({
                   )}
                 </div>
               </div>
-            ))
+              </Fragment>
+            ))}
+            </>
           )}
+          {amenities.length > 0 && <ResultCredits results={amenities} />}
         </div>
       )}
       {searchAlongRouteOpen && (
@@ -2007,22 +2006,10 @@ export default function SplitEndpointMap({
               searchPlacesText(tq.trim(), lat, lon, r, ctrl.signal)
                 .then((raw) => {
                   if (ctrl.signal.aborted) return;
-                  const results: NearbyAmenity[] = raw.map((a) => ({
-                    id: a.id,
-                    name: a.name,
-                    amenity: a.amenity,
-                    distanceM: a.distance_m,
-                    lat: a.lat,
-                    lon: a.lon,
-                    address: a.address,
-                    streetLine: a.street_line,
-                    hasLocality: a.has_locality,
-                    hours: a.hours ? (a.hours as WeekHours) : null,
-                    rawHours: a.raw_hours ?? null,
-                    placeId: a.place_id ?? null,
-                  }));
+                  const results: NearbyAmenity[] = raw.map(fromApiResult);
                   results.sort((a, b) => a.distanceM - b.distanceM);
                   setSearchKind("text");
+                  setTextRadiusM(r);
                   setAmenities(results);
                   setShowNearby(true);
                 })

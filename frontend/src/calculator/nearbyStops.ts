@@ -9,8 +9,18 @@
  */
 
 import type { DayHoursEntry } from "../types";
-import { getNearbyStops } from "../api";
+import { getNearbyStops, type NearbyAmenityResult } from "../api";
 import { AuthUser } from "../AppSettingsContext";
+import {
+  STOP_CATEGORIES,
+  UNNAMED_LABELS,
+  buildOverpassQuery,
+  labelOsmElement,
+  osmResultId,
+  resolveStopCategories,
+  stopTypeHasHours,
+  type StopCategory,
+} from "./stopCategories";
 
 // Define the fixed-length tuple type
 export type WeekHours = [
@@ -26,7 +36,7 @@ export type WeekHours = [
 export interface NearbyAmenity {
   id: number;
   name: string;
-  amenity: string; // e.g. "fuel", "fast_food", "supermarket"
+  amenity: string; // stop type key, e.g. "fuel", "drinking_water"; "" if unknown
   distanceM: number;
   lat: number;
   lon: number;
@@ -41,73 +51,33 @@ export interface NearbyAmenity {
   rawHours: string | null;
   /** Google Places place ID, when the result came from the Google backend. */
   placeId: string | null;
+  /** Where the result came from, for attribution. */
+  source: "google" | "osm" | null;
 }
 
-export const AMENITY_LIST = [
-  "cafe",
-  "convenience",
-  "fast_food",
-  "food_court",
-  "fuel",
-  "supermarket",
-  "ice_cream",
-  "pharmacy",
-  "restaurant",
-] as const;
-
-export const AMENITY_ICONS: Record<string, string> = {
-  fuel: "⛽",
-  supermarket: "🛒",
-  convenience: "🏪",
-  pharmacy: "💊",
-  fast_food: "🍔",
-  cafe: "☕",
-  restaurant: "🍽️",
-  ice_cream: "🍦",
-  food_court: "🍱",
-};
-
-/** Font Awesome solid icon names for each amenity type */
-export const AMENITY_FA_ICONS: Record<string, string> = {
-  fuel: "fa-gas-pump",
-  supermarket: "fa-cart-shopping",
-  convenience: "fa-store",
-  pharmacy: "fa-pills",
-  fast_food: "fa-burger",
-  cafe: "fa-mug-saucer",
-  restaurant: "fa-utensils",
-  ice_cream: "fa-ice-cream",
-  food_court: "fa-utensils",
-};
-
-export const AMENITY_LABELS: Record<string, string> = {
-  fuel: "Gas Station",
-  supermarket: "Grocery",
-  convenience: "Convenience",
-  pharmacy: "Pharmacy",
-  fast_food: "Fast Food",
-  cafe: "Café",
-  restaurant: "Restaurant",
-  ice_cream: "Ice Cream",
-  food_court: "Food Court",
-};
-
-export const AMENITY_COLORS: Record<string, string> = {
-  fuel: "#fb923c",
-  supermarket: "#60a5fa",
-  convenience: "#818cf8",
-  pharmacy: "#4ade80",
-  fast_food: "#fbbf24",
-  cafe: "#fbbf24",
-  restaurant: "#fbbf24",
-  ice_cream: "#f9a8d4",
-  food_court: "#fbbf24",
-};
-
-/** Strip any character that isn't a valid OSM tag character to prevent query injection. */
-function sanitizeAmenityType(t: string): string {
-  return t.replace(/[^a-zA-Z0-9_]/g, "");
+export interface NearbySearchResult {
+  results: NearbyAmenity[];
+  /** Stop types whose source couldn't be reached; the rest still came back. */
+  unavailable: string[];
 }
+
+export { stopTypeHasHours };
+
+/** Every stop type key, in table order (see stopCategories.ts). */
+export const AMENITY_LIST: readonly string[] = STOP_CATEGORIES.map((c) => c.key);
+
+function byKey<T>(pick: (c: StopCategory) => T): Record<string, T> {
+  return Object.fromEntries(STOP_CATEGORIES.map((c) => [c.key, pick(c)]));
+}
+
+export const AMENITY_ICONS: Record<string, string> = byKey((c) => c.emoji);
+
+/** Font Awesome solid icon names for each stop type */
+export const AMENITY_FA_ICONS: Record<string, string> = byKey((c) => c.faIcon);
+
+export const AMENITY_LABELS: Record<string, string> = byKey((c) => c.label);
+
+export const AMENITY_COLORS: Record<string, string> = byKey((c) => c.color);
 
 const OVERPASS_ENDPOINTS = [
   "https://overpass-api.de/api/interpreter",
@@ -256,7 +226,7 @@ export function parseOsmHours(raw: string): WeekHours | null {
 
 // ── Overpass query ───────────────────────────────────────────────────────────
 
-interface OverpassElement {
+export interface OverpassElement {
   type: string;
   id: number;
   lat?: number;
@@ -271,19 +241,20 @@ interface OverpassResponse {
 }
 
 /**
- * Query for nearby amenities.
+ * Query for nearby stops.
  *
- * When `enableServerFunctions` is true, the request goes through the backend proxy
- * (/v1/cycling/nearby_stops), which may use Google Places if configured.
- * Otherwise, Overpass is queried directly with mirror fallback.
+ * Signed in with server functions and Google Places on, the request goes
+ * through the backend (/v1/cycling/nearby_stops), which searches each stop
+ * type in its preferred source (Google or OpenStreetMap) and merges them.
+ * Otherwise Overpass (OpenStreetMap) is queried directly, with mirror fallback.
  *
- * @param lat           - Latitude of split endpoint
- * @param lon           - Longitude of split endpoint
+ * @param lat           - Latitude of the search point
+ * @param lon           - Longitude of the search point
  * @param radiusM       - Search radius in metres (default 1000)
  * @param signal        - AbortSignal for cancellation
- * @param amenityFilter - Limit to these OSM amenity types
- * @param enableServerFunctions    - Route through backend proxy (default false)
- * @param enableGooglePlaces   - Use Google Places if backend proxy is enabled (default false)
+ * @param amenityFilter - Stop type keys to search (stopCategories.ts)
+ * @param enableServerFunctions - Route through the backend
+ * @param enableGooglePlaces    - Let the backend use Google Places
  */
 export async function queryNearbyAmenities(
   lat: number,
@@ -294,40 +265,24 @@ export async function queryNearbyAmenities(
   user?: AuthUser | null,
   signal?: AbortSignal,
   amenityFilter?: string[],
-): Promise<NearbyAmenity[]> {
+): Promise<NearbySearchResult> {
   // Ping backend proxy if user is signed in and server functions are enabled
   // Technical note: `enableGooglePlaces` we could eliminate `enableGooglePlaces`, as the backend will check for permissions, but
   // keeping it allows us to (1) reduce OSM queries and (2) avoid proxiying when a the backend will ping OSM anyway due to missing flag.
   if (!!user && enableServerFunctions && enableGooglePlaces) {
-    const raw = await getNearbyStops(lat, lon, radiusM, amenityFilter, signal);
-    return raw.map((r) => ({
-      id: r.id,
-      name: r.name,
-      amenity: r.amenity,
-      distanceM: Math.round(r.distance_m),
-      lat: r.lat,
-      lon: r.lon,
-      address: r.address,
-      streetLine: r.street_line,
-      hasLocality: r.has_locality,
-      hours: r.hours ? (r.hours as WeekHours) : null,
-      rawHours: r.raw_hours ?? null,
-      placeId: r.place_id ?? null,
-    }));
+    const { results: raw, unavailable } = await getNearbyStops(
+      lat,
+      lon,
+      radiusM,
+      amenityFilter,
+      signal,
+    );
+    const results = raw.map(fromApiResult);
+    return { results, unavailable };
   }
 
-  const types =
-    amenityFilter && amenityFilter.length > 0
-      ? amenityFilter.map(sanitizeAmenityType).filter(Boolean)
-      : (AMENITY_LIST as readonly string[]).slice();
-  const typeStr = types.join("|");
-  // Nodes only (no way) + maxsize cap to keep queries light.
-  const query = `
-[out:json][timeout:10][maxsize:1048576];
-node(around:${radiusM},${lat},${lon})[amenity~"${typeStr}"][name];
-out;
-`.trim();
-
+  const categories = resolveStopCategories(amenityFilter);
+  const query = buildOverpassQuery(lat, lon, radiusM, categories);
   const body = `data=${encodeURIComponent(query)}`;
 
   let lastError: unknown;
@@ -345,50 +300,14 @@ out;
       if (data.remark?.includes("runtime error"))
         throw new Error(`OVERPASS_OOM:${data.remark}`);
 
-      const results: NearbyAmenity[] = data.elements
-        .filter((el) => el.tags?.name)
-        .map((el) => {
-          const elLat = el.lat ?? el.center?.lat ?? lat;
-          const elLon = el.lon ?? el.center?.lon ?? lon;
-          const tags = el.tags ?? {};
-          const rawHours = tags["opening_hours"] ?? null;
-          const hours = rawHours ? parseOsmHours(rawHours) : null;
-
-          // Build a best-effort address from OSM addr:* tags
-          const hasHouseAndStreet = !!(
-            tags["addr:housenumber"] && tags["addr:street"]
-          );
-          const streetLine = hasHouseAndStreet
-            ? `${tags["addr:housenumber"]} ${tags["addr:street"]}`
-            : "";
-          const hasLocality = !!(tags["addr:city"] || tags["addr:state"]);
-
-          const addrParts: string[] = [];
-          if (streetLine) addrParts.push(streetLine);
-          else if (tags["addr:street"]) addrParts.push(tags["addr:street"]);
-          if (tags["addr:city"]) addrParts.push(tags["addr:city"]);
-          if (tags["addr:state"]) addrParts.push(tags["addr:state"]);
-
-          return {
-            id: el.id,
-            name: tags.name ?? "",
-            amenity: tags.amenity ?? "",
-            distanceM: Math.round(distanceM(lat, lon, elLat, elLon)),
-            lat: elLat,
-            lon: elLon,
-            address: addrParts.join(", "),
-            streetLine,
-            hasLocality,
-            hours,
-            rawHours,
-            placeId: null,
-          };
-        });
+      const results = data.elements
+        .map((el) => osmElementToAmenity(el, lat, lon, categories))
+        .filter((a): a is NearbyAmenity => a !== null);
 
       // Sort by distance ascending
       results.sort((a, b) => a.distanceM - b.distanceM);
 
-      return results;
+      return { results, unavailable: [] };
     } catch (err: unknown) {
       if ((err as { name?: string }).name === "AbortError") throw err;
       lastError = err;
@@ -397,4 +316,105 @@ out;
   }
 
   throw lastError ?? new Error("All Overpass endpoints failed");
+}
+
+/**
+ * A note for stop types a search couldn't load, or null when all loaded.
+ * The other stop types' results are still shown.
+ */
+export function unavailableNotice(keys: readonly string[]): string | null {
+  if (keys.length === 0) return null;
+  const names = keys.map((k) => AMENITY_LABELS[k] ?? k);
+  const list =
+    names.length === 1
+      ? names[0]
+      : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  return `${list} couldn't be loaded right now (the map data service is busy). The other results are shown.`;
+}
+
+/**
+ * Results with known hours first, then the rest, each nearest first. Stop
+ * types that rarely post hours (water, toilets) count as known.
+ */
+export function sortByHoursThenDistance(results: NearbyAmenity[]): NearbyAmenity[] {
+  const byDistThenName = (a: NearbyAmenity, b: NearbyAmenity) =>
+    a.distanceM - b.distanceM || a.name.localeCompare(b.name);
+  const known = (r: NearbyAmenity) => r.hours != null || !stopTypeHasHours(r.amenity);
+  return [
+    ...results.filter(known).sort(byDistThenName),
+    ...results.filter((r) => !known(r)).sort(byDistThenName),
+  ];
+}
+
+/** A backend result in the app's shape. */
+export function fromApiResult(r: NearbyAmenityResult): NearbyAmenity {
+  const rawHours = r.raw_hours ?? null;
+  return {
+    id: r.id,
+    name: r.name,
+    amenity: r.amenity,
+    distanceM: Math.round(r.distance_m),
+    lat: r.lat,
+    lon: r.lon,
+    address: r.address,
+    streetLine: r.street_line,
+    hasLocality: r.has_locality,
+    // The backend parses Google hours; OSM hours arrive raw.
+    hours: r.hours
+      ? (r.hours as WeekHours)
+      : rawHours && r.source === "osm"
+        ? parseOsmHours(rawHours)
+        : null,
+    rawHours,
+    placeId: r.place_id ?? null,
+    source: r.source ?? null,
+  };
+}
+
+/** One Overpass element as a result, or null when it isn't a usable stop. */
+export function osmElementToAmenity(
+  el: OverpassElement,
+  lat: number,
+  lon: number,
+  categories: readonly StopCategory[],
+): NearbyAmenity | null {
+  const tags = el.tags ?? {};
+  const amenity = labelOsmElement(tags, categories);
+  if (!amenity) return null;
+  const name = tags.name || UNNAMED_LABELS[amenity] || "";
+  if (!name) return null;
+  const elLat = el.lat ?? el.center?.lat;
+  const elLon = el.lon ?? el.center?.lon;
+  if (elLat == null || elLon == null) return null;
+  const rawHours = tags["opening_hours"] ?? null;
+  const hours = rawHours ? parseOsmHours(rawHours) : null;
+
+  // Build a best-effort address from OSM addr:* tags
+  const hasHouseAndStreet = !!(tags["addr:housenumber"] && tags["addr:street"]);
+  const streetLine = hasHouseAndStreet
+    ? `${tags["addr:housenumber"]} ${tags["addr:street"]}`
+    : "";
+  const hasLocality = !!(tags["addr:city"] || tags["addr:state"]);
+
+  const addrParts: string[] = [];
+  if (streetLine) addrParts.push(streetLine);
+  else if (tags["addr:street"]) addrParts.push(tags["addr:street"]);
+  if (tags["addr:city"]) addrParts.push(tags["addr:city"]);
+  if (tags["addr:state"]) addrParts.push(tags["addr:state"]);
+
+  return {
+    id: osmResultId(el.type, el.id),
+    name,
+    amenity,
+    distanceM: Math.round(distanceM(lat, lon, elLat, elLon)),
+    lat: elLat,
+    lon: elLon,
+    address: addrParts.join(", "),
+    streetLine,
+    hasLocality,
+    hours,
+    rawHours,
+    placeId: null,
+    source: "osm",
+  };
 }

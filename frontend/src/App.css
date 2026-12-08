@@ -10942,3 +10942,95 @@ path.polyline-clickable {
 .title-with-help > h3 {
   min-width: 0;
 }
+
+/* ── Nearby search: grouped stop types, out-of-radius results, credits ───── */
+.stop-type-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.stop-type-group {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.stop-type-group-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0;
+  margin-bottom: 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.stop-type-group-toggle {
+  background: none;
+  border: 0;
+  padding: 0.15rem 0.35rem;
+  font: inherit;
+  font-size: 0.72rem;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--nav-accent, #3b8cf0);
+  cursor: pointer;
+}
+
+.stop-type-group-toggle:hover {
+  text-decoration: underline;
+}
+
+.stop-type-group:disabled .stop-type-group-toggle {
+  color: #6b7280;
+  cursor: default;
+  text-decoration: none;
+}
+
+.stop-type-note {
+  margin: 0.35rem 0 0;
+  font-size: 0.72rem;
+  color: #8a9099;
+}
+
+.split-map-amenity-divider {
+  padding: 0.4rem 0.6rem;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: #c4c9d0;
+  background: rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid #282828;
+}
+
+.split-map-amenity-divider strong {
+  color: #f0f2f5;
+}
+
+.split-map-amenity-row--outside .split-map-amenity-info {
+  opacity: 0.65;
+}
+
+.split-amenity-pin--outside {
+  opacity: 0.5;
+  border-style: dashed;
+}
+
+.split-map-amenity-credit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.68rem;
+  color: #8a9099;
+  border-top: 1px solid #282828;
+}
+
+.split-map-amenity-credit a {
+  color: inherit;
+}

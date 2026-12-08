@@ -53,6 +53,8 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    # Lets the frontend read which stop types a nearby search couldn't load.
+    expose_headers=["X-Stop-Search-Unavailable"],
 )
 
 # ── Routers ───────────────────────────────────────────────────────────────────

@@ -17,10 +17,12 @@ from pydantic import BaseModel, Field
 from pacing.api.auth.deps import CurrentUser, get_google_places_user
 from pacing.api.config import settings
 from pacing.api.routes.cycling.nearby_stops import (
+    GOOGLE_LABEL_CANDIDATES,
+    GOOGLE_PLACE_FIELDS,
     NearbyAmenity,
-    _haversine_m,  # noqa: F401 (imported for potential future distance calc)
     _parse_google_hours,
 )
+from pacing.api.routes.cycling.stop_categories import label_google_place
 
 router = APIRouter(prefix="/v1/cycling", tags=["cycling"])
 logger = logging.getLogger(__name__)
@@ -44,28 +46,12 @@ async def _query_google_places_along_route(
     A single API call returns places biased to the supplied encoded polyline.
     https://developers.google.com/maps/documentation/places/web-service/search-along-route
     """
-    GOOGLE_TO_OSM: dict[str, str] = {
-        "gas_station": "fuel",
-        "supermarket": "supermarket",
-        "convenience_store": "convenience",
-        "pharmacy": "pharmacy",
-        "restaurant": "restaurant",
-        "food_court": "food_court",
-        "cafe": "cafe",
-        "meal_takeaway": "fast_food",
-        "meal_delivery": "fast_food",
-        "ice_cream_shop": "ice_cream",
-    }
 
     url = "https://places.googleapis.com/v1/places:searchText"
     headers = {
         "Content-Type": "application/json",
         "X-Goog-Api-Key": settings.google_api_key or "",
-        "X-Goog-FieldMask": (
-            "places.id,places.displayName,places.primaryTypeDisplayName,"
-            "places.location,places.formattedAddress,"
-            "places.regularOpeningHours,places.types"
-        ),
+        "X-Goog-FieldMask": GOOGLE_PLACE_FIELDS,
     }
     body: dict = {
         "textQuery": query,
@@ -106,9 +92,8 @@ async def _query_google_places_along_route(
         p_lon = loc.get("longitude", 0.0)
         name = (place.get("displayName") or {}).get("text", "")
         address = place.get("formattedAddress", "")
-        g_types: list[str] = place.get("types", [])
-        amenity = next(
-            (GOOGLE_TO_OSM[t] for t in g_types if t in GOOGLE_TO_OSM), ""
+        amenity = label_google_place(
+            place.get("primaryType"), place.get("types", []), GOOGLE_LABEL_CANDIDATES
         )
         place_id_str: str = place.get("id", "")
         fake_id = abs(hash(place_id_str)) % (10**9)
@@ -131,6 +116,7 @@ async def _query_google_places_along_route(
                 hours=hours,
                 raw_hours=raw_hours,
                 place_id=place_id_str or None,
+                source="google",
             )
         )
     return results
