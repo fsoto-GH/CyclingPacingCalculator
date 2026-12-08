@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   GUIDE_CATEGORIES,
   GUIDE_INTRO,
@@ -7,46 +7,94 @@ import {
   type GuideSection,
 } from "../guide/guideContent";
 import { GUIDE_MD_FILE } from "../guide/guideExport";
-import { toSearchText } from "../guide/markdown";
+import { toPlainText } from "../guide/markdown";
 import GuideMarkdown from "../guide/GuideMarkdown";
 
-// ── Search ──────────────────────────────────────────────────────────────────
+// ── Index ───────────────────────────────────────────────────────────────────
 
 interface IndexedSection {
-  categoryId: string;
+  category: GuideCategory;
   section: GuideSection;
+  /** The body as plain text, for snippets. */
+  plain: string;
+  /** Everything searchable, lower-cased. */
   text: string;
 }
 
-const SEARCH_INDEX: IndexedSection[] = GUIDE_CATEGORIES.flatMap((category) =>
-  category.sections.map((section) => ({
-    categoryId: category.id,
-    section,
-    text: [
-      category.title,
-      section.title,
-      section.summary,
-      section.keywords ?? "",
-      toSearchText(section.body),
-    ]
-      .join(" ")
-      .toLowerCase(),
-  })),
+/** Every section in reading order, which Previous and Next follow. */
+const SECTIONS: IndexedSection[] = GUIDE_CATEGORIES.flatMap((category) =>
+  category.sections.map((section) => {
+    const plain = toPlainText(section.body).replace(/\s+/g, " ").trim();
+    return {
+      category,
+      section,
+      plain,
+      text: [category.title, section.title, section.summary, section.keywords ?? "", plain]
+        .join(" ")
+        .toLowerCase(),
+    };
+  }),
 );
 
-/** Ids of the sections containing every word of the query, or null when there's no query. */
-function searchGuide(query: string): Set<string> | null {
-  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  if (terms.length === 0) return null;
-  return new Set(
-    SEARCH_INDEX.filter(({ text }) => terms.every((t) => text.includes(t))).map(
-      ({ section }) => section.id,
-    ),
-  );
+const BY_ID = new Map(SECTIONS.map((entry, i) => [entry.section.id, { ...entry, index: i }]));
+
+function searchTerms(query: string): string[] {
+  return query.trim().toLowerCase().split(/\s+/).filter(Boolean);
 }
 
-const ALL_CATEGORY_IDS = GUIDE_CATEGORIES.map((c) => c.id);
-const ALL_SECTION_IDS = SEARCH_INDEX.map(({ section }) => section.id);
+/** Sections containing every term, in reading order. */
+function searchGuide(terms: string[]): IndexedSection[] {
+  return SECTIONS.filter(({ text }) => terms.every((t) => text.includes(t)));
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Text with every term wrapped in <mark>. */
+function highlight(text: string, terms: string[]): ReactNode {
+  if (terms.length === 0) return text;
+  const pattern = new RegExp(`(${terms.map(escapeRegExp).join("|")})`, "gi");
+  return text.split(pattern).map((part, i) => (i % 2 === 1 ? <mark key={i}>{part}</mark> : part));
+}
+
+/** About 160 characters of the body around the first term it contains, or its start. */
+function snippet(plain: string, terms: string[]): string {
+  const lower = plain.toLowerCase();
+  const at = terms.map((t) => lower.indexOf(t)).filter((i) => i >= 0).sort((a, b) => a - b)[0];
+  if (at === undefined) return plain.length > 160 ? `${plain.slice(0, 160)}…` : plain;
+  const start = Math.max(0, at - 60);
+  const end = Math.min(plain.length, start + 160);
+  return `${start > 0 ? "…" : ""}${plain.slice(start, end)}${end < plain.length ? "…" : ""}`;
+}
+
+/**
+ * Highlights the search terms inside the open section with the CSS Custom
+ * Highlight API, which marks text without changing the DOM React renders.
+ * Browsers without it simply show no highlight.
+ */
+function useTextHighlight(root: HTMLElement | null, terms: string[]) {
+  useEffect(() => {
+    const css = CSS as unknown as { highlights?: Map<string, unknown> };
+    const HighlightCtor = (window as unknown as { Highlight?: new (...ranges: Range[]) => unknown }).Highlight;
+    if (!root || !css.highlights || !HighlightCtor || terms.length === 0) return;
+    const ranges: Range[] = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.textContent?.toLowerCase() ?? "";
+      for (const term of terms) {
+        for (let i = text.indexOf(term); i >= 0; i = text.indexOf(term, i + term.length)) {
+          const range = document.createRange();
+          range.setStart(node, i);
+          range.setEnd(node, i + term.length);
+          ranges.push(range);
+        }
+      }
+    }
+    css.highlights.set("guide-search", new HighlightCtor(...ranges));
+    return () => { css.highlights?.delete("guide-search"); };
+  }, [root, terms]);
+}
 
 // ── Component ───────────────────────────────────────────────────────────────
 
@@ -58,14 +106,18 @@ interface LegendModalProps {
 export default function LegendModal({ open, onClose }: LegendModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const [searchQuery, setSearchQuery] = useState("");
+  const paneRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const [query, setQuery] = useState("");
+  /** The open section's id, or null for the Guide's home page. */
+  const [current, setCurrent] = useState<string | null>(null);
+  /** While true, the reading pane lists search results instead of a section. */
+  const [showResults, setShowResults] = useState(false);
+  /** Terms to highlight in the open section: those of the search it was opened from. */
+  const [marked, setMarked] = useState<string[]>([]);
   const [openCategories, setOpenCategories] = useState<Set<string>>(new Set());
-  const [openSections, setOpenSections] = useState<Set<string>>(new Set());
-
-  const handleClose = () => {
-    setSearchQuery("");
-    onClose();
-  };
+  const [topicsOpen, setTopicsOpen] = useState(false);
+  const [article, setArticle] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
     const el = dialogRef.current;
@@ -78,20 +130,48 @@ export default function LegendModal({ open, onClose }: LegendModalProps) {
     }
   }, [open]);
 
-  const matches = useMemo(() => searchGuide(searchQuery), [searchQuery]);
-  const searching = matches !== null;
+  const terms = useMemo(() => searchTerms(query), [query]);
+  const results = useMemo(() => (terms.length ? searchGuide(terms) : []), [terms]);
+  const searching = showResults && terms.length > 0;
+  const entry = current ? BY_ID.get(current) : undefined;
 
-  const toggle = (setter: typeof setOpenSections, id: string) =>
-    setter((prev) => {
+  // Each new page starts at its top, and the sidebar keeps the open section in view.
+  useEffect(() => {
+    paneRef.current?.scrollTo?.({ top: 0 });
+    navRef.current
+      ?.querySelector<HTMLElement>('[aria-current="page"]')
+      ?.scrollIntoView?.({ block: "nearest" });
+  }, [current, searching]);
+
+  useTextHighlight(searching ? null : article, marked);
+
+  function openSection(id: string | null, highlightTerms: string[] = []) {
+    setCurrent(id);
+    setShowResults(false);
+    setMarked(highlightTerms);
+    setTopicsOpen(false);
+    const category = id ? BY_ID.get(id)?.category.id : undefined;
+    if (category) setOpenCategories((prev) => (prev.has(category) ? prev : new Set(prev).add(category)));
+  }
+
+  function toggleCategory(id: string) {
+    setOpenCategories((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
+  }
 
-  const visibleCategories = searching
-    ? GUIDE_CATEGORIES.filter((c) => c.sections.some((s) => matches.has(s.id)))
-    : GUIDE_CATEGORIES;
+  const handleClose = () => {
+    setQuery("");
+    setShowResults(false);
+    setTopicsOpen(false);
+    onClose();
+  };
+
+  const prev = entry && entry.index > 0 ? SECTIONS[entry.index - 1] : undefined;
+  const next = entry && entry.index < SECTIONS.length - 1 ? SECTIONS[entry.index + 1] : undefined;
 
   return (
     <dialog
@@ -102,33 +182,16 @@ export default function LegendModal({ open, onClose }: LegendModalProps) {
     >
       <div className="legend-header">
         <div className="legend-header-left">
+          <button
+            type="button"
+            className="legend-guide-btn guide-topics-btn"
+            onClick={() => setTopicsOpen((v) => !v)}
+            aria-expanded={topicsOpen}
+            aria-controls="guide-nav"
+          >
+            <i className="fa-solid fa-bars" aria-hidden="true" /> Topics
+          </button>
           <h2 id="guide-title">Guide</h2>
-          {!searching && (
-            <div className="legend-guide-expand-btns">
-              <button
-                type="button"
-                className="legend-guide-btn"
-                onClick={() => {
-                  setOpenCategories(new Set(ALL_CATEGORY_IDS));
-                  setOpenSections(new Set(ALL_SECTION_IDS));
-                }}
-                title="Expand all sections"
-              >
-                <i className="fa-solid fa-caret-down" /> Expand
-              </button>
-              <button
-                type="button"
-                className="legend-guide-btn"
-                onClick={() => {
-                  setOpenCategories(new Set());
-                  setOpenSections(new Set());
-                }}
-                title="Collapse all sections"
-              >
-                <i className="fa-solid fa-caret-right" /> Collapse
-              </button>
-            </div>
-          )}
         </div>
         <div className="legend-header-right">
           <div className="legend-search-wrap">
@@ -137,9 +200,15 @@ export default function LegendModal({ open, onClose }: LegendModalProps) {
               type="search"
               className="legend-search-input"
               placeholder="Search guide…"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setShowResults(e.target.value.trim() !== "");
+                setTopicsOpen(false);
+              }}
+              onFocus={() => { if (terms.length) setShowResults(true); }}
               aria-label="Search guide"
+              aria-controls="guide-pane"
             />
           </div>
           <a
@@ -152,135 +221,185 @@ export default function LegendModal({ open, onClose }: LegendModalProps) {
             <i className="fa-solid fa-file-lines" aria-hidden="true" /> Text
             version
           </a>
-          <button
-            className="legend-close"
-            onClick={handleClose}
-            aria-label="Close"
-          >
+          <button className="legend-close" onClick={handleClose} aria-label="Close">
             ✕
           </button>
         </div>
       </div>
-      <div className="legend-body">
-        {searching ? (
-          <p className="guide-search-status" role="status">
-            {matches.size === 0 ? (
-              <>
-                No results for &ldquo;<strong>{searchQuery.trim()}</strong>
-                &rdquo;
-              </>
-            ) : (
-              `${matches.size} matching section${matches.size === 1 ? "" : "s"}`
-            )}
-          </p>
-        ) : (
-          <p className="legend-intro">{GUIDE_INTRO}</p>
-        )}
-        {visibleCategories.map((category) => (
-          <Category
-            key={category.id}
-            category={category}
-            isOpen={searching || openCategories.has(category.id)}
-            onToggle={
-              searching ? undefined : () => toggle(setOpenCategories, category.id)
-            }
+
+      <div className={`guide-layout${topicsOpen ? " guide-layout--topics" : ""}`}>
+        <nav id="guide-nav" ref={navRef} className="guide-nav" aria-label="Guide topics">
+          <button
+            type="button"
+            className="guide-nav-home"
+            aria-current={!current && !searching ? "page" : undefined}
+            onClick={() => openSection(null)}
           >
-            {category.sections
-              .filter((s) => !searching || matches.has(s.id))
-              .map((section) => (
-                <Section
-                  key={section.id}
-                  section={section}
-                  isOpen={searching || openSections.has(section.id)}
-                  onToggle={
-                    searching ? undefined : () => toggle(setOpenSections, section.id)
-                  }
-                />
-              ))}
-          </Category>
-        ))}
+            <i className="fa-solid fa-house" aria-hidden="true" /> Overview
+          </button>
+          {GUIDE_CATEGORIES.map((category) => {
+            const expanded = openCategories.has(category.id);
+            return (
+              <div key={category.id} className="guide-nav-category">
+                <button
+                  type="button"
+                  className="guide-nav-category-btn"
+                  onClick={() => toggleCategory(category.id)}
+                  aria-expanded={expanded}
+                  aria-controls={`guide-nav-${category.id}`}
+                >
+                  <i className={`fa-solid fa-chevron-right guide-nav-chevron${expanded ? " open" : ""}`} aria-hidden="true" />
+                  <i className={`${category.icon} guide-category-icon`} aria-hidden="true" />
+                  <span>{category.title}</span>
+                </button>
+                <ul id={`guide-nav-${category.id}`} hidden={!expanded}>
+                  {category.sections.map((section) => (
+                    <li key={section.id}>
+                      <button
+                        type="button"
+                        id={`guide-nav-${section.id}`}
+                        className="guide-nav-section"
+                        aria-current={current === section.id && !searching ? "page" : undefined}
+                        onClick={() => openSection(section.id)}
+                      >
+                        {section.title}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+        </nav>
+        {topicsOpen && (
+          <button
+            type="button"
+            className="guide-nav-scrim"
+            aria-label="Close topics"
+            onClick={() => setTopicsOpen(false)}
+          />
+        )}
+
+        <div id="guide-pane" ref={paneRef} className="legend-body guide-pane">
+          {searching && (
+            <div className="guide-results">
+              <p className="guide-search-status" role="status">
+                {results.length === 0 ? (
+                  <>
+                    No results for &ldquo;<strong>{query.trim()}</strong>&rdquo;
+                  </>
+                ) : (
+                  `${results.length} matching section${results.length === 1 ? "" : "s"}`
+                )}
+              </p>
+              <ul className="guide-result-list">
+                {results.map(({ category, section, plain }) => (
+                  <li key={section.id}>
+                    <button
+                      type="button"
+                      className="guide-result"
+                      onClick={() => openSection(section.id, terms)}
+                    >
+                      <span className="guide-result-path">
+                        <i className={category.icon} aria-hidden="true" />{category.title}
+                      </span>
+                      <span className="guide-result-title">{highlight(section.title, terms)}</span>
+                      <span className="guide-result-snippet">{highlight(snippet(plain, terms), terms)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {!searching && !entry && (
+            <div className="guide-home">
+              <p className="legend-intro">{GUIDE_INTRO}</p>
+              <div className="guide-home-grid">
+                {GUIDE_CATEGORIES.map((category) => (
+                  <button
+                    key={category.id}
+                    type="button"
+                    className="guide-home-card"
+                    onClick={() => openSection(category.sections[0].id)}
+                  >
+                    <span className="guide-home-card-title">
+                      <i className={`${category.icon} guide-category-icon`} aria-hidden="true" />
+                      {category.title}
+                    </span>
+                    <span className="guide-home-card-topics">
+                      {category.sections.slice(0, 3).map((s) => s.title).join(" · ")}
+                      {category.sections.length > 3 ? ` · +${category.sections.length - 3} more` : ""}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Every section stays in the page (hidden unless open) so find-in-page,
+              screen readers and page readers can still reach all of it. */}
+          {SECTIONS.map(({ category, section }) => {
+            const shown = !searching && current === section.id;
+            return (
+              <article
+                key={section.id}
+                id={`guide-${section.id}`}
+                ref={shown ? setArticle : undefined}
+                className="guide-article"
+                hidden={!shown}
+                aria-labelledby={`guide-${section.id}-title`}
+              >
+                <p className="guide-breadcrumb">
+                  <button type="button" onClick={() => openSection(null)}>Guide</button>
+                  <span aria-hidden="true"> › </span>
+                  <span>{category.title}</span>
+                  {marked.length > 0 && terms.length > 0 && (
+                    <button
+                      type="button"
+                      className="guide-back-results"
+                      onClick={() => setShowResults(true)}
+                    >
+                      ‹ Back to results
+                    </button>
+                  )}
+                </p>
+                <h3 id={`guide-${section.id}-title`} className="guide-article-title">{section.title}</h3>
+                <p className="guide-article-summary">{section.summary}</p>
+                {section.requires && section.requires.length > 0 && (
+                  <p className="guide-requires">
+                    {section.requires.map((r) => (
+                      <span key={r} className="guide-requires-chip">
+                        {REQUIREMENT_LABELS[r]}
+                      </span>
+                    ))}
+                  </p>
+                )}
+                <div className="legend-section-body guide-article-body">
+                  <GuideMarkdown source={section.body} />
+                </div>
+              </article>
+            );
+          })}
+
+          {!searching && entry && (
+            <nav className="guide-pager" aria-label="Previous and next section">
+              {prev ? (
+                <button type="button" className="guide-pager-btn" onClick={() => openSection(prev.section.id)}>
+                  <span className="guide-pager-label">‹ Previous</span>
+                  <span className="guide-pager-title">{prev.section.title}</span>
+                </button>
+              ) : <span />}
+              {next ? (
+                <button type="button" className="guide-pager-btn guide-pager-btn--next" onClick={() => openSection(next.section.id)}>
+                  <span className="guide-pager-label">Next ›</span>
+                  <span className="guide-pager-title">{next.section.title}</span>
+                </button>
+              ) : <span />}
+            </nav>
+          )}
+        </div>
       </div>
     </dialog>
-  );
-}
-
-function Category({
-  category,
-  isOpen,
-  onToggle,
-  children,
-}: {
-  category: GuideCategory;
-  isOpen: boolean;
-  onToggle?: () => void;
-  children: React.ReactNode;
-}) {
-  const bodyId = `guide-cat-${category.id}`;
-  return (
-    <section className="legend-category" aria-labelledby={`${bodyId}-title`}>
-      <button
-        type="button"
-        id={`${bodyId}-title`}
-        className="legend-category-toggle"
-        onClick={onToggle}
-        aria-expanded={isOpen}
-        aria-controls={bodyId}
-      >
-        <span className="legend-category-chevron">{isOpen ? "▼" : "►"}</span>
-        <i className={`${category.icon} guide-category-icon`} aria-hidden="true" />
-        <span>{category.title}</span>
-        <span className="guide-category-count">{category.sections.length}</span>
-      </button>
-      {/* Collapsed content stays in the page (hidden) so find-in-page,
-          screen readers and page readers can still reach it. */}
-      <div id={bodyId} className="legend-category-body" hidden={!isOpen}>
-        {children}
-      </div>
-    </section>
-  );
-}
-
-function Section({
-  section,
-  isOpen,
-  onToggle,
-}: {
-  section: GuideSection;
-  isOpen: boolean;
-  onToggle?: () => void;
-}) {
-  const bodyId = `guide-${section.id}`;
-  return (
-    <article
-      className={`legend-section${isOpen ? " legend-section--open" : ""}`}
-      aria-labelledby={`${bodyId}-title`}
-    >
-      <button
-        type="button"
-        id={`${bodyId}-title`}
-        className="legend-section-toggle"
-        onClick={onToggle}
-        aria-expanded={isOpen}
-        aria-controls={bodyId}
-      >
-        <span className="legend-section-chevron">{isOpen ? "▼" : "►"}</span>
-        <span className="guide-section-titles">
-          <span className="guide-section-title">{section.title}</span>
-          <span className="guide-section-summary">{section.summary}</span>
-        </span>
-      </button>
-      <div id={bodyId} className="legend-section-body" hidden={!isOpen}>
-        {section.requires && section.requires.length > 0 && (
-          <p className="guide-requires">
-            {section.requires.map((r) => (
-              <span key={r} className="guide-requires-chip">
-                {REQUIREMENT_LABELS[r]}
-              </span>
-            ))}
-          </p>
-        )}
-        <GuideMarkdown source={section.body} />
-      </div>
-    </article>
   );
 }

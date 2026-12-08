@@ -23,6 +23,11 @@ describe("guide modal", () => {
   });
 
   const body = (id: string) => host.querySelector<HTMLElement>(`#guide-${id}`);
+  const click = (selector: string) => {
+    const el = host.querySelector<HTMLElement>(selector);
+    expect(el).not.toBeNull();
+    act(() => el!.click());
+  };
 
   function search(query: string) {
     const input = host.querySelector<HTMLInputElement>(".legend-search-input")!;
@@ -33,25 +38,47 @@ describe("guide modal", () => {
     });
   }
 
-  it("keeps collapsed section text in the page, hidden", () => {
+  it("opens on the overview, with every section in the page but hidden", () => {
+    expect(host.querySelector(".guide-home")).not.toBeNull();
     const section = body("weather");
     expect(section).not.toBeNull();
     expect(section!.hidden).toBe(true);
     expect(section!.textContent).toContain("15 minutes");
   });
 
-  it("opens a section when its title is clicked", () => {
-    const toggle = host.querySelector<HTMLButtonElement>("#guide-weather-title")!;
-    act(() => toggle.click());
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  it("shows one section when its topic is picked", () => {
+    click("#guide-nav-weather");
     expect(body("weather")!.hidden).toBe(false);
+    expect(host.querySelectorAll("article.guide-article:not([hidden])")).toHaveLength(1);
+    expect(host.querySelector("#guide-nav-weather")!.getAttribute("aria-current")).toBe("page");
+    expect(host.querySelector(".guide-home")).toBeNull();
   });
 
-  it("searches section text and shows only matching sections, opened", () => {
+  it("steps through sections with Previous and Next", () => {
+    click("#guide-nav-how-it-works");
+    expect(host.querySelector(".guide-pager-label")?.textContent).toBe("Next ›");
+    click(".guide-pager-btn--next");
+    expect(body("how-it-works")!.hidden).toBe(true);
+    expect(host.querySelectorAll("article.guide-article:not([hidden])")).toHaveLength(1);
+    const shown = host.querySelector<HTMLElement>("article.guide-article:not([hidden])")!;
+    click(".guide-pager-btn");
+    expect(shown.hidden).toBe(true);
+    expect(body("how-it-works")!.hidden).toBe(false);
+  });
+
+  it("lists matching sections with snippets, and opens one", () => {
     search("rolling window");
-    expect(body("nutrition-settings")?.hidden).toBe(false);
-    expect(body("weather")).toBeNull();
     expect(host.querySelector(".guide-search-status")?.textContent).toMatch(/matching section/);
+    const results = [...host.querySelectorAll<HTMLButtonElement>(".guide-result")];
+    const result = results.find((r) => r.textContent?.includes("Fueling & Sweat Settings"));
+    expect(result).toBeDefined();
+    expect(result!.querySelector("mark")?.textContent?.toLowerCase()).toMatch(/rolling|window/);
+    expect(results.some((r) => r.querySelector(".guide-result-title")?.textContent === "Weather")).toBe(false);
+    act(() => result!.click());
+    expect(body("nutrition-settings")!.hidden).toBe(false);
+    expect(host.querySelector(".guide-results")).toBeNull();
+    click(".guide-back-results");
+    expect(host.querySelector(".guide-results")).not.toBeNull();
   });
 
   it("requires every search word to match", () => {

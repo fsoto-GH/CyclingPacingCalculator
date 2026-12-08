@@ -257,8 +257,8 @@ export function toStandardMarkdown(source: string, headingLevel = 4): string {
     .join("\n\n");
 }
 
-/** Plain text of Guide Markdown, lower-cased, for searching. */
-export function toSearchText(source: string): string {
+/** Plain text of Guide Markdown, with its case kept. */
+export function toPlainText(source: string): string {
   const text = (value: string) => inlineToText(parseInline(value));
   const collect = (blocks: Block[]): string[] =>
     blocks.flatMap((block) => {
@@ -274,5 +274,10 @@ export function toSearchText(source: string): string {
           return [...block.header, ...block.rows.flat()].map(text);
       }
     });
-  return collect(parseBlocks(source)).join(" ").toLowerCase();
+  return collect(parseBlocks(source)).join(" ");
+}
+
+/** The body as lower-case plain text, for search. */
+export function toSearchText(source: string): string {
+  return toPlainText(source).toLowerCase();
 }

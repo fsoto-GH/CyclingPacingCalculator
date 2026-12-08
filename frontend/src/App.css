@@ -5782,12 +5782,6 @@ dialog {
   margin: 0;
 }
 
-.legend-guide-expand-btns {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
 .legend-guide-btn {
   background: none;
   border: 1px solid #3a3a3a;
@@ -6055,91 +6049,8 @@ dialog {
   font-size: 0.9rem;
 }
 
-/* ── Legend category (top-level collapsible — matches segment-form style) ── */
-.legend-category {
-  border: 1px solid #2e2e2e;
-  border-radius: 6px;
-  margin-bottom: 0.5rem;
-  overflow: hidden;
-  background: #1e1e1e;
-}
-
-.legend-category-toggle {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  width: 100%;
-  background: #252525;
-  border: none;
-  color: #cccccc;
-  font-size: 0.88rem;
-  font-weight: 600;
-  padding: 0.6rem 1rem;
-  cursor: pointer;
-  text-align: left;
-}
-
-.legend-category-toggle:hover {
-  background: #2a2a2a;
-  color: #e2e8f0;
-}
-
-.legend-category-chevron {
-  font-size: 0.6rem;
-  color: #4361ee;
-  flex-shrink: 0;
-}
-
-.legend-category-body {
-  display: flex;
-  flex-direction: column;
-  border-top: 1px solid #2e2e2e;
-}
-
-/* ── Legend section (collapsible sub-item — matches split-header style) ── */
-.legend-section {
-  border-bottom: 1px solid #2e2e2e;
-}
-
-.legend-section:last-child {
-  border-bottom: none;
-}
-
-/* Sections sit one step in from their category: the chevron lines up with
-   the category icon, and the body text with the section title. */
-.legend-section-toggle {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  width: 100%;
-  background: #1e1e1e;
-  border: none;
-  color: #cccccc;
-  font-size: 0.85rem;
-  font-weight: 600;
-  padding: 0.5rem 0.75rem 0.5rem 2.1rem;
-  cursor: pointer;
-  text-align: left;
-}
-
-.legend-section-toggle:hover {
-  background: #262626;
-  color: #e2e8f0;
-}
-
-.legend-section--open > .legend-section-toggle {
-  color: #e2e8f0;
-}
-
-.legend-section-chevron {
-  font-size: 0.55rem;
-  color: #4361ee;
-  flex-shrink: 0;
-}
-
 .legend-section-body {
-  padding: 0.15rem 1rem 0.9rem 3.15rem;
-  background: #1e1e1e;
+  color: #cccccc;
 }
 
 .legend-section-body p {
@@ -6226,24 +6137,347 @@ dialog {
   scrollbar-gutter: stable;
 }
 
-@media (max-width: 600px) {
+/* Sidebar of topics beside a reading pane; on phones the sidebar is a drawer. */
+.guide-layout {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+}
+
+.guide-nav {
+  flex: 0 0 230px;
+  overflow-y: auto;
+  padding: 0.6rem 0.45rem 1rem;
+  border-right: 1px solid #2a2a2a;
+  background: #1a1a1a;
+}
+
+.guide-nav ul {
+  list-style: none;
+  margin: 0 0 0.3rem;
+  padding: 0 0 0 1.55rem;
+}
+
+.guide-nav-home,
+.guide-nav-category-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: #cccccc;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.guide-nav-home {
+  margin-bottom: 0.25rem;
+}
+
+.guide-nav-home i {
+  width: 1.1rem;
+  text-align: center;
+  color: #6b7280;
+}
+
+.guide-nav-chevron {
+  width: 0.6rem;
+  font-size: 0.6rem;
+  color: #6b7280;
+  transition: transform 0.15s;
+}
+
+.guide-nav-chevron.open {
+  transform: rotate(90deg);
+}
+
+.guide-nav-section {
+  display: block;
+  width: 100%;
+  padding: 0.28rem 0.6rem;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: #9ca3af;
+  font: inherit;
+  font-size: 0.82rem;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.guide-nav-home:hover,
+.guide-nav-category-btn:hover,
+.guide-nav-section:hover {
+  background: #252525;
+  color: #ffffff;
+}
+
+.guide-nav-home[aria-current="page"],
+.guide-nav-section[aria-current="page"] {
+  background: #232c3a;
+  color: #ffffff;
+  box-shadow: inset 3px 0 0 #60a5fa;
+}
+
+.guide-nav button:focus-visible,
+.guide-pane button:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: -2px;
+}
+
+.guide-topics-btn,
+.guide-nav-scrim {
+  display: none;
+}
+
+.legend-body.guide-pane {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 1rem 1.5rem 1.5rem;
+}
+
+.guide-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0 0 0.35rem;
+  font-size: 0.76rem;
+  color: #8b95a5;
+}
+
+.guide-breadcrumb button {
+  border: none;
+  background: none;
+  padding: 0;
+  color: #60a5fa;
+  font: inherit;
+  cursor: pointer;
+}
+
+.guide-breadcrumb button:hover {
+  text-decoration: underline;
+}
+
+.guide-breadcrumb .guide-back-results {
+  margin-left: auto;
+}
+
+.guide-article-title {
+  margin: 0;
+  font-size: 1.25rem;
+  color: #ffffff;
+}
+
+.guide-article-summary {
+  margin: 0.2rem 0 0.9rem;
+  color: #8b95a5;
+  font-size: 0.85rem;
+}
+
+.guide-pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid #2a2a2a;
+}
+
+.guide-pager-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  max-width: 48%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #2e2e2e;
+  border-radius: 6px;
+  background: #222222;
+  color: #e2e8f0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.guide-pager-btn--next {
+  margin-left: auto;
+  text-align: right;
+  align-items: flex-end;
+}
+
+.guide-pager-btn:hover {
+  border-color: #60a5fa;
+}
+
+.guide-pager-label {
+  font-size: 0.72rem;
+  color: #8b95a5;
+}
+
+.guide-pager-title {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.guide-result-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.guide-result {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  width: 100%;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid #2e2e2e;
+  border-radius: 6px;
+  background: #222222;
+  color: #cccccc;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.guide-result:hover {
+  border-color: #60a5fa;
+  background: #252525;
+}
+
+.guide-result-path {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.72rem;
+  color: #8b95a5;
+}
+
+.guide-result-title {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.guide-result-snippet {
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: #aab2bf;
+}
+
+.guide-pane mark {
+  background: #5b4a1a;
+  color: #fde68a;
+  border-radius: 2px;
+}
+
+::highlight(guide-search) {
+  background-color: #5b4a1a;
+  color: #fde68a;
+}
+
+.guide-home-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 0.6rem;
+}
+
+.guide-home-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid #2e2e2e;
+  border-radius: 8px;
+  background: #222222;
+  color: #cccccc;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.guide-home-card:hover {
+  border-color: #60a5fa;
+  background: #252525;
+}
+
+.guide-home-card-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.guide-home-card-topics {
+  font-size: 0.76rem;
+  line-height: 1.4;
+  color: #8b95a5;
+}
+
+@media (max-width: 700px) {
   .legend-modal.guide-modal {
     height: 92vh;
   }
 
-  .legend-section-toggle {
-    padding-left: 1.6rem;
+  .guide-topics-btn {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 0.35rem;
+    width: auto;
+    font-size: 0.8rem;
+    padding: 0.3rem 0.6rem;
   }
 
-  .legend-section-body {
-    padding-left: 2.65rem;
-    padding-right: 0.75rem;
+  .guide-modal .legend-header-left {
+    justify-content: flex-start;
+    gap: 0.7rem;
+  }
+
+  .guide-nav {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 3;
+    width: min(280px, 85%);
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform 0.2s, visibility 0.2s;
+  }
+
+  .guide-layout--topics .guide-nav {
+    transform: none;
+    visibility: visible;
+  }
+
+  .guide-nav-scrim {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    border: none;
+    background: rgba(0, 0, 0, 0.5);
+  }
+
+  .legend-body.guide-pane {
+    padding: 0.85rem 1rem 1.25rem;
   }
 }
 
 /* Collapsed bodies stay in the DOM; keep them hidden despite display rules. */
-.legend-category-body[hidden],
-.legend-section-body[hidden] {
+.guide-article[hidden],
+.guide-nav ul[hidden] {
   display: none;
 }
 
@@ -6267,36 +6501,6 @@ dialog {
   text-align: center;
   color: #60a5fa;
   font-size: 0.85rem;
-}
-
-.guide-category-count {
-  margin-left: auto;
-  font-size: 0.7rem;
-  font-weight: 500;
-  color: #94a3b8;
-  background: #1e1e1e;
-  border: 1px solid #3a3a3a;
-  border-radius: 999px;
-  padding: 0 0.5rem;
-}
-
-.guide-section-titles {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.guide-section-summary {
-  font-size: 0.75rem;
-  font-weight: 400;
-  color: #8b95a5;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.legend-section--open .guide-section-summary {
-  white-space: normal;
 }
 
 .guide-requires {
@@ -6409,8 +6613,8 @@ dialog {
     flex: 1 1 auto;
   }
 
-  .legend-guide-btn {
-    flex: 1 1 auto;
+  .legend-header-right .legend-guide-btn {
+    flex: 0 0 auto;
     text-align: center;
   }
 }
