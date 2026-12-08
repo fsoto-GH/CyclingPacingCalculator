@@ -44,6 +44,12 @@ interface NearbySearchBarProps extends StopSearchCriteria {
   anchorOptions: StopSearchAnchorOption[];
   anchorKind: StopSearchAnchorKind;
   onAnchorChange: (kind: StopSearchAnchorKind) => void;
+  /**
+   * Where Along this split can start, and the one in use. "end" stands for
+   * the whole split.
+   */
+  alongOptions: StopSearchAnchorOption[];
+  alongKind: StopSearchAnchorKind;
   /** Starts picking a search point on the route. */
   onPickPoint: () => void;
   /** Recent searches on this device, newest first. */
@@ -177,6 +183,10 @@ export default function NearbySearchBar(props: NearbySearchBarProps) {
       )}
     </button>
   );
+
+  const anchorChoices =
+    where === "along" ? props.alongOptions : props.anchorOptions;
+  const anchorChosen = where === "along" ? props.alongKind : props.anchorKind;
 
   const hint =
     where === "along"
@@ -337,12 +347,24 @@ export default function NearbySearchBar(props: NearbySearchBarProps) {
               <button
                 type="button"
                 aria-pressed={where === "along"}
+                aria-expanded={where === "along" ? panel === "anchor" : undefined}
+                title={where === "along" ? "Change where the search starts" : undefined}
                 onClick={() => {
-                  props.onWhereChange("along");
-                  props.onPanelChange(null);
+                  if (where !== "along") {
+                    props.onWhereChange("along");
+                    props.onPanelChange(null);
+                    return;
+                  }
+                  togglePanel("anchor");
                 }}
               >
                 Along {alongLabel ?? "this split"}
+                {where === "along" && (
+                  <i
+                    className="fa-solid fa-chevron-down nsb-seg-caret"
+                    aria-hidden="true"
+                  />
+                )}
               </button>
             </div>
           ) : (
@@ -445,19 +467,21 @@ export default function NearbySearchBar(props: NearbySearchBarProps) {
               )}
             </div>
           )}
-        {panel === "anchor" && where === "around" && (
+        {panel === "anchor" && (
           <div
             className="nsb-panel nsb-panel--anchor"
             role="group"
-            aria-label="Search around"
+            aria-label={where === "along" ? "Search along from" : "Search around"}
           >
-            <div className="nsb-panel-title">Search around</div>
-            {props.anchorOptions.map((o) => (
+            <div className="nsb-panel-title">
+              {where === "along" ? "Search along from" : "Search around"}
+            </div>
+            {anchorChoices.map((o) => (
               <button
                 key={o.kind}
                 type="button"
                 className="nsb-anchor-option"
-                aria-pressed={o.kind === props.anchorKind}
+                aria-pressed={o.kind === anchorChosen}
                 disabled={!o.available}
                 onClick={() => {
                   props.onAnchorChange(o.kind);
@@ -465,7 +489,7 @@ export default function NearbySearchBar(props: NearbySearchBarProps) {
                 }}
               >
                 <span>
-                  {o.kind === props.anchorKind ? "✓ " : ""}
+                  {o.kind === anchorChosen ? "✓ " : ""}
                   {o.label}
                 </span>
                 <span className="nsb-anchor-detail">{o.detail}</span>

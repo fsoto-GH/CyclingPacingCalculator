@@ -53,6 +53,11 @@ function show(over: Partial<Props> = {}) {
     ],
     anchorKind: "end",
     onAnchorChange: vi.fn(),
+    alongOptions: [
+      { kind: "end", label: "Whole split", detail: "mi 0.0 → end", available: true },
+      { kind: "intermediate", label: "Intermediate stop", detail: "mi 30.1", available: true },
+    ],
+    alongKind: "end",
     onPickPoint: vi.fn(),
     recentSearches: [],
     onRecent: vi.fn(),
@@ -166,6 +171,31 @@ describe("NearbySearchBar", () => {
     act(() => options[1].click());
     expect(p.onAnchorChange).toHaveBeenCalledWith("rest");
     act(() => options[3].click());
+    expect(p.onPickPoint).toHaveBeenCalled();
+  });
+
+  it("opens a start-point menu from Along, before any search", () => {
+    const p = show({ mode: "text", text: "", where: "along" });
+    act(() => button("Along this split").click());
+    expect(p.onPanelChange).toHaveBeenCalledWith("anchor");
+    expect(p.onWhereChange).not.toHaveBeenCalled();
+    expect(p.onSearch).not.toHaveBeenCalled();
+  });
+
+  it("lists where an along search can start", () => {
+    const p = show({ mode: "text", text: "", where: "along", panel: "anchor" });
+    expect(host.querySelector(".nsb-panel-title")?.textContent).toBe(
+      "Search along from",
+    );
+    const options = [...host.querySelectorAll<HTMLButtonElement>(".nsb-anchor-option")];
+    expect(options.map((o) => o.textContent)).toEqual([
+      "✓ Whole splitmi 0.0 → end",
+      "Intermediate stopmi 30.1",
+      " Pick a point on the route…",
+    ]);
+    act(() => options[1].click());
+    expect(p.onAnchorChange).toHaveBeenCalledWith("intermediate");
+    act(() => options[2].click());
     expect(p.onPickPoint).toHaveBeenCalled();
   });
 

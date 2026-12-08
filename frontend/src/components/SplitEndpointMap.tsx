@@ -933,6 +933,20 @@ export default function SplitEndpointMap({
     },
   ];
 
+  // Where Along this split can start: the whole split, the intermediate
+  // stop, or a picked route point. The rest stop is at the split end, so it
+  // would mean the whole split too.
+  const alongOptions: StopSearchAnchorOption[] = [
+    ...anchorOptions.filter((o) => o.kind === "point"),
+    {
+      kind: "end",
+      label: "Whole split",
+      detail: `${fmtCourseDist(startKm, unitSystem)} → end`,
+      available: true,
+    },
+    ...anchorOptions.filter((o) => o.kind === "intermediate"),
+  ];
+
   const changeAnchor = (kind: StopSearchAnchorKind) => {
     if (kind !== "point") setAnchor({ kind });
   };
@@ -949,7 +963,6 @@ export default function SplitEndpointMap({
       lon: onRoute?.lon ?? lon,
       km: place.km,
     });
-    setWhere("around");
     setBarExpanded(true);
   };
 
@@ -2010,9 +2023,10 @@ export default function SplitEndpointMap({
             anchorOptions={anchorOptions}
             anchorKind={anchor.kind}
             onAnchorChange={changeAnchor}
+            alongOptions={alongOptions}
+            alongKind={alongFromKm > startKm ? anchor.kind : "end"}
             onPickPoint={() => {
               setPicking(true);
-              setWhere("around");
               setPendingClick(null);
               if (narrowMap) setBarExpanded(false);
             }}
