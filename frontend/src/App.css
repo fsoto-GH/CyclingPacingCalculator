@@ -8652,6 +8652,9 @@ a.split-map-popup-name-link {
 }
 
 .split-map-popup-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
   margin-top: 4px;
   font-size: 0.72rem;
   color: #666666;

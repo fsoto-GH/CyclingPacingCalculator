@@ -1348,6 +1348,19 @@ export default function SplitEndpointMap({
                   />
                   {pendingClick.lat.toFixed(5)}, {pendingClick.lon.toFixed(5)}
                 </div>
+                <div className="split-map-popup-links">
+                  <a
+                    href={googleMapsSearchUrl(
+                      "Route point",
+                      pendingClick.lat,
+                      pendingClick.lon,
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Google Maps ↗
+                  </a>
+                </div>
                 <div className="split-map-popup-btn-row">
                   <button
                     type="button"
