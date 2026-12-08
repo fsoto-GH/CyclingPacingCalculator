@@ -1243,6 +1243,7 @@ export default function SplitFormComponent({
                   <TimeInput
                     id={`${prefix}-adj-time`}
                     label="Adj. Time"
+                    help="term-adjustment"
                     value={value.adjustment_time}
                     onChange={(v) => update({ adjustment_time: v })}
                     optional

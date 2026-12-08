@@ -8,6 +8,7 @@ import {
 } from "../calculator/nearbyStops";
 import { useAppSettings } from "../AppSettingsContext";
 import type { UnitSystem } from "../types";
+import { TitleWithHelp } from "./HelpLink";
 
 // Preset radius steps per unit system.
 // Index 4+ is considered "large" and shows a slow-search warning.
@@ -108,7 +109,7 @@ export default function FindNearbyModal({
       onClose={onClose}
     >
       <div className="legend-header">
-        <h2>Stop Search Criteria</h2>
+        <TitleWithHelp help="nearby-stops"><h2>Stop Search Criteria</h2></TitleWithHelp>
         <button className="legend-close" onClick={onClose} aria-label="Close">
           ✕
         </button>

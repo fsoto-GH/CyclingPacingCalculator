@@ -3,6 +3,7 @@ import type { RestStopForm, DayHoursEntry } from "../types";
 import { FieldError } from "./FieldError";
 import DayHoursInput from "./DayHoursInput";
 import { parseHighPrecisionCoordinateAddress } from "../calculator/geocode";
+import { TitleWithHelp } from "./HelpLink";
 
 interface EtaInfo {
   status: "open" | "near-open" | "near-close" | "closed";
@@ -287,7 +288,7 @@ export default function RestStopFormComponent({
       {/* Hours modal */}
       <dialog ref={dialogRef} className="rs-hours-modal" onClose={cancelModal}>
         <div className="legend-header">
-          <h2>Rest Stop Hours</h2>
+          <TitleWithHelp help="rest-stops"><h2>Rest Stop Hours</h2></TitleWithHelp>
           <button
             type="button"
             className="legend-close"

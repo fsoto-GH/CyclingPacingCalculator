@@ -9,6 +9,7 @@ import type { NutritionSettings } from "../nutritionSettings";
 import { plannerDefaults } from "../fueling";
 import type { SweatTest } from "../sweatLog";
 import ConfirmModal from "./ConfirmModal";
+import { TitleWithHelp } from "./HelpLink";
 
 export interface FuelingPlannerTarget {
   segIdx: number;
@@ -192,7 +193,7 @@ export default function FuelingPlannerModal({
     >
       <div className="legend-header">
         <div className="fueling-planner-heading">
-          <h2 id="fueling-planner-title">{target?.title ?? "Fueling plan"}</h2>
+          <TitleWithHelp help="fueling-tab"><h2 id="fueling-planner-title">{target?.title ?? "Fueling plan"}</h2></TitleWithHelp>
           {target && (
             <span className="fueling-planner-sub">{target.subtitle}</span>
           )}

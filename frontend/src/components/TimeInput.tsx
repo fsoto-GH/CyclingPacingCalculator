@@ -1,6 +1,7 @@
 import { minutesToHms } from "../utils";
 import { FieldError } from "./FieldError";
 import NumberInput from "./NumberInput";
+import { FieldLabel } from "./HelpLink";
 
 interface TimeInputProps {
   id: string;
@@ -11,6 +12,8 @@ interface TimeInputProps {
   allowNegative?: boolean;
   disabled?: boolean;
   disabledTitle?: string;
+  /** Guide section for a help link beside the label. */
+  help?: string;
 }
 
 export default function TimeInput({
@@ -21,13 +24,20 @@ export default function TimeInput({
   allowNegative,
   disabled,
   disabledTitle,
+  help,
 }: TimeInputProps) {
   const hms = minutesToHms(value);
   return (
     <div className="field">
-      <label htmlFor={id} title={disabled ? disabledTitle : undefined}>
-        {label} (min)
-      </label>
+      {help ? (
+        <FieldLabel htmlFor={id} help={help} title={disabled ? disabledTitle : undefined}>
+          {label} (min)
+        </FieldLabel>
+      ) : (
+        <label htmlFor={id} title={disabled ? disabledTitle : undefined}>
+          {label} (min)
+        </label>
+      )}
       <NumberInput
         id={id}
         step="any"

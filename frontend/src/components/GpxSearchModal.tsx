@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { GpxTrackPoint, GpxWaypoint, UnitSystem } from "../types";
 import { getRwgpsToken, clearRwgpsAuth, startRwgpsOAuth } from "../rwgpsAuth";
+import { TitleWithHelp } from "./HelpLink";
 
 const RWGPS_BASE = "https://ridewithgps.com";
 const PAGE_SIZE = 20;
@@ -464,7 +465,7 @@ export default function GpxSearchModal({
     <dialog ref={dialogRef} className="legend-modal" onClose={onClose}>
       <div className="legend-header">
         <div>
-          <h2>Find a route</h2>
+          <TitleWithHelp help="ridewithgps"><h2>Find a route</h2></TitleWithHelp>
           <p className="gpx-subtitle">Ride with GPS</p>
         </div>
         <button className="legend-close" onClick={onClose} aria-label="Close">

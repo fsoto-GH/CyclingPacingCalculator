@@ -17,6 +17,7 @@ import {
   type SweatTest,
 } from "../sweatLog";
 import SweatChart from "./SweatChart";
+import { TitleWithHelp } from "./HelpLink";
 
 interface SweatLogModalProps {
   open: boolean;
@@ -190,7 +191,7 @@ export default function SweatLogModal({ open, onClose, imperial, tests, settings
       aria-labelledby="sweat-log-title"
     >
       <div className="legend-header">
-        <h2 id="sweat-log-title">Sweat log</h2>
+        <TitleWithHelp help="sweat-log"><h2 id="sweat-log-title">Sweat log</h2></TitleWithHelp>
         <button className="legend-close" onClick={onClose} aria-label="Close">✕</button>
       </div>
       <div className="legend-body sweat-log-body">

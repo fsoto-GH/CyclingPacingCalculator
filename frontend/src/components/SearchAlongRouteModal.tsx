@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { TitleWithHelp } from "./HelpLink";
 
 interface SearchAlongRouteModalProps {
   open: boolean;
@@ -47,7 +48,7 @@ export default function SearchAlongRouteModal({
       onClose={onClose}
     >
       <div className="legend-header">
-        <h2>Search Along Route</h2>
+        <TitleWithHelp help="nearby-stops"><h2>Search Along Route</h2></TitleWithHelp>
         <button className="legend-close" onClick={onClose} aria-label="Close">
           ✕
         </button>

@@ -825,6 +825,7 @@ export default function SegmentFormComponent({
                     <TimeInput
                       id={`${prefix}-transit-time`}
                       label="Transit Time"
+                      help="term-transit"
                       value={value.fixed_elapsed_time ?? ""}
                       onChange={(v) => update({ fixed_elapsed_time: v })}
                     />
@@ -849,6 +850,7 @@ export default function SegmentFormComponent({
                     <TimeInput
                       id={`${prefix}-sleep-time`}
                       label="Sleep Time"
+                      help="term-sleep"
                       value={value.sleep_time}
                       onChange={(v) => update({ sleep_time: v })}
                     />
@@ -931,6 +933,7 @@ export default function SegmentFormComponent({
                 <TimeInput
                   id={`${prefix}-sleep-time`}
                   label="Sleep Time"
+                      help="term-sleep"
                   value={value.sleep_time}
                   onChange={(v) => update({ sleep_time: v })}
                 />

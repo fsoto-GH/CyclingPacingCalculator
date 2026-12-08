@@ -111,6 +111,7 @@ import NumberInput from "./NumberInput";
 import { useAuth } from "../auth/useAuth";
 import { getRwgpsToken } from "../rwgpsAuth";
 import { useGuideRoute } from "../guide/guideRoute";
+import { FieldLabel, HelpLink, TitleWithHelp } from "./HelpLink";
 
 function getInitials(name: string): string {
   return name
@@ -4485,7 +4486,10 @@ export default function CourseForm() {
 
                   <div className="toggle-row--inline">
                     <div className="toggle-row-label-group">
-                      <span id="mode-label">Distance Mode</span>
+                      <span className="field-label-row">
+                        <span id="mode-label">Distance Mode</span>
+                        <HelpLink section="term-mode" />
+                      </span>
                       <span className="hint">
                         {form.mode === "distance"
                           ? "Distance values define the length of each split."
@@ -4539,9 +4543,9 @@ export default function CourseForm() {
 
                   <div className="fields-grid">
                     <div className="field">
-                      <label htmlFor="course-init-speed">
+                      <FieldLabel htmlFor="course-init-speed" help="term-speed">
                         Speed ({sLabel}) *
-                      </label>
+                      </FieldLabel>
                       <NumberInput
                         id="course-init-speed"
                         step="any"
@@ -4554,9 +4558,9 @@ export default function CourseForm() {
                     </div>
 
                     <div className="field">
-                      <label htmlFor="course-min-speed">
+                      <FieldLabel htmlFor="course-min-speed" help="term-min-speed">
                         Min Speed ({sLabel}) *
-                      </label>
+                      </FieldLabel>
                       <NumberInput
                         id="course-min-speed"
                         step="1"
@@ -4569,7 +4573,9 @@ export default function CourseForm() {
                     </div>
 
                     <div className="field">
-                      <label htmlFor="course-dtr">Down Time Ratio *</label>
+                      <FieldLabel htmlFor="course-dtr" help="term-down-time-ratio">
+                        Down Time Ratio *
+                      </FieldLabel>
                       <NumberInput
                         id="course-dtr"
                         step="0.05"
@@ -4583,12 +4589,13 @@ export default function CourseForm() {
                     </div>
 
                     <div className="field">
-                      <label
+                      <FieldLabel
                         htmlFor="course-split-delta"
+                        help="term-speed-delta"
                         title="Per-split speed change: positive builds, negative fades."
                       >
                         Speed ∆ ({sLabel}) *
-                      </label>
+                      </FieldLabel>
                       <NumberInput
                         id="course-split-delta"
                         step="0.05"
@@ -4600,7 +4607,9 @@ export default function CourseForm() {
                     </div>
 
                     <div className="field span-two-columns">
-                      <label htmlFor="course-start-time">Start Time *</label>
+                      <FieldLabel htmlFor="course-start-time" help="start-time-timezone">
+                        Start Time *
+                      </FieldLabel>
                       <input
                         id="course-start-time"
                         type="datetime-local"
@@ -5634,7 +5643,7 @@ export default function CourseForm() {
             onClose={() => setQuickSetup((q) => ({ ...q, open: false }))}
           >
             <div className="legend-header">
-              <h2>Quick Setup</h2>
+              <TitleWithHelp help="quick-setup"><h2>Quick Setup</h2></TitleWithHelp>
               <button
                 className="legend-close"
                 onClick={() => setQuickSetup((q) => ({ ...q, open: false }))}
@@ -5830,7 +5839,7 @@ export default function CourseForm() {
             onClose={() => setAutoNameDialog((d) => ({ ...d, open: false }))}
           >
             <div className="legend-header">
-              <h2>Auto-Name by Cities</h2>
+              <TitleWithHelp help="auto-name"><h2>Auto-Name by Cities</h2></TitleWithHelp>
               <button
                 className="legend-close"
                 onClick={() =>

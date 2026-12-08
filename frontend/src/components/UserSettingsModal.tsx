@@ -19,6 +19,7 @@ import {
   type NutritionSettingsDraft,
 } from "../nutritionSettings";
 import { cToF, fToC, planSweat } from "../sweatLog";
+import { TitleWithHelp } from "./HelpLink";
 
 const SweatLogModal = lazy(() => import("./SweatLogModal"));
 
@@ -110,11 +111,11 @@ const IMPERIAL_FIELD_TEXT: Partial<Record<keyof NutritionSettingsDraft, Pick<Nut
 
 type SettingsTab = "stops" | "map" | "fueling" | "sweat";
 
-const SETTINGS_TABS: { id: SettingsTab; label: string; icon: string; hint: string }[] = [
-  { id: "stops", label: "Rest stops", icon: "fa-store", hint: "How rest stops are found along the course, and when their ETA badges warn you." },
-  { id: "map", label: "Map", icon: "fa-map", hint: "Applied as the starting map style for all map views." },
-  { id: "fueling", label: "Fueling", icon: "fa-bottle-water", hint: "Defaults for new fueling plans. Plans you already made keep their own values." },
-  { id: "sweat", label: "Sweat", icon: "fa-droplet", hint: "Your sweat test and sweat log set the fluid and sodium that new plans start from." },
+const SETTINGS_TABS: { id: SettingsTab; label: string; icon: string; hint: string; help: string }[] = [
+  { id: "stops", label: "Rest stops", icon: "fa-store", hint: "How rest stops are found along the course, and when their ETA badges warn you.", help: "nearby-stops" },
+  { id: "map", label: "Map", icon: "fa-map", hint: "Applied as the starting map style for all map views.", help: "course-map" },
+  { id: "fueling", label: "Fueling", icon: "fa-bottle-water", hint: "Defaults for new fueling plans. Plans you already made keep their own values.", help: "nutrition-settings" },
+  { id: "sweat", label: "Sweat", icon: "fa-droplet", hint: "Your sweat test and sweat log set the fluid and sodium that new plans start from.", help: "sweat-log" },
 ];
 
 /** The tab holding the field a nutrition error is about. */
@@ -640,7 +641,7 @@ export default function UserSettingsModal({
       onClose={onClose}
     >
       <div className="legend-header">
-        <h2>Settings</h2>
+        <TitleWithHelp help="settings-dialog"><h2>Settings</h2></TitleWithHelp>
         <button className="legend-close" onClick={onClose} aria-label="Close">
           ✕
         </button>
@@ -690,7 +691,7 @@ export default function UserSettingsModal({
               className="settings-panel"
               hidden={tab !== t.id}
             >
-              <h3 className="settings-panel-title">{t.label}</h3>
+              <TitleWithHelp help={t.help}><h3 className="settings-panel-title">{t.label}</h3></TitleWithHelp>
               <p className="user-settings-hint">{t.hint}</p>
               {panels[t.id]}
             </section>

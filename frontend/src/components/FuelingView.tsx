@@ -31,6 +31,7 @@ import {
 } from "../fueling";
 import type { FuelingPlannerTarget } from "./FuelingPlannerModal";
 import ConfirmModal from "./ConfirmModal";
+import { TitleWithHelp } from "./HelpLink";
 
 /** Fluid display units for everything inside the Fueling tab. */
 const FluidUnitsContext = createContext<FluidUnits>("ml");
@@ -583,9 +584,11 @@ export default function FuelingView({
         >
           <div className="fueling-panel-header">
             <div className="fueling-panel-titles">
-              <h3 id="fueling-summary-title" className="fueling-panel-title">
-                Course fueling
-              </h3>
+              <TitleWithHelp help="fueling-tab">
+                <h3 id="fueling-summary-title" className="fueling-panel-title">
+                  Course fueling
+                </h3>
+              </TitleWithHelp>
               <span className="fueling-muted">
                 {summary.planned} of {summary.eligible}{" "}
                 {summary.eligible === 1 ? "split" : "splits"} planned
