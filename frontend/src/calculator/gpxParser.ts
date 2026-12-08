@@ -72,6 +72,23 @@ export function findNearestTrackPoint(
   return best;
 }
 
+/**
+ * Where a place sits relative to a split: the course distance (km) of the
+ * closest track point within [startKm, endKm], and how far the place is
+ * from it in metres. Null when the slice has no points.
+ */
+export function placeOnTrack(
+  track: GpxTrackPoint[],
+  lat: number,
+  lon: number,
+  startKm: number,
+  endKm: number,
+): { km: number; offRouteM: number } | null {
+  const pt = findNearestTrackPoint(track, lat, lon, startKm, endKm);
+  if (!pt) return null;
+  return { km: pt.cumDist, offRouteM: haversineKm(lat, lon, pt.lat, pt.lon) * 1000 };
+}
+
 // ── GPX parsing ─────────────────────────────────────────────────────────────
 
 /**

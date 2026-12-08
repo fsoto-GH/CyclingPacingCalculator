@@ -32,7 +32,11 @@ import type {
   IntermediateRestStopForm,
 } from "../types";
 import type { WeekHours } from "../calculator/nearbyStops";
-import { sliceTrackPoints, interpolateLatLon } from "../calculator/gpxParser";
+import {
+  sliceTrackPoints,
+  interpolateLatLon,
+  placeOnTrack,
+} from "../calculator/gpxParser";
 import {
   AMENITY_LABELS,
   AMENITY_COLORS,
@@ -82,6 +86,13 @@ function decimateTrack(track: GpxTrackPoint[]): [number, number][] {
   const last = track[track.length - 1];
   result.push([last.lat, last.lon]);
   return result;
+}
+
+/** A course position, e.g. "mi 84.2" or "km 135.5". */
+function fmtCourseDist(km: number, unitSystem: UnitSystem): string {
+  return unitSystem === "imperial"
+    ? `mi ${(km / 1.609344).toFixed(1)}`
+    : `km ${km.toFixed(1)}`;
 }
 
 function fmtDist(m: number, unitSystem: UnitSystem): string {
@@ -801,7 +812,20 @@ export default function SplitEndpointMap({
       )
         .then((raw) => {
           if (ctrl.signal.aborted) return;
-          const results: NearbyAmenity[] = raw.map(fromApiResult);
+          // Google gives no distances for route searches: measure each
+          // place from the split's track and list them in riding order.
+          const results: NearbyAmenity[] = raw.map((r) => {
+            const a = fromApiResult(r);
+            const place = placeOnTrack(gpxTrack, a.lat, a.lon, startKm, endKm);
+            return place
+              ? { ...a, distanceM: Math.round(place.offRouteM), routeKm: place.km }
+              : a;
+          });
+          results.sort(
+            (a, b) =>
+              (a.routeKm ?? Infinity) - (b.routeKm ?? Infinity) ||
+              a.distanceM - b.distanceM,
+          );
           setSearchKind("route");
           setAmenities(results);
           setShowNearby(true);
@@ -1474,7 +1498,9 @@ export default function SplitEndpointMap({
                         className="fa-solid fa-location-dot split-map-popup-row-icon"
                         aria-hidden="true"
                       />
-                      {fmtDist(a.distanceM, unitSystem)} away
+                      {a.routeKm != null
+                        ? `${fmtDist(a.distanceM, unitSystem)} off route · at ${fmtCourseDist(a.routeKm, unitSystem)}`
+                        : `${fmtDist(a.distanceM, unitSystem)} away`}
                       {a.address && (
                         <span className="split-map-popup-addr">
                           {" "}
@@ -1873,7 +1899,8 @@ export default function SplitEndpointMap({
             <>
             {searchKind === "route" && (
               <div className="split-map-amenity-divider" role="note">
-                Results are near the route, not within a set distance.
+                Results are near the route, not within a set distance. Each
+                shows how far it is off the route and where along the course.
               </div>
             )}
             {amenities.map((a, i) => (
@@ -1901,7 +1928,9 @@ export default function SplitEndpointMap({
                   <span className="split-map-amenity-name">{a.name}</span>
                   <span className="split-map-amenity-meta">
                     {AMENITY_LABELS[a.amenity] ?? a.amenity} ·{" "}
-                    {fmtDist(a.distanceM, unitSystem)}
+                    {a.routeKm != null
+                      ? `${fmtDist(a.distanceM, unitSystem)} off route · at ${fmtCourseDist(a.routeKm, unitSystem)}`
+                      : fmtDist(a.distanceM, unitSystem)}
                   </span>
                   {a.hours ? (
                     <span

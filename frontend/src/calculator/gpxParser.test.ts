@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { describe, expect, it } from "vitest";
-import { computeSplitProfile, parseGpx } from "./gpxParser";
+import { computeSplitProfile, parseGpx, placeOnTrack } from "./gpxParser";
 import type { GpxTrackPoint } from "../types";
 
 function makeTrack(points: Array<[number, number]>): GpxTrackPoint[] {
@@ -91,5 +91,28 @@ describe("parseGpx", () => {
     expect(() => parseGpx(xml)).toThrow(
       "At least two track points are required in GPX",
     );
+  });
+});
+
+describe("placeOnTrack", () => {
+  // Points due east along the equator, about 1.11 km apart.
+  const track: GpxTrackPoint[] = [0, 1, 2, 3].map((i) => ({
+    lat: 0,
+    lon: i * 0.01,
+    ele: 0,
+    cumDist: i * 1.11,
+  }));
+
+  it("gives the course position and the distance off the route", () => {
+    // 0.005° north of the third point: about 556 m off route.
+    const place = placeOnTrack(track, 0.005, 0.02, 0, 10);
+    expect(place?.km).toBeCloseTo(2.22, 2);
+    expect(place?.offRouteM).toBeGreaterThan(540);
+    expect(place?.offRouteM).toBeLessThan(570);
+  });
+
+  it("only considers the split's own stretch of track", () => {
+    expect(placeOnTrack(track, 0, 0.03, 0, 1.5)?.km).toBeCloseTo(1.11, 2);
+    expect(placeOnTrack(track, 0, 0, 20, 30)).toBeNull();
   });
 });

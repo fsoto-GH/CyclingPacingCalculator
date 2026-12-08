@@ -53,6 +53,11 @@ export interface NearbyAmenity {
   placeId: string | null;
   /** Where the result came from, for attribution. */
   source: "google" | "osm" | null;
+  /**
+   * Along-route results only: course distance (km) of the closest point on
+   * the split. Their distanceM is then the distance from the route.
+   */
+  routeKm?: number;
 }
 
 export interface NearbySearchResult {
