@@ -1276,8 +1276,24 @@ export default function SplitEndpointMap({
                   ? {
                       click: (e) => {
                         if (picking) return;
+                        // Leaflet takes clicks a few pixels off the line,
+                        // which is far when zoomed out: snap to the route.
                         const { lat, lng: lon } = e.latlng;
-                        setPendingClick({ lat, lon });
+                        const place = placeOnTrack(
+                          gpxTrack,
+                          lat,
+                          lon,
+                          startKm,
+                          endKm,
+                        );
+                        const onRoute = place
+                          ? interpolateLatLon(gpxTrack, place.km)
+                          : null;
+                        setPendingClick(
+                          onRoute
+                            ? { lat: onRoute.lat, lon: onRoute.lon }
+                            : { lat, lon },
+                        );
                       },
                     }
                   : undefined
