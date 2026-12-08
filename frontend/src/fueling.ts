@@ -175,11 +175,21 @@ export function planCues(
   return [...byMinute].map(([tMin, items]) => ({ tMin, items }));
 }
 
-/** Planner cadence and spacing defaults from the user's nutrition settings. */
+/**
+ * Planner defaults from the user's nutrition settings: cadence and spacing,
+ * absorption limits, and the sweat test (in ml). When the sweat test is set,
+ * the planner fills a new plan's fluid and sodium targets from it.
+ */
 export function plannerDefaults(settings: NutritionSettings) {
+  const ml = (litres: number | null) => (litres == null ? undefined : litres * 1000);
   return {
     slotMin: settings.sipCadenceMin,
     offsetMin: settings.solidOffsetMin,
     solidGapMin: settings.minSolidGapMin,
+    concentrationCapPct: settings.concentrationCapPct,
+    rollingWindowMin: settings.rollingWindowMin,
+    sweatRateMlph: ml(settings.sweatRateLph),
+    sweatSodiumMgL: settings.sweatSodiumMgL ?? undefined,
+    allowedDeficitMl: ml(settings.allowedDeficitL),
   };
 }

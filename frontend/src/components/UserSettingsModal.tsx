@@ -493,9 +493,9 @@ export default function UserSettingsModal({
         {nutritionExpanded && (
           <div className="user-settings-section">
             <p className="user-settings-hint">
-              Defaults for the upcoming nutrition planner. When connected, sweat
-              rate and sodium will automatically set fluid and sodium targets
-              when both are provided.
+              Defaults for new fueling plans. With a sweat rate set, a new
+              plan fills its fluid targets from it (minus the allowed deficit);
+              add sweat sodium and it fills sodium targets too.
             </p>
             <div className="fields-grid fields-grid--2col">
               <div className="field">

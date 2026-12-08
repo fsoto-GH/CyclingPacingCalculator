@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { NUTRITION_DEFAULTS } from "./nutritionSettings";
 import type { NutritionPlanDocument } from "fuel-hydration-scheduler";
 import {
   formatDurationMin,
@@ -8,6 +9,7 @@ import {
   fuelingPlanStatus,
   planCues,
   planTotals,
+  plannerDefaults,
   splitDurationMin,
 } from "./fueling";
 
@@ -180,6 +182,24 @@ describe("planCues", () => {
       tMin: 0,
       items: ["Bottle 1 sip"],
     });
+  });
+});
+
+describe("plannerDefaults", () => {
+  it("passes cadence, absorption limits and the sweat test in planner units", () => {
+    expect(plannerDefaults(NUTRITION_DEFAULTS)).toEqual({
+      slotMin: 10,
+      offsetMin: 5,
+      solidGapMin: 30,
+      concentrationCapPct: 12,
+      rollingWindowMin: 60,
+      sweatRateMlph: undefined,
+      sweatSodiumMgL: undefined,
+      allowedDeficitMl: undefined,
+    });
+    expect(
+      plannerDefaults({ ...NUTRITION_DEFAULTS, sweatRateLph: 0.9, sweatSodiumMgL: 700, allowedDeficitL: 0 }),
+    ).toMatchObject({ sweatRateMlph: 900, sweatSodiumMgL: 700, allowedDeficitMl: 0 });
   });
 });
 
