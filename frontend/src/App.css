@@ -11176,6 +11176,28 @@ path.polyline-clickable {
   border-color: #6ee7b7;
 }
 
+/* Asks the rider to type, e.g. after Along from here. */
+.nsb-text--glow {
+  animation: nsb-text-glow 0.8s ease-in-out 2;
+}
+
+@keyframes nsb-text-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(110, 231, 183, 0);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(110, 231, 183, 0.45);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nsb-text--glow {
+    animation: none;
+    box-shadow: 0 0 0 3px rgba(110, 231, 183, 0.45);
+  }
+}
+
 .nsb-text > .fa-magnifying-glass {
   color: #777777;
   font-size: 0.75rem;

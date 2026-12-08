@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { StopSearchMode } from "../amenityContext";
 import { WARN_INDEX, fmtStep, stepsForUnit } from "../calculator/searchRadius";
 import {
@@ -52,6 +52,11 @@ interface NearbySearchBarProps extends StopSearchCriteria {
   alongKind: StopSearchAnchorKind;
   /** Starts picking a search point on the route. */
   onPickPoint: () => void;
+  /**
+   * Changes each time the map asks the rider to type: the text box then
+   * takes the focus and briefly glows.
+   */
+  focusTextRequest?: number;
   /** Recent searches on this device, newest first. */
   recentSearches: RecentStopSearch[];
   onRecent: (search: RecentStopSearch) => void;
@@ -105,6 +110,18 @@ export default function NearbySearchBar(props: NearbySearchBarProps) {
   } = props;
   const rootRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLInputElement>(null);
+  const [textGlow, setTextGlow] = useState(false);
+  const { focusTextRequest } = props;
+  useEffect(() => {
+    if (!focusTextRequest) return;
+    const input = textRef.current;
+    if (!input) return;
+    input.focus();
+    input.select();
+    setTextGlow(true);
+    const t = setTimeout(() => setTextGlow(false), 1600);
+    return () => clearTimeout(t);
+  }, [focusTextRequest]);
   const steps = stepsForUnit(unitSystem);
   const canSearch = mode === "text" ? text.trim().length > 0 : types.size > 0;
 
@@ -231,7 +248,7 @@ export default function NearbySearchBar(props: NearbySearchBarProps) {
             </div>
           )}
           {mode === "text" ? (
-            <div className="nsb-text">
+            <div className={`nsb-text${textGlow ? " nsb-text--glow" : ""}`}>
               <i
                 className="fa-solid fa-magnifying-glass"
                 aria-hidden="true"

@@ -199,6 +199,15 @@ describe("NearbySearchBar", () => {
     expect(p.onPickPoint).toHaveBeenCalled();
   });
 
+  it("focuses and highlights the text box when asked to", () => {
+    show({ mode: "text", text: "", where: "along" });
+    const input = host.querySelector("input")!;
+    expect(document.activeElement).not.toBe(input);
+    show({ mode: "text", text: "", where: "along", focusTextRequest: 1 });
+    expect(document.activeElement).toBe(input);
+    expect(host.querySelector(".nsb-text--glow")).not.toBeNull();
+  });
+
   it("switches back to Around from along the split", () => {
     const p = show({ mode: "text", text: "Walmart", where: "along" });
     act(() => button("Around split end").click());

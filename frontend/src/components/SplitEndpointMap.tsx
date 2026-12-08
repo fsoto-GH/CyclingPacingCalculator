@@ -663,6 +663,8 @@ export default function SplitEndpointMap({
   const [lastSummary, setLastSummary] = useState("");
   // True while the rider is picking a search point on the route.
   const [picking, setPicking] = useState(false);
+  // Bumped to make the bar focus its text box (see NearbySearchBar).
+  const [focusTextRequest, setFocusTextRequest] = useState(0);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const searchAbortRef = useRef<AbortController | null>(null);
@@ -892,6 +894,14 @@ export default function SplitEndpointMap({
     anchorKm != null && anchorKm > startKm + 0.05 && anchorKm < endKm - 0.05
       ? anchorKm
       : startKm;
+  // The stretch an along search covers, drawn as a band under the route,
+  // and where it starts when that is partway along the split.
+  const alongBand = useMemo(
+    () => decimateTrack(sliceTrackPoints(gpxTrack, alongFromKm, endKm)),
+    [gpxTrack, alongFromKm, endKm],
+  );
+  const alongStart =
+    alongFromKm > startKm ? interpolateLatLon(gpxTrack, alongFromKm) : null;
   const alongLabel =
     alongFromKm > startKm
       ? `${fmtCourseDist(alongFromKm, unitSystem)} → end`
@@ -1277,6 +1287,7 @@ export default function SplitEndpointMap({
     setSearchMode("text");
     setBarPanel(null);
     setBarExpanded(true);
+    setFocusTextRequest((n) => n + 1);
   };
 
   /** A clicked route point as a search point, with its course position. */
@@ -1380,6 +1391,7 @@ export default function SplitEndpointMap({
           style={{ height: "100%", width: "100%" }}
         >
           <AttributionControl position="bottomleft" />
+          <Pane name="search-band" style={{ zIndex: 392 }} />
           <Pane name="route-lines" style={{ zIndex: 393 }} />
           <Pane name="route-labels" style={{ zIndex: 397 }} />
           <MapVisibilityInvalidator />
@@ -1482,6 +1494,39 @@ export default function SplitEndpointMap({
               }}
             />
           )}
+          {onSelectStop &&
+            effectiveWhere === "along" &&
+            (barExpanded || (showNearby && amenities !== null)) && (
+              <>
+                {alongBand.length >= 2 && (
+                  <Polyline
+                    positions={alongBand as LatLngExpression[]}
+                    pane="search-band"
+                    pathOptions={{
+                      color: "#7fb2f5",
+                      weight: 16,
+                      opacity: 0.4,
+                      lineCap: "round",
+                      lineJoin: "round",
+                      interactive: false,
+                    }}
+                  />
+                )}
+                {alongStart && (
+                  <CircleMarker
+                    center={[alongStart.lat, alongStart.lon]}
+                    radius={6}
+                    pathOptions={{
+                      color: "#6b8aff",
+                      weight: 3,
+                      fillColor: "#ffffff",
+                      fillOpacity: 1,
+                      interactive: false,
+                    }}
+                  />
+                )}
+              </>
+            )}
           {onSelectStop && anchor.kind === "point" && effectiveWhere === "around" && (
             <CircleMarker
               center={[anchorPoint.lat, anchorPoint.lon]}
@@ -2047,6 +2092,7 @@ export default function SplitEndpointMap({
             anchorKind={anchor.kind}
             onAnchorChange={changeAnchor}
             alongOptions={alongOptions}
+            focusTextRequest={focusTextRequest}
             alongKind={alongFromKm > startKm ? anchor.kind : "end"}
             onPickPoint={() => {
               setPicking(true);
