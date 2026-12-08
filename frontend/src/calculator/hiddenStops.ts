@@ -90,3 +90,38 @@ export function clearHiddenStops(form: CourseForm): CourseForm {
     })),
   };
 }
+
+/** True when a transit segment's split would lose an intermediate stop worth mentioning. */
+export function hasTransitDroppableIntermediate(
+  stop: IntermediateRestStopForm | undefined,
+): boolean {
+  return !!stop && (stop.enabled || stopHasDetails(stop));
+}
+
+/**
+ * The plan without intermediate stops on transit segments, which can't have
+ * one. Returns the same plan when there's nothing to drop.
+ */
+export function dropTransitIntermediateStops(form: CourseForm): CourseForm {
+  const drop = form.segments.some(
+    (seg) =>
+      seg.nullified &&
+      seg.splits.some((sp) => hasTransitDroppableIntermediate(sp.intermediate_stop)),
+  );
+  if (!drop) return form;
+  return {
+    ...form,
+    segments: form.segments.map((seg) =>
+      seg.nullified
+        ? {
+            ...seg,
+            splits: seg.splits.map((sp) =>
+              hasTransitDroppableIntermediate(sp.intermediate_stop)
+                ? { ...sp, intermediate_stop: cloneIntermediateRestStop() }
+                : sp,
+            ),
+          }
+        : seg,
+    ),
+  };
+}

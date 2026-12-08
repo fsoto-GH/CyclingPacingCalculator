@@ -503,23 +503,6 @@ export default function SplitFormComponent({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [intermediateAvailable, intermediateStop.enabled]);
 
-  // Compute the midpoint distance string in the appropriate mode/units
-  const computeIntermediateMidpoint = (): string => {
-    if (mode === "target_distance") {
-      // cumulative midpoint: (startUserDist + endUserDist) / 2
-      const endUser = cumulativeDist ?? 0;
-      const startUser = endUser - (splitDistUser ?? 0);
-      const mid = (startUser + endUser) / 2;
-      return mid.toFixed(2);
-    } else {
-      // relative midpoint: splitDistUser / 2
-      const mid =
-        (splitDistUser ??
-          splitDistKm / (unitSystem === "imperial" ? KM_PER_MI : 1)) / 2;
-      return mid.toFixed(2);
-    }
-  };
-
   // km position along the GPX track for the intermediate stop
   const intermediateKm = useMemo(() => {
     if (!intermediateStop.enabled || !intermediateStop.distance.trim())
@@ -1472,46 +1455,14 @@ export default function SplitFormComponent({
                         id={`${prefix}-interm-enabled`}
                         type="checkbox"
                         checked={intermediateStop.enabled}
-                        onChange={(e) => {
-                          const enabled = e.target.checked;
-                          const nextDistance =
-                            enabled && !intermediateStop.distance.trim()
-                              ? computeIntermediateMidpoint()
-                              : intermediateStop.distance;
-
-                          // Pre-populate the address with the track coordinate
-                          // on first enable so the geocoder/lat-lon path is
-                          // consistent from the start.
-                          let nextAddress = intermediateStop.address;
-                          if (
-                            enabled &&
-                            !intermediateStop.address.trim() &&
-                            gpxTrack
-                          ) {
-                            const d = parseFloat(nextDistance);
-                            if (!isNaN(d)) {
-                              const dKm =
-                                d * (unitSystem === "imperial" ? KM_PER_MI : 1);
-                              const midKm =
-                                mode === "target_distance"
-                                  ? dKm
-                                  : (displayProfile?.startKm ?? 0) + dKm;
-                              const pt = interpolateLatLon(gpxTrack, midKm);
-                              if (pt) {
-                                nextAddress = `${pt.lat.toFixed(6)}, ${pt.lon.toFixed(6)}`;
-                              }
-                            }
-                          }
-
+                        onChange={(e) =>
                           update({
                             intermediate_stop: {
                               ...intermediateStop,
-                              enabled,
-                              distance: nextDistance,
-                              address: nextAddress,
+                              enabled: e.target.checked,
                             },
-                          });
-                        }}
+                          })
+                        }
                       />
                       <span className="toggle-track" />
                       <span className="toggle-thumb" />

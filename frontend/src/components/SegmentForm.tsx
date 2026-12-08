@@ -35,7 +35,8 @@ import {
   hoursLabelForEntry,
 } from "../timeMath";
 import { getTrackPointHighlightIndices } from "../calculator/gpxParser";
-import { makeDefaultSplit } from "../defaults";
+import { cloneIntermediateRestStop, makeDefaultSplit } from "../defaults";
+import { hasTransitDroppableIntermediate } from "../calculator/hiddenStops";
 import TimeInput from "./TimeInput";
 import { SteepBadge } from "./GradeTooltip";
 import SplitFormComponent from "./SplitForm";
@@ -174,6 +175,19 @@ export default function SegmentFormComponent({
   const [confirmDeleteSegmentOpen, setConfirmDeleteSegmentOpen] =
     useState(false);
   const [confirmTransitOpen, setConfirmTransitOpen] = useState(false);
+  // A transit segment keeps only its first split, and no intermediate stop.
+  const firstInterm = value.splits[0]?.intermediate_stop;
+  const intermToDrop = hasTransitDroppableIntermediate(firstInterm);
+  const firstIntermName =
+    firstInterm?.name.trim() || firstInterm?.address.trim() || "";
+  const makeTransit = () =>
+    update({
+      nullified: true,
+      splitCount: "1",
+      splits: value.splits
+        .slice(0, 1)
+        .map((sp) => ({ ...sp, intermediate_stop: cloneIntermediateRestStop() })),
+    });
   const [confirmReduceSplitsOpen, setConfirmReduceSplitsOpen] = useState(false);
   const [pendingSplitCountRaw, setPendingSplitCountRaw] = useState<
     string | null
@@ -748,20 +762,10 @@ export default function SegmentFormComponent({
                   type="checkbox"
                   checked={!!value.nullified}
                   onChange={() => {
-                    if (!value.nullified && value.splits.length > 1) {
+                    if (value.nullified) update({ nullified: false });
+                    else if (value.splits.length > 1 || intermToDrop)
                       setConfirmTransitOpen(true);
-                    } else {
-                      const on = !value.nullified;
-                      update({
-                        nullified: on,
-                        ...(on
-                          ? {
-                              splitCount: "1",
-                              splits: value.splits.slice(0, 1),
-                            }
-                          : {}),
-                      });
-                    }
+                    else makeTransit();
                   }}
                 />
                 <span className="toggle-track" />
@@ -1145,17 +1149,21 @@ export default function SegmentFormComponent({
       <ConfirmModal
         open={confirmTransitOpen}
         title="Set as Transit Segment"
-        message={`Switch "${headerTitle}" to a transit segment? This will collapse all ${value.splits.length} splits into one and remove their individual settings.`}
+        message={`Switch "${headerTitle}" to a transit segment?${
+          value.splits.length > 1
+            ? ` This will collapse all ${value.splits.length} splits into one and remove their individual settings.`
+            : ""
+        }${
+          intermToDrop
+            ? ` Its intermediate stop${firstIntermName ? ` (${firstIntermName})` : ""} will be removed: a transit segment can't have one.`
+            : ""
+        }`}
         confirmLabel="Enable Transit"
         cancelLabel="Cancel"
         onCancel={() => setConfirmTransitOpen(false)}
         onConfirm={() => {
           setConfirmTransitOpen(false);
-          update({
-            nullified: true,
-            splitCount: "1",
-            splits: value.splits.slice(0, 1),
-          });
+          makeTransit();
         }}
       />
       <ConfirmModal

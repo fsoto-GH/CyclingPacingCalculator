@@ -40,6 +40,7 @@ import { serializeCourse } from "../serialization";
 import { createRacePlan, updateRacePlan, getRacePlan } from "../api";
 import {
   clearHiddenStops,
+  dropTransitIntermediateStops,
   findHiddenStops,
   type HiddenStop,
 } from "../calculator/hiddenStops";
@@ -1118,19 +1119,31 @@ export default function CourseForm() {
     else if (!shareModalOpen && el.open) el.close();
   }, [shareModalOpen]);
 
+  /**
+   * The plan as it will be saved: transit segments can't have an
+   * intermediate stop, so any left over (older plans) is dropped, in the
+   * form too so the saved plan and the form agree.
+   */
+  function formForSaving(): CourseFormState {
+    const cleaned = dropTransitIntermediateStops(form);
+    if (cleaned !== form) setForm(cleaned);
+    return cleaned;
+  }
+
   async function handleSavePlan() {
     const planName = form.name?.trim() || "Untitled";
     setSavePlanSaving(true);
     setSavePlanError(null);
+    const toSave = formForSaving();
     try {
       const created = await createRacePlan(
         planName,
         savePlanPublic,
         form.description?.trim() || null,
-        form,
+        toSave,
       );
       setActivePlan(created);
-      savePlanCleanState(created.id, form);
+      savePlanCleanState(created.id, toSave);
       setRacePlanSavedVersion((v) => v + 1);
       setSavePlanPublic(false);
       setSavePlanOpen(false);
@@ -1145,14 +1158,15 @@ export default function CourseForm() {
     if (!activePlan) return;
     setSavePlanSaving(true);
     setUpdatePlanError(null);
+    const toSave = formForSaving();
     try {
       const updated = await updateRacePlan(activePlan.id, {
         name: form.name?.trim() || "Untitled",
         description: form.description?.trim() || null,
-        payload: form,
+        payload: toSave,
       });
       setActivePlan(updated);
-      savePlanCleanState(updated.id, form);
+      savePlanCleanState(updated.id, toSave);
       setRacePlanSavedVersion((v) => v + 1);
     } catch (error) {
       const status = (error as { response?: { status?: number } })?.response

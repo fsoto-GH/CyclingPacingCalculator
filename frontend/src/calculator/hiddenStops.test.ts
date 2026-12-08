@@ -2,7 +2,12 @@
 import { describe, expect, it } from "vitest";
 import type { CourseForm, SegmentForm } from "../types";
 import { cloneRestStop, makeDefaultSplit } from "../defaults";
-import { clearHiddenStops, findHiddenStops, stopHasDetails } from "./hiddenStops";
+import {
+  clearHiddenStops,
+  dropTransitIntermediateStops,
+  findHiddenStops,
+  stopHasDetails,
+} from "./hiddenStops";
 
 function seg(over: Partial<SegmentForm>): SegmentForm {
   return { splits: [], ...over } as unknown as SegmentForm;
@@ -43,5 +48,19 @@ describe("hidden stops", () => {
     expect(cleaned.segments[0].splits[1].rest_stop.name).toBe("Shown Stop");
     // A transit segment's intermediate stop isn't listed, so it's kept.
     expect(cleaned.segments[1].splits[0].intermediate_stop.name).toBe("Never shown");
+  });
+});
+
+describe("dropTransitIntermediateStops", () => {
+  it("clears intermediate stops on transit segments only", () => {
+    const p = plan();
+    const out = dropTransitIntermediateStops(p);
+    expect(out.segments[1].splits[0].intermediate_stop.name).toBe("");
+    expect(out.segments[1].splits[0].rest_stop.address).toBe("Ferry dock");
+    expect(out.segments[0]).toBe(p.segments[0]);
+  });
+  it("returns the same plan when there is nothing to drop", () => {
+    const p = dropTransitIntermediateStops(plan());
+    expect(dropTransitIntermediateStops(p)).toBe(p);
   });
 });
