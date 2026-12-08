@@ -5,6 +5,10 @@ import DayHoursInput from "./DayHoursInput";
 import { parseHighPrecisionCoordinateAddress } from "../calculator/geocode";
 import { TitleWithHelp } from "./HelpLink";
 import CheckPlaceChanges from "./CheckPlaceChanges";
+import {
+  formatHoursCompact,
+  stopWeek,
+} from "../calculator/stopResultFormat";
 
 interface EtaInfo {
   status: "open" | "near-open" | "near-close" | "closed";
@@ -28,46 +32,6 @@ interface RestStopFormProps {
 }
 
 const DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
-function fmtCompact(time: string): string {
-  if (!time) return "";
-  const [h, m] = time.split(":").map(Number);
-  const ampm = h < 12 ? "a" : "p";
-  const h12 = h % 12 === 0 ? 12 : h % 12;
-  return m === 0
-    ? `${h12}${ampm}`
-    : `${h12}:${String(m).padStart(2, "0")}${ampm}`;
-}
-
-function entryCompactLabel(entry: DayHoursEntry): string {
-  if (entry.mode === "24h") return "24h";
-  if (entry.mode === "closed") return "Closed";
-  return `${fmtCompact(entry.opens)}-${fmtCompact(entry.closes)}`;
-}
-
-function hoursDetailSummary(rs: RestStopForm): string {
-  if (rs.sameHoursEveryDay) {
-    return `Daily: ${entryCompactLabel(rs.allDays)}`;
-  }
-  const groups: { start: number; end: number; label: string }[] = [];
-  rs.perDay.forEach((entry, i) => {
-    const label = entryCompactLabel(entry);
-    if (groups.length > 0 && groups[groups.length - 1].label === label) {
-      groups[groups.length - 1].end = i;
-    } else {
-      groups.push({ start: i, end: i, label });
-    }
-  });
-  return groups
-    .map(({ start, end, label }) => {
-      const dayStr =
-        start === end
-          ? DAY_LABELS[start]
-          : `${DAY_LABELS[start]}-${DAY_LABELS[end]}`;
-      return `${dayStr}: ${label}`;
-    })
-    .join(" · ");
-}
 
 export default function RestStopFormComponent({
   prefix,
@@ -259,7 +223,7 @@ export default function RestStopFormComponent({
           <div className="rs-hours-row">
             <span className="rs-hours-row-label">Hours</span>
             <span className="rs-hours-detail-summary">
-              {hoursDetailSummary(value)}
+              {formatHoursCompact(stopWeek(value))}
             </span>
             <button
               type="button"

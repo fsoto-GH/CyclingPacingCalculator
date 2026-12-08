@@ -7,6 +7,7 @@ import {
   formatHoursCompact,
   needsHoursConfirm,
   scoutMapsUrl,
+  stopWeek,
 } from "./stopResultFormat";
 
 vi.mock("./geocode", () => ({
@@ -75,5 +76,16 @@ describe("scoutMapsUrl", () => {
   it("prefers the text query, then the stop types", () => {
     expect(scoutMapsUrl(" 24 hour gas ", ["fuel"], 1, 2)).toBe("https://www.google.com/maps/search/24%20hour%20gas/@1,2,14z");
     expect(scoutMapsUrl(null, ["fuel", "fast_food"], 1, 2)).toBe("https://www.google.com/maps/search/fuel+fast+food/@1,2,14z");
+  });
+});
+
+describe("stopWeek", () => {
+  it("expands same-hours-every-day so a stop reads like a search result", () => {
+    const daily = open("06:00", "22:00");
+    const other = open("09:00", "17:00");
+    const perDay = week(other, other, other, other, other, other, other);
+    expect(formatHoursCompact(stopWeek({ sameHoursEveryDay: true, allDays: daily, perDay }))).toBe("Mon–Sun: 6a–10p");
+    expect(formatHoursCompact(stopWeek({ sameHoursEveryDay: false, allDays: daily, perDay }))).toBe("Mon–Sun: 9a–5p");
+    expect(formatHoursCompact(stopWeek({ sameHoursEveryDay: true, allDays: allDay, perDay }))).toBe("24/7");
   });
 });

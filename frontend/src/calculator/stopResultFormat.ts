@@ -34,6 +34,15 @@ export function fmtDayHours(e: WeekHours[0]): string {
   return `${fmtTimeCompact(e.opens)}–${fmtTimeCompact(e.closes)}`;
 }
 
+/** A saved stop's hours as a full week. */
+export function stopWeek(
+  stop: Pick<RestStopForm, "sameHoursEveryDay" | "allDays" | "perDay">,
+): WeekHours {
+  return (
+    stop.sameHoursEveryDay ? Array(7).fill(stop.allDays) : stop.perDay
+  ) as WeekHours;
+}
+
 function dayEntryKey(e: WeekHours[0]): string {
   return `${e.mode}|${e.opens}|${e.closes}`;
 }

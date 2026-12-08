@@ -5,7 +5,7 @@
  */
 import type { DayHoursEntry, RestStopForm } from "../types";
 import type { PlaceDetailsResult } from "../api";
-import { formatHoursCompact, googlePlaceUrl } from "./stopResultFormat";
+import { formatHoursCompact, googlePlaceUrl, stopWeek } from "./stopResultFormat";
 import type { WeekHours } from "./nearbyStops";
 import type { UnitSystem } from "../types";
 import { fmtDist } from "./mapUtils";
@@ -40,13 +40,6 @@ function distanceM(lat1: number, lon1: number, lat2: number, lon2: number): numb
     Math.sin(dLat / 2) ** 2 +
     Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLon / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(a));
-}
-
-/** The saved stop's hours as a full week. */
-export function savedWeek(stop: RestStopForm): WeekHours {
-  return (
-    stop.sameHoursEveryDay ? Array(7).fill(stop.allDays) : stop.perDay
-  ) as WeekHours;
 }
 
 function sameDay(a: DayHoursEntry, b: DayHoursEntry): boolean {
@@ -104,7 +97,7 @@ export function diffStopWithPlace(
   }
   if (place.hours && place.hours.length === 7) {
     const now = place.hours as WeekHours;
-    const saved = savedWeek(stop);
+    const saved = stopWeek(stop);
     if (saved.some((d, i) => !sameDay(d, now[i]))) {
       changes.push({
         key: "hours",
