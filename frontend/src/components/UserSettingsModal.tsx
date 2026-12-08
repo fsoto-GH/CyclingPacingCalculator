@@ -114,6 +114,7 @@ export default function UserSettingsModal({
 }: UserSettingsModalProps) {
   const {
     user,
+    enableServerFunctions,
     userSettings,
     updateUserSettings,
     enableGoogleMaps,
@@ -184,9 +185,6 @@ export default function UserSettingsModal({
     if (open && !el.open) el.showModal();
     else if (!open && el.open) el.close();
   }, [open]);
-
-  // Auth guard — non-auth users should never see this
-  if (!user) return null;
 
   function handleToggleType(type: string, checked: boolean) {
     const next = new Set(selectedTypes);
@@ -269,6 +267,13 @@ export default function UserSettingsModal({
       </div>
 
       <div className="legend-body user-settings-body">
+        {!user && (
+          <p className="user-settings-hint user-settings-storage-note">
+            {enableServerFunctions
+              ? "Saved on this device. Sign in to keep them in sync across devices."
+              : "Saved on this device."}
+          </p>
+        )}
         {/* ── ETA Margins ───────────────────────────────────────────── */}
         <button
           type="button"

@@ -25,6 +25,8 @@ export interface UserSettings {
    * validates the list when it mounts and drops entries it can't use.
    */
   fuelSavedItems?: NutritionSavedItem[];
+  /** When the rider last changed a setting (ISO time); absent until they do. */
+  updatedAt?: string;
 }
 
 export const USER_SETTINGS_DEFAULTS: UserSettings = {
@@ -50,6 +52,7 @@ export function normalizeUserSettings(settings: StoredUserSettings): UserSetting
       fluidUnits: normalizeFluidUnits(settings.nutrition?.fluidUnits),
     },
     fuelSavedItems: Array.isArray(settings.fuelSavedItems) ? settings.fuelSavedItems : undefined,
+    updatedAt: typeof settings.updatedAt === "string" ? settings.updatedAt : undefined,
     settingsVersion: SETTINGS_VERSION,
   };
 }
@@ -71,4 +74,56 @@ export function saveSettingsToStorage(settings: UserSettings): void {
   } catch {
     // localStorage unavailable — silently ignore
   }
+}
+
+/**
+ * The account this device's settings were last synced with. Kept outside the
+ * settings so it is never sent to the server.
+ */
+const ACCOUNT_KEY = "user_settings_account";
+
+export function loadSettingsAccount(): string | null {
+  try {
+    return localStorage.getItem(ACCOUNT_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function saveSettingsAccount(userId: string): void {
+  try {
+    localStorage.setItem(ACCOUNT_KEY, userId);
+  } catch {
+    // localStorage unavailable — silently ignore
+  }
+}
+
+/**
+ * Which copy wins when a rider signs in: the device's or the account's.
+ *
+ * The device copy wins only if it belongs to this rider (never synced, or
+ * last synced with this same account) and was changed more recently than the
+ * account copy, or the account has none. `upload` says whether to send the
+ * winner to the account. A copy left by another account never wins and is
+ * never uploaded.
+ */
+export function settingsOnSignIn(
+  device: UserSettings,
+  account: StoredUserSettings | null,
+  deviceAccount: string | null,
+  userId: string,
+): { settings: UserSettings; upload: boolean } {
+  const accountHasSettings = account != null && Object.keys(account).length > 0;
+  const deviceIsTheirs = deviceAccount == null || deviceAccount === userId;
+  if (!deviceIsTheirs) {
+    return { settings: normalizeUserSettings(account ?? {}), upload: false };
+  }
+  if (!accountHasSettings) {
+    return { settings: device, upload: device.updatedAt != null };
+  }
+  const deviceNewer = device.updatedAt != null
+    && (typeof account.updatedAt !== "string" || device.updatedAt > account.updatedAt);
+  return deviceNewer
+    ? { settings: device, upload: true }
+    : { settings: normalizeUserSettings(account), upload: false };
 }

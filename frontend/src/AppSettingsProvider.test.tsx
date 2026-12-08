@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AppSettingsProvider } from "./AppSettingsProvider";
 import { useAppSettings, type AppSettingsContextValue } from "./AppSettingsContext";
 import { NUTRITION_DEFAULTS } from "./nutritionSettings";
-import { loadSettingsFromStorage } from "./userSettings";
+import { loadSettingsFromStorage, normalizeUserSettings, saveSettingsToStorage } from "./userSettings";
 
 const api = vi.hoisted(() => ({
   fetchUserSettings: vi.fn().mockResolvedValue({}),
@@ -54,6 +54,28 @@ describe("user settings synchronization", () => {
       await act(async () => {
         await expect(current?.updateUserSettings({ nutrition })).rejects.toThrow("network");
       });
+    } finally {
+      act(() => root.unmount());
+    }
+  });
+
+  it("uploads settings changed on this device before signing in", async () => {
+    Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", { value: true, configurable: true });
+    const local = normalizeUserSettings({ etaMarginOpen: 30, updatedAt: "2026-07-01T00:00:00.000Z" });
+    saveSettingsToStorage(local);
+    api.fetchUserSettings.mockResolvedValueOnce({ etaMarginOpen: 10, updatedAt: "2026-06-01T00:00:00.000Z" });
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    let current: AppSettingsContextValue | undefined;
+    function Consumer() {
+      current = useAppSettings();
+      return null;
+    }
+    try {
+      await act(async () => root.render(<AppSettingsProvider><Consumer /></AppSettingsProvider>));
+      expect(current?.userSettings.etaMarginOpen).toBe(30);
+      expect(api.putUserSettings).toHaveBeenCalledWith(expect.objectContaining({ etaMarginOpen: 30 }));
+      expect(localStorage.getItem("user_settings_account")).toBe("user");
     } finally {
       act(() => root.unmount());
     }

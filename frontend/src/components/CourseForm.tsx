@@ -3440,40 +3440,40 @@ export default function CourseForm() {
           </div>
 
           {/* Desktop user area */}
-          {SERVER_FUNCTIONS_ENABLED && (
-            <div className="nav-user">
-              {user ? (
-                <>
-                  <UserAvatar user={user} size={30} />
-                  <span className="nav-user-name">{user.name}</span>
-                  <button
-                    type="button"
-                    className="nav-btn nav-settings-btn"
-                    onClick={() => setSettingsOpen(true)}
-                    title="Settings"
-                    aria-label="Settings"
-                  >
-                    <i className="fa-solid fa-gear" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className="signout-btn nav-btn"
-                    onClick={logout}
-                  >
-                    Sign out
-                  </button>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  className="signin-btn nav-btn"
-                  onClick={login}
-                >
-                  Log in with Google
-                </button>
-              )}
-            </div>
-          )}
+          <div className="nav-user">
+            {SERVER_FUNCTIONS_ENABLED && user && (
+              <>
+                <UserAvatar user={user} size={30} />
+                <span className="nav-user-name">{user.name}</span>
+              </>
+            )}
+            <button
+              type="button"
+              className="nav-btn nav-settings-btn"
+              onClick={() => setSettingsOpen(true)}
+              title="Settings"
+              aria-label="Settings"
+            >
+              <i className="fa-solid fa-gear" aria-hidden="true" />
+            </button>
+            {SERVER_FUNCTIONS_ENABLED && (user ? (
+              <button
+                type="button"
+                className="signout-btn nav-btn"
+                onClick={logout}
+              >
+                Sign out
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="signin-btn nav-btn"
+                onClick={login}
+              >
+                Log in with Google
+              </button>
+            ))}
+          </div>
 
           {/* Mobile: avatar + hamburger */}
           {SERVER_FUNCTIONS_ENABLED && user && (
@@ -3663,53 +3663,49 @@ export default function CourseForm() {
                 Search Routes
               </button>
             )}
-            {SERVER_FUNCTIONS_ENABLED && <div className="mobile-divider" />}
-            {SERVER_FUNCTIONS_ENABLED && (
-              <div className="mobile-user">
+            <div className="mobile-divider" />
+            <div className="mobile-user">
+              {SERVER_FUNCTIONS_ENABLED && user && (
                 <div className="mobile-user-info">
-                  {user && <UserAvatar user={user} size={30} />}
-                  {user && (
-                    <span className="mobile-user-name">{user.name}</span>
-                  )}
+                  <UserAvatar user={user} size={30} />
+                  <span className="mobile-user-name">{user.name}</span>
                 </div>
-                {user ? (
-                  <>
-                    <button
-                      type="button"
-                      className="nav-btn"
-                      onClick={() => {
-                        setSettingsOpen(true);
-                        setNavOpen(false);
-                      }}
-                    >
-                      <i className="fa-solid fa-gear" aria-hidden="true" />
-                      Settings
-                    </button>
-                    <button
-                      type="button"
-                      className="signout-btn nav-btn"
-                      onClick={() => {
-                        logout();
-                        setNavOpen(false);
-                      }}
-                    >
-                      Sign out
-                    </button>
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    className="signin-btn"
-                    onClick={() => {
-                      login();
-                      setNavOpen(false);
-                    }}
-                  >
-                    Log in with Google
-                  </button>
-                )}
-              </div>
-            )}
+              )}
+              <button
+                type="button"
+                className="nav-btn"
+                onClick={() => {
+                  setSettingsOpen(true);
+                  setNavOpen(false);
+                }}
+              >
+                <i className="fa-solid fa-gear" aria-hidden="true" />
+                Settings
+              </button>
+              {SERVER_FUNCTIONS_ENABLED && (user ? (
+                <button
+                  type="button"
+                  className="signout-btn nav-btn"
+                  onClick={() => {
+                    logout();
+                    setNavOpen(false);
+                  }}
+                >
+                  Sign out
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="signin-btn"
+                  onClick={() => {
+                    login();
+                    setNavOpen(false);
+                  }}
+                >
+                  Log in with Google
+                </button>
+              ))}
+            </div>
           </div>
         )}
 

@@ -10,6 +10,8 @@ import {
   loadSettingsFromStorage,
   normalizeUserSettings,
   saveSettingsToStorage,
+  settingsOnSignIn,
+  USER_SETTINGS_DEFAULTS,
 } from "./userSettings";
 
 describe("nutrition settings", () => {
@@ -80,5 +82,33 @@ describe("nutrition settings", () => {
     expect(normalizeUserSettings({ fuelSavedItems: "nope" as never }).fuelSavedItems).toBeUndefined();
     saveSettingsToStorage(settings);
     expect(loadSettingsFromStorage().fuelSavedItems).toEqual(items);
+  });
+});
+
+describe("settings on sign-in", () => {
+  const device = (updatedAt?: string) => normalizeUserSettings({ etaMarginOpen: 30, updatedAt });
+  const account = { etaMarginOpen: 10, updatedAt: "2026-06-01T00:00:00.000Z" };
+
+  it("keeps the newer copy and uploads the device's when it wins", () => {
+    // Changed on this device after the account copy: device wins.
+    expect(settingsOnSignIn(device("2026-07-01T00:00:00.000Z"), account, null, "rider"))
+      .toEqual({ settings: device("2026-07-01T00:00:00.000Z"), upload: true });
+    // Account copy is newer, or the device was never changed: account wins.
+    expect(settingsOnSignIn(device("2026-05-01T00:00:00.000Z"), account, "rider", "rider").settings.etaMarginOpen).toBe(10);
+    expect(settingsOnSignIn(device(), account, null, "rider")).toMatchObject({ upload: false, settings: { etaMarginOpen: 10 } });
+    // Account copies from before change times were recorded lose to a changed device.
+    expect(settingsOnSignIn(device("2026-01-01T00:00:00.000Z"), { etaMarginOpen: 10 }, null, "rider").upload).toBe(true);
+  });
+
+  it("uploads device changes to an empty account", () => {
+    expect(settingsOnSignIn(device("2026-07-01T00:00:00.000Z"), {}, null, "rider").upload).toBe(true);
+    expect(settingsOnSignIn(device(), {}, null, "rider")).toEqual({ settings: device(), upload: false });
+  });
+
+  it("never hands one account's device copy to another account", () => {
+    const other = settingsOnSignIn(device("2026-07-01T00:00:00.000Z"), account, "someone-else", "rider");
+    expect(other).toMatchObject({ upload: false, settings: { etaMarginOpen: 10 } });
+    expect(settingsOnSignIn(device("2026-07-01T00:00:00.000Z"), {}, "someone-else", "rider"))
+      .toEqual({ settings: { ...USER_SETTINGS_DEFAULTS, fuelSavedItems: undefined, updatedAt: undefined }, upload: false });
   });
 });

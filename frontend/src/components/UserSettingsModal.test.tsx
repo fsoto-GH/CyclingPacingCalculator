@@ -24,10 +24,14 @@ describe("nutrition settings modal", () => {
     vi.restoreAllMocks();
   });
 
-  function renderModal(update: AppSettingsContextValue["updateUserSettings"], onClose: () => void) {
+  function renderModal(
+    update: AppSettingsContextValue["updateUserSettings"],
+    onClose: () => void,
+    signedIn = true,
+  ) {
     const context: AppSettingsContextValue = {
       enableServerFunctions: true,
-      user: { id: "user", email: "", name: "", avatar_url: null },
+      user: signedIn ? { id: "user", email: "", name: "", avatar_url: null } : null,
       setUser: () => {},
       authLoading: false,
       enableGoogleMaps: false,
@@ -93,5 +97,18 @@ describe("nutrition settings modal", () => {
     expect(update).toHaveBeenCalledOnce();
     expect(close).not.toHaveBeenCalled();
     expect(host.querySelector(".fnm-validation-error")?.textContent).toContain("Could not sync");
+  });
+
+  it("opens for signed-out riders, saving on this device", async () => {
+    const update = vi.fn().mockResolvedValue(undefined);
+    const close = vi.fn();
+    renderModal(update, close, false);
+    expect(host.querySelector(".user-settings-storage-note")?.textContent).toContain("Saved on this device");
+    fill("usm-nutrition-targetCarbsGph", "70");
+    await save();
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({
+      nutrition: expect.objectContaining({ targetCarbsGph: 70 }),
+    }));
+    expect(close).toHaveBeenCalled();
   });
 });

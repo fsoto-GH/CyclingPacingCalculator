@@ -6,9 +6,11 @@ import { SERVER_FUNCTIONS_ENABLED } from "./config";
 import {
   type UserSettings,
   type StoredUserSettings,
-  normalizeUserSettings,
   loadSettingsFromStorage,
   saveSettingsToStorage,
+  loadSettingsAccount,
+  saveSettingsAccount,
+  settingsOnSignIn,
 } from "./userSettings";
 import { supabase } from "./supabaseClient";
 import type { AuthUser } from "./AppSettingsContext";
@@ -25,29 +27,46 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
     loadSettingsFromStorage,
   );
 
-  // When an authenticated user signs in, pull their settings from the API.
-  // DB wins on conflict; merged result is written back to localStorage as cache.
-  useEffect(() => {
-    if (!SERVER_FUNCTIONS_ENABLED || !user) return;
-    fetchUserSettings()
-      .then((raw) => {
-        if (!raw || Object.keys(raw).length === 0) return;
-        const merged = normalizeUserSettings(raw as StoredUserSettings);
-        setUserSettingsState(merged);
-        saveSettingsToStorage(merged);
-      })
-      .catch((err) => console.warn("[user_settings] fetch failed:", err));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id]);
-
   // The newest settings, so back-to-back updates (e.g. from the fueling
   // planner) each build on the previous one rather than on a stale render.
   const latestSettings = useRef(userSettings);
   latestSettings.current = userSettings;
 
+  // When a rider signs in, reconcile this device's settings with their
+  // account's: the newer copy wins (see settingsOnSignIn), and a device copy
+  // that wins is uploaded. Either way the result is cached locally.
+  useEffect(() => {
+    if (!SERVER_FUNCTIONS_ENABLED || !user) return;
+    const userId = user.id;
+    fetchUserSettings()
+      .then((raw) => {
+        const { settings, upload } = settingsOnSignIn(
+          latestSettings.current,
+          raw as StoredUserSettings,
+          loadSettingsAccount(),
+          userId,
+        );
+        latestSettings.current = settings;
+        setUserSettingsState(settings);
+        saveSettingsToStorage(settings);
+        saveSettingsAccount(userId);
+        if (upload) {
+          return putUserSettings({ ...settings }).catch((err) =>
+            console.warn("[user_settings] upload failed:", err),
+          );
+        }
+      })
+      .catch((err) => console.warn("[user_settings] fetch failed:", err));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
+
   const updateUserSettings = useCallback(
     async (patch: Partial<UserSettings>) => {
-      const next: UserSettings = { ...latestSettings.current, ...patch };
+      const next: UserSettings = {
+        ...latestSettings.current,
+        ...patch,
+        updatedAt: new Date().toISOString(),
+      };
       latestSettings.current = next;
       setUserSettingsState(next);
       saveSettingsToStorage(next);
