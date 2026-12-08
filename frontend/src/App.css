@@ -6198,6 +6198,160 @@ dialog {
   margin: 0;
 }
 
+/* ── Guide (content from src/guide/guideContent.ts) ── */
+.guide-modal {
+  max-width: 760px;
+}
+
+/* Collapsed bodies stay in the DOM; keep them hidden despite display rules. */
+.legend-category-body[hidden],
+.legend-section-body[hidden] {
+  display: none;
+}
+
+.guide-md-link {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+  padding: 0.28rem 0.55rem;
+}
+
+.guide-search-status {
+  margin: 0 0 0.6rem;
+  color: #94a3b8;
+  font-size: 0.82rem;
+}
+
+.guide-category-icon {
+  width: 1.1rem;
+  text-align: center;
+  color: #60a5fa;
+  font-size: 0.85rem;
+}
+
+.guide-category-count {
+  margin-left: auto;
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: #94a3b8;
+  background: #1e1e1e;
+  border: 1px solid #3a3a3a;
+  border-radius: 999px;
+  padding: 0 0.5rem;
+}
+
+.guide-section-titles {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.guide-section-summary {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: #8b95a5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.legend-section--open .guide-section-summary {
+  white-space: normal;
+}
+
+.guide-requires {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.1rem 0 0.5rem !important;
+}
+
+.guide-requires-chip {
+  font-size: 0.7rem;
+  color: #fbbf24;
+  border: 1px solid #5b4a1a;
+  background: #2a2412;
+  border-radius: 999px;
+  padding: 0.05rem 0.55rem;
+}
+
+.legend-section-body h4 {
+  margin: 0.9rem 0 0.3rem;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #60a5fa;
+}
+
+.legend-section-body h4:first-child {
+  margin-top: 0.2rem;
+}
+
+.legend-section-body ol {
+  margin: 0.2rem 0 0;
+  padding-left: 1.4rem;
+  color: #cccccc;
+}
+
+.legend-section-body li > ul,
+.legend-section-body li > ol {
+  margin-top: 0.15rem;
+}
+
+.legend-section-body code,
+.legend-section-body kbd {
+  font-size: 0.8rem;
+  background: #2a2a2a;
+  border: 1px solid #3a3a3a;
+  border-radius: 3px;
+  padding: 0 0.25rem;
+}
+
+.legend-section-body .legend-code {
+  background: #161616;
+  border: 1px solid #2e2e2e;
+  border-radius: 4px;
+  padding: 0.6rem 0.75rem;
+  overflow-x: auto;
+  font-size: 0.76rem;
+  line-height: 1.5;
+  margin: 0.4rem 0;
+}
+
+.legend-section-body .legend-code code {
+  background: none;
+  border: none;
+  padding: 0;
+}
+
+.legend-table-wrap {
+  overflow-x: auto;
+  margin: 0.4rem 0;
+}
+
+.legend-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.8rem;
+  color: #cccccc;
+}
+
+.legend-table th,
+.legend-table td {
+  border: 1px solid #2e2e2e;
+  padding: 0.3rem 0.5rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.legend-table th {
+  background: #252525;
+  color: #e2e8f0;
+  font-weight: 600;
+}
+
 @media (max-width: 440px) {
   .legend-header {
     padding: 0.6rem 0.9rem;
