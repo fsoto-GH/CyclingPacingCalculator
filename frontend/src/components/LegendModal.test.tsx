@@ -89,4 +89,18 @@ describe("guide modal", () => {
   it("links to the plain-text guide", () => {
     expect(host.querySelector(".guide-md-link")?.getAttribute("href")).toBe("./guide.md");
   });
+
+  it("follows links to other sections without leaving the Guide", () => {
+    click("#guide-nav-term-transit");
+    const link = host.querySelector<HTMLAnchorElement>("#guide-term-transit a[href='#guide/transit-segments']");
+    expect(link).not.toBeNull();
+    act(() => link!.click());
+    expect(body("transit-segments")!.hidden).toBe(false);
+    expect(window.location.hash).not.toBe("#guide/transit-segments");
+  });
+
+  it("shows the section its section prop names", () => {
+    act(() => root.render(<LegendModal open={false} onClose={() => {}} section="weather" />));
+    expect(body("weather")!.hidden).toBe(false);
+  });
 });

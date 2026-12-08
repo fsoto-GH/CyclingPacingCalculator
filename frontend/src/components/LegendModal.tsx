@@ -8,6 +8,7 @@ import {
 } from "../guide/guideContent";
 import { GUIDE_MD_FILE } from "../guide/guideExport";
 import { toPlainText } from "../guide/markdown";
+import { parseGuideHash } from "../guide/guideRoute";
 import GuideMarkdown from "../guide/GuideMarkdown";
 
 // ── Index ───────────────────────────────────────────────────────────────────
@@ -101,9 +102,13 @@ function useTextHighlight(root: HTMLElement | null, terms: string[]) {
 interface LegendModalProps {
   open: boolean;
   onClose: () => void;
+  /** The section to show (null for the overview), when the URL decides it. */
+  section?: string | null;
+  /** Called when the reader moves to another section, or to the overview. */
+  onNavigate?: (section: string | null) => void;
 }
 
-export default function LegendModal({ open, onClose }: LegendModalProps) {
+export default function LegendModal({ open, onClose, section, onNavigate }: LegendModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const paneRef = useRef<HTMLDivElement>(null);
@@ -145,7 +150,17 @@ export default function LegendModal({ open, onClose }: LegendModalProps) {
 
   useTextHighlight(searching ? null : article, marked);
 
+  // Follow the section the URL names (a link, or the browser's Back and Forward).
+  useEffect(() => {
+    if (section === undefined) return;
+    setCurrent(section);
+    setShowResults(false);
+    const category = section ? BY_ID.get(section)?.category.id : undefined;
+    if (category) setOpenCategories((prev) => (prev.has(category) ? prev : new Set(prev).add(category)));
+  }, [section]);
+
   function openSection(id: string | null, highlightTerms: string[] = []) {
+    onNavigate?.(id);
     setCurrent(id);
     setShowResults(false);
     setMarked(highlightTerms);
@@ -280,7 +295,20 @@ export default function LegendModal({ open, onClose }: LegendModalProps) {
           />
         )}
 
-        <div id="guide-pane" ref={paneRef} className="legend-body guide-pane">
+        <div
+          id="guide-pane"
+          ref={paneRef}
+          className="legend-body guide-pane"
+          onClick={(e) => {
+            // Links to other sections (#guide/<id>) move within the Guide.
+            const link = (e.target as Element).closest?.("a[href^='#guide']");
+            if (!link) return;
+            const route = parseGuideHash(link.getAttribute("href") ?? "");
+            if (!route.open) return;
+            e.preventDefault();
+            openSection(route.section);
+          }}
+        >
           {searching && (
             <div className="guide-results">
               <p className="guide-search-status" role="status">

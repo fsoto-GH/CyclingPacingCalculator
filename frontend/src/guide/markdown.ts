@@ -190,7 +190,8 @@ function inlineToMarkdown(nodes: Inline[]): string {
         case "code":
           return `\`${node.text}\``;
         case "link":
-          return `[${inlineToMarkdown(node.children)}](${node.href})`;
+          // In-app Guide links (#guide/<id>) point at the anchors guide.md gives each id.
+          return `[${inlineToMarkdown(node.children)}](${node.href.replace(/^#guide\//, "#")})`;
         case "icon":
           return "";
         case "color":

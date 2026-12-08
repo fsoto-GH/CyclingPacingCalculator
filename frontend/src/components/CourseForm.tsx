@@ -110,6 +110,7 @@ import { FieldErrorContext, FieldError, AllErrorsContext } from "./FieldError";
 import NumberInput from "./NumberInput";
 import { useAuth } from "../auth/useAuth";
 import { getRwgpsToken } from "../rwgpsAuth";
+import { useGuideRoute } from "../guide/guideRoute";
 
 function getInitials(name: string): string {
   return name
@@ -709,7 +710,8 @@ export default function CourseForm() {
   const [, startTabTransition] = useTransition();
   const [apiError, setApiError] = useState<string | null>(null);
   const [touched, setTouched] = useState<Set<string>>(new Set());
-  const [legendOpen, setLegendOpen] = useState(false);
+  // The Guide is open while the URL hash is #guide or #guide/<section>.
+  const guide = useGuideRoute();
   const [examplesOpen, setExamplesOpen] = useState(false);
   const [gpxSearchOpen, setGpxSearchOpen] = useState(false);
   const [showGpxExportModal, setShowGpxExportModal] = useState(false);
@@ -3274,7 +3276,7 @@ export default function CourseForm() {
             <button
               type="button"
               className="nav-btn nav-btn--guide"
-              onClick={() => setLegendOpen(true)}
+              onClick={() => guide.openGuide()}
               title="Open the guide"
             >
               <svg
@@ -3507,7 +3509,7 @@ export default function CourseForm() {
               type="button"
               className="nav-btn nav-btn--guide"
               onClick={() => {
-                setLegendOpen(true);
+                guide.openGuide();
                 setNavOpen(false);
               }}
             >
@@ -4314,8 +4316,10 @@ export default function CourseForm() {
           <div className="course-form" onBlur={handleBlur}>
             <Suspense fallback={null}>
               <LegendModal
-                open={legendOpen}
-                onClose={() => setLegendOpen(false)}
+                open={guide.open}
+                section={guide.section}
+                onNavigate={guide.navigate}
+                onClose={guide.close}
               />
               <ExampleModal
                 open={examplesOpen}

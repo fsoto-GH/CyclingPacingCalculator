@@ -197,7 +197,7 @@ Fields marked * are required before anything is calculated.
 | Sub-Split Mode | **Hourly** (default), **Even**, **Fixed Size** or **Custom**; splits can override it. |
 | # of Segments | Adds or removes segments at the end; the app asks before deleting splits that have distances. |
 
-See **Key Terms** for exactly how each value is used.
+See [Key Terms](#guide/terms) for exactly how each value is used.
 `,
       },
       {
@@ -384,7 +384,7 @@ Down time is spread over the sub-splits. Adjustment time is not applied to sub-s
         summary: "A segment that takes a fixed time instead of being ridden.",
         keywords: "transit nullified fixed elapsed ferry train",
         body: `
-A segment for travel you don't ride (ferry, shuttle, train). It takes a **fixed Transit Time** and moves the course position by its **Distance**; no pace is calculated. See *Transit Segments*.
+A segment for travel you don't ride (ferry, shuttle, train). It takes a **fixed Transit Time** and moves the course position by its **Distance**; no pace is calculated. See [Transit Segments](#guide/transit-segments).
 `,
       },
       {
@@ -934,7 +934,7 @@ Signed in, **Save** stores the course in your account, public or private. Once a
 - **Rest stops** — search radius (0.5–25 mi or 1–40 km; default 1 km) and stop types, and the **ETA margins**: the *Near open* and *Near close* windows for rest stop badges, in whole minutes (default 15 and 7). With Google Places access, a text search (for this session only) replaces the types.
 - **Map** — the starting base map for every map.
 - **Fueling** — fluid units, hourly targets, schedule and absorption limits for new fueling plans.
-- **Sweat** — your sweat test values and the **sweat log**; see *Fueling & Sweat Settings*.
+- **Sweat** — your sweat test values and the **sweat log**; see [Fueling & Sweat Settings](#guide/nutrition-settings).
 
 **Save** saves every tab at once. If a value is invalid, Settings opens the tab that holds it.
 

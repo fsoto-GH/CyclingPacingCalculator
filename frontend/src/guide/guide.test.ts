@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { GUIDE_CATEGORIES } from "./guideContent";
 import { buildGuideMarkdown, buildLlmsTxt } from "./guideExport";
 import { parseBlocks, parseInline, toSearchText, toStandardMarkdown } from "./markdown";
+import { resolveGuideTarget } from "./guideRoute";
 
 const sections = GUIDE_CATEGORIES.flatMap((c) => c.sections);
 
@@ -99,9 +100,19 @@ describe("guide content", () => {
   it("does not mention the Realtime tab", () => {
     expect(buildGuideMarkdown().toLowerCase()).not.toContain("realtime");
   });
+  it("points every in-guide link at a real section or category", () => {
+    const targets = sections.flatMap((s) => [...s.body.matchAll(/\]\(#guide\/([\w-]+)\)/g)].map((m) => m[1]));
+    expect(targets.length).toBeGreaterThan(0);
+    for (const id of targets) expect(resolveGuideTarget(id), id).not.toBeNull();
+  });
 });
 
 describe("guide export", () => {
+  it("turns in-app Guide links into guide.md anchors", () => {
+    expect(toStandardMarkdown("See [Split](#guide/split).")).toBe("See [Split](#split).");
+    expect(buildGuideMarkdown()).not.toContain("](#guide/");
+  });
+
   it("puts every section, with an anchor, in guide.md", () => {
     const md = buildGuideMarkdown({ version: "9.9.9" });
     expect(md).toContain("App version 9.9.9");
