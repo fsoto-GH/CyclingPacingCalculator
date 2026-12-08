@@ -279,7 +279,7 @@ Hours are checked against your **arrival time (ETA)**, before any adjustment tim
 - {{color #facc15 Near close}} — arrival is within 7 min of closing time. This applies on either side, so arriving just after closing still shows Near close.
 - {{color #f87171 Closed}} — closed when you arrive.
 
-Change the two windows in **Settings → ETA Margins**. Exported cue sheets always use 15 and 7 minutes.
+Change the two windows in **Settings → Rest stops**. Exported cue sheets always use 15 and 7 minutes.
 `,
       },
       {
@@ -291,7 +291,7 @@ Change the two windows in **Settings → ETA Margins**. Exported cue sheets alwa
         body: `
 With a GPX loaded, each split shows a map of its endpoint. From there you can search for places to stop and pick one to fill in the rest stop or intermediate stop.
 
-- **Nearby search** looks around the endpoint for the selected stop types: café, convenience store, fast food, food court, fuel, supermarket, ice cream, pharmacy and restaurant. The default radius is 1 km; change the radius and types in **Settings → Stop Search Criteria** or from the map's criteria button. Large radii (5 mi / 10 km and up) can be slow.
+- **Nearby search** looks around the endpoint for the selected stop types: café, convenience store, fast food, food court, fuel, supermarket, ice cream, pharmacy and restaurant. The default radius is 1 km; change the radius and types in **Settings → Rest stops** or from the map's criteria button. Large radii (5 mi / 10 km and up) can be slow.
 - Results come from **OpenStreetMap** (Overpass) for everyone, or from **Google Places** for signed-in accounts with access.
 - **Search Along Route** (Google Places access) finds up to 20 results for a text query, such as "Walmart" or "bike shop", along the split. **Search from (% along split)** favours results near that point; 0% turns the bias off. For a thorough search, place an intermediate stop and search near it instead.
 - The map can also show distance markers and the wind overlay, open the area in Google Maps (**Scout stops in Google Maps**), and go fullscreen.
@@ -575,7 +575,7 @@ The collapsible **Course Map** shows the route coloured by segment; parts not ye
 - Buttons zoom to the course start, the last configured split, or the end of the GPX; **Reset view** returns to the full course; the map style picker changes the base map.
 - After **Forecast** loads weather, the map shows wind arrows along the route and a chart of **Temp**, **Wind** and **Cover** (cloud) over time, with day, segment, sunrise and sunset lines. Hover the chart to see the point on the map.
 
-Base maps: Standard, Topographic, CyclOSM, Carto Dark Matter and Carto Positron for everyone; Google Maps, Satellite, Terrain and Dark with Google Maps access. Set the default in **Settings → Default Map Style**.
+Base maps: Standard, Topographic, CyclOSM, Carto Dark Matter and Carto Positron for everyone; Google Maps, Satellite, Terrain and Dark with Google Maps access. Set the default in **Settings → Map**.
 `,
       },
       {
@@ -760,20 +760,20 @@ The Fueling tab lists every riding split (transit segments are left out) with it
 - When a split's duration changes, its plan shows **Re-optimize**: targets and inventory still apply; only the schedule must be solved again.
 - **Remove plan** deletes a split's plan. A split can't be planned if it has no riding time or lasts more than 24 hours; split it on the Course tab.
 
-Plans are stored with the course, so they're included in JSON exports and saved plans. New plans start from **Settings → Nutrition**.
+Plans are stored with the course, so they're included in JSON exports and saved plans. New plans start from the **Fueling** and **Sweat** tabs in **Settings**.
 `,
       },
       {
         id: "nutrition-settings",
-        title: "Nutrition Settings",
+        title: "Fueling & Sweat Settings",
         summary: "The defaults new fueling plans start from.",
         keywords: "nutrition hourly targets carbs sodium replaced share sip cadence solid offset minimum gap concentration cap rolling window sweat rate sodium fluid deficit fluid units",
         body: `
-**Settings → Nutrition** prefills each *new* split plan; existing plans keep their own values, and the planner can change any of them.
+The **Fueling** and **Sweat** tabs in **Settings** prefill each *new* split plan; existing plans keep their own values, and the planner can change any of them.
 
 - **Fluid units** — how the planner shows volumes: match the course units, ml, or fl oz.
 - **Hourly targets** (carbs g/h, sodium mg/h, fluid ml/h) start every hour of a new plan. Carbs left blank start at 0; sodium or fluid left blank are filled from your sweat test if there is one, else 0.
-- **Sweat rate** (L/h) and **sweat sodium** (mg/L) are optional. Typed in, they replace the sweat log. With a sweat rate, new plans fill fluid targets from it, less the **allowed fluid deficit** over the split; with sweat sodium too, they fill sodium targets.
+- On the **Sweat** tab, **sweat rate** (L/h) and **sweat sodium** (mg/L) are optional. Typed in, they replace the sweat log. With a sweat rate, new plans fill fluid targets from it, less the **allowed fluid deficit** over the split; with sweat sodium too, they fill sodium targets.
 - **Sodium replaced** — the share of sweat sodium those filled targets put back; 100% replaces all of it.
 - **Sip cadence** — minutes between drink sips. **Solid offset** — minutes after a sip to schedule a gel or chew; less than the cadence. **Minimum solid gap** — minutes between gels and chews; item rules may need longer.
 - **Concentration cap** limits carbohydrate relative to fluid over the **rolling window**.
@@ -787,7 +787,7 @@ These are planning estimates, not medical guidance. Check labels and test your s
         summary: "Recording sweat tests so plans can estimate fluid loss by temperature.",
         keywords: "sweat log test weight before after fluid urine temperature fit line heat sensitivity planning temperature recency half-life exclude",
         body: `
-**Settings → Nutrition → Open sweat log** keeps your sweat tests: date, duration (at least 20 min), average temperature, weight before and after, fluid drunk, and optionally humidity, urine, average power, effort, sweat sodium and notes.
+**Settings → Sweat → Open sweat log** keeps your sweat tests: date, duration (at least 20 min), average temperature, weight before and after, fluid drunk, and optionally humidity, urine, average power, effort, sweat sodium and notes.
 
 - Each test's sweat rate = (weight lost + fluid drunk − urine) ÷ hours, counting 1 kg as 1 L.
 - With tests at least 5 °C (9 °F) apart, the log fits a line of sweat rate against temperature. Until then the rate is flat.
@@ -927,14 +927,16 @@ Signed in, **Save** stores the course in your account, public or private. Once a
         id: "settings-dialog",
         title: "Settings",
         summary: "What each section of the Settings dialog controls, and how settings sync.",
-        keywords: "settings eta margins stop search criteria radius types default map style nutrition sync device account",
+        keywords: "settings tabs rest stops eta margins stop search radius types map style fueling sweat nutrition sync device account",
         body: `
-**Settings** (top bar) has four sections:
+**Settings** (top bar) has four tabs:
 
-- **ETA Margins** — the *Near open* and *Near close* windows for rest stop badges, in whole minutes (default 15 and 7).
-- **Stop Search Criteria** — search radius (0.5–25 mi or 1–40 km; default 1 km) and stop types. With Google Places access, a text search (for this session only) replaces the types.
-- **Default Map Style** — the starting base map for every map.
-- **Nutrition** — defaults for new fueling plans and the **sweat log**; see *Nutrition Settings*.
+- **Rest stops** — search radius (0.5–25 mi or 1–40 km; default 1 km) and stop types, and the **ETA margins**: the *Near open* and *Near close* windows for rest stop badges, in whole minutes (default 15 and 7). With Google Places access, a text search (for this session only) replaces the types.
+- **Map** — the starting base map for every map.
+- **Fueling** — fluid units, hourly targets, schedule and absorption limits for new fueling plans.
+- **Sweat** — your sweat test values and the **sweat log**; see *Fueling & Sweat Settings*.
+
+**Save** saves every tab at once. If a value is invalid, Settings opens the tab that holds it.
 
 Signed out, settings are saved on this device. When you sign in, the newer copy wins: device settings changed more recently than your account's are uploaded; otherwise the account's copy is used. Settings left on the device by a different account are never uploaded.
 `,
