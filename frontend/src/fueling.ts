@@ -164,7 +164,7 @@ export function planCues(
     const tMin = Math.floor(event.tMin);
     const text =
       event.kind === "sip"
-        ? `Bottle ${event.bottleNumber} sip`
+        ? `${event.label || `Bottle ${event.bottleNumber}`} sip`
         : event.kind === "water"
           ? `Vest water ${formatFluid(event.fluid * event.qty, units)}`
           : `${event.label}${event.qty > 1 ? ` ×${event.qty}` : ""}`;

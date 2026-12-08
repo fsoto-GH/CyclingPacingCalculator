@@ -171,6 +171,11 @@ describe("planCues", () => {
       "Gel",
       "Vest water 4.1 fl oz",
     ]);
+    const named = makeDocument();
+    named.events = named.events.map((event) =>
+      event.kind === "sip" ? { ...event, label: "Bottle 1 · Sprite" } : event,
+    );
+    expect(planCues(named, true)[0].items).toEqual(["Bottle 1 · Sprite sip"]);
     expect(planCues(makeDocument(), true)[0]).toEqual({
       tMin: 0,
       items: ["Bottle 1 sip"],
