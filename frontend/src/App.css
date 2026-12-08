@@ -6091,9 +6091,9 @@ dialog {
 }
 
 .legend-category-body {
-  padding: 0.25rem 0 0.25rem;
   display: flex;
   flex-direction: column;
+  border-top: 1px solid #2e2e2e;
 }
 
 /* ── Legend section (collapsible sub-item — matches split-header style) ── */
@@ -6105,23 +6105,29 @@ dialog {
   border-bottom: none;
 }
 
+/* Sections sit one step in from their category: the chevron lines up with
+   the category icon, and the body text with the section title. */
 .legend-section-toggle {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   width: 100%;
-  background: #252525;
+  background: #1e1e1e;
   border: none;
   color: #cccccc;
   font-size: 0.85rem;
   font-weight: 600;
-  padding: 0.5rem 0.75rem;
+  padding: 0.5rem 0.75rem 0.5rem 2.1rem;
   cursor: pointer;
   text-align: left;
 }
 
 .legend-section-toggle:hover {
-  background: #2a2a2a;
+  background: #262626;
+  color: #e2e8f0;
+}
+
+.legend-section--open > .legend-section-toggle {
   color: #e2e8f0;
 }
 
@@ -6132,19 +6138,27 @@ dialog {
 }
 
 .legend-section-body {
-  padding: 0.5rem 1rem 0.75rem 1.75rem;
+  padding: 0.15rem 1rem 0.9rem 3.15rem;
   background: #1e1e1e;
 }
 
 .legend-section-body p {
-  margin: 0.2rem 0;
+  margin: 0.45rem 0;
   color: #cccccc;
 }
 
 .legend-section-body ul {
-  margin: 0.2rem 0 0;
+  margin: 0.45rem 0;
   padding-left: 1.25rem;
   color: #cccccc;
+}
+
+.legend-section-body > :first-child {
+  margin-top: 0;
+}
+
+.legend-section-body > :last-child {
+  margin-bottom: 0;
 }
 
 .legend-section-body li {
@@ -6199,8 +6213,32 @@ dialog {
 }
 
 /* ── Guide (content from src/guide/guideContent.ts) ── */
-.guide-modal {
-  max-width: 760px;
+.legend-modal.guide-modal {
+  width: min(760px, 96vw);
+  max-width: none;
+  /* A fixed height, so expanding, collapsing or searching never resizes
+     the dialog; the reserved scrollbar gutter keeps text from shifting. */
+  height: min(780px, 88vh);
+  max-height: none;
+}
+
+.guide-modal .legend-body {
+  scrollbar-gutter: stable;
+}
+
+@media (max-width: 600px) {
+  .legend-modal.guide-modal {
+    height: 92vh;
+  }
+
+  .legend-section-toggle {
+    padding-left: 1.6rem;
+  }
+
+  .legend-section-body {
+    padding-left: 2.65rem;
+    padding-right: 0.75rem;
+  }
 }
 
 /* Collapsed bodies stay in the DOM; keep them hidden despite display rules. */
@@ -6290,7 +6328,7 @@ dialog {
 }
 
 .legend-section-body ol {
-  margin: 0.2rem 0 0;
+  margin: 0.45rem 0;
   padding-left: 1.4rem;
   color: #cccccc;
 }
