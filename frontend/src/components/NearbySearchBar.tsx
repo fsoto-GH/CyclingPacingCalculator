@@ -270,8 +270,8 @@ export default function NearbySearchBar(props: NearbySearchBarProps) {
               aria-label={`Search radius ${fmtStep(radiusM, unitSystem)}`}
               onClick={() => togglePanel("radius")}
             >
+              <i className="fa-solid fa-circle-dot" aria-hidden="true" />
               {fmtStep(radiusM, unitSystem)}
-              <i className="fa-solid fa-chevron-down" aria-hidden="true" />
             </button>
           )}
           <button
