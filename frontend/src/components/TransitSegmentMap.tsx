@@ -41,7 +41,6 @@ import {
 } from "../calculator/mapTileLayers";
 import { getGoogleTileUrlTemplate } from "../calculator/googleTileSession";
 import {
-  AMENITY_ICONS,
   AMENITY_FA_ICONS,
   AMENITY_LABELS,
   AMENITY_COLORS,
@@ -148,7 +147,10 @@ function makeAmenityIcon(amenity: string, hasHours: boolean, is24h = false) {
   });
 }
 
-/** Small icon using Font Awesome with emoji fallback */
+/**
+ * A stop type's Font Awesome icon, as on the split maps; places of no known
+ * stop type (common in text search) get a map pin.
+ */
 function AmenityFaIcon({
   amenity,
   className,
@@ -156,16 +158,13 @@ function AmenityFaIcon({
   amenity: string;
   className?: string;
 }) {
-  const fa = AMENITY_FA_ICONS[amenity];
-  if (fa) {
-    return (
-      <i
-        className={`fa-solid ${fa}${className ? " " + className : ""}`}
-        aria-hidden="true"
-      />
-    );
-  }
-  return <span className={className}>{AMENITY_ICONS[amenity] ?? "📍"}</span>;
+  const fa = AMENITY_FA_ICONS[amenity] ?? "fa-location-dot";
+  return (
+    <i
+      className={`fa-solid ${fa}${className ? " " + className : ""}`}
+      aria-hidden="true"
+    />
+  );
 }
 
 /** Compact hours grid for the map popup */
@@ -946,7 +945,7 @@ export default function TransitSegmentMap({
                       )}
                     </div>
                     <div className="split-map-popup-type-badge">
-                      {AMENITY_LABELS[a.amenity] ?? a.amenity}
+                      {AMENITY_LABELS[a.amenity] ?? (a.amenity || "Place")}
                     </div>
                     <div className="split-map-popup-meta">
                       <i
@@ -1188,7 +1187,7 @@ export default function TransitSegmentMap({
                 <div className="split-map-amenity-info">
                   <span className="split-map-amenity-name">{a.name}</span>
                   <span className="split-map-amenity-meta">
-                    {AMENITY_LABELS[a.amenity] ?? a.amenity} ·{" "}
+                    {AMENITY_LABELS[a.amenity] ?? (a.amenity || "Place")} ·{" "}
                     {fmtDist(a.distanceM, unitSystem)}
                   </span>
                   {a.hours ? (

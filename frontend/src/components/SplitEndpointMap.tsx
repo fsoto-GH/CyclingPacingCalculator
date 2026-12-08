@@ -1835,7 +1835,7 @@ export default function SplitEndpointMap({
                       )}
                     </div>
                     <div className="split-map-popup-type-badge">
-                      {AMENITY_LABELS[a.amenity] ?? a.amenity}
+                      {AMENITY_LABELS[a.amenity] ?? (a.amenity || "Place")}
                     </div>
                     <div className="split-map-popup-meta">
                       <i
@@ -2305,7 +2305,7 @@ export default function SplitEndpointMap({
                 <div className="split-map-amenity-info">
                   <span className="split-map-amenity-name">{a.name}</span>
                   <span className="split-map-amenity-meta">
-                    {AMENITY_LABELS[a.amenity] ?? a.amenity} ·{" "}
+                    {AMENITY_LABELS[a.amenity] ?? (a.amenity || "Place")} ·{" "}
                     {a.routeKm != null
                       ? `${fmtDist(a.distanceM, unitSystem)} off route · at ${fmtCourseDist(a.routeKm, unitSystem)}`
                       : fmtDist(a.distanceM, unitSystem)}
