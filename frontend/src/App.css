@@ -11733,9 +11733,28 @@ path.polyline-clickable {
 }
 
 /* ── Check a saved stop against Google ── */
+/* "Open in Google Maps" and "Check for changes": one row, same size. */
+.rs-place-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.3rem;
+}
+
+.rs-place-actions:empty {
+  display: none;
+}
+
+.rs-place-actions .rs-open-in-google {
+  margin: 0;
+  height: 1.6rem;
+  box-sizing: border-box;
+}
+
 button.rs-check-changes {
-  margin-left: 0.4rem;
   font-family: inherit;
+  font-weight: 400;
   cursor: pointer;
 }
 
