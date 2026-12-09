@@ -6023,6 +6023,32 @@ dialog {
   flex-wrap: nowrap;
 }
 
+/* Same look as the segment form's number fields (.field input), which the
+   stepper column is drawn to match. */
+.qs-body .number-input-wrapper input[type="number"] {
+  width: 100%;
+  height: 30px;
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-left: 0.5rem;
+  border: 1px solid #3a3a3a;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  box-sizing: border-box;
+  background: #222222;
+  color: #ffffff;
+}
+
+.qs-body .number-input-wrapper input[type="number"]:focus {
+  outline: none;
+  border-color: #4361ee;
+  box-shadow: 0 0 0 2px rgba(67, 97, 238, 0.25);
+}
+
+.qs-body .number-input-wrapper input[type="number"]::placeholder {
+  color: #777777;
+}
+
 .qs-row .number-input-wrapper {
   width: 7rem;
   flex: none;
