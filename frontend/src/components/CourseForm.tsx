@@ -25,7 +25,6 @@ import {
   nowLocalDatetime,
   speedLabel,
   distanceLabel,
-  minutesToHms,
   formatHours,
   formatStartTimeHint,
 } from "../utils";
@@ -35,7 +34,7 @@ import {
   formatRawRatio,
   formatRatioPercent,
 } from "../timeMath";
-import { makeDefaultSplit } from "../defaults";
+import { makeDefaultSegment, makeDefaultSplit } from "../defaults";
 import { serializeCourse } from "../serialization";
 import { createRacePlan, updateRacePlan, getRacePlan } from "../api";
 import {
@@ -120,8 +119,15 @@ import NumberInput from "./NumberInput";
 import { useAuth } from "../auth/useAuth";
 import { getRwgpsToken, RwgpsError } from "../rwgpsAuth";
 import { useGuideRoute } from "../guide/guideRoute";
-import { FieldLabel, HelpLink, TitleWithHelp } from "./HelpLink";
+import { FieldLabel, HelpLink } from "./HelpLink";
 import { AutoNameDialog } from "./AutoNameDialog";
+import { QuickSetupDialog, type QuickSetupResult } from "./QuickSetupDialog";
+import {
+  buildQuickSetupSegments,
+  collectRoutePoints,
+  planContents,
+  planEnd,
+} from "../calculator/quickSetup";
 import { AutoNameNotice } from "./AutoNameNotice";
 import {
   applyAutoNames,
@@ -247,21 +253,6 @@ function UserAvatar({ user, size = 30 }: { user: AuthUser; size?: number }) {
   );
 }
 
-function makeDefaultSegment(): SegmentFormState {
-  return {
-    name: "",
-    sleep_time: "",
-    include_end_down_time: false,
-    down_time_ratio: "",
-    split_delta: "",
-    moving_speed: "",
-    min_moving_speed: "",
-    splitCount: "1",
-    splits: [makeDefaultSplit()],
-    nullified: false,
-    fixed_elapsed_time: "",
-  };
-}
 
 const STORAGE_KEY = "ultra-cycling-planner-form";
 const ACTIVE_PLAN_KEY = "ultra-cycling-planner-active-plan";
@@ -865,20 +856,10 @@ export default function CourseForm() {
     null,
   );
 
-  const [quickSetup, setQuickSetup] = useState<{
-    open: boolean;
-    segments: string;
-    splits: string;
-    distance: string;
-    sleep: string;
-  }>({ open: false, segments: "1", splits: "1", distance: "", sleep: "0" });
-  const quickSetupRef = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const el = quickSetupRef.current;
-    if (!el) return;
-    if (quickSetup.open && !el.open) el.showModal();
-    else if (!quickSetup.open && el.open) el.close();
-  }, [quickSetup.open]);
+  const [quickSetupOpen, setQuickSetupOpen] = useState(false);
+  // A Quick Setup that would replace a plan with content, waiting for a yes.
+  const [quickSetupPending, setQuickSetupPending] =
+    useState<QuickSetupResult | null>(null);
 
   const [gpxMissingWarning, setGpxMissingWarning] = useState<string | null>(
     null,
@@ -1340,14 +1321,9 @@ export default function CourseForm() {
 
   const handleConvertUnitSystem = useCallback(() => {
     if (!pendingUnitSystem) return;
-    const factor = unitConversionFactor(form.unitSystem, pendingUnitSystem);
     setForm((prev) => convertCourseUnitValues(prev, pendingUnitSystem));
-    setQuickSetup((prev) => ({
-      ...prev,
-      distance: convertNumericString(prev.distance, factor),
-    }));
     setPendingUnitSystem(null);
-  }, [form.unitSystem, pendingUnitSystem]);
+  }, [pendingUnitSystem]);
 
   const handleKeepUnitSystemValues = useCallback(() => {
     if (!pendingUnitSystem) return;
@@ -1421,6 +1397,72 @@ export default function CourseForm() {
   );
 
   const handleAutoName = useCallback(() => setAutoNameOpen(true), []);
+
+  // ── Quick Setup ──
+  const quickSetupCurrentEnd = useMemo(() => planEnd(form), [form]);
+  // Snapping waypoints to the track is only worth doing while the dialog is open.
+  const quickSetupRoutePoints = useMemo(
+    () =>
+      quickSetupOpen
+        ? collectRoutePoints(
+            gpxTrack,
+            {
+              coursePoints: rwgpsCoursePoints,
+              waypoints: gpxWaypoints,
+              pois: rwgpsPois,
+            },
+            form.unitSystem,
+          )
+        : [],
+    [quickSetupOpen, gpxTrack, rwgpsCoursePoints, gpxWaypoints, rwgpsPois, form.unitSystem],
+  );
+
+  const applyQuickSetup = useCallback(
+    (result: QuickSetupResult) => {
+      setForm((prev) => {
+        const built = buildQuickSetupSegments(result.segments, {
+          mode: prev.mode,
+          startAt: result.startAt,
+          sleep: result.sleep,
+          skipLastSleep: result.skipLastSleep,
+          transitMinutes: result.transitMinutes,
+        });
+        const segments =
+          result.action === "append" ? [...prev.segments, ...built] : built;
+        return { ...prev, segmentCount: String(segments.length), segments };
+      });
+      setQuickSetupOpen(false);
+      updateUserSettings({ quickSetup: result.prefs }).catch((error) =>
+        console.warn("[user_settings] Quick Setup choices not synced:", error),
+      );
+      if (result.openAutoName) setAutoNameOpen(true);
+    },
+    [updateUserSettings],
+  );
+
+  const handleQuickSetupBuild = useCallback(
+    (result: QuickSetupResult) => {
+      if (result.action === "replace" && planContents(form).hasDistances)
+        setQuickSetupPending(result);
+      else applyQuickSetup(result);
+    },
+    [form, applyQuickSetup],
+  );
+
+  const quickSetupReplaceMessage = useMemo(() => {
+    if (!quickSetupPending) return "";
+    const c = planContents(form);
+    const n = (k: number, word: string) => `${k} ${word}${k === 1 ? "" : "s"}`;
+    const lost = [
+      c.names > 0 ? n(c.names, "name") : null,
+      c.stops > 0 ? n(c.stops, "stop") : null,
+    ].filter(Boolean);
+    return (
+      `This replaces ${n(c.segments, "segment")} and ${n(c.splits, "split")}` +
+      (lost.length ? `, with their ${lost.join(" and ")}` : "") +
+      ", and any pace or time you set on them. To keep them, go back and choose “Add after current plan”."
+    );
+  }, [quickSetupPending, form]);
 
   const handleLoadExample = useCallback(
     (example: CourseFormState, gpxUrl?: string) => {
@@ -4859,10 +4901,8 @@ export default function CourseForm() {
                       <button
                         type="button"
                         className="segments-toggle-btn"
-                        onClick={() =>
-                          setQuickSetup((q) => ({ ...q, open: true }))
-                        }
-                        title="Quickly build or append segments with uniform split distances"
+                        onClick={() => setQuickSetupOpen(true)}
+                        title="Lay out segments and splits along the route"
                       >
                         <i className="fa-solid fa-bolt"></i> Quick Setup
                       </button>
@@ -5770,203 +5810,31 @@ export default function CourseForm() {
             )}
           </div>
 
-          {/* Quick-setup dialog */}
-          <dialog
-            ref={quickSetupRef}
-            className="legend-modal"
-            onClose={() => setQuickSetup((q) => ({ ...q, open: false }))}
-          >
-            <div className="legend-header">
-              <TitleWithHelp help="quick-setup">
-                <h2>Quick Setup</h2>
-              </TitleWithHelp>
-              <button
-                className="legend-close"
-                onClick={() => setQuickSetup((q) => ({ ...q, open: false }))}
-                aria-label="Close"
-              >
-                ✕
-              </button>
-            </div>
-            <div className="legend-body">
-              <p style={{ marginTop: 0, marginBottom: "1rem" }}>
-                Create segments with uniform splits. In{" "}
-                <strong>Split Distance</strong> mode each split gets the
-                distance value directly; in <strong>Target Distance</strong>{" "}
-                mode the values are rolled up into cumulative course markers.
-              </p>
-              <div className="fields-grid qs-fields-grid">
-                <div className="field">
-                  <label htmlFor="qs-segments"># Segments</label>
-                  <NumberInput
-                    id="qs-segments"
-                    min="1"
-                    step="1"
-                    value={quickSetup.segments}
-                    onChange={(v) =>
-                      setQuickSetup((q) => ({ ...q, segments: v }))
-                    }
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="qs-splits"># Splits / Segment</label>
-                  <NumberInput
-                    id="qs-splits"
-                    min="1"
-                    step="1"
-                    value={quickSetup.splits}
-                    onChange={(v) =>
-                      setQuickSetup((q) => ({ ...q, splits: v }))
-                    }
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="qs-distance">
-                    Distance / Split ({distanceLabel(form.unitSystem)})
-                  </label>
-                  <NumberInput
-                    id="qs-distance"
-                    min="0"
-                    step="any"
-                    value={quickSetup.distance}
-                    onChange={(v) =>
-                      setQuickSetup((q) => ({ ...q, distance: v }))
-                    }
-                    placeholder="e.g. 50"
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="qs-sleep">Sleep / Segment (min)</label>
-                  <NumberInput
-                    id="qs-sleep"
-                    min="0"
-                    step="any"
-                    value={quickSetup.sleep}
-                    onChange={(v) => setQuickSetup((q) => ({ ...q, sleep: v }))}
-                  />
-                  {minutesToHms(quickSetup.sleep) && (
-                    <span className="time-aside">
-                      {minutesToHms(quickSetup.sleep)}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-            <div className="legend-footer">
-              {form.segments.length > 0 &&
-                (() => {
-                  const nSeg = parseInt(quickSetup.segments, 10);
-                  const nSpl = parseInt(quickSetup.splits, 10);
-                  const dist = parseFloat(quickSetup.distance);
-                  const sleepVal =
-                    quickSetup.sleep.trim() === "" ? "0" : quickSetup.sleep;
-                  const valid =
-                    !isNaN(nSeg) &&
-                    nSeg > 0 &&
-                    !isNaN(nSpl) &&
-                    nSpl > 0 &&
-                    !isNaN(dist) &&
-                    dist > 0;
-                  return (
-                    <button
-                      type="button"
-                      className="action-btn action-btn-export"
-                      disabled={!valid}
-                      title={
-                        valid ? undefined : "Fill in all fields to continue"
-                      }
-                      onClick={() => {
-                        setForm((prev) => {
-                          const isTarget = prev.mode === "target_distance";
-                          const lastSeg =
-                            prev.segments[prev.segments.length - 1];
-                          const lastSplit =
-                            lastSeg?.splits[lastSeg.splits.length - 1];
-                          const lastDist = parseFloat(
-                            lastSplit?.distance ?? "0",
-                          );
-                          const startOffset =
-                            isTarget && !isNaN(lastDist) ? lastDist : 0;
-                          const newSegs: SegmentFormState[] = Array.from(
-                            { length: nSeg },
-                            (_, si) => ({
-                              ...makeDefaultSegment(),
-                              sleep_time: sleepVal,
-                              splits: Array.from({ length: nSpl }, (_, sj) => ({
-                                ...makeDefaultSplit(),
-                                distance: isTarget
-                                  ? String(
-                                      startOffset + (si * nSpl + sj + 1) * dist,
-                                    )
-                                  : String(dist),
-                              })),
-                              splitCount: String(nSpl),
-                            }),
-                          );
-                          return {
-                            ...prev,
-                            segmentCount: String(prev.segments.length + nSeg),
-                            segments: [...prev.segments, ...newSegs],
-                          };
-                        });
-                        setQuickSetup((q) => ({ ...q, open: false }));
-                      }}
-                    >
-                      Append Segments
-                    </button>
-                  );
-                })()}
-              {(() => {
-                const nSeg = parseInt(quickSetup.segments, 10);
-                const nSpl = parseInt(quickSetup.splits, 10);
-                const dist = parseFloat(quickSetup.distance);
-                const sleepVal =
-                  quickSetup.sleep.trim() === "" ? "0" : quickSetup.sleep;
-                const valid =
-                  !isNaN(nSeg) &&
-                  nSeg > 0 &&
-                  !isNaN(nSpl) &&
-                  nSpl > 0 &&
-                  !isNaN(dist) &&
-                  dist > 0;
-                return (
-                  <button
-                    type="button"
-                    className="action-btn action-btn-export"
-                    disabled={!valid}
-                    title={valid ? undefined : "Fill in all fields to continue"}
-                    onClick={() => {
-                      setForm((prev) => {
-                        const isTarget = prev.mode === "target_distance";
-                        const newSegs: SegmentFormState[] = Array.from(
-                          { length: nSeg },
-                          (_, si) => ({
-                            ...makeDefaultSegment(),
-                            sleep_time: sleepVal,
-                            splits: Array.from({ length: nSpl }, (_, sj) => ({
-                              ...makeDefaultSplit(),
-                              distance: isTarget
-                                ? String((si * nSpl + sj + 1) * dist)
-                                : String(dist),
-                            })),
-                            splitCount: String(nSpl),
-                          }),
-                        );
-                        return {
-                          ...prev,
-                          segmentCount: String(nSeg),
-                          segments: newSegs,
-                        };
-                      });
-                      setQuickSetup((q) => ({ ...q, open: false }));
-                    }}
-                  >
-                    Build Segments
-                  </button>
-                );
-              })()}
-            </div>
-          </dialog>
+          <QuickSetupDialog
+            open={quickSetupOpen}
+            unitSystem={form.unitSystem}
+            gpxTotal={gpxTotalDistUser}
+            currentEnd={quickSetupCurrentEnd}
+            currentSegments={form.segments.length}
+            routePoints={quickSetupRoutePoints}
+            prefs={userSettings.quickSetup}
+            onCancel={() => setQuickSetupOpen(false)}
+            onBuild={handleQuickSetupBuild}
+          />
+          <Suspense fallback={null}>
+            <ConfirmModal
+              open={quickSetupPending !== null}
+              title="Replace the plan?"
+              message={quickSetupReplaceMessage}
+              confirmLabel="Replace"
+              cancelLabel="Go back"
+              onConfirm={() => {
+                if (quickSetupPending) applyQuickSetup(quickSetupPending);
+                setQuickSetupPending(null);
+              }}
+              onCancel={() => setQuickSetupPending(null)}
+            />
+          </Suspense>
 
           <AutoNameDialog
             open={autoNameOpen}

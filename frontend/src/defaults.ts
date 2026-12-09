@@ -1,4 +1,5 @@
 import type {
+  SegmentForm,
   SplitForm,
   RestStopForm,
   IntermediateRestStopForm,
@@ -87,5 +88,21 @@ export function makeDefaultSplit(): SplitForm {
     ...DEFAULT_SPLIT,
     rest_stop: cloneRestStop(),
     intermediate_stop: cloneIntermediateRestStop(),
+  };
+}
+
+export function makeDefaultSegment(): SegmentForm {
+  return {
+    name: "",
+    sleep_time: "",
+    include_end_down_time: false,
+    down_time_ratio: "",
+    split_delta: "",
+    moving_speed: "",
+    min_moving_speed: "",
+    splitCount: "1",
+    splits: [makeDefaultSplit()],
+    nullified: false,
+    fixed_elapsed_time: "",
   };
 }

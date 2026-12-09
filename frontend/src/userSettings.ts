@@ -10,6 +10,10 @@ import {
   normalizeSavedSearches,
   type RecentStopSearch,
 } from "./calculator/recentStopSearches";
+import {
+  sanitizeQuickSetupPrefs,
+  type QuickSetupPrefs,
+} from "./calculator/quickSetupPrefs";
 
 export const SETTINGS_VERSION = 1;
 
@@ -34,6 +38,8 @@ export interface UserSettings {
   fuelSavedItems?: NutritionSavedItem[];
   /** The rider's sweat tests; saved from the Sweat log dialog, not Settings' Save. */
   sweatTests?: SweatTest[];
+  /** Quick Setup's last-used choices; saved when the rider builds, not from Settings. */
+  quickSetup?: QuickSetupPrefs;
   /** When the rider last changed a setting (ISO time); absent until they do. */
   updatedAt?: string;
 }
@@ -63,6 +69,7 @@ export function normalizeUserSettings(settings: StoredUserSettings): UserSetting
     fuelSavedItems: Array.isArray(settings.fuelSavedItems) ? settings.fuelSavedItems : undefined,
     sweatTests: normalizeSweatTests(settings.sweatTests),
     savedStopSearches: normalizeSavedSearches(settings.savedStopSearches),
+    quickSetup: sanitizeQuickSetupPrefs(settings.quickSetup),
     updatedAt: typeof settings.updatedAt === "string" ? settings.updatedAt : undefined,
     settingsVersion: SETTINGS_VERSION,
   };

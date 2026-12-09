@@ -136,10 +136,30 @@ If you have unsaved data, the app asks before replacing it. An example can also 
       {
         id: "quick-setup",
         title: "Quick Setup",
-        summary: "Build many uniform segments and splits at once.",
-        keywords: "quick setup build append bulk uniform",
+        summary: "Lay out segments and splits along the whole route so they end exactly at the finish.",
+        keywords: "quick setup build append add fill rest bulk uniform leftover remainder short last split spread evenly fold route points controls waypoints transit ferry replace remember",
         body: `
-**{{icon fa-solid fa-bolt}} Quick Setup** (Course tab, segments toolbar) builds uniform segments. Choose **# Segments**, **# Splits / Segment**, the distance per split (**Split Distance**, or **Target Distance** in Target mode) and **Sleep / Segment (min)**. Then choose **Build Segments** to replace all segments, or **Append Segments** to add them to the end.
+**{{icon fa-solid fa-bolt}} Quick Setup** (Course tab, segments toolbar) lays out segments and splits along a distance and makes them add up to it exactly, so the plan ends at the GPX finish instead of a little short or past it.
+
+1. **Build:** **Replace all segments**, or **Add after current plan** to continue from where the plan ends. Add only shows when the plan has distances.
+2. **Course length** comes from the GPX. When adding, it is the rest of the GPX (**Distance to add**), from the end of the plan to the finish. You can type another distance; **Use GPX** puts it back. Without a GPX, type the distance (replacing starts from the current plan's length).
+3. **Segments:** **By length** (e.g. 250 mi each), **By count** (equal parts), or **At route points**: segments end at the places you tick. Controls from RideWithGPS are ticked to start with; GPX waypoints and RideWithGPS POIs within 1 km (0.6 mi) of the route are under **Show more**.
+4. **Splits:** **By length** (e.g. 50 mi each) or **By count** per segment.
+5. **Leftover:** what happens when a length doesn't divide evenly. Each card shows what it would make here.
+   - **Short last split** keeps every split the length you asked for and adds a shorter one at the end. A leftover shorter than **Fold a leftover shorter than** is added to the split before it instead, so you don't get a 0.8 mi split.
+   - **Add to the last split** makes the last split longer.
+   - **Spread evenly** makes all of them nearly the same length (within 0.1).
+   The rule applies to segments made **By length** too.
+6. **Sleep** per segment, with **None after the last segment** (on by default).
+
+The **Preview** draws the layout as a bar along the route (the current plan hatched when adding; a split that isn't the usual length is striped) and lists each segment with its split lengths, such as \`5 × 50.0\` \`12.7\`. It says whether the plan will end at the GPX finish, or how far short or past it.
+
+- **Transit.** With **At route points**, tick **Transit** on a segment between two points (a ferry crossing, say) and enter its time in minutes. It is built as a one-split transit segment with no sleep. See *Transit Segments*.
+- **Open Auto-Name after building** names the new segments and splits from the towns they connect.
+- **Replacing a plan** that has distances asks first, and says how many segments, splits, names and stops it removes. Choose **Go back** to keep them, then **Add after current plan**.
+- In **Target Distance** mode the splits are written as distances from the start, carrying on from where the plan ends when adding.
+- Distances are rounded to 0.1, and the last split takes up the rounding, so the total always matches. One Quick Setup makes at most 100 segments and 500 splits, and warns before making a split under 2 mi/km.
+- Your choices (everything but the distance, route points and transit) are remembered for next time, with your settings, synced to your account when signed in.
 `,
       },
       {
@@ -257,6 +277,8 @@ A **transit segment** stands for travel you don't ride: a ferry, shuttle, train 
 - Set **Transit Time** (minutes) and **Distance**. The segment takes exactly that time and moves the course position by that distance; no pace is calculated.
 - Speed, Speed Delta, Down Time Ratio and their overrides are ignored. The next riding segment starts at the speed the previous riding segment ended with.
 - A transit segment can have a rest stop (e.g. a ferry terminal) with hours, sleep time and notes. It can't have an intermediate stop: switching a segment to transit removes it (asking first when it has details), and saving a plan drops any left over.
+- Its fields are in tabs like a split's: **Transit** (time, distance, timezone), **Stop** (its rest stop) and, once a search finds something, **Results**.
+- **Quick Setup** can build a transit segment between two route points; see *Quick Setup*.
 - The transit segment's map has the same stop search bar as split maps, with the same criteria and saved and recent searches. **Around** searches the transit end at first; click it to search around the transit start or the rest stop instead. **Rest** on a result sets the transit segment's rest stop.
 - Transit segments are left out of the Fueling tab and marked amber in cue sheets.
 `,
@@ -319,7 +341,8 @@ With a GPX loaded, each split shows a map of its endpoint. From there you can se
 - **Show more results** at the end of the list loads the next page of a Google text search or along-the-split search, up to 60 in all. Stop-type searches return one batch (Google sends at most 20) and don't page.
 - If the rest or intermediate stop already holds a different place, choosing a result asks before replacing it. Filling an empty stop, or picking the place that is already the stop, goes straight through.
 - **Stops on the course.** A result from an around search that sits on the course (within 200 m) says where, such as *on course at mi 53.1, 0.80 mi past split end*. The map also draws the course ahead of the split end inside the search circle, so a stop a little way on reads as on the course, not a detour. In such a result's popup, **Stop here** moves the split end to the place and makes it the rest stop in one step; **Move split end to…** (or **Move end only**) moves the end and keeps the current rest stop. The next split absorbs the change, even in the next segment, so later split ends stay where they are. The end can't move past the split's start or the next split's end.
-- The map can also show distance markers and the wind overlay, open the area in Google Maps (**Scout stops in Google Maps**), and go fullscreen.
+- **Full screen** (the corner-arrows button on the map) fills the screen with the map and its list. On a phone, the list becomes a sheet at the bottom: tap its handle for a taller sheet, or hide it to a strip that still names the results. Tapping a pin or a row opens the **place card** with the stop's details, hours and stop buttons; the arrows step through the other results, and **‹ N stops** returns to the list. The {{icon fa-solid fa-magnifying-glass}} in the sheet opens the search bar. Esc, or the button again, leaves full screen.
+- The map can also show distance markers and the wind overlay, and open the area in Google Maps (**Scout stops in Google Maps**).
 `,
       },
       {
@@ -1121,6 +1144,10 @@ The calculation runs in your browser, in this order:
 | Recency half-life | 42 days | 1–730 days or blank |
 | Sweat test duration | — | ≥ 20 min |
 | Fueling plan length | — | 1 min – 24 h |
+| Quick Setup | 1 segment; 50 mi / 80 km splits; leftover under 10 mi / 16 km folded in | 100 segments, 500 splits |
+| Auto-Name template | — | 200 characters |
+| Auto-Name place corrections | — | 200 per plan, 80 characters each |
+| Saved plan size | — | 2 MB |
 
 Timing: results recalculate 250 ms after typing stops; the course auto-saves after 500 ms; GPX distance tolerance is ±0.05 mi/km; under-target flag below 90%; weather every 15 min, 50 points per request, cached 1 h; city labels one per second, cached 30 days.
 `,
