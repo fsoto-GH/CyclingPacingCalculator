@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useExpandedMap, usePhoneScreen } from "./useExpandedMap";
+import { usePlaceCard } from "./usePlaceCard";
 import {
   MapContainer,
   TileLayer,
@@ -72,6 +73,7 @@ import {
   StopResultRow,
   StopResultsHeader,
   ResultsSheet,
+  PlaceCard,
 } from "./StopResultViews";
 import { useAppSettings } from "../AppSettingsContext";
 import { searchPlacesText } from "../api";
@@ -575,6 +577,13 @@ export default function TransitSegmentMap({
       ]
     : [];
   const picker = useStopPicker(stopTargets, mapRef);
+  // Phone sheet: a tapped pin or row opens its place card in the sheet.
+  const card = usePlaceCard(safeAmenities, mapRef, placement === "sheet");
+  const cardPick = (a: NearbyAmenity, key: StopTarget["key"]) => {
+    picker.pick(a, key);
+    card.close();
+    setShowList(false);
+  };
 
   const resultCount =
     showNearby && amenities !== null ? amenities.length : null;
@@ -639,6 +648,7 @@ export default function TransitSegmentMap({
                   targets={stopTargets}
                   onPick={picker.pick}
                   flashed={picker.flashed}
+                onOpen={placement === "sheet" ? () => card.show(a) : undefined}
                 />
               ))
             )}
@@ -816,17 +826,45 @@ export default function TransitSegmentMap({
           {/* Nearby amenity pins */}
           {showNearby &&
             safeAmenities?.map((a) => (
-              <Marker key={a.id} position={[a.lat, a.lon]} icon={amenityPin(a)}>
-                <Popup>
-                  <StopResultPopup
-                    a={a}
-                    unitSystem={unitSystem}
-                    targets={stopTargets}
-                    onPick={picker.pick}
-                  />
-                </Popup>
+              <Marker
+                key={a.id}
+                position={[a.lat, a.lon]}
+                icon={amenityPin(a)}
+                eventHandlers={
+                  placement === "sheet"
+                    ? {
+                        click: () => {
+                          card.show(a);
+                          setShowList(true);
+                        },
+                      }
+                    : undefined
+                }
+              >
+                {placement !== "sheet" && (
+                  <Popup>
+                    <StopResultPopup
+                      a={a}
+                      unitSystem={unitSystem}
+                      targets={stopTargets}
+                      onPick={picker.pick}
+                    />
+                  </Popup>
+                )}
               </Marker>
             ))}
+          {card.stop && (
+            <CircleMarker
+              center={[card.stop.lat, card.stop.lon]}
+              radius={18}
+              pathOptions={{
+                color: "#4ade80",
+                weight: 3,
+                fill: false,
+                interactive: false,
+              }}
+            />
+          )}
         </MapContainer>
 
         {interactive && (
@@ -938,6 +976,20 @@ export default function TransitSegmentMap({
           summary={lastSummary}
           onOpen={() => setShowList(true)}
           onEditSearch={editSearchFromSheet}
+          card={
+            card.stop && (
+              <PlaceCard
+                a={card.stop}
+                index={card.index}
+                total={safeAmenities?.length ?? 0}
+                unitSystem={unitSystem}
+                targets={stopTargets}
+                onPick={cardPick}
+                onBack={card.close}
+                onStep={card.step}
+              />
+            )
+          }
         >
           {listPanel}
         </ResultsSheet>

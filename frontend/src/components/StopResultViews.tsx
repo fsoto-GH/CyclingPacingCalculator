@@ -2,7 +2,13 @@
  * Nearby-stop search results as the split map and the transit map show
  * them: list header, list row, map popup and the hours-unknown dialog.
  */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from "react";
 import type { UnitSystem } from "../types";
 import {
   AMENITY_FA_ICONS,
@@ -376,9 +382,12 @@ export function StopResultRow({
   targets,
   onPick,
   flashed,
+  onOpen,
 }: {
   a: NearbyAmenity;
   unitSystem: UnitSystem;
+  /** Opens the result's place card (phone sheet); the name becomes a button. */
+  onOpen?: () => void;
   /** Beyond the search radius (Google text search can return these). */
   outside?: boolean;
   targets: StopTarget[];
@@ -409,7 +418,23 @@ export function StopResultRow({
       <span className="split-map-amenity-icon">
         <AmenityFaIcon amenity={a.amenity} />
       </span>
-      <div className="split-map-amenity-info">
+      <div
+        className={`split-map-amenity-info${onOpen ? " split-map-amenity-info--open" : ""}`}
+        {...(onOpen
+          ? {
+              role: "button",
+              tabIndex: 0,
+              "aria-label": `Show details for ${a.name}`,
+              onClick: onOpen,
+              onKeyDown: (e: ReactKeyboardEvent) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onOpen();
+                }
+              },
+            }
+          : {})}
+      >
         <span className="split-map-amenity-name" title={a.address || undefined}>
           {a.name}{" "}
           <span className="split-map-amenity-cat">· {amenityLabel(a)}</span>
@@ -504,6 +529,7 @@ export function ResultsSheet({
   summary,
   onOpen,
   onEditSearch,
+  card = null,
   children,
 }: {
   open: boolean;
@@ -511,6 +537,8 @@ export function ResultsSheet({
   summary: string | null;
   onOpen: () => void;
   onEditSearch: () => void;
+  /** A place card shown in place of the list while a stop is chosen. */
+  card?: ReactNode;
   children: ReactNode;
 }) {
   const [tall, setTall] = useState(false);
@@ -547,8 +575,8 @@ export function ResultsSheet({
   }
   return (
     <section
-      className={`stop-sheet${tall ? " stop-sheet--tall" : ""}`}
-      aria-label="Stop results"
+      className={`stop-sheet${card ? " stop-sheet--card" : tall ? " stop-sheet--tall" : ""}`}
+      aria-label={card ? "Stop details" : "Stop results"}
     >
       <button
         type="button"
@@ -559,7 +587,73 @@ export function ResultsSheet({
       >
         <span />
       </button>
-      <div className="stop-sheet-body">{children}</div>
+      <div className="stop-sheet-body">{card ?? children}</div>
     </section>
+  );
+}
+
+/**
+ * One result as a card in the phone sheet: its details, hours and stop
+ * buttons, with a way back to the list and through the other results.
+ */
+export function PlaceCard({
+  a,
+  index,
+  total,
+  unitSystem,
+  targets,
+  onPick,
+  onBack,
+  onStep,
+}: {
+  a: NearbyAmenity;
+  index: number;
+  total: number;
+  unitSystem: UnitSystem;
+  targets: StopTarget[];
+  onPick: (a: NearbyAmenity, key: StopTarget["key"]) => void;
+  onBack: () => void;
+  onStep: (delta: 1 | -1) => void;
+}) {
+  return (
+    <div className="place-card">
+      <div className="place-card-nav">
+        <button type="button" className="place-card-back" onClick={onBack}>
+          <i className="fa-solid fa-chevron-left" aria-hidden="true" /> {total}{" "}
+          stop{total !== 1 ? "s" : ""}
+        </button>
+        {total > 1 && (
+          <div className="place-card-step">
+            <span className="place-card-pos">
+              {index + 1} of {total}
+            </span>
+            <button
+              type="button"
+              onClick={() => onStep(-1)}
+              aria-label="Previous stop"
+            >
+              <i className="fa-solid fa-chevron-left" aria-hidden="true" />
+            </button>
+            <button type="button" onClick={() => onStep(1)} aria-label="Next stop">
+              <i className="fa-solid fa-chevron-right" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+      </div>
+      <StopResultPopup
+        a={a}
+        unitSystem={unitSystem}
+        targets={targets}
+        onPick={onPick}
+      />
+      <a
+        className="place-card-gmaps"
+        href={googleMapsSearchUrl(a.name, a.lat, a.lon, a.placeId)}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Open in Google Maps ↗
+      </a>
+    </div>
   );
 }

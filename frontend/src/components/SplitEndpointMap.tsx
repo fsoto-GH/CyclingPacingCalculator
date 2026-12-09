@@ -89,8 +89,10 @@ import {
   StopResultRow,
   StopResultsHeader,
   ResultsSheet,
+  PlaceCard,
 } from "./StopResultViews";
 import { useExpandedMap, usePhoneScreen } from "./useExpandedMap";
+import { usePlaceCard } from "./usePlaceCard";
 import { useAppSettings } from "../AppSettingsContext";
 import { searchAlongRoute, searchPlacesText } from "../api";
 import { encodePolyline, sampleTrackForRoute } from "../utils";
@@ -1179,6 +1181,13 @@ export default function SplitEndpointMap({
       : []),
   ];
   const picker = useStopPicker(stopTargets, mapRef);
+  // Phone sheet: a tapped pin or row opens its place card in the sheet.
+  const card = usePlaceCard(amenities, mapRef, placement === "sheet");
+  const cardPick = (a: NearbyAmenity, key: StopTarget["key"]) => {
+    picker.pick(a, key);
+    card.close();
+    setShowList(false);
+  };
 
   // Guard against NaN coordinates — can occur transiently when the parent
   // re-renders with an incomplete profile (e.g. during tab switch).
@@ -1265,6 +1274,7 @@ export default function SplitEndpointMap({
                 targets={stopTargets}
                 onPick={picker.pick}
                 flashed={picker.flashed}
+                onOpen={placement === "sheet" ? () => card.show(a) : undefined}
               />
               </Fragment>
             ))}
@@ -1778,7 +1788,18 @@ export default function SplitEndpointMap({
                 key={a.id}
                 position={[a.lat, a.lon]}
                 icon={amenityPin(a, isOutsideRadius(a))}
+                eventHandlers={
+                  placement === "sheet"
+                    ? {
+                        click: () => {
+                          card.show(a);
+                          setShowList(true);
+                        },
+                      }
+                    : undefined
+                }
               >
+                {placement !== "sheet" && (
                 <Popup>
                   <StopResultPopup
                     a={a}
@@ -1787,8 +1808,21 @@ export default function SplitEndpointMap({
                     onPick={picker.pick}
                   />
                 </Popup>
+                )}
               </Marker>
             ))}
+          {card.stop && (
+            <CircleMarker
+              center={[card.stop.lat, card.stop.lon]}
+              radius={18}
+              pathOptions={{
+                color: "#4ade80",
+                weight: 3,
+                fill: false,
+                interactive: false,
+              }}
+            />
+          )}
           {/* Wind overlay — one arrow per hourly sample */}
           {showWindOverlay &&
             splitHourlyWeather &&
@@ -2096,6 +2130,20 @@ export default function SplitEndpointMap({
             setShowList(true);
           }}
           onEditSearch={editSearchFromSheet}
+          card={
+            card.stop && (
+              <PlaceCard
+                a={card.stop}
+                index={card.index}
+                total={amenities?.length ?? 0}
+                unitSystem={unitSystem}
+                targets={stopTargets}
+                onPick={cardPick}
+                onBack={card.close}
+                onStep={card.step}
+              />
+            )
+          }
         >
           {listPanel}
         </ResultsSheet>

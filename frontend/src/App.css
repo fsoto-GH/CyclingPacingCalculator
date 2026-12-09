@@ -12167,6 +12167,12 @@ button.rs-check-changes:disabled {
   height: 85%;
 }
 
+/* A place card is as tall as its content (up to most of the map). */
+.stop-sheet--card {
+  height: auto;
+  max-height: 85%;
+}
+
 .stop-sheet-handle {
   flex: none;
   display: flex;
@@ -12278,4 +12284,90 @@ button.rs-check-changes:disabled {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Sheet rows: the name area opens the place card. */
+.split-map-amenity-info--open {
+  cursor: pointer;
+}
+
+.split-map-amenity-info--open:focus-visible {
+  outline: 2px solid #6ee7b7;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ── Place card (phone sheet) ── */
+.place-card {
+  padding: 0 14px 14px;
+}
+
+.place-card-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid #2e2e2e;
+}
+
+.place-card-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 4px;
+  background: none;
+  border: none;
+  color: #6ee7b7;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.place-card-step {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.place-card-pos {
+  font-size: 0.85rem;
+  color: #a3a3a3;
+  margin-right: 4px;
+}
+
+.place-card-step button {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #262626;
+  color: #e8e8e8;
+  border: 1px solid #3a3a3a;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+/* The popup content, sized for a finger rather than a map popup. */
+.place-card .split-map-popup {
+  font-size: 0.95rem;
+}
+
+.place-card .split-map-popup-title strong {
+  font-size: 1.15rem;
+}
+
+.place-card .split-map-popup-btn {
+  min-height: 40px;
+  font-size: 0.95rem;
+}
+
+.place-card-gmaps {
+  display: inline-block;
+  margin-top: 10px;
+  font-size: 0.9rem;
+  color: #7dd3a8;
 }
