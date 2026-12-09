@@ -51,7 +51,12 @@
 
 /* Wrapper for content below the sticky nav (added by CourseForm) */
 .page-content {
-  max-width: 1440px;
+  /* Fill the column rather than shrink to fit: with auto margins in the
+     flex layout, a long unbreakable line would otherwise widen the page
+     past a phone's screen. */
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(1440px + 3rem);
   margin: 0 auto;
   padding: 1.25rem 1.5rem 1.5rem;
   font-family: var(--font-body);
@@ -2550,42 +2555,6 @@ h4 {
     width: 100%;
   }
 
-  .projections-view .proj-segment-header-grid,
-  .projections-view .proj-split-header-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.2rem;
-  }
-
-  .projections-view .proj-segment-header-title,
-  .projections-view .proj-segment-header-topright,
-  .projections-view .proj-segment-header-metrics,
-  .projections-view .proj-segment-header-timing,
-  .projections-view .proj-segment-header-location,
-  .projections-view .proj-segment-header-startend,
-  .projections-view .proj-split-header-main,
-  .projections-view .proj-split-header-topright,
-  .projections-view .proj-split-header-startend,
-  .projections-view .proj-split-header-status {
-    grid-column: 1;
-    grid-row: auto;
-    justify-self: start;
-    text-align: left;
-    min-width: 0;
-  }
-
-  .projections-view .proj-segment-header-topright,
-  .projections-view .proj-split-header-topright,
-  .projections-view .proj-split-header-status {
-    align-items: flex-start;
-    justify-content: flex-start;
-  }
-
-  .projections-view .proj-segment-header-title .proj-header-title,
-  .projections-view .proj-split-header-main .proj-header-title {
-    display: block;
-    width: 100%;
-    min-width: 0;
-  }
 }
 
 .projections-view .proj-segment-header-grid {
@@ -2598,7 +2567,6 @@ h4 {
 }
 
 .projections-view .proj-segment-header-title {
-  grid-column: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -2638,12 +2606,9 @@ h4 {
 }
 
 .projections-view .proj-segment-header-topright {
-  grid-column: 2;
-  justify-self: end;
 }
 
 .projections-view .proj-segment-header-metrics {
-  grid-column: 1;
   min-width: 0;
   display: flex;
   flex-wrap: wrap;
@@ -2652,31 +2617,19 @@ h4 {
 }
 
 .projections-view .proj-segment-header-location {
-  grid-column: 2;
-  grid-row: 3;
-  justify-self: end;
   text-align: right;
 }
 
 .projections-view .proj-segment-header-timing {
-  grid-column: 2;
-  grid-row: 2;
-  justify-self: end;
   text-align: right;
 }
 
 .projections-view .proj-segment-header-startend {
-  grid-column: 1;
-  grid-row: 3;
-  justify-self: start;
   min-width: 0;
 }
 
 .projections-view .proj-segment-header-weather {
-  grid-column: 2;
-  grid-row: 4;
   min-width: 0;
-  justify-self: end;
   text-align: right;
 }
 
@@ -2735,8 +2688,6 @@ h4 {
 }
 
 .projections-view .proj-split-header-main {
-  grid-column: 1;
-  grid-row: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -2744,9 +2695,6 @@ h4 {
 }
 
 .projections-view .proj-split-header-topright {
-  grid-column: 2;
-  grid-row: 1;
-  justify-self: end;
   text-align: right;
   display: flex;
   flex-direction: column;
@@ -2755,16 +2703,10 @@ h4 {
 }
 
 .projections-view .proj-split-header-startend {
-  grid-column: 1;
-  grid-row: 2;
-  justify-self: start;
   min-width: 0;
 }
 
 .projections-view .proj-split-header-status {
-  grid-column: 2;
-  grid-row: 2;
-  justify-self: end;
   text-align: right;
   display: flex;
   flex-wrap: wrap;
@@ -2774,75 +2716,133 @@ h4 {
 }
 
 .projections-view .proj-split-header-hilow {
-  grid-column: 2;
-  grid-row: 3;
+  text-align: right;
+}
+
+/* ── Race Sheet segment and split headers ──
+   Both use one grid of named areas. A wide header pairs each line on the left
+   with one on the right; a narrow one stacks the same lines in the same
+   reading order, so nothing changes place between sizes. The switch follows
+   the header's own width, since split cards sit inside segment cards. */
+.projections-view .proj-segment-header,
+.projections-view .proj-split-header {
+  container: proj-head / inline-size;
+  flex-wrap: nowrap;
+}
+
+.projections-view .proj-segment-header-grid,
+.projections-view .proj-split-header-grid {
+  /* The right column takes at most half, so a long stop name wraps there
+     instead of squeezing the left column. */
+  grid-template-columns: minmax(0, 1fr) fit-content(50%);
+  grid-template-areas:
+    "title dist"
+    "meta timing"
+    "dates status"
+    ". weather";
+}
+
+/* The split header's two groups put their lines straight into the grid. */
+.projections-view .proj-split-header-main,
+.projections-view .proj-split-header-topright {
+  display: contents;
+}
+
+.projections-view .proj-segment-header-title,
+.projections-view .proj-split-header-main > .proj-header-titlerow {
+  grid-area: title;
+  min-width: 0;
+}
+
+.projections-view .proj-segment-header-topright,
+.projections-view .proj-split-header-topright > .proj-header-dist-row {
+  grid-area: dist;
+  justify-self: end;
+}
+
+.projections-view .proj-segment-header-metrics,
+.projections-view .proj-split-header-main > .proj-header-meta {
+  grid-area: meta;
+}
+
+.projections-view .proj-segment-header-timing,
+.projections-view .proj-split-header-topright > .proj-header-city {
+  grid-area: timing;
   justify-self: end;
   text-align: right;
 }
 
-@media (max-width: 599px) {
+.projections-view .proj-segment-header-startend,
+.projections-view .proj-split-header-startend {
+  grid-area: dates;
+}
 
+.projections-view .proj-segment-header-location,
+.projections-view .proj-split-header-status {
+  grid-area: status;
+  justify-self: end;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.2rem 0.15rem;
+}
+
+.projections-view .proj-segment-header-weather,
+.projections-view .proj-split-header-hilow {
+  grid-area: weather;
+  justify-self: end;
+}
+
+.projections-view .proj-title-link {
+  text-align: left;
+}
+
+@container proj-head (max-width: 720px) {
   .projections-view .proj-segment-header-grid,
   .projections-view .proj-split-header-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.2rem;
+    grid-template-areas:
+      "title dist"
+      "meta meta"
+      "timing timing"
+      "dates dates"
+      "status status"
+      "weather weather";
+    row-gap: 0.2rem;
   }
 
-  .projections-view .proj-segment-header-title,
-  .projections-view .proj-segment-header-topright,
-  .projections-view .proj-segment-header-metrics,
   .projections-view .proj-segment-header-timing,
+  .projections-view .proj-split-header-topright > .proj-header-city,
   .projections-view .proj-segment-header-location,
-  .projections-view .proj-segment-header-startend,
-  .projections-view .proj-split-header-main,
-  .projections-view .proj-split-header-topright,
-  .projections-view .proj-split-header-startend,
   .projections-view .proj-split-header-status,
-  .projections-view .proj-segment-header-weather {
-    grid-column: 1;
-    grid-row: auto;
+  .projections-view .proj-segment-header-weather,
+  .projections-view .proj-split-header-hilow {
     justify-self: start;
-    text-align: left;
-    min-width: 0;
-  }
-
-  .projections-view .proj-segment-header-topright,
-  .projections-view .proj-split-header-topright,
-  .projections-view .proj-split-header-status {
-    width: 100%;
-    align-items: flex-start;
     justify-content: flex-start;
+    text-align: left;
+    white-space: normal;
   }
 
-  .projections-view .proj-segment-header-timing,
   .projections-view .proj-segment-header-location,
-  .projections-view .proj-segment-header-startend,
-  .projections-view .proj-split-header-startend,
   .projections-view .proj-split-header-status {
-    width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    justify-self: stretch;
+  }
+
+  /* Lines wrap between values, never inside one ("14.35 mph", a date). */
+  .projections-view .proj-city-start,
+  .projections-view .proj-city-end,
+  .projections-view .proj-city-duration,
+  .projections-view .proj-city-pace {
     white-space: nowrap;
   }
 
-  .projections-view .proj-segment-header-title,
-  .projections-view .proj-split-header-main {
-    overflow: hidden;
+  /* Long titles wrap instead of being cut short beside the distance. */
+  .projections-view .proj-title-link .proj-title-link-text {
+    white-space: normal;
   }
 
-  .projections-view .proj-segment-header-title .proj-header-title,
-  .projections-view .proj-split-header-main .proj-header-title {
-    display: block;
-    width: 100%;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .projections-view .proj-segment-header-timing .proj-header-dist,
-  .projections-view .proj-split-header-topright .proj-header-dist {
-    font-size: 0.8rem;
+  .projections-view .proj-title-link {
+    align-items: first baseline;
   }
 }
 
@@ -2861,12 +2861,6 @@ h4 {
 
   .split-header-right {
     flex: 0 0 100%;
-  }
-
-  .projections-view .proj-segment-header-grid,
-  .projections-view .proj-split-header-grid {
-    width: calc(100% - 1.5rem);
-    min-width: 0;
   }
 
   .planning-split-header-grid {
@@ -7000,6 +6994,7 @@ dialog {
 
 /* ── Stops section (Rest Stop + Intermediate Stop bundled) ── */
 .split-results-stops {
+  container-type: inline-size;
   margin-top: 0.75rem;
   background: #141414;
   border: 1px solid #2a2a2a;
@@ -7044,6 +7039,25 @@ dialog {
 
 .split-results-stop-row:last-child {
   border-bottom: none;
+}
+
+/* In a narrow card the hours go under the stop, lined up with its name. */
+@container (max-width: 460px) {
+  .split-results-stop-row {
+    flex-wrap: wrap;
+  }
+
+  .split-results-stop-body {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .split-results-stop-row > .split-results-stop-hours {
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    padding-left: calc(28px + 0.6rem);
+    white-space: normal;
+  }
 }
 
 .split-results-stop-icon {
@@ -7983,6 +7997,37 @@ dialog {
   min-height: 650px;
 }
 
+/* The Race Sheet's split map has no form beside it: on a phone the map has
+   its own fixed height, so the pane drops the 650px floor. Cards nest three
+   deep there, so each level gives back some of its padding. */
+@media (max-width: 599px) {
+  .projections-view .split-two-pane {
+    min-height: 0;
+  }
+
+  .projections-view .split-map-col--full {
+    height: auto;
+    min-height: 0;
+    padding: 0;
+  }
+
+  .projections-view .proj-segment-header {
+    padding: 0.55rem 0.6rem;
+  }
+
+  .projections-view .proj-segment-body {
+    padding: 10px 8px;
+  }
+
+  .projections-view .proj-split-header {
+    padding: 0.4rem 0.6rem;
+  }
+
+  .projections-view .splits-container {
+    padding-left: 6px;
+  }
+}
+
 /* Narrow desktop or mobile override: stack vertically */
 .split-two-pane--stacked {
   flex-direction: column;
@@ -8722,6 +8767,48 @@ a.split-map-popup-name-link {
 
 .split-map-popup-btn--grow {
   flex: 1 1 auto;
+}
+
+/* "Stop here" (move the split end + rest stop) and its quieter
+   "Move end only" link. */
+.split-map-popup-move-end {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.split-map-popup-btn--primary {
+  margin-top: 0;
+  background: #1b4332;
+  border-color: #6ee7b7;
+  color: #ffffff;
+  white-space: normal;
+  text-align: center;
+}
+
+.split-map-popup-btn--primary:hover {
+  background: #2d6a4f;
+}
+
+.split-map-popup-link-btn {
+  margin-top: 4px;
+  padding: 2px 4px;
+  background: none;
+  border: none;
+  color: #9ca3af;
+  font-size: 0.72rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.split-map-popup-link-btn:hover {
+  color: #e5e7eb;
+}
+
+.place-card .split-map-popup-link-btn {
+  min-height: 32px;
+  font-size: 0.85rem;
 }
 
 .split-map-popup-btn--icon {

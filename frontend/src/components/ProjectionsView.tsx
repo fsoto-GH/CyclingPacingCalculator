@@ -1145,9 +1145,7 @@ function ProjectionSegment({
                 </span>
               </>
             )}
-            {(citySummary || segEndCityFetching) && sleepHms && (
-              <span className="proj-city-sep"> · </span>
-            )}
+            {sleepHms && <span className="proj-city-sep"> · </span>}
             {sleepHms && (
               <span className="proj-city-pace">
                 <i className="fa-solid fa-moon"></i>{" "}
