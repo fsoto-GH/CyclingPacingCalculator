@@ -6773,11 +6773,98 @@ dialog {
 }
 
 .an-notice--done {
+  position: relative;
+  overflow: hidden;
   flex-direction: row;
   align-items: center;
   gap: 0.5rem;
   border-color: #2d6a4f;
   background: rgba(45, 106, 79, 0.15);
+  transform-origin: top center;
+}
+
+/* Undo time left: a thin bar along the bottom that drains to the left. */
+.an-undo-timer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: #52b788;
+  transform-origin: left center;
+  animation: an-undo-drain linear forwards;
+}
+
+.an-notice--paused .an-undo-timer {
+  animation-play-state: paused;
+}
+
+.an-undo-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid #2d6a4f;
+  border-radius: 4px;
+  background: rgba(45, 106, 79, 0.25);
+  color: #b7e4c7;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.an-undo-btn:hover {
+  background: rgba(45, 106, 79, 0.5);
+  color: #ffffff;
+}
+
+.an-undo-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(82, 183, 136, 0.5);
+}
+
+@keyframes an-undo-drain {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* Out of time: the banner rolls up and the space closes. */
+.an-notice--leaving {
+  animation: an-roll-up 320ms ease-in forwards;
+  pointer-events: none;
+}
+
+@keyframes an-roll-up {
+  from {
+    max-height: 4rem;
+    opacity: 1;
+    transform: perspective(600px) rotateX(0deg);
+  }
+  to {
+    max-height: 0;
+    margin-top: 0;
+    margin-bottom: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    border-width: 0;
+    opacity: 0;
+    transform: perspective(600px) rotateX(-90deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .an-undo-timer {
+    animation: none;
+    display: none;
+  }
+  .an-notice--leaving {
+    animation-duration: 1ms;
+  }
 }
 
 .an-notice-head {

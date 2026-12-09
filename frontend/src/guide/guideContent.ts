@@ -366,7 +366,7 @@ Once the course's starting city has loaded, **{{icon fa-solid fa-tags}} Auto-Nam
 
 **Place names.** The lookup sometimes picks a township or a name riders wouldn't use. Places that look off are listed with an orange mark; edit one and every split that starts or ends there changes. Corrections are saved with the plan.
 
-**Preview.** Each row shows the current name and the new one. Rows you named yourself start unticked; tick the ones you want and choose **Rename**. For a few seconds afterwards you can **Undo**.
+**Preview.** Each row shows the current name and the new one. Rows you named yourself start unticked; tick the ones you want and choose **Rename**. For 10 seconds afterwards you can undo it with the {{icon fa-solid fa-arrow-rotate-left}} button; the bar along the bottom of the banner shows the time left, and it pauses while your pointer is on the banner.
 
 **Keeping names current.** If a split's end moves far enough that its nearest town changes, or segments are added or removed so numbers shift, a notice above the segments offers to rename the affected items, open Auto-Name to review them, or keep the names you have. Names you typed yourself are never listed.
 `,
