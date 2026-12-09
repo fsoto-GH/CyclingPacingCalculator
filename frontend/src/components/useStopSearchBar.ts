@@ -15,6 +15,7 @@ import {
 } from "../calculator/recentStopSearches";
 import { STOP_CATEGORIES } from "../calculator/stopCategories";
 import type { StopSearchPanel } from "../calculator/stopSearchSummary";
+import { usePhoneScreen } from "./useExpandedMap";
 
 /** What a search looks for. */
 export interface SearchWhat {
@@ -124,9 +125,11 @@ export function useStopSearchCriteria({
 }
 
 /**
- * The bar's open/closed state and its place on the map: narrow maps (under
- * 600 px) put a collapsed bar at the bottom. `fitOptions` pads a map fit so
- * the bar doesn't cover what is fitted.
+ * The bar's open/closed state and its place on the map. On desktop and tablet
+ * screens the bar is docked: a strip across the top of the map pane, with the
+ * map below it. On phones it floats over the map, and narrow maps (under
+ * 600 px) put the collapsed bar at the bottom. `fitOptions` pads a map fit so
+ * a floating bar doesn't cover what is fitted.
  */
 export function useSearchBarLayout(canvasRef: RefObject<HTMLElement | null>) {
   const [barExpanded, setBarExpanded] = useState(
@@ -135,6 +138,7 @@ export function useSearchBarLayout(canvasRef: RefObject<HTMLElement | null>) {
   const [barPanel, setBarPanel] = useState<StopSearchPanel>(null);
   const [previewRadiusM, setPreviewRadiusM] = useState<number | null>(null);
   const [narrowMap, setNarrowMap] = useState(false);
+  const barDocked = !usePhoneScreen();
 
   useEffect(() => {
     const el = canvasRef.current;
@@ -149,7 +153,7 @@ export function useSearchBarLayout(canvasRef: RefObject<HTMLElement | null>) {
   const fitOptions = (): FitBoundsOptions => {
     const canvas = canvasRef.current;
     const bar = canvas?.querySelector(".nsb-anchor > *");
-    if (!canvas || !bar) return { padding: [20, 20] };
+    if (!canvas || !bar || barDocked) return { padding: [20, 20] };
     const c = canvas.getBoundingClientRect();
     const b = bar.getBoundingClientRect();
     return b.top - c.top < c.height / 2
@@ -158,10 +162,13 @@ export function useSearchBarLayout(canvasRef: RefObject<HTMLElement | null>) {
   };
 
   /** Padding for fitting a search circle, clear of the bar. */
-  const circleFitPadding = (): FitBoundsOptions => ({
-    paddingTopLeft: [10, narrowMap ? 10 : 100],
-    paddingBottomRight: [10, narrowMap ? 50 : 10],
-  });
+  const circleFitPadding = (): FitBoundsOptions =>
+    barDocked
+      ? { padding: [10, 10] }
+      : {
+          paddingTopLeft: [10, narrowMap ? 10 : 100],
+          paddingBottomRight: [10, narrowMap ? 50 : 10],
+        };
 
   return {
     barExpanded,
@@ -171,6 +178,7 @@ export function useSearchBarLayout(canvasRef: RefObject<HTMLElement | null>) {
     previewRadiusM,
     setPreviewRadiusM,
     narrowMap,
+    barDocked,
     fitOptions,
     circleFitPadding,
   };

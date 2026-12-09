@@ -620,6 +620,7 @@ export default function SplitEndpointMap({
     previewRadiusM,
     setPreviewRadiusM,
     narrowMap,
+    barDocked,
     fitOptions,
     circleFitPadding,
   } = useSearchBarLayout(canvasRef);
@@ -1364,7 +1365,7 @@ export default function SplitEndpointMap({
         className={`split-map-body${placement === "side" && listShown ? " split-map-body--side" : ""}`}
       >
       <div
-        className={`split-endpoint-map-canvas${picking ? " split-endpoint-map-canvas--picking" : ""}`}
+        className={`split-endpoint-map-canvas${picking ? " split-endpoint-map-canvas--picking" : ""}${onSelectStop && barDocked ? " map-canvas--docked-bar" : ""}`}
         ref={canvasRef}
       >
         {/* Empty-result overlay removed — handled in the list panel below */}
@@ -1993,6 +1994,7 @@ export default function SplitEndpointMap({
             panel={barPanel}
             onPanelChange={setBarPanel}
             narrow={narrowMap}
+            docked={barDocked}
             onSearch={() => runSearch(effectiveWhere)}
             onRecent={runRecent}
             onPreviewRadius={setPreviewRadiusM}

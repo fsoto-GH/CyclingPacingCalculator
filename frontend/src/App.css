@@ -11487,6 +11487,107 @@ path.polyline-clickable {
   white-space: nowrap;
 }
 
+/* Docked bar (desktop and tablet): a strip across the top of the map pane.
+   The map starts below it, and opening the bar pushes the map down. */
+.map-canvas--docked-bar {
+  display: flex;
+  flex-direction: column;
+}
+
+.map-canvas--docked-bar > .leaflet-container {
+  flex: 1 1 0;
+  height: auto !important;
+  min-height: 0;
+}
+
+.map-canvas--docked-bar > .nsb-anchor--docked {
+  order: -1;
+}
+
+/* Where the map has a fixed height (the stacked layout), the docked bar adds
+   to it instead of taking from it. */
+.split-two-pane--stacked .split-map-col:has(.map-canvas--docked-bar) {
+  height: auto;
+}
+
+.split-two-pane--stacked .split-map-col .map-canvas--docked-bar {
+  height: calc(270px + var(--nsb-dock-h, 0px));
+}
+
+/* Controls on the map sit below the strip (its height comes from the bar). */
+.map-canvas--docked-bar > .split-map-controls-stack {
+  top: calc(var(--nsb-dock-h, 0px) + 10px);
+}
+
+.map-canvas--docked-bar > .split-map-pick-banner--top {
+  top: calc(var(--nsb-dock-h, 0px) + 8px);
+}
+
+.nsb-anchor--docked {
+  position: static;
+  flex: none;
+  display: block;
+  min-width: 0;
+  pointer-events: auto;
+  /* The pane sets the bar's width; the bar's contents never widen the pane. */
+  contain: inline-size;
+}
+
+.nsb-anchor--docked .nsb {
+  padding: 8px 10px;
+  border: 0;
+  border-bottom: 1px solid #333333;
+  border-radius: 0;
+  background: #1e1e1e;
+  box-shadow: none;
+}
+
+.nsb-dock-rest {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-bottom: 1px solid #333333;
+  background: #1e1e1e;
+  color: #e5e5e5;
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nsb-dock-rest-field {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid #3a3a3a;
+  border-radius: 6px;
+  background: #141414;
+}
+
+.nsb-dock-rest:hover .nsb-dock-rest-field,
+.nsb-dock-rest:focus-visible .nsb-dock-rest-field {
+  border-color: #6ee7b7;
+}
+
+.nsb-dock-rest .fa-magnifying-glass {
+  color: #6ee7b7;
+}
+
+.nsb-dock-rest > .fa-chevron-down {
+  flex: none;
+  width: 26px;
+  font-size: 0.7rem;
+  color: #888888;
+  text-align: center;
+}
+
 .split-map-amenity-heading {
   display: flex;
   flex-direction: column;

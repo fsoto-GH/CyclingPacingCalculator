@@ -275,6 +275,7 @@ export default function TransitSegmentMap({
     previewRadiusM,
     setPreviewRadiusM,
     narrowMap,
+    barDocked,
     fitOptions,
     circleFitPadding,
   } = useSearchBarLayout(canvasRef);
@@ -697,7 +698,10 @@ export default function TransitSegmentMap({
       <div
         className={`split-map-body${placement === "side" && listShown ? " split-map-body--side" : ""}`}
       >
-      <div className="transit-segment-map-canvas" ref={canvasRef}>
+      <div
+        className={`transit-segment-map-canvas${interactive && barDocked ? " map-canvas--docked-bar" : ""}`}
+        ref={canvasRef}
+      >
         <MapContainer
           ref={mapRef}
           bounds={bounds}
@@ -914,6 +918,7 @@ export default function TransitSegmentMap({
             panel={barPanel}
             onPanelChange={setBarPanel}
             narrow={narrowMap}
+            docked={barDocked}
             onSearch={() => runSearch()}
             onRecent={runRecent}
             onPreviewRadius={setPreviewRadiusM}

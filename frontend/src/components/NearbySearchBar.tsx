@@ -37,6 +37,12 @@ interface NearbySearchBarProps extends StopSearchCriteria {
   onPanelChange: (panel: StopSearchPanel) => void;
   /** Lays the bar out for a narrow map. */
   narrow: boolean;
+  /**
+   * Docks the bar as a strip across the top of the map pane instead of
+   * floating it over the map. Its height is published on the map canvas as
+   * --nsb-dock-h so controls on the map can sit below it.
+   */
+  docked?: boolean;
   onSearch: () => void;
   /** The radius option under the pointer, to draw on the map; null when none. */
   onPreviewRadius?: (radiusM: number | null) => void;
@@ -107,8 +113,25 @@ export default function NearbySearchBar(props: NearbySearchBarProps) {
     expanded,
     panel,
     narrow,
+    docked = false,
   } = props;
   const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = rootRef.current;
+    const canvas = el?.parentElement;
+    if (!docked || !el || !canvas) return;
+    const publish = () =>
+      canvas.style.setProperty("--nsb-dock-h", `${el.offsetHeight}px`);
+    publish();
+    const ro =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(publish);
+    ro?.observe(el);
+    return () => {
+      ro?.disconnect();
+      canvas.style.removeProperty("--nsb-dock-h");
+    };
+  }, [docked, expanded]);
+  const anchorClass = `nsb-anchor${narrow ? " nsb-anchor--narrow" : ""}${docked ? " nsb-anchor--docked" : ""}`;
   const textRef = useRef<HTMLInputElement>(null);
   const [textGlow, setTextGlow] = useState(false);
   const { focusTextRequest } = props;
@@ -153,10 +176,30 @@ export default function NearbySearchBar(props: NearbySearchBarProps) {
     (r) => !props.savedSearches.some((sv) => sameSearch(sv, r)),
   );
 
+  if (!expanded && docked) {
+    return (
+      <div className={anchorClass} ref={rootRef}>
+        <button
+          type="button"
+          className="nsb-dock-rest"
+          onClick={() => props.onExpandedChange(true)}
+          title="Edit the stop search"
+          aria-label={`Stop search: ${summary}. Edit`}
+        >
+          <span className="nsb-dock-rest-field">
+            <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
+            <span className="nsb-pill-text">{summary}</span>
+          </span>
+          <i className="fa-solid fa-chevron-down" aria-hidden="true" />
+        </button>
+      </div>
+    );
+  }
+
   if (!expanded) {
     return (
       <div
-        className={`nsb-anchor${narrow ? " nsb-anchor--narrow" : ""}`}
+        className={anchorClass}
         ref={rootRef}
       >
         <button
@@ -215,7 +258,7 @@ export default function NearbySearchBar(props: NearbySearchBarProps) {
 
   return (
     <div
-      className={`nsb-anchor${narrow ? " nsb-anchor--narrow" : ""}`}
+      className={anchorClass}
       ref={rootRef}
     >
       <div className="nsb" role="search" aria-label="Stop search">
