@@ -2877,6 +2877,130 @@ h4 {
   }
 }
 
+/* ── Course and Fueling segment and split headers ──
+   The same scheme as the Race Sheet: one grid of named areas, the left and
+   right groups laying their lines straight into it. A wide card pairs
+   title | mileage and stats | stop or city; a narrow one keeps the mileage
+   beside the title and stacks the rest in the same order. The switch follows
+   the card's own width, since split cards sit inside segment cards. */
+.segment-form,
+.split-form {
+  container: course-card / inline-size;
+}
+
+.segment-header:has(> .split-header-left) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) fit-content(50%);
+  grid-template-areas:
+    "chev title dist"
+    ". meta city";
+  gap: 0.15rem 0.75rem;
+}
+
+.segment-header > .collapse-icon {
+  grid-area: chev;
+}
+
+.split-header:has(> .planning-split-header-grid) {
+  flex-wrap: nowrap;
+}
+
+.split-header > .planning-split-header-grid {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) fit-content(50%);
+  grid-template-areas:
+    "title dist"
+    "meta city";
+}
+
+.segment-header > .split-header-left,
+.segment-header > .split-header-right,
+.planning-split-header-grid > .split-header-left,
+.planning-split-header-grid > .split-header-right {
+  display: contents;
+}
+
+.segment-header > .split-header-left > .split-header-titlerow,
+.planning-split-header-grid > .split-header-left > .split-header-title-row {
+  grid-area: title;
+  min-width: 0;
+}
+
+.segment-header > .split-header-left > .split-header-meta,
+.planning-split-header-grid > .split-header-left > .split-header-meta {
+  grid-area: meta;
+  width: auto;
+}
+
+.segment-header > .split-header-right > .split-header-dist-row,
+.planning-split-header-grid > .split-header-right > .split-header-dist-row {
+  grid-area: dist;
+  justify-self: end;
+  justify-content: flex-end;
+  width: auto;
+}
+
+.segment-header > .split-header-right > .split-header-city,
+.planning-split-header-grid > .split-header-right > .split-header-city {
+  grid-area: city;
+  justify-self: end;
+  width: auto;
+  text-align: right;
+  white-space: normal;
+}
+
+@container course-card (max-width: 560px) {
+  .segment-header:has(> .split-header-left) {
+    grid-template-areas:
+      "chev title dist"
+      ". meta meta"
+      ". city city";
+  }
+
+  .split-header > .planning-split-header-grid {
+    grid-template-areas:
+      "title dist"
+      "meta meta"
+      "city city";
+    row-gap: 0.2rem;
+  }
+
+  .segment-header > .split-header-right > .split-header-city,
+  .planning-split-header-grid > .split-header-right > .split-header-city {
+    justify-self: start;
+    text-align: left;
+  }
+
+  /* Long titles wrap instead of being cut short beside the mileage. */
+  .segment-header .split-header-titlerow,
+  .planning-split-header-grid .split-header-title-row,
+  .segment-header .split-header-title,
+  .planning-split-header-grid .split-header-title {
+    white-space: normal;
+  }
+}
+
+/* Cards nest three deep on a phone, so each level gives back some padding. */
+@media (max-width: 599px) {
+  .course-form .segment-body {
+    padding: 10px 8px;
+  }
+
+  .course-form .splits-container {
+    padding-left: 6px;
+  }
+
+  .split-form > .split-header {
+    padding: 0.5rem 0.6rem;
+  }
+
+  .segment-form > .segment-header {
+    padding: 0.6rem 0.6rem;
+  }
+}
+
 .split-header-city-row {
   display: flex;
   align-items: center;
