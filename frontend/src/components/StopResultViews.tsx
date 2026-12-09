@@ -18,7 +18,7 @@ import {
   type WeekHours,
 } from "../calculator/nearbyStops";
 import { fmtDist } from "../calculator/mapUtils";
-import { fmtCourseDist } from "../calculator/stopSearchSummary";
+import { fmtCourseDist, onCourseText } from "../calculator/stopSearchSummary";
 import {
   fmtDayHours,
   formatHoursCompact,
@@ -52,7 +52,11 @@ function amenityLabel(a: NearbyAmenity): string {
   return AMENITY_LABELS[a.amenity] ?? (a.amenity || "Place");
 }
 
-/** "0.19 mi", or "0.19 mi off route · at mi 84.2" for along-route results. */
+/**
+ * "0.19 mi", or "0.19 mi off route · at mi 84.2" for along-route results,
+ * or "0.95 mi away · on course at mi 53.1, 0.80 mi past split end" for an
+ * around result that sits on the course.
+ */
 function distanceText(
   a: NearbyAmenity,
   unitSystem: UnitSystem,
@@ -61,7 +65,10 @@ function distanceText(
   const d = fmtDist(a.distanceM, unitSystem);
   if (a.routeKm != null)
     return `${d} off route · at ${fmtCourseDist(a.routeKm, unitSystem)}`;
-  return away ? `${d} away` : d;
+  const base = away ? `${d} away` : d;
+  return a.onCourse
+    ? `${base} · ${onCourseText(a.onCourse, unitSystem)}`
+    : base;
 }
 
 /** Week hours for a popup: a badge when 24/7 or closed, else a table. */
@@ -97,17 +104,37 @@ export function PopupHoursGrid({ hours }: { hours: WeekHours }) {
   );
 }
 
+/**
+ * Moving the split end to a result on the course. The main action also
+ * makes the place the rest stop (riders moving the end onto a place mean to
+ * stop there); moving the end alone is the quieter option.
+ */
+export interface MoveEndAction {
+  /** The new end's course position, e.g. "mi 53.1". */
+  at: string;
+  /** Move the end and set the place as the rest stop; absent when the map
+   *  has no rest stop to set. */
+  onStopHere?: () => void;
+  onMoveOnly: () => void;
+  /** The split's current rest stop, when it is set and is another place:
+   *  moving the end alone keeps it. */
+  keepsRest?: string | null;
+}
+
 /** A result's map popup, with a button per stop it can be used as. */
+
 export function StopResultPopup({
   a,
   unitSystem,
   targets,
   onPick,
+  moveEnd,
 }: {
   a: NearbyAmenity;
   unitSystem: UnitSystem;
   targets: StopTarget[];
   onPick: (a: NearbyAmenity, key: StopTarget["key"]) => void;
+  moveEnd?: MoveEndAction;
 }) {
   return (
     <div className="split-map-popup">
@@ -165,6 +192,41 @@ export function StopResultPopup({
               {t.popupLabel}
             </button>
           ))}
+        </div>
+      )}
+      {moveEnd && (
+        <div className="split-map-popup-move-end">
+          {moveEnd.onStopHere && (
+            <button
+              type="button"
+              className="split-map-popup-btn split-map-popup-btn--primary"
+              onClick={moveEnd.onStopHere}
+            >
+              <i className="fa-solid fa-flag-checkered" aria-hidden="true" />{" "}
+              Stop here: end split at {moveEnd.at} + rest stop
+            </button>
+          )}
+          {moveEnd.onStopHere ? (
+            <button
+              type="button"
+              className="split-map-popup-link-btn"
+              onClick={moveEnd.onMoveOnly}
+            >
+              Move end only
+              {moveEnd.keepsRest
+                ? ` (keeps ${moveEnd.keepsRest} as rest stop)`
+                : ""}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="split-map-popup-btn"
+              onClick={moveEnd.onMoveOnly}
+            >
+              <i className="fa-solid fa-flag-checkered" aria-hidden="true" />{" "}
+              Move split end to {moveEnd.at}
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -712,6 +774,7 @@ export function PlaceCard({
   onPick,
   onBack,
   onStep,
+  moveEnd,
 }: {
   a: NearbyAmenity;
   index: number;
@@ -721,6 +784,7 @@ export function PlaceCard({
   onPick: (a: NearbyAmenity, key: StopTarget["key"]) => void;
   onBack: () => void;
   onStep: (delta: 1 | -1) => void;
+  moveEnd?: MoveEndAction;
 }) {
   return (
     <div className="place-card">
@@ -752,6 +816,7 @@ export function PlaceCard({
         unitSystem={unitSystem}
         targets={targets}
         onPick={onPick}
+        moveEnd={moveEnd}
       />
       <a
         className="place-card-gmaps"

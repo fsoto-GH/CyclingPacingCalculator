@@ -47,6 +47,7 @@ import {
 import { HiddenStopsNotice } from "./HiddenStopsNotice";
 import type { RacePlanSummary } from "../api";
 import { processCourse, CalcError } from "../calculator/courseProcessor";
+import { moveSplitEnd } from "../calculator/moveSplitEnd";
 import {
   parseGpx,
   parseGpxWaypoints,
@@ -2082,6 +2083,15 @@ export default function CourseForm() {
     null,
   );
 
+  // How far each split's end can move: short of the next split's end (in
+  // course order, across segments). Null for the last split.
+  const moveEndMaxKms = useMemo<(number | null)[][] | null>(() => {
+    if (!gpxProfiles) return null;
+    const ends = gpxProfiles.flat().map((p) => p.endKm);
+    let k = 0;
+    return gpxProfiles.map((seg) => seg.map(() => ends[++k] ?? null));
+  }, [gpxProfiles]);
+
   // ── Weather forecast state (lives here so it survives tab changes) ──
   const [hourlyWeather, setHourlyWeather] = useState<
     HourlyWeatherPoint[] | null
@@ -2774,6 +2784,40 @@ export default function CourseForm() {
       const next = [...prev.segments];
       next[i] = seg;
       return { ...prev, segments: next };
+    });
+  };
+
+  // A split map's "Move split end here": the next split absorbs the change,
+  // so later split ends stay put. startKm comes from the split's profile.
+  // With restPatch ("Stop here") the split's rest stop is set in the same
+  // update, so neither change overwrites the other.
+  const moveSplitEndTo = (
+    segIdx: number,
+    splitIdx: number,
+    newEndKm: number,
+    restPatch?: Partial<RestStopFormType>,
+  ) => {
+    const startKm = gpxProfiles?.[segIdx]?.[splitIdx]?.startKm;
+    if (startKm == null) return;
+    setForm((prev) => {
+      const segments = moveSplitEnd(
+        prev.segments,
+        segIdx,
+        splitIdx,
+        newEndKm,
+        startKm,
+        prev.mode,
+        prev.unitSystem,
+      );
+      if (!segments) return prev;
+      if (restPatch) {
+        const split = segments[segIdx].splits[splitIdx];
+        segments[segIdx].splits[splitIdx] = {
+          ...split,
+          rest_stop: { ...split.rest_stop, ...restPatch },
+        };
+      }
+      return { ...prev, segments };
     });
   };
 
@@ -4953,6 +4997,10 @@ export default function CourseForm() {
                             onInsertSplitAfter={(splitIdx) =>
                               insertSplitAfter(i, splitIdx)
                             }
+                            onMoveSplitEnd={(splitIdx, km, restPatch) =>
+                              moveSplitEndTo(i, splitIdx, km, restPatch)
+                            }
+                            moveEndMaxKms={moveEndMaxKms?.[i]}
                             canDeleteSegment={form.segments.length > 1}
                             onDeleteSegment={() => deleteSegment(i)}
                             prevSegNullified={

@@ -38,6 +38,9 @@ import {
   sliceTrackPoints,
   interpolateLatLon,
   placeOnTrack,
+  aheadScanKm,
+  courseAheadInCircle,
+  ON_COURSE_M,
 } from "../calculator/gpxParser";
 import {
   queryNearbyAmenities,
@@ -81,6 +84,8 @@ import {
   amenityPin,
   googleMapsSearchUrl,
   scoutMapsUrl,
+  applyAmenityAsStop,
+  needsHoursConfirm,
 } from "../calculator/stopResultFormat";
 import { useStopPicker, type StopTarget } from "./useStopPicker";
 import {
@@ -91,6 +96,7 @@ import {
   StopResultsHeader,
   ResultsSheet,
   PlaceCard,
+  type MoveEndAction,
 } from "./StopResultViews";
 import { useExpandedMap, usePhoneScreen } from "./useExpandedMap";
 import { usePlaceCard } from "./usePlaceCard";
@@ -476,6 +482,13 @@ interface SplitEndpointMapProps {
   onResultsChange?: (count: number | null) => void;
   /** External list: the map wants the list shown (list button, repeat search). */
   onShowList?: () => void;
+  /**
+   * Moves the split end to a course km. Offered on a result that sits on
+   * the course; the parent keeps later split ends in place.
+   */
+  onMoveEnd?: (km: number, restPatch?: Partial<RestStopForm>) => void;
+  /** The end can't move to or past this km (the next split's end). */
+  moveEndMaxKm?: number | null;
 }
 
 export default function SplitEndpointMap({
@@ -498,6 +511,8 @@ export default function SplitEndpointMap({
   listHost = null,
   onResultsChange,
   onShowList,
+  onMoveEnd,
+  moveEndMaxKm = null,
 }: SplitEndpointMapProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const { expanded, toggle: toggleExpanded } = useExpandedMap(rootRef);
@@ -667,6 +682,8 @@ export default function SplitEndpointMap({
   useIntermediateStopGeocode(intermediateStop, onSelectIntermediateStop);
 
   const isFirstEndpointRender = useRef(true);
+  // Set by "Move split end here": the next endpoint move keeps the results.
+  const keepResultsOnMoveRef = useRef(false);
 
 
   // Abort any in-flight search on unmount
@@ -704,10 +721,19 @@ export default function SplitEndpointMap({
     };
   }, [mapStyle]);
 
-  // When the endpoint moves, clear cached results so user re-searches
+  // When the endpoint moves, clear cached results so user re-searches.
+  // A move made from a result keeps them, relabelled against the new end,
+  // so the rider can go on to pick that place as the rest stop.
   useEffect(() => {
     if (isFirstEndpointRender.current) {
       isFirstEndpointRender.current = false;
+      return;
+    }
+    if (keepResultsOnMoveRef.current) {
+      keepResultsOnMoveRef.current = false;
+      const r = textRadiusM ?? radiusM;
+      setAmenities((prev) => (prev ? markOnCourse(prev, r) : prev));
+      lastRunRef.current = null;
       return;
     }
     setAmenities(null);
@@ -786,6 +812,35 @@ export default function SplitEndpointMap({
     return { lat: endLat, lon: endLon, label: "split end" };
   };
   const anchorPoint = pointFor(anchor);
+
+  // The course past the split end that the around circle covers, drawn so
+  // a stop a little way ahead on course reads as on course. It follows the
+  // radius under the pointer while the rider picks one.
+  const aroundCircleShown =
+    !!onSelectStop &&
+    effectiveWhere === "around" &&
+    (barExpanded || (showNearby && amenities !== null));
+  const aheadRadiusM =
+    onSelectStop && effectiveWhere === "around" && previewRadiusM != null
+      ? previewRadiusM
+      : aroundCircleShown
+        ? radiusM
+        : null;
+  const courseAhead = useMemo(() => {
+    if (aheadRadiusM == null) return null;
+    const { points, endKm: toKm } = courseAheadInCircle(
+      gpxTrack,
+      endKm,
+      { lat: anchorPoint.lat, lon: anchorPoint.lon },
+      aheadRadiusM,
+    );
+    if (points.length < 2) return null;
+    const last = points[points.length - 1];
+    return {
+      line: decimateTrack(points),
+      end: { lat: last.lat, lon: last.lon, km: toKm },
+    };
+  }, [gpxTrack, endKm, anchorPoint.lat, anchorPoint.lon, aheadRadiusM]);
 
   // Along this split starts at the search point when it lies partway along
   // the split (a picked point or the intermediate stop), so a rider can
@@ -977,6 +1032,28 @@ export default function SplitEndpointMap({
     ],
   );
 
+  // Around results that sit on the course get their course position, so a
+  // place a mile off the split end shows as on course ahead, not a detour.
+  // The course looked at runs from the split start to as far past its end
+  // as the search circle could reach along it.
+  const markOnCourse = useCallback(
+    (list: NearbyAmenity[], r: number): NearbyAmenity[] => {
+      const toKm = endKm + aheadScanKm(r);
+      return list.map((a) => {
+        const place = placeOnTrack(gpxTrack, a.lat, a.lon, startKm, toKm);
+        // Recomputed in full: a relabel after the end moves drops old ones.
+        return {
+          ...a,
+          onCourse:
+            place && place.offRouteM <= ON_COURSE_M
+              ? { km: place.km, fromEndKm: place.km - endKm }
+              : undefined,
+        };
+      });
+    },
+    [gpxTrack, startKm, endKm],
+  );
+
   const handleSearch = useCallback(
     async (
       overrideRadius?: number,
@@ -1017,7 +1094,9 @@ export default function SplitEndpointMap({
           all,
         );
         if (ctrl.signal.aborted) return;
-        const results = sortByHoursThenDistance(found.results);
+        const results = sortByHoursThenDistance(
+          markOnCourse(found.results, searchRadius),
+        );
         setSearchError(unavailableNotice(found.unavailable));
         setSearchKind("nearby");
         setAmenities(results);
@@ -1036,7 +1115,15 @@ export default function SplitEndpointMap({
         setSearchLoading(false);
       }
     },
-    [radiusM, selectedTypes, enableServerFunctions, enableGooglePlaces, user, stopPages],
+    [
+      radiusM,
+      selectedTypes,
+      enableServerFunctions,
+      enableGooglePlaces,
+      user,
+      stopPages,
+      markOnCourse,
+    ],
   );
 
   const runTextSearch = useCallback(
@@ -1050,12 +1137,12 @@ export default function SplitEndpointMap({
       searchPlacesText(query, lat, lon, r, ctrl.signal)
         .then((page) => {
           if (ctrl.signal.aborted) return;
-          const results: NearbyAmenity[] = page.results.map(fromApiResult);
+          const results = markOnCourse(page.results.map(fromApiResult), r);
           results.sort((a, b) => a.distanceM - b.distanceM);
           startPages(
             (token, signal) =>
               searchPlacesText(query, lat, lon, r, signal, token).then((p) => ({
-                results: p.results.map(fromApiResult),
+                results: markOnCourse(p.results.map(fromApiResult), r),
                 next: p.nextPageToken,
               })),
             page.nextPageToken,
@@ -1073,7 +1160,7 @@ export default function SplitEndpointMap({
         })
         .finally(() => setSearchLoading(false));
     },
-    [startPages, stopPages],
+    [startPages, stopPages, markOnCourse],
   );
 
   /**
@@ -1231,6 +1318,57 @@ export default function SplitEndpointMap({
       : []),
   ];
   const picker = useStopPicker(stopTargets, mapRef);
+
+  // "Stop here": move the split end to a result and make it the rest stop,
+  // as one change (the parent applies both together). Asks first when the
+  // place's hours are unknown, like the Rest button does.
+  const [stopHereConfirm, setStopHereConfirm] = useState<NearbyAmenity | null>(
+    null,
+  );
+  const stopHere = (a: NearbyAmenity) => {
+    const km = a.onCourse?.km;
+    if (!onMoveEnd || km == null) return;
+    keepResultsOnMoveRef.current = true;
+    mapRef.current?.flyTo([a.lat, a.lon], 14, { animate: false });
+    // Called once: at once, or after a reverse geocode fills the address.
+    applyAmenityAsStop(a, (patch) => onMoveEnd(km, patch));
+  };
+  const askStopHere = (a: NearbyAmenity) => {
+    mapRef.current?.closePopup();
+    card.close();
+    if (needsHoursConfirm(a)) setStopHereConfirm(a);
+    else stopHere(a);
+  };
+
+  /** Whether the split's rest stop is this place. */
+  const isRestStop = (a: NearbyAmenity) =>
+    !!restStop?.enabled &&
+    ((!!a.placeId && restStop.googlePlaceId === a.placeId) ||
+      (restStop.lat != null &&
+        restStop.lon != null &&
+        Math.abs(restStop.lat - a.lat) < 1e-5 &&
+        Math.abs(restStop.lon - a.lon) < 1e-5));
+
+  // Moving the split end to a result on the course, when the new end stays
+  // inside the split's start and the next split's end.
+  const moveEndFor = (a: NearbyAmenity): MoveEndAction | undefined => {
+    const c = a.onCourse;
+    if (!onMoveEnd || !c || Math.abs(c.fromEndKm) < 0.05) return undefined;
+    if (c.km <= startKm + 0.05) return undefined;
+    if (moveEndMaxKm != null && c.km >= moveEndMaxKm - 0.05) return undefined;
+    const restSet = !!restStop?.enabled && !!restStop.name;
+    return {
+      at: fmtCourseDist(c.km, unitSystem),
+      onStopHere: onSelectStop ? () => askStopHere(a) : undefined,
+      onMoveOnly: () => {
+        keepResultsOnMoveRef.current = true;
+        mapRef.current?.closePopup();
+        card.close();
+        onMoveEnd(c.km);
+      },
+      keepsRest: restSet && !isRestStop(a) ? restStop!.name : null,
+    };
+  };
   // Phone sheet: a tapped pin or row opens its place card in the sheet.
   // The list's "within" limit; the pins and list show what it keeps.
   const distanceFilter = useDistanceFilter(
@@ -1469,6 +1607,42 @@ export default function SplitEndpointMap({
                 }}
               />
             )}
+          {courseAhead && (
+            <>
+              {/* A solid faint band under the dashes, so the gaps don't
+                  vanish into road casing on busy tiles (Google). */}
+              <Polyline
+                positions={courseAhead.line as LatLngExpression[]}
+                pane="route-lines"
+                pathOptions={{
+                  color: "#6b8aff",
+                  weight: 7,
+                  opacity: 0.3,
+                  lineCap: "round",
+                  lineJoin: "round",
+                  interactive: false,
+                }}
+              />
+              <Polyline
+                positions={courseAhead.line as LatLngExpression[]}
+                pane="route-lines"
+                pathOptions={{
+                  color: "#3d5afe",
+                  weight: 3.5,
+                  opacity: 0.95,
+                  dashArray: "8 6",
+                  lineCap: "butt",
+                  interactive: false,
+                }}
+              />
+              <Marker
+                position={[courseAhead.end.lat, courseAhead.end.lon]}
+                icon={makeTickIcon(fmtCourseDist(courseAhead.end.km, unitSystem))}
+                interactive={false}
+                pane="route-labels"
+              />
+            </>
+          )}
           {onSelectStop && effectiveWhere === "around" && previewRadiusM != null && (
             <Circle
               center={[anchorPoint.lat, anchorPoint.lon]}
@@ -1880,6 +2054,7 @@ export default function SplitEndpointMap({
                     unitSystem={unitSystem}
                     targets={stopTargets}
                     onPick={picker.pick}
+                    moveEnd={moveEndFor(a)}
                   />
                 </Popup>
                 )}
@@ -2216,6 +2391,7 @@ export default function SplitEndpointMap({
                 onPick={cardPick}
                 onBack={card.close}
                 onStep={card.step}
+                moveEnd={moveEndFor(card.stop)}
               />
             )
           }
@@ -2264,6 +2440,17 @@ export default function SplitEndpointMap({
           stop={picker.confirmStop}
           onUseAnyway={picker.useAnyway}
           onCancel={picker.cancelConfirm}
+        />
+      )}
+      {stopHereConfirm && (
+        <NoHoursConfirmDialog
+          stop={stopHereConfirm}
+          onUseAnyway={() => {
+            const a = stopHereConfirm;
+            setStopHereConfirm(null);
+            stopHere(a);
+          }}
+          onCancel={() => setStopHereConfirm(null)}
         />
       )}
     </div>

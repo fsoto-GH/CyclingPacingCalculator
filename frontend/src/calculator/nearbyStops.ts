@@ -58,6 +58,12 @@ export interface NearbyAmenity {
    * the split. Their distanceM is then the distance from the route.
    */
   routeKm?: number;
+  /**
+   * Around results only, when the place is on the course: the course
+   * distance (km) of its nearest point, and how far that is past (+) or
+   * before (−) the split end. distanceM stays the distance from the anchor.
+   */
+  onCourse?: { km: number; fromEndKm: number };
 }
 
 export interface NearbySearchResult {

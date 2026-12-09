@@ -1,7 +1,12 @@
 // @vitest-environment happy-dom
 
 import { describe, expect, it } from "vitest";
-import { computeSplitProfile, parseGpx, placeOnTrack } from "./gpxParser";
+import {
+  computeSplitProfile,
+  courseAheadInCircle,
+  parseGpx,
+  placeOnTrack,
+} from "./gpxParser";
 import type { GpxTrackPoint } from "../types";
 
 function makeTrack(points: Array<[number, number]>): GpxTrackPoint[] {
@@ -114,5 +119,52 @@ describe("placeOnTrack", () => {
   it("only considers the split's own stretch of track", () => {
     expect(placeOnTrack(track, 0, 0.03, 0, 1.5)?.km).toBeCloseTo(1.11, 2);
     expect(placeOnTrack(track, 0, 0, 20, 30)).toBeNull();
+  });
+});
+
+describe("courseAheadInCircle", () => {
+  // About 111 m between points (0.001° of longitude on the equator).
+  const STEP = 0.1112;
+  const pt = (lon: number, i: number): GpxTrackPoint => ({
+    lat: 0,
+    lon,
+    ele: 0,
+    cumDist: i * STEP,
+  });
+  const east = Array.from({ length: 41 }, (_, i) => pt(i * 0.001, i));
+  // Out 20 points east, then back west over the same road.
+  const outAndBack = Array.from({ length: 41 }, (_, i) =>
+    pt((i <= 20 ? i : 40 - i) * 0.001, i),
+  );
+  const at10 = { lat: 0, lon: 0.01 };
+
+  it("runs from the split end to the last point inside the circle", () => {
+    const { points, endKm } = courseAheadInCircle(east, 10 * STEP, at10, 500);
+    // 4 steps is 445 m, inside; 5 steps is 556 m, outside.
+    expect(endKm).toBeCloseTo(14 * STEP, 6);
+    expect(points[0].cumDist).toBeCloseTo(10 * STEP, 6);
+    expect(points[points.length - 1].lon).toBeCloseTo(0.014, 6);
+  });
+
+  it("is empty when nothing ahead is inside the circle", () => {
+    // The course ends at the split end.
+    expect(courseAheadInCircle(east, 40 * STEP, at10, 500).points).toEqual([]);
+    // A circle around an earlier point that doesn't reach the split end.
+    expect(
+      courseAheadInCircle(east, 10 * STEP, { lat: 0, lon: 0 }, 300).points,
+    ).toEqual([]);
+  });
+
+  it("keeps course that comes back into the circle within the scan", () => {
+    // 600 m scans 1.8 km ahead (to index 26): the way back re-enters at
+    // index 26, 445 m from the centre.
+    const { endKm } = courseAheadInCircle(outAndBack, 10 * STEP, at10, 600);
+    expect(endKm).toBeCloseTo(26 * STEP, 6);
+  });
+
+  it("ignores course that comes back after the scan", () => {
+    // 300 m scans 1 km ahead (to index 19); the way back re-enters at 28.
+    const { endKm } = courseAheadInCircle(outAndBack, 10 * STEP, at10, 300);
+    expect(endKm).toBeCloseTo(12 * STEP, 6);
   });
 });

@@ -89,6 +89,58 @@ export function placeOnTrack(
   return { km: pt.cumDist, offRouteM: haversineKm(lat, lon, pt.lat, pt.lon) * 1000 };
 }
 
+/**
+ * How far past a split's end to look for course a search circle covers:
+ * three times its radius, at least 1 km. The cap keeps a loop course that
+ * comes back near this spot much later from counting as "ahead".
+ */
+export function aheadScanKm(radiusM: number): number {
+  return Math.max(1, (3 * radiusM) / 1000);
+}
+
+/**
+ * The course past fromKm that lies within a search circle: from fromKm up
+ * to the last track point inside the circle, scanning at most
+ * aheadScanKm(radiusM). The stretch can leave and re-enter the circle
+ * (switchbacks); it is kept whole. Empty when no point ahead is inside.
+ */
+export function courseAheadInCircle(
+  track: GpxTrackPoint[],
+  fromKm: number,
+  center: { lat: number; lon: number },
+  radiusM: number,
+): { points: GpxTrackPoint[]; endKm: number } {
+  const radiusKm = radiusM / 1000;
+  const maxKm = fromKm + aheadScanKm(radiusM);
+  let lo = 0,
+    hi = track.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (track[mid].cumDist <= fromKm) lo = mid + 1;
+    else hi = mid;
+  }
+  const firstIdx = lo;
+  let lastInside = -1;
+  for (let i = firstIdx; i < track.length; i++) {
+    const pt = track[i];
+    if (pt.cumDist > maxKm) break;
+    if (haversineKm(center.lat, center.lon, pt.lat, pt.lon) <= radiusKm)
+      lastInside = i;
+  }
+  if (lastInside < 0) return { points: [], endKm: fromKm };
+  const start = interpolateLatLon(track, fromKm);
+  const head: GpxTrackPoint[] = start
+    ? [{ ...track[firstIdx], lat: start.lat, lon: start.lon, cumDist: fromKm }]
+    : [];
+  return {
+    points: [...head, ...track.slice(firstIdx, lastInside + 1)],
+    endKm: track[lastInside].cumDist,
+  };
+}
+
+/** How close (m) a place must be to the course to count as on it. */
+export const ON_COURSE_M = 200;
+
 // ── GPX parsing ─────────────────────────────────────────────────────────────
 
 /**

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { describeSearch, describeTypes } from "./stopSearchSummary";
+import {
+  describeSearch,
+  describeTypes,
+  onCourseText,
+} from "./stopSearchSummary";
 
 const base = {
   mode: "types" as const,
@@ -54,5 +58,25 @@ describe("describeSearch", () => {
         "imperial",
       ),
     ).toBe("“Casey's” along mi 50.0 → end");
+  });
+});
+
+describe("onCourseText", () => {
+  it("says how far past the split end, in miles", () => {
+    expect(onCourseText({ km: 85.3, fromEndKm: 1.287 }, "imperial")).toBe(
+      "on course at mi 53.0, 0.80 mi past split end",
+    );
+  });
+
+  it("says how far before the split end, in km", () => {
+    expect(onCourseText({ km: 99.6, fromEndKm: -0.4 }, "metric")).toBe(
+      "on course at km 99.6, 0.40 km before split end",
+    );
+  });
+
+  it("says at split end within 50 m of it", () => {
+    expect(onCourseText({ km: 100.03, fromEndKm: 0.03 }, "metric")).toBe(
+      "on course at split end",
+    );
   });
 });

@@ -50,6 +50,7 @@ interface EtaInfo {
 
 import TimeInput from "./TimeInput";
 import RestStopFormComponent from "./RestStopForm";
+import type { RestStopForm } from "../types";
 import TimezoneSelect from "./TimezoneSelect";
 import { FieldError, FieldErrorContext } from "./FieldError";
 import NumberInput from "./NumberInput";
@@ -117,6 +118,13 @@ interface SplitFormProps {
   etaMarginClose?: number;
   onZoomToSplit?: () => void;
   rwgpsRouteId?: number | null;
+  /**
+   * Moves this split's end to a course km (the next split absorbs it),
+   * setting the rest stop in the same change when restPatch is given.
+   */
+  onMoveEnd?: (newEndKm: number, restPatch?: Partial<RestStopForm>) => void;
+  /** The end can't move to or past this km (the next split's end). */
+  moveEndMaxKm?: number | null;
 }
 
 export default function SplitFormComponent({
@@ -160,6 +168,8 @@ export default function SplitFormComponent({
   etaMarginClose = 7,
   onZoomToSplit,
   rwgpsRouteId,
+  onMoveEnd,
+  moveEndMaxKm,
 }: SplitFormProps) {
   const update = (patch: Partial<SplitForm>) =>
     onChange({ ...value, ...patch });
@@ -1691,6 +1701,15 @@ export default function SplitFormComponent({
                     setPanelTab("stops");
                   }}
                   onAddressLoading={setAddressLoading}
+                  onMoveEnd={
+                    endpointDefined && onMoveEnd
+                      ? (km, restPatch) => {
+                          onMoveEnd(km, restPatch);
+                          if (restPatch) setPanelTab("stops");
+                        }
+                      : undefined
+                  }
+                  moveEndMaxKm={moveEndMaxKm}
                   intermediateStop={value.intermediate_stop}
                   intermediateKm={intermediateKm}
                   onSelectIntermediateStop={(patch) => {

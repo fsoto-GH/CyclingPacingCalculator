@@ -41,6 +41,7 @@ import TimeInput from "./TimeInput";
 import { SteepBadge } from "./GradeTooltip";
 import SplitFormComponent, { type SplitPanelTab } from "./SplitForm";
 import RestStopFormComponent from "./RestStopForm";
+import type { RestStopForm } from "../types";
 import { FieldError } from "./FieldError";
 import NumberInput from "./NumberInput";
 import ConfirmModal from "./ConfirmModal";
@@ -97,6 +98,14 @@ interface SegmentFormProps {
   canDeleteSegment?: boolean;
   onDeleteSegment?: () => void;
   onInsertSplitAfter?: (splitIdx: number) => void;
+  /** A split map moved its split's end to this course km. */
+  onMoveSplitEnd?: (
+    splitIdx: number,
+    newEndKm: number,
+    restPatch?: Partial<RestStopForm>,
+  ) => void;
+  /** Per split: how far its end can move (the next split's end km). */
+  moveEndMaxKms?: (number | null)[];
   /** Whether the immediately preceding segment is in transit (nullified) mode */
   prevSegNullified?: boolean;
   /** Whether the immediately following segment is in transit (nullified) mode */
@@ -147,6 +156,8 @@ export default function SegmentFormComponent({
   canDeleteSegment,
   onDeleteSegment,
   onInsertSplitAfter,
+  onMoveSplitEnd,
+  moveEndMaxKms,
   prevSegNullified = false,
   nextSegNullified = false,
   etaMarginOpen = 15,
@@ -1154,6 +1165,13 @@ export default function SegmentFormComponent({
                         onZoomToSplit ? () => onZoomToSplit(j) : undefined
                       }
                       rwgpsRouteId={rwgpsRouteId}
+                      onMoveEnd={
+                        onMoveSplitEnd
+                          ? (km, restPatch) =>
+                              onMoveSplitEnd(j, km, restPatch)
+                          : undefined
+                      }
+                      moveEndMaxKm={moveEndMaxKms?.[j] ?? null}
                     />
                   );
                   if (isLastSplit) return [splitEl];
