@@ -4,7 +4,8 @@ import {
   getRwgpsToken,
   clearRwgpsAuth,
   startRwgpsOAuth,
-  rwgpsErrorMessage,
+  RwgpsError,
+  rwgpsRouteUrl,
 } from "../rwgpsAuth";
 import { TitleWithHelp } from "./HelpLink";
 
@@ -106,12 +107,12 @@ function toAbsoluteUrl(url: string): string {
 async function fetchJson(
   token: string,
   url: string,
-  what?: string,
+  routeId?: number,
 ): Promise<unknown> {
   const resp = await fetch(toAbsoluteUrl(url), {
     headers: { Authorization: `Bearer ${token}` },
   });
-  if (!resp.ok) throw new Error(rwgpsErrorMessage(resp.status, what));
+  if (!resp.ok) throw new RwgpsError(resp.status, routeId);
   return await resp.json();
 }
 
@@ -191,7 +192,7 @@ async function fetchRouteDetail(
   const data = (await fetchJson(
     token,
     `${RWGPS_BASE}/api/v1/routes/${id}.json`,
-    `Route ${id}`,
+    id,
   )) as { route: RwgpsRouteDetail };
   return data.route;
 }
@@ -219,6 +220,40 @@ function mapRwgpsWaypoints(detail: RwgpsRouteDetail): {
       symbol: "food" as const,
     }));
   return { pois, coursePoints };
+}
+
+function routeLoadError(e: unknown, id: number): string | RwgpsError {
+  if (e instanceof RwgpsError) return e;
+  return e instanceof Error && e.message
+    ? e.message
+    : `Failed to load route ${id}.`;
+}
+
+function RwgpsErrorMessage({ error }: { error: string | RwgpsError }) {
+  if (typeof error === "string") {
+    return <p className="field-error-msg">{error}</p>;
+  }
+  const showLink =
+    error.routeId != null && (error.status === 403 || error.status === 404);
+  return (
+    <p className="field-error-msg">
+      {error.message}
+      {showLink && (
+        <>
+          {" "}
+          Open{" "}
+          <a
+            href={rwgpsRouteUrl(error.routeId!)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            ridewithgps.com/routes/{error.routeId}
+          </a>{" "}
+          to see what that number points to.
+        </>
+      )}
+    </p>
+  );
 }
 
 export default function GpxSearchModal({
@@ -250,7 +285,8 @@ export default function GpxSearchModal({
 
   const [loading, setLoading] = useState(false);
   const [loadingId, setLoadingId] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // A string, or an RwgpsError so the message can link to the route.
+  const [error, setError] = useState<string | RwgpsError | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
   const [rwgpsToken, setRwgpsToken] = useState<string | null>(() =>
@@ -338,9 +374,7 @@ export default function GpxSearchModal({
       })
       .catch((e: unknown) => {
         setRouteIdPreview(null);
-        setError(
-          (e as Error).message ?? `Failed to load route ${initialRouteId}.`,
-        );
+        setError(routeLoadError(e, initialRouteId));
       })
       .finally(() => {
         setLoadingId(null);
@@ -425,7 +459,7 @@ export default function GpxSearchModal({
       onSelect(track, detail.name, detail.id, pois, coursePoints);
       onClose();
     } catch (e: unknown) {
-      setError((e as Error).message ?? `Failed to load route ${id}.`);
+      setError(routeLoadError(e, id));
     } finally {
       setLoadingId(null);
     }
@@ -447,7 +481,7 @@ export default function GpxSearchModal({
       setRouteIdPreview(detail);
     } catch (e: unknown) {
       setRouteIdPreview(null);
-      setError((e as Error).message ?? `Failed to load route ${id}.`);
+      setError(routeLoadError(e, id));
     } finally {
       setLoadingId(null);
     }
@@ -553,7 +587,7 @@ export default function GpxSearchModal({
               </button>
             </div>
 
-            {error && <p className="field-error-msg">{error}</p>}
+            {error && <RwgpsErrorMessage error={error} />}
 
             {mode === "route-id" ? (
               <div className="gpx-route-id-panel">
