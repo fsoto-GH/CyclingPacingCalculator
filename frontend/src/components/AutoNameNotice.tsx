@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
 import type { AutoNameItem } from "../calculator/autoName";
+import { useUndoCountdown } from "../hooks/useUndoCountdown";
 
 const UNDO_MS = 10000;
 /** Matches the an-roll-up animation in App.css. */
@@ -38,42 +38,22 @@ export function AutoNameNotice({
 }) {
   // The Undo window pauses while the pointer or focus is on the banner; when
   // it runs out the banner rolls up, then clears.
-  const [leaving, setLeaving] = useState(false);
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const paused = hovered || focused;
-  const remaining = useRef(UNDO_MS);
-  useEffect(() => {
-    remaining.current = UNDO_MS;
-    setLeaving(false);
-  }, [renamedCount]);
-  useEffect(() => {
-    if (renamedCount === null || paused || leaving) return;
-    const started = Date.now();
-    const t = setTimeout(() => setLeaving(true), remaining.current);
-    return () => {
-      clearTimeout(t);
-      remaining.current = Math.max(0, remaining.current - (Date.now() - started));
-    };
-  }, [renamedCount, paused, leaving]);
-  useEffect(() => {
-    if (!leaving) return;
-    const t = setTimeout(onUndoExpired, LEAVE_MS);
-    return () => clearTimeout(t);
-  }, [leaving, onUndoExpired]);
+  const { leaving, paused, bind } = useUndoCountdown(
+    renamedCount,
+    UNDO_MS,
+    LEAVE_MS,
+    onUndoExpired,
+  );
 
   if (renamedCount !== null) {
     const cls = ["an-notice", "an-notice--done"];
-    if (paused) cls.push("an-notice--paused");
+    if (paused) cls.push("undo-paused");
     if (leaving) cls.push("an-notice--leaving");
     return (
       <div
         className={cls.join(" ")}
         role="status"
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
+        {...bind}
       >
         <span>
           Renamed {renamedCount} {renamedCount === 1 ? "item" : "items"}.
@@ -89,7 +69,7 @@ export function AutoNameNotice({
         </button>
         {/* Drains over the Undo window; stops while paused. */}
         <span
-          className="an-undo-timer"
+          className="undo-timer"
           style={{ animationDuration: `${UNDO_MS}ms` }}
           aria-hidden="true"
         />

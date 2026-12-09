@@ -42,7 +42,7 @@ describe("AutoNameNotice undo banner", () => {
     );
     const banner = host.querySelector(".an-notice--done")!;
     expect(banner.textContent).toContain("Renamed 3 items.");
-    expect(host.querySelector(".an-undo-timer")).not.toBeNull();
+    expect(host.querySelector(".undo-timer")).not.toBeNull();
     expect(banner.classList.contains("an-notice--leaving")).toBe(false);
 
     act(() => vi.advanceTimersByTime(10000));
@@ -76,7 +76,7 @@ describe("AutoNameNotice undo banner", () => {
     act(() => {
       banner.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
     });
-    expect(banner.classList.contains("an-notice--paused")).toBe(true);
+    expect(banner.classList.contains("undo-paused")).toBe(true);
     act(() => vi.advanceTimersByTime(30000));
     expect(host.querySelector(".an-notice--leaving")).toBeNull();
 

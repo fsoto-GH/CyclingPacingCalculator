@@ -6783,22 +6783,6 @@ dialog {
   transform-origin: top center;
 }
 
-/* Undo time left: a thin bar along the bottom that drains to the left. */
-.an-undo-timer {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 3px;
-  background: #52b788;
-  transform-origin: left center;
-  animation: an-undo-drain linear forwards;
-}
-
-.an-notice--paused .an-undo-timer {
-  animation-play-state: paused;
-}
-
 .an-undo-btn {
   display: inline-flex;
   align-items: center;
@@ -6822,15 +6806,6 @@ dialog {
 .an-undo-btn:focus-visible {
   outline: none;
   box-shadow: 0 0 0 2px rgba(82, 183, 136, 0.5);
-}
-
-@keyframes an-undo-drain {
-  from {
-    transform: scaleX(1);
-  }
-  to {
-    transform: scaleX(0);
-  }
 }
 
 /* Out of time: the banner rolls up and the space closes. */
@@ -6857,11 +6832,11 @@ dialog {
   }
 }
 
+.an-notice--done .undo-timer {
+  background: #52b788;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .an-undo-timer {
-    animation: none;
-    display: none;
-  }
   .an-notice--leaving {
     animation-duration: 1ms;
   }
@@ -13135,6 +13110,79 @@ button.rs-check-changes:disabled {
 
 .rs-hidden-hint__btn:hover {
   color: #93c5fd;
+}
+
+/* Undo notes: message on the left, the undo button at the right edge. */
+.rs-hidden-hint--undo,
+.hidden-stops-notice--undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.rs-hidden-hint--undo {
+  position: relative;
+  padding-bottom: 5px;
+}
+
+.rs-section > .rs-hidden-hint--undo {
+  padding-bottom: 0.5rem;
+}
+
+.rs-hidden-hint--undo .undo-timer {
+  background: #60a5fa;
+}
+
+/* Out of time: the note fades away. */
+.rs-hidden-hint--leaving {
+  animation: undo-fade-out 250ms ease-in forwards;
+  pointer-events: none;
+}
+
+@keyframes undo-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Undo time left: a thin bar along the bottom that drains to the left and
+   stops while the note is paused. Set its colour per note. */
+.undo-timer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: currentColor;
+  transform-origin: left center;
+  animation: undo-drain linear forwards;
+}
+
+.an-notice--done .undo-timer {
+  height: 3px;
+}
+
+.undo-paused .undo-timer {
+  animation-play-state: paused;
+}
+
+@keyframes undo-drain {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .undo-timer {
+    display: none;
+  }
+  .rs-hidden-hint--leaving {
+    animation-duration: 1ms;
+  }
 }
 
 /* Small undo-arrow button for short-lived Undo notes. */

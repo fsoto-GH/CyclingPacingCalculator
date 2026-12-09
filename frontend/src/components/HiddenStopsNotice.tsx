@@ -21,8 +21,8 @@ export function HiddenStopsNotice({
   if (stops.length === 0) {
     if (!canUndo) return null;
     return (
-      <div className="hidden-stops-notice" role="status">
-        Hidden stop details removed.{" "}
+      <div className="hidden-stops-notice hidden-stops-notice--undo" role="status">
+        <span>Hidden stop details removed.</span>
         <button
           type="button"
           className="undo-icon-btn"

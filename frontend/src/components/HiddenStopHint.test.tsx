@@ -51,6 +51,8 @@ describe("HiddenStopHint", () => {
     expect(host.querySelector("[data-name]")!.textContent).toBe("Shell");
     act(() => host.querySelector<HTMLButtonElement>(".rs-hidden-hint__btn")!.click());
     act(() => vi.advanceTimersByTime(8000));
+    expect(host.querySelector(".rs-hidden-hint--leaving")).not.toBeNull();
+    act(() => vi.advanceTimersByTime(250));
     expect(host.querySelector(".rs-hidden-hint")).toBeNull();
   });
 });
