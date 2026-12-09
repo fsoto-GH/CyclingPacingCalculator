@@ -336,3 +336,82 @@ def test_place_details_other_google_errors_are_502(google_get):
 def test_place_details_rejects_odd_ids_and_users_without_places(google_get):
     assert _details_client().get("/v1/cycling/place_details", params={"place_id": "../../x/yyyyyyyy"}).status_code == 422
     assert _details_client(places=False).get("/v1/cycling/place_details", params={"place_id": "ChIJabc_12345"}).status_code == 403
+
+
+# ── Text search pages ────────────────────────────────────────────────────────
+
+def _place(pid: str, lat: float = 1.0) -> dict:
+    return {
+        "id": pid, "displayName": {"text": pid}, "types": [],
+        "location": {"latitude": lat, "longitude": 2.0},
+    }
+
+
+def test_text_search_returns_the_next_page_token_in_a_header(monkeypatch):
+    sent: list[dict] = []
+
+    async def fake_post(url, body, label, timeout=10, field_mask=""):
+        sent.append({"body": body, "mask": field_mask})
+        if body.get("pageToken") == "tok1":
+            return {"places": [_place("b")]}
+        return {"places": [_place("a")], "nextPageToken": "tok1"}
+
+    monkeypatch.setattr(ns, "_google_post", fake_post)
+    client = _details_client()
+    params = {"query": "cafe", "lat": 1, "lon": 2, "radius_m": 800}
+
+    first = client.get("/v1/cycling/places_text_search", params=params)
+    assert first.status_code == 200
+    assert [r["name"] for r in first.json()] == ["a"]
+    assert first.headers[ns.NEXT_PAGE_HEADER] == "tok1"
+    assert "nextPageToken" in sent[0]["mask"]
+    assert "pageToken" not in sent[0]["body"]
+
+    second = client.get(
+        "/v1/cycling/places_text_search", params={**params, "page_token": "tok1"}
+    )
+    assert [r["name"] for r in second.json()] == ["b"]
+    assert ns.NEXT_PAGE_HEADER not in second.headers
+    # The follow-up repeats the search and adds only the token.
+    assert {k: v for k, v in sent[1]["body"].items() if k != "pageToken"} == sent[0]["body"]
+    assert sent[1]["body"]["pageToken"] == "tok1"
+
+
+def test_along_route_passes_the_page_token_and_returns_the_next(monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from pacing.api.auth.deps import CurrentUser, get_current_user
+    from pacing.api.routes.cycling import search_along_route as sar
+
+    sent: dict = {}
+
+    class FakeClient:
+        def __init__(self, *a, **k):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def post(self, url, json=None, headers=None):
+            sent["body"], sent["headers"] = json, headers
+            return _FakeResp(200, {"places": [_place("c")], "nextPageToken": "tok2"})
+
+    monkeypatch.setattr(sar.httpx, "AsyncClient", FakeClient)
+    monkeypatch.setattr(sar.settings, "google_api_key", "test-key")
+    app = FastAPI()
+    app.include_router(sar.router)
+    app.dependency_overrides[get_current_user] = lambda: CurrentUser(
+        id="u1", email="rider@example.com", name="Rider", enable_google_places=True
+    )
+    resp = TestClient(app).post(
+        "/v1/cycling/places_search_along_route",
+        json={"query": "cafe", "encoded_polyline": "abc", "page_token": "tok1"},
+    )
+    assert resp.status_code == 200
+    assert resp.headers[ns.NEXT_PAGE_HEADER] == "tok2"
+    assert sent["body"]["pageToken"] == "tok1"
+    assert "nextPageToken" in sent["headers"]["X-Goog-FieldMask"]

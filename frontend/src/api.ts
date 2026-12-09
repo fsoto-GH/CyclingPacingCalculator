@@ -161,22 +161,53 @@ export async function getNearbyStops(
   return { results: resp.data, unavailable };
 }
 
+/** One page of a Google text search, and the token for the next one. */
+export interface PlacesPage {
+  results: NearbyAmenityResult[];
+  nextPageToken: string | null;
+}
+
+/** Response header with the token for a text search's next page. */
+const NEXT_PAGE_HEADER = "x-next-page-token";
+
+function placesPage(resp: {
+  data: NearbyAmenityResult[];
+  headers?: Record<string, unknown>;
+}): PlacesPage {
+  const token = resp.headers?.[NEXT_PAGE_HEADER];
+  return {
+    results: resp.data,
+    nextPageToken: typeof token === "string" && token ? token : null,
+  };
+}
+
+/**
+ * Google text search around a point. Pass a page's nextPageToken, with the
+ * same search, for the next page (20 a page, 60 in all).
+ */
 export async function searchPlacesText(
   query: string,
   lat: number,
   lon: number,
   radiusM: number,
   signal?: AbortSignal,
-): Promise<NearbyAmenityResult[]> {
+  pageToken?: string,
+): Promise<PlacesPage> {
   const resp = await axios.get<NearbyAmenityResult[]>(
     "/v1/cycling/places_text_search",
     {
-      params: { query, lat, lon, radius_m: radiusM },
+      params: {
+        query,
+        lat,
+        lon,
+        radius_m: radiusM,
+        ...(pageToken ? { page_token: pageToken } : {}),
+      },
       signal,
       headers: await authHeader(),
     },
   );
-  return resp.data;
+  return placesPage(resp);
 }
 
 /** Google's current details for a saved stop (see stopPlaceDiff). */
@@ -212,20 +243,22 @@ export async function searchAlongRoute(
   signal?: AbortSignal,
   originLat?: number,
   originLon?: number,
-): Promise<NearbyAmenityResult[]> {
+  pageToken?: string,
+): Promise<PlacesPage> {
   const body: Record<string, unknown> = {
     query,
     encoded_polyline: encodedPolyline,
     ...(originLat !== undefined && originLon !== undefined
       ? { origin_lat: originLat, origin_lon: originLon }
       : {}),
+    ...(pageToken ? { page_token: pageToken } : {}),
   };
   const resp = await axios.post<NearbyAmenityResult[]>(
     "/v1/cycling/places_search_along_route",
     body,
     { signal, headers: await authHeader() },
   );
-  return resp.data;
+  return placesPage(resp);
 }
 
 // ── Geocoding (backend, authenticated) ───────────────────────────────────────

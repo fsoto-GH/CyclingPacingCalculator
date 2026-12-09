@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { Map as LeafletMap, Marker as LeafletMarker } from "leaflet";
 import type { NearbyAmenity } from "../calculator/nearbyStops";
+import { useResultsVersion } from "./useMoreResults";
 
 /**
  * Links the result list and the map pins (outside the phone sheet): clicking
@@ -13,10 +14,11 @@ export function useResultFocus(
 ) {
   const [focusedId, setFocusedId] = useState<number | null>(null);
   const markers = useRef(new Map<number, LeafletMarker>());
-  // New or cleared results drop the selection.
+  // A new search or cleared results drop the selection ("Show more" keeps it).
+  const version = useResultsVersion(amenities);
   useEffect(() => {
     setFocusedId(null);
-  }, [amenities]);
+  }, [version]);
 
   const focused =
     focusedId === null || !amenities

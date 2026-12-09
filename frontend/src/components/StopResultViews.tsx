@@ -28,6 +28,8 @@ import {
 } from "../calculator/stopResultFormat";
 import type { StopTarget } from "./useStopPicker";
 import { scrollRowIntoList } from "./useResultFocus";
+import type { DistanceFilter } from "./useDistanceFilter";
+import type { MoreResults } from "./useMoreResults";
 
 /** A stop type's icon; places of no known stop type get a map pin. */
 export function AmenityFaIcon({
@@ -181,9 +183,14 @@ export function StopResultsHeader({
   onHide,
   onClear,
   onEditSearch,
+  filter,
+  unitSystem,
 }: {
   count: number;
   summary: string | null;
+  /** The "within" limit; the count then reads "3 of 12". */
+  filter?: DistanceFilter;
+  unitSystem?: UnitSystem;
   scoutUrl: string;
   onHide?: () => void;
   onClear?: () => void;
@@ -194,12 +201,17 @@ export function StopResultsHeader({
     <div className="split-map-amenity-header">
       <div className="split-map-amenity-heading">
         <span className="split-map-amenity-count">
-          {count} stop{count !== 1 ? "s" : ""} found
+          {filter?.limitM != null && filter.shown
+            ? `${filter.shown.length} of ${count} stops`
+            : `${count} stop${count !== 1 ? "s" : ""} found`}
         </span>
         {summary && (
           <span className="split-map-amenity-context" title={summary}>
             {summary}
           </span>
+        )}
+        {filter && unitSystem && filter.steps.length > 0 && (
+          <DistanceFilterSelect filter={filter} unitSystem={unitSystem} />
         )}
       </div>
       <div className="split-map-amenity-header-actions">
@@ -245,6 +257,84 @@ export function StopResultsHeader({
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * The end of a Google text search's list: loads its next page (20 more, up
+ * to 60). Each page is another paid Google request, so it waits to be asked.
+ */
+export function ShowMoreResults({ more }: { more: MoreResults }) {
+  if (more.failed) {
+    return (
+      <div className="split-map-amenity-more split-map-amenity-more--failed" role="status">
+        Couldn't load more results. Search again to retry.
+      </div>
+    );
+  }
+  if (!more.hasMore) return null;
+  return (
+    <div className="split-map-amenity-more">
+      <button
+        type="button"
+        className="split-map-amenity-action-btn"
+        onClick={more.loadMore}
+        disabled={more.loading}
+      >
+        {more.loading ? (
+          <>
+            <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />{" "}
+            Loading…
+          </>
+        ) : (
+          "Show more results"
+        )}
+      </button>
+    </div>
+  );
+}
+
+/** A step of the "within" menu: "0.25 mi", "500 m", "2 km". */
+function fmtStep(m: number, unitSystem: UnitSystem): string {
+  const trim = (n: number) =>
+    n.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  if (unitSystem === "imperial") return `${trim(m / 1609.344)} mi`;
+  return m < 1000 ? `${Math.round(m)} m` : `${trim(m / 1000)} km`;
+}
+
+/**
+ * Narrows results already found by distance from the search point, or off
+ * the route for along-route results. Pins outside the limit leave the map.
+ */
+function DistanceFilterSelect({
+  filter,
+  unitSystem,
+}: {
+  filter: DistanceFilter;
+  unitSystem: UnitSystem;
+}) {
+  const label = filter.route ? "Off route" : "Within";
+  return (
+    <label
+      className={`split-map-amenity-filter${filter.limitM != null ? " split-map-amenity-filter--on" : ""}`}
+    >
+      <span>{label}</span>
+      <select
+        value={filter.limitM ?? ""}
+        onChange={(e) =>
+          filter.setLimitM(e.target.value === "" ? null : Number(e.target.value))
+        }
+        aria-label={filter.route ? "Show results this far off the route" : "Show results within"}
+      >
+        <option value="">any distance</option>
+        {filter.steps.map((m) => (
+          <option key={m} value={m}>
+            {filter.route ? "≤ " : ""}
+            {fmtStep(m, unitSystem)}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 

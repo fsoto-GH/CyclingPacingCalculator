@@ -1,6 +1,7 @@
 import { useEffect, useState, type RefObject } from "react";
 import type { Map as LeafletMap } from "leaflet";
 import type { NearbyAmenity } from "../calculator/nearbyStops";
+import { useResultsVersion } from "./useMoreResults";
 
 /**
  * Which result the phone sheet's place card shows, and moving the map so that
@@ -12,10 +13,12 @@ export function usePlaceCard(
   active: boolean,
 ) {
   const [cardId, setCardId] = useState<number | null>(null);
-  // New results, cleared results or leaving the sheet layout close the card.
+  // A new search, cleared results or leaving the sheet layout close the
+  // card ("Show more" keeps it).
+  const version = useResultsVersion(amenities);
   useEffect(() => {
     setCardId(null);
-  }, [amenities, active]);
+  }, [version, active]);
 
   const index =
     cardId === null || !amenities

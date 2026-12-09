@@ -58,6 +58,12 @@ GOOGLE_PLACE_FIELDS = (
     "places.regularOpeningHours,places.currentOpeningHours,places.types"
 )
 
+# Text searches page: Google returns up to 20 a page and 60 in all. The token
+# for the next page goes back in this header (the body stays a plain list);
+# the follow-up must repeat the search exactly, adding only the token.
+NEXT_PAGE_HEADER = "X-Next-Page-Token"
+GOOGLE_PAGED_FIELDS = GOOGLE_PLACE_FIELDS + ",nextPageToken"
+
 # Stop types Google can label, for searches not limited to stop types
 # (text search, search along route).
 GOOGLE_LABEL_CANDIDATES = [c for c in STOP_CATEGORIES if c.google]
@@ -274,11 +280,17 @@ def _google_place_to_amenity(
     )
 
 
-async def _google_post(url: str, body: dict, label: str, timeout: float = 10) -> dict:
+async def _google_post(
+    url: str,
+    body: dict,
+    label: str,
+    timeout: float = 10,
+    field_mask: str = GOOGLE_PLACE_FIELDS,
+) -> dict:
     headers = {
         "Content-Type": "application/json",
         "X-Goog-Api-Key": settings.google_api_key or "",
-        "X-Goog-FieldMask": GOOGLE_PLACE_FIELDS,
+        "X-Goog-FieldMask": field_mask,
     }
     async with httpx.AsyncClient(timeout=timeout) as client:
         resp = await client.post(url, json=body, headers=headers)
@@ -428,9 +440,11 @@ async def _query_google_places_text(
     lat: float,
     lon: float,
     radius_m: float,
-) -> list[NearbyAmenity]:
+    page_token: Optional[str] = None,
+) -> tuple[list[NearbyAmenity], Optional[str]]:
     """
     Call Google Places Text Search (New) API — POST places:searchText.
+    Returns one page of results and the token for the next page, if any.
 
     The radius is only a bias: Google can return strong matches outside it,
     and the frontend marks those. (Text search can only restrict to a
@@ -444,32 +458,39 @@ async def _query_google_places_text(
                 "radius": float(radius_m),
             }
         },
-        "maxResultCount": 20,
+        "pageSize": 20,
     }
+    if page_token:
+        body["pageToken"] = page_token
     data = await _google_post(
         "https://places.googleapis.com/v1/places:searchText",
         body,
         "Google Places Text Search",
+        field_mask=GOOGLE_PAGED_FIELDS,
     )
     results = [
         _google_place_to_amenity(place, lat, lon, GOOGLE_LABEL_CANDIDATES)
         for place in data.get("places", [])
     ]
     results.sort(key=lambda x: x.distance_m)
-    return results
+    return results, data.get("nextPageToken") or None
 
 
 @router.get("/places_text_search", response_model=list[NearbyAmenity])
 async def places_text_search(
+    response: Response,
     query: str = Query(..., min_length=1, max_length=200),
     lat: float = Query(..., ge=-90, le=90),
     lon: float = Query(..., ge=-180, le=180),
     radius_m: float = Query(1610, ge=50, le=50_000),
+    page_token: Optional[str] = Query(None, min_length=1, max_length=2000),
     current_user: CurrentUser = Depends(get_google_places_user),
 ):
     """
     Full-text place search via Google Places (New) API — places:searchText.
-    Requires enable_google_places = True on the caller's account.
+    Requires enable_google_places = True on the caller's account. Pass the
+    X-Next-Page-Token of a reply as page_token, with the same search, for
+    the next page.
     """
     if not settings.google_api_key:
         raise HTTPException(
@@ -477,12 +498,17 @@ async def places_text_search(
             detail="Google Places is not configured on this server.",
         )
     try:
-        return await _query_google_places_text(query, lat, lon, radius_m)
+        results, next_token = await _query_google_places_text(
+            query, lat, lon, radius_m, page_token
+        )
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail=f"Places text search failed: {exc}",
         )
+    if next_token:
+        response.headers[NEXT_PAGE_HEADER] = next_token
+    return results
 
 
 # ── Place details: "check for changes" on a saved stop ──────────────────────

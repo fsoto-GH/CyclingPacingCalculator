@@ -87,6 +87,7 @@ import {
   NoHoursConfirmDialog,
   StopResultPopup,
   StopResultRow,
+  ShowMoreResults,
   StopResultsHeader,
   ResultsSheet,
   PlaceCard,
@@ -94,8 +95,14 @@ import {
 import { useExpandedMap, usePhoneScreen } from "./useExpandedMap";
 import { usePlaceCard } from "./usePlaceCard";
 import { useResultFocus } from "./useResultFocus";
+import { useDistanceFilter } from "./useDistanceFilter";
+import { useMoreResults, type ResultOrder } from "./useMoreResults";
 import { useAppSettings } from "../AppSettingsContext";
-import { searchAlongRoute, searchPlacesText } from "../api";
+import {
+  searchAlongRoute,
+  searchPlacesText,
+  type NearbyAmenityResult,
+} from "../api";
 import { encodePolyline, sampleTrackForRoute } from "../utils";
 
 // ── Constants ────────────────────────────────────────────────────────────────
@@ -543,6 +550,9 @@ export default function SplitEndpointMap({
     userSettings,
   } = useAppSettings();
   const [amenities, setAmenities] = useState<NearbyAmenity[] | null>(null);
+  // "Show more" for text and along-route searches (Google pages of 20).
+  const more = useMoreResults(setAmenities);
+  const { start: startPages, stop: stopPages } = more;
   const [searchKind, setSearchKind] = useState<"nearby" | "text" | "route">(
     "nearby",
   );
@@ -905,22 +915,40 @@ export default function SplitEndpointMap({
       const sampled = sampleTrackForRoute(slice, 1.0);
       const encodedPolyline = encodePolyline(sampled);
 
+      stopPages();
+      // Google gives no distances for route searches: measure each place
+      // from the split's track and list them in riding order.
+      const onTrack = (raw: NearbyAmenityResult[]): NearbyAmenity[] =>
+        raw.map((r) => {
+          const a = fromApiResult(r);
+          const place = placeOnTrack(gpxTrack, a.lat, a.lon, fromKm, endKm);
+          return place
+            ? { ...a, distanceM: Math.round(place.offRouteM), routeKm: place.km }
+            : a;
+        });
+      const ridingOrder: ResultOrder = (a, b) =>
+        (a.routeKm ?? Infinity) - (b.routeKm ?? Infinity) ||
+        a.distanceM - b.distanceM;
+
       searchAlongRoute(query, encodedPolyline, ctrl.signal)
-        .then((raw) => {
+        .then((page) => {
           if (ctrl.signal.aborted) return;
-          // Google gives no distances for route searches: measure each
-          // place from the split's track and list them in riding order.
-          const results: NearbyAmenity[] = raw.map((r) => {
-            const a = fromApiResult(r);
-            const place = placeOnTrack(gpxTrack, a.lat, a.lon, fromKm, endKm);
-            return place
-              ? { ...a, distanceM: Math.round(place.offRouteM), routeKm: place.km }
-              : a;
-          });
-          results.sort(
-            (a, b) =>
-              (a.routeKm ?? Infinity) - (b.routeKm ?? Infinity) ||
-              a.distanceM - b.distanceM,
+          const results = onTrack(page.results).sort(ridingOrder);
+          startPages(
+            (token, signal) =>
+              searchAlongRoute(
+                query,
+                encodedPolyline,
+                signal,
+                undefined,
+                undefined,
+                token,
+              ).then((p) => ({
+                results: onTrack(p.results),
+                next: p.nextPageToken,
+              })),
+            page.nextPageToken,
+            ridingOrder,
           );
           setSearchKind("route");
           setAmenities(results);
@@ -936,7 +964,16 @@ export default function SplitEndpointMap({
         })
         .finally(() => setSearchLoading(false));
     },
-    [gpxTrack, endKm, user, enableServerFunctions, enableGooglePlaces, autoOpenList],
+    [
+      gpxTrack,
+      endKm,
+      user,
+      enableServerFunctions,
+      enableGooglePlaces,
+      autoOpenList,
+      startPages,
+      stopPages,
+    ],
   );
 
   const handleSearch = useCallback(
@@ -964,6 +1001,8 @@ export default function SplitEndpointMap({
       searchAbortRef.current = ctrl;
       setSearchLoading(true);
       setSearchError(null);
+      // Stop-type searches come in one piece: no more pages.
+      stopPages();
 
       try {
         const found = await queryNearbyAmenities(
@@ -996,7 +1035,7 @@ export default function SplitEndpointMap({
         setSearchLoading(false);
       }
     },
-    [radiusM, selectedTypes, enableServerFunctions, enableGooglePlaces, user],
+    [radiusM, selectedTypes, enableServerFunctions, enableGooglePlaces, user, stopPages],
   );
 
   const runTextSearch = useCallback(
@@ -1006,11 +1045,20 @@ export default function SplitEndpointMap({
       searchAbortRef.current = ctrl;
       setSearchLoading(true);
       setSearchError(null);
+      stopPages();
       searchPlacesText(query, lat, lon, r, ctrl.signal)
-        .then((raw) => {
+        .then((page) => {
           if (ctrl.signal.aborted) return;
-          const results: NearbyAmenity[] = raw.map(fromApiResult);
+          const results: NearbyAmenity[] = page.results.map(fromApiResult);
           results.sort((a, b) => a.distanceM - b.distanceM);
+          startPages(
+            (token, signal) =>
+              searchPlacesText(query, lat, lon, r, signal, token).then((p) => ({
+                results: p.results.map(fromApiResult),
+                next: p.nextPageToken,
+              })),
+            page.nextPageToken,
+          );
           setSearchKind("text");
           setAmenities(results);
           setShowNearby(true);
@@ -1024,7 +1072,7 @@ export default function SplitEndpointMap({
         })
         .finally(() => setSearchLoading(false));
     },
-    [],
+    [startPages, stopPages],
   );
 
   /**
@@ -1183,9 +1231,16 @@ export default function SplitEndpointMap({
   ];
   const picker = useStopPicker(stopTargets, mapRef);
   // Phone sheet: a tapped pin or row opens its place card in the sheet.
-  const card = usePlaceCard(amenities, mapRef, placement === "sheet");
+  // The list's "within" limit; the pins and list show what it keeps.
+  const distanceFilter = useDistanceFilter(
+    amenities,
+    searchKind === "route",
+    unitSystem,
+  );
+  const shownAmenities = distanceFilter.shown;
+  const card = usePlaceCard(shownAmenities, mapRef, placement === "sheet");
   // Elsewhere a row click opens its pin's popup and the open pin's row is lit.
-  const focus = useResultFocus(amenities, mapRef);
+  const focus = useResultFocus(shownAmenities, mapRef);
   const selectedStop =
     placement === "sheet" ? card.stop : focus.focused;
   const cardPick = (a: NearbyAmenity, key: StopTarget["key"]) => {
@@ -1227,6 +1282,8 @@ export default function SplitEndpointMap({
           <StopResultsHeader
             count={amenities.length}
             summary={lastSummary}
+            filter={distanceFilter}
+            unitSystem={unitSystem}
             scoutUrl={scoutMapsUrl(
               effectiveMode === "text" ? textQuery : null,
               selectedTypes,
@@ -1260,10 +1317,10 @@ export default function SplitEndpointMap({
                 shows how far it is off the route and where along the course.
               </div>
             )}
-            {amenities.map((a, i) => (
+            {(shownAmenities ?? []).map((a, i, shown) => (
               <Fragment key={a.id}>
               {isOutsideRadius(a) &&
-                (i === 0 || !isOutsideRadius(amenities[i - 1])) && (
+                (i === 0 || !isOutsideRadius(shown[i - 1])) && (
                   <div className="split-map-amenity-divider" role="note">
                     <strong>
                       Outside {fmtDist(textRadiusM ?? 0, unitSystem)}.
@@ -1293,6 +1350,7 @@ export default function SplitEndpointMap({
             ))}
             </>
           )}
+          <ShowMoreResults more={more} />
           {amenities.length > 0 && <ResultCredits results={amenities} />}
         </div>
     ) : null;
@@ -1796,7 +1854,7 @@ export default function SplitEndpointMap({
 
           {/* Nearby amenity pins — only shown after user requests them */}
           {showNearby &&
-            amenities?.map((a) => (
+            shownAmenities?.map((a) => (
               <Marker
                 key={a.id}
                 position={[a.lat, a.lon]}
@@ -2150,7 +2208,7 @@ export default function SplitEndpointMap({
               <PlaceCard
                 a={card.stop}
                 index={card.index}
-                total={amenities?.length ?? 0}
+                total={shownAmenities?.length ?? 0}
                 unitSystem={unitSystem}
                 targets={stopTargets}
                 onPick={cardPick}

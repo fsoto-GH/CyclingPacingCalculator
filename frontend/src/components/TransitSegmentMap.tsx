@@ -3,6 +3,8 @@ import { createPortal } from "react-dom";
 import { useExpandedMap, usePhoneScreen } from "./useExpandedMap";
 import { usePlaceCard } from "./usePlaceCard";
 import { useResultFocus } from "./useResultFocus";
+import { useDistanceFilter } from "./useDistanceFilter";
+import { useMoreResults } from "./useMoreResults";
 import {
   MapContainer,
   TileLayer,
@@ -72,6 +74,7 @@ import {
   NoHoursConfirmDialog,
   StopResultPopup,
   StopResultRow,
+  ShowMoreResults,
   StopResultsHeader,
   ResultsSheet,
   PlaceCard,
@@ -231,6 +234,9 @@ export default function TransitSegmentMap({
     return GOOGLE_TILE_LAYER_KEYS.has(def) && !enableGoogleMaps ? "osm" : def;
   });
   const [amenities, setAmenities] = useState<NearbyAmenity[] | null>(null);
+  // "Show more" for text searches (Google pages of 20).
+  const more = useMoreResults(setAmenities);
+  const { start: startPages, stop: stopPages } = more;
   const [showNearby, setShowNearby] = useState(false);
   const [showList, setShowList] = useState(false);
   // Expanding brings the list along (it was in the parent's tab, or hidden).
@@ -424,10 +430,13 @@ export default function TransitSegmentMap({
     ];
   }, [startPoint, endPoint, polyline, restStopCoords]);
 
-  const safeAmenities = useMemo(
+  const validAmenities = useMemo(
     () => amenities?.filter((a) => isValidLatLon(a.lat, a.lon)) ?? null,
     [amenities],
   );
+  // The list's "within" limit; the pins and list show what it keeps.
+  const distanceFilter = useDistanceFilter(validAmenities, false, unitSystem);
+  const safeAmenities = distanceFilter.shown;
 
   // ── Nearby search handlers ─────────────────────────────────────────────────
   const anchorPoint =
@@ -468,20 +477,26 @@ export default function TransitSegmentMap({
       searchAbortRef.current = ctrl;
       setSearchLoading(true);
       setSearchError(null);
+      stopPages();
       try {
         let results: NearbyAmenity[];
         if (what.mode === "text") {
-          const raw = await searchPlacesText(
-            what.text.trim(),
-            lat,
-            lon,
-            radius,
-            ctrl.signal,
-          );
+          const query = what.text.trim();
+          const page = await searchPlacesText(query, lat, lon, radius, ctrl.signal);
           if (ctrl.signal.aborted) return;
-          results = raw
+          results = page.results
             .map(fromApiResult)
             .sort((a, b) => a.distanceM - b.distanceM);
+          startPages(
+            (token, signal) =>
+              searchPlacesText(query, lat, lon, radius, signal, token).then(
+                (p) => ({
+                  results: p.results.map(fromApiResult),
+                  next: p.nextPageToken,
+                }),
+              ),
+            page.nextPageToken,
+          );
         } else {
           const found = await queryNearbyAmenities(
             lat,
@@ -519,7 +534,7 @@ export default function TransitSegmentMap({
         if (!ctrl.signal.aborted) setSearchLoading(false);
       }
     },
-    [enableServerFunctions, enableGooglePlaces, user, openList],
+    [enableServerFunctions, enableGooglePlaces, user, openList, startPages, stopPages],
   );
 
   /** Runs a search from the bar around the search point. */
@@ -625,7 +640,9 @@ export default function TransitSegmentMap({
             className={`split-map-amenity-list split-map-amenity-list--${placement}`}
           >
             <StopResultsHeader
-              count={safeAmenities?.length ?? 0}
+              count={validAmenities?.length ?? 0}
+              filter={distanceFilter}
+              unitSystem={unitSystem}
               summary={lastSummary}
               scoutUrl={scoutMapsUrl(
                 searchMode === "text" ? textQuery : null,
@@ -665,6 +682,7 @@ export default function TransitSegmentMap({
                 />
               ))
             )}
+            <ShowMoreResults more={more} />
             {safeAmenities && safeAmenities.length > 0 && (
               <ResultCredits results={safeAmenities} />
             )}
