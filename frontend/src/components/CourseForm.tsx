@@ -753,6 +753,12 @@ export default function CourseForm() {
   const [savePlanSaving, setSavePlanSaving] = useState(false);
   const [savePlanError, setSavePlanError] = useState<string | null>(null);
   const savePlanDialogRef = useRef<HTMLDialogElement>(null);
+  // Update asks first when hidden stops still hold details, as Save does.
+  const [updateConfirmOpen, setUpdateConfirmOpen] = useState(false);
+  const updateConfirmDialogRef = useRef<HTMLDialogElement>(null);
+  // Hidden stops the rider already chose to keep in this plan: Update asks
+  // again only when that set changes.
+  const [keptHiddenStops, setKeptHiddenStops] = useState<string | null>(null);
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
   const shareDialogRef = useRef<HTMLDialogElement>(null);
@@ -946,13 +952,23 @@ export default function CourseForm() {
     useState<CourseFormState | null>(null);
   // Undo restores the whole plan, so it only lasts while the dialog is open.
   useEffect(() => {
-    if (!savePlanOpen && !shareModalOpen && !validationDialogOpen)
+    if (
+      !savePlanOpen &&
+      !shareModalOpen &&
+      !validationDialogOpen &&
+      !updateConfirmOpen
+    )
       setHiddenStopsUndo(null);
-  }, [savePlanOpen, shareModalOpen, validationDialogOpen]);
+  }, [savePlanOpen, shareModalOpen, validationDialogOpen, updateConfirmOpen]);
+  const hiddenStopsKey = (planId: string) =>
+    `${planId}|${hiddenStops
+      .map((h) => `${h.segIdx}.${h.splitIdx}.${h.kind}.${h.stopName}`)
+      .join("|")}`;
   const goToHiddenStop = (h: HiddenStop) => {
     setSavePlanOpen(false);
     setShareModalOpen(false);
     setValidationDialogOpen(false);
+    setUpdateConfirmOpen(false);
     setActiveTab("course");
     handleMapMarkerClick(h.segIdx, h.splitIdx, "stops");
   };
@@ -1107,6 +1123,14 @@ export default function CourseForm() {
     else if (!validationDialogOpen && el.open) el.close();
   }, [validationDialogOpen]);
 
+  // Update-plan confirmation
+  useEffect(() => {
+    const el = updateConfirmDialogRef.current;
+    if (!el) return;
+    if (updateConfirmOpen && !el.open) el.showModal();
+    else if (!updateConfirmOpen && el.open) el.close();
+  }, [updateConfirmOpen]);
+
   // Save-plan dialog
   useEffect(() => {
     const el = savePlanDialogRef.current;
@@ -1156,6 +1180,16 @@ export default function CourseForm() {
     } finally {
       setSavePlanSaving(false);
     }
+  }
+
+  /** Update, after asking once about hidden stops that still hold details. */
+  function requestUpdatePlan() {
+    if (!activePlan) return;
+    if (hiddenStops.length > 0 && keptHiddenStops !== hiddenStopsKey(activePlan.id)) {
+      setUpdateConfirmOpen(true);
+      return;
+    }
+    void handleUpdatePlan();
   }
 
   async function handleUpdatePlan() {
@@ -4165,7 +4199,7 @@ export default function CourseForm() {
                   <button
                     type="button"
                     className="segments-toggle-btn segments-toggle-btn--save"
-                    onClick={handleUpdatePlan}
+                    onClick={requestUpdatePlan}
                     disabled={savePlanSaving}
                     title={`Update "${form.name?.trim() || "plan"}"`}
                   >
@@ -4247,6 +4281,48 @@ export default function CourseForm() {
                 <p className="field-error-msg">{savePlanError}</p>
               )}
               {hiddenStopsNotice}
+            </div>
+          </dialog>
+
+          {/* Update confirmation: hidden stops that still hold details */}
+          <dialog
+            ref={updateConfirmDialogRef}
+            className="legend-modal confirm-modal"
+            onClose={() => setUpdateConfirmOpen(false)}
+          >
+            <div className="legend-header">
+              <h2>Update plan</h2>
+              <button
+                className="legend-close"
+                onClick={() => setUpdateConfirmOpen(false)}
+                aria-label="Close"
+              >
+                <i className="fas fa-times" />
+              </button>
+            </div>
+            <div className="legend-body">
+              {updateConfirmOpen && hiddenStopsNotice}
+              <div className="confirm-modal__actions">
+                <button
+                  type="button"
+                  className="ghost-btn"
+                  onClick={() => setUpdateConfirmOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="ghost-btn confirm-modal__confirm-btn"
+                  onClick={() => {
+                    if (activePlan && hiddenStops.length > 0)
+                      setKeptHiddenStops(hiddenStopsKey(activePlan.id));
+                    setUpdateConfirmOpen(false);
+                    void handleUpdatePlan();
+                  }}
+                >
+                  {hiddenStops.length > 0 ? "Update, keep details" : "Update"}
+                </button>
+              </div>
             </div>
           </dialog>
 

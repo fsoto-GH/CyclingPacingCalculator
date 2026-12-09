@@ -972,7 +972,7 @@ Signed in, **Save** stores the course in your account, public or private. Once a
 
 #### Hidden stops
 
-Switching a rest stop or intermediate stop off only hides it: its name, address and hours stay in the plan. A hidden stop that still has details says **Hidden — details kept** under its switch, with **Clear** (and, for a few seconds, a {{icon fa-solid fa-arrow-rotate-left}} button to undo it, with a bar showing the time left that pauses while your pointer is on the note). **Save**, **Share** and the validation status dialog list every such stop: click one to jump to its split, or **Remove all** to clear them before saving or sharing a clean plan.
+Switching a rest stop or intermediate stop off only hides it: its name, address and hours stay in the plan. A hidden stop that still has details says **Hidden — details kept** under its switch, with **Clear** (and, for a few seconds, a {{icon fa-solid fa-arrow-rotate-left}} button to undo it, with a bar showing the time left that pauses while your pointer is on the note). **Save**, **Share** and the validation status dialog list every such stop: click one to jump to its split, or **Remove all** to clear them before saving or sharing a clean plan. **Update** shows the same list before saving; once you choose **Update, keep details**, it asks again only if the hidden stops change.
 `,
       },
     ],
