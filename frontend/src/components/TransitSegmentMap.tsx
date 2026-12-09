@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useExpandedMap, usePhoneScreen } from "./useExpandedMap";
 import {
   MapContainer,
   TileLayer,
@@ -25,7 +26,6 @@ import {
   fmtDist,
   MapVisibilityInvalidator,
   makeRestStopIcon,
-  safeInvalidateMap,
   ScrollWheelActivator,
   useRestStopGeocode,
 } from "../calculator/mapUtils";
@@ -71,6 +71,7 @@ import {
   StopResultPopup,
   StopResultRow,
   StopResultsHeader,
+  ResultsSheet,
 } from "./StopResultViews";
 import { useAppSettings } from "../AppSettingsContext";
 import { searchPlacesText } from "../api";
@@ -196,14 +197,20 @@ export default function TransitSegmentMap({
   onResultsChange,
   onShowList,
 }: TransitSegmentMapProps) {
-  const externalList = listPlacement === "external";
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const { expanded, toggle: toggleExpanded } = useExpandedMap(rootRef);
+  const phone = usePhoneScreen();
+  // Expanded, the map shows its own list: a bottom sheet on a phone, docked
+  // beside the map on a wider screen. Otherwise the parent decides.
+  const placement: "below" | "side" | "external" | "sheet" = expanded
+    ? phone
+      ? "sheet"
+      : "side"
+    : listPlacement;
+  const externalList = placement === "external";
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<LeafletMap | null>(null);
 
-  const invalidateVisibleMap = useCallback(() => {
-    safeInvalidateMap(mapRef.current);
-  }, []);
-  const [isFullscreen, setIsFullscreen] = useState(false);
   const [resolvedGoogleUrl, setResolvedGoogleUrl] = useState<string | null>(
     null,
   );
@@ -223,6 +230,10 @@ export default function TransitSegmentMap({
   const [amenities, setAmenities] = useState<NearbyAmenity[] | null>(null);
   const [showNearby, setShowNearby] = useState(false);
   const [showList, setShowList] = useState(false);
+  // Expanding brings the list along (it was in the parent's tab, or hidden).
+  useEffect(() => {
+    if (expanded) setShowList(true);
+  }, [expanded]);
   // With an external list, opening it means asking the parent for its tab.
   const listModeRef = useRef({ externalList, onShowList });
   listModeRef.current = { externalList, onShowList };
@@ -415,42 +426,6 @@ export default function TransitSegmentMap({
     [amenities],
   );
 
-  // ── Fullscreen ─────────────────────────────────────────────────────────────
-  async function toggleFullscreen() {
-    const host = canvasRef.current;
-    if (!host || !document.fullscreenEnabled) return;
-    if (!document.fullscreenElement) {
-      await host.requestFullscreen();
-      setIsFullscreen(true);
-      setTimeout(invalidateVisibleMap, 0);
-    } else {
-      await document.exitFullscreen();
-      setIsFullscreen(false);
-      setTimeout(invalidateVisibleMap, 0);
-    }
-  }
-
-  useEffect(() => {
-    const onFsChange = () => {
-      const host = canvasRef.current;
-      const active = !!host && document.fullscreenElement === host;
-      setIsFullscreen(active);
-      setTimeout(invalidateVisibleMap, 0);
-    };
-    document.addEventListener("fullscreenchange", onFsChange);
-    return () => document.removeEventListener("fullscreenchange", onFsChange);
-  }, [invalidateVisibleMap]);
-
-  // Beside the form the canvas changes size when the panel is dragged or the
-  // form grows; keep Leaflet's tiles in step.
-  useEffect(() => {
-    const host = canvasRef.current;
-    if (!host || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => invalidateVisibleMap());
-    ro.observe(host);
-    return () => ro.disconnect();
-  }, [invalidateVisibleMap]);
-
   // ── Nearby search handlers ─────────────────────────────────────────────────
   const anchorPoint =
     anchor === "start" && startPoint
@@ -624,8 +599,63 @@ export default function TransitSegmentMap({
     ? resolvedGoogleUrl
     : MAP_TILE_LAYERS[mapStyle].url;
 
+  // The sheet takes the search pill's place; its search button lowers the
+  // sheet to its strip and opens the bar at the top of the map.
+  const editSearchFromSheet = () => {
+    setShowList(false);
+    setBarExpanded(true);
+  };
+  const listPanel =
+    showNearby && amenities !== null ? (
+          <div
+            className={`split-map-amenity-list split-map-amenity-list--${placement}`}
+          >
+            <StopResultsHeader
+              count={safeAmenities?.length ?? 0}
+              summary={lastSummary}
+              scoutUrl={scoutMapsUrl(
+                searchMode === "text" ? textQuery : null,
+                selectedTypes,
+                anchorPoint.lat,
+                anchorPoint.lon,
+              )}
+              onHide={externalList ? undefined : () => setShowList(false)}
+              onClear={() => setShowNearby(false)}
+              onEditSearch={
+                placement === "sheet" ? editSearchFromSheet : undefined
+              }
+            />
+            {(safeAmenities?.length ?? 0) === 0 ? (
+              <div className="split-map-amenity-empty">
+                No stops found within {fmtDist(radiusM, unitSystem)}. Try
+                adjusting your search radius or stop types.
+              </div>
+            ) : (
+              safeAmenities?.map((a) => (
+                <StopResultRow
+                  key={a.id}
+                  a={a}
+                  unitSystem={unitSystem}
+                  targets={stopTargets}
+                  onPick={picker.pick}
+                  flashed={picker.flashed}
+                />
+              ))
+            )}
+            {safeAmenities && safeAmenities.length > 0 && (
+              <ResultCredits results={safeAmenities} />
+            )}
+          </div>
+    ) : null;
+
   return (
-    <div className="transit-segment-map">
+    <div
+      ref={rootRef}
+      className={`transit-segment-map${expanded ? " map-expanded" : ""}`}
+    >
+      <div
+        className={`split-map-body${placement === "side" && listShown ? " split-map-body--side" : ""}`}
+      >
       <div className="transit-segment-map-canvas" ref={canvasRef}>
         <MapContainer
           ref={mapRef}
@@ -841,17 +871,16 @@ export default function TransitSegmentMap({
               ))}
           </select>
           {/* Fullscreen button */}
-          {document.fullscreenEnabled && (
-            <button
+          <button
               type="button"
               className="split-map-fullscreen-btn"
-              onClick={toggleFullscreen}
-              title={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
+              onClick={toggleExpanded}
+              title={expanded ? "Exit full screen" : "Full screen"}
               aria-label={
-                isFullscreen ? "Exit fullscreen" : "View map fullscreen"
+                expanded ? "Exit full screen map" : "View map full screen"
               }
             >
-              {isFullscreen ? (
+              {expanded ? (
                 <svg
                   viewBox="0 0 24 24"
                   width="16"
@@ -871,7 +900,6 @@ export default function TransitSegmentMap({
                 </svg>
               )}
             </button>
-          )}
           {/* Reset view button */}
           <button
             type="button"
@@ -902,6 +930,19 @@ export default function TransitSegmentMap({
         </div>
       </div>
       {/* end canvas */}
+      {placement === "side" && listShown && listPanel}
+      {placement === "sheet" && listPanel && (
+        <ResultsSheet
+          open={showList}
+          count={amenities?.length ?? 0}
+          summary={lastSummary}
+          onOpen={() => setShowList(true)}
+          onEditSearch={editSearchFromSheet}
+        >
+          {listPanel}
+        </ResultsSheet>
+      )}
+      </div>
 
       {/* Search error */}
       {searchError && (
@@ -935,51 +976,11 @@ export default function TransitSegmentMap({
         </div>
       )}
 
-      {/* Amenity list */}
-      {(() => {
-        if (!listShown) return null;
-        const listPanel = (
-          <div
-            className={`split-map-amenity-list split-map-amenity-list--${listPlacement}`}
-          >
-            <StopResultsHeader
-              count={safeAmenities?.length ?? 0}
-              summary={lastSummary}
-              scoutUrl={scoutMapsUrl(
-                searchMode === "text" ? textQuery : null,
-                selectedTypes,
-                anchorPoint.lat,
-                anchorPoint.lon,
-              )}
-              onHide={externalList ? undefined : () => setShowList(false)}
-              onClear={() => setShowNearby(false)}
-            />
-            {(safeAmenities?.length ?? 0) === 0 ? (
-              <div className="split-map-amenity-empty">
-                No stops found within {fmtDist(radiusM, unitSystem)}. Try
-                adjusting your search radius or stop types.
-              </div>
-            ) : (
-              safeAmenities?.map((a) => (
-                <StopResultRow
-                  key={a.id}
-                  a={a}
-                  unitSystem={unitSystem}
-                  targets={stopTargets}
-                  onPick={picker.pick}
-                  flashed={picker.flashed}
-                />
-              ))
-            )}
-            {safeAmenities && safeAmenities.length > 0 && (
-              <ResultCredits results={safeAmenities} />
-            )}
-          </div>
-        );
-        return externalList
-          ? listHost && createPortal(listPanel, listHost)
-          : listPanel;
-      })()}
+      {placement === "below" && listShown && listPanel}
+      {externalList &&
+        listShown &&
+        listHost &&
+        createPortal(listPanel, listHost)}
 
       {picker.confirmStop && (
         <NoHoursConfirmDialog

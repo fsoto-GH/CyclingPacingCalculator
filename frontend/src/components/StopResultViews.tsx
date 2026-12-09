@@ -2,7 +2,7 @@
  * Nearby-stop search results as the split map and the transit map show
  * them: list header, list row, map popup and the hours-unknown dialog.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { UnitSystem } from "../types";
 import {
   AMENITY_FA_ICONS,
@@ -173,12 +173,15 @@ export function StopResultsHeader({
   scoutUrl,
   onHide,
   onClear,
+  onEditSearch,
 }: {
   count: number;
   summary: string | null;
   scoutUrl: string;
   onHide?: () => void;
   onClear?: () => void;
+  /** Opens the search bar (the phone sheet stands in for its pill). */
+  onEditSearch?: () => void;
 }) {
   return (
     <div className="split-map-amenity-header">
@@ -193,6 +196,17 @@ export function StopResultsHeader({
         )}
       </div>
       <div className="split-map-amenity-header-actions">
+        {onEditSearch && (
+          <button
+            type="button"
+            className="split-map-amenity-action-btn"
+            onClick={onEditSearch}
+            title="Change the search"
+            aria-label="Change the search"
+          >
+            <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
+          </button>
+        )}
         <a
           href={scoutUrl}
           target="_blank"
@@ -475,5 +489,77 @@ export function NoHoursConfirmDialog({
         </button>
       </div>
     </dialog>
+  );
+}
+
+/**
+ * The stop list as a bottom sheet over the expanded map on a phone. Open, it
+ * covers the lower part of the map (the handle toggles a taller sheet);
+ * hidden, it leaves a strip naming the results so the pins never lose their
+ * list.
+ */
+export function ResultsSheet({
+  open,
+  count,
+  summary,
+  onOpen,
+  onEditSearch,
+  children,
+}: {
+  open: boolean;
+  count: number;
+  summary: string | null;
+  onOpen: () => void;
+  onEditSearch: () => void;
+  children: ReactNode;
+}) {
+  const [tall, setTall] = useState(false);
+  if (!open) {
+    return (
+      <div className="stop-sheet-peek">
+        <button
+          type="button"
+          className="stop-sheet-peek-open"
+          onClick={onOpen}
+          aria-label="Show the stop list"
+        >
+          <span className="stop-sheet-peek-text">
+            <span className="stop-sheet-peek-count">
+              {count} stop{count !== 1 ? "s" : ""} on the map
+            </span>
+            {summary && (
+              <span className="stop-sheet-peek-summary">{summary}</span>
+            )}
+          </span>
+          <i className="fa-solid fa-chevron-up" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className="stop-sheet-peek-search"
+          onClick={onEditSearch}
+          title="Change the search"
+          aria-label="Change the search"
+        >
+          <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
+        </button>
+      </div>
+    );
+  }
+  return (
+    <section
+      className={`stop-sheet${tall ? " stop-sheet--tall" : ""}`}
+      aria-label="Stop results"
+    >
+      <button
+        type="button"
+        className="stop-sheet-handle"
+        onClick={() => setTall((v) => !v)}
+        aria-label={tall ? "Shrink the list" : "Expand the list"}
+        title={tall ? "Shrink the list" : "Expand the list"}
+      >
+        <span />
+      </button>
+      <div className="stop-sheet-body">{children}</div>
+    </section>
   );
 }

@@ -88,7 +88,9 @@ import {
   StopResultPopup,
   StopResultRow,
   StopResultsHeader,
+  ResultsSheet,
 } from "./StopResultViews";
+import { useExpandedMap, usePhoneScreen } from "./useExpandedMap";
 import { useAppSettings } from "../AppSettingsContext";
 import { searchAlongRoute, searchPlacesText } from "../api";
 import { encodePolyline, sampleTrackForRoute } from "../utils";
@@ -487,9 +489,23 @@ export default function SplitEndpointMap({
   onResultsChange,
   onShowList,
 }: SplitEndpointMapProps) {
-  const externalList = listPlacement === "external";
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const { expanded, toggle: toggleExpanded } = useExpandedMap(rootRef);
+  const phone = usePhoneScreen();
+  // Expanded, the map shows its own list: a bottom sheet on a phone, docked
+  // beside the map on a wider screen. Otherwise the parent decides.
+  const placement: "below" | "side" | "external" | "sheet" = expanded
+    ? phone
+      ? "sheet"
+      : "side"
+    : listPlacement;
+  const externalList = placement === "external";
   const [showNearby, setShowNearby] = useState(false);
   const [showList, setShowList] = useState(false);
+  // Expanding brings the list along (it was in the parent's tab, or hidden).
+  useEffect(() => {
+    if (expanded) setShowList(true);
+  }, [expanded]);
   // True while the list is open because a search opened it (a repeat or a
   // route search), not because the rider did. The next new search closes it.
   const listAutoOpenedRef = useRef(false);
@@ -573,7 +589,6 @@ export default function SplitEndpointMap({
   // Remember the lat/lon centre used for the most-recent search so modal
   // re-searches (which don't pass new coords) use the same anchor.
   const searchCenterRef = useRef({ lat: endLat, lon: endLon });
-  const [isFullscreen, setIsFullscreen] = useState(false);
   const [showWindOverlay, setShowWindOverlay] = useState(false);
   const [mapStyle, setMapStyle] = useState<MapTileLayerKey>(() => {
     const def = userSettings.defaultMapStyle ?? "osm";
@@ -639,19 +654,6 @@ export default function SplitEndpointMap({
 
   const isFirstEndpointRender = useRef(true);
 
-  useEffect(() => {
-    const onFsChange = () => setIsFullscreen(!!document.fullscreenElement);
-    document.addEventListener("fullscreenchange", onFsChange);
-    return () => document.removeEventListener("fullscreenchange", onFsChange);
-  }, []);
-
-  function toggleFullscreen() {
-    if (!document.fullscreenElement) {
-      canvasRef.current?.requestFullscreen();
-    } else {
-      document.exitFullscreen();
-    }
-  }
 
   // Abort any in-flight search on unmount
   useEffect(
@@ -1196,10 +1198,17 @@ export default function SplitEndpointMap({
 
   const listShown =
     showNearby && amenities !== null && (externalList ? !!listHost : showList);
+  // The sheet takes the search pill's place; its search button lowers the
+  // sheet to its strip and opens the bar at the top of the map.
+  const editSearchFromSheet = () => {
+    listAutoOpenedRef.current = false;
+    setShowList(false);
+    setBarExpanded(true);
+  };
   const listPanel =
     showNearby && amenities !== null ? (
       <div
-          className={`split-map-amenity-list split-map-amenity-list--${listPlacement}`}
+          className={`split-map-amenity-list split-map-amenity-list--${placement}`}
         >
           <StopResultsHeader
             count={amenities.length}
@@ -1219,6 +1228,7 @@ export default function SplitEndpointMap({
                   }
             }
             onClear={() => setShowNearby(false)}
+            onEditSearch={placement === "sheet" ? editSearchFromSheet : undefined}
           />
           {amenities.length === 0 ? (
             <div className="split-map-amenity-empty">
@@ -1265,9 +1275,12 @@ export default function SplitEndpointMap({
     ) : null;
 
   return (
-    <div className="split-endpoint-map">
+    <div
+      ref={rootRef}
+      className={`split-endpoint-map${expanded ? " map-expanded" : ""}`}
+    >
       <div
-        className={`split-map-body${listPlacement === "side" && listShown ? " split-map-body--side" : ""}`}
+        className={`split-map-body${placement === "side" && listShown ? " split-map-body--side" : ""}`}
       >
       <div
         className={`split-endpoint-map-canvas${picking ? " split-endpoint-map-canvas--picking" : ""}`}
@@ -1919,17 +1932,16 @@ export default function SplitEndpointMap({
                 </option>
               ))}
           </select>
-          {document.fullscreenEnabled && (
-            <button
+          <button
               type="button"
               className="split-map-fullscreen-btn"
-              onClick={toggleFullscreen}
-              title={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
+              onClick={toggleExpanded}
+              title={expanded ? "Exit full screen" : "Full screen"}
               aria-label={
-                isFullscreen ? "Exit fullscreen" : "View map fullscreen"
+                expanded ? "Exit full screen map" : "View map full screen"
               }
             >
-              {isFullscreen ? (
+              {expanded ? (
                 <svg
                   viewBox="0 0 24 24"
                   width="16"
@@ -1949,7 +1961,6 @@ export default function SplitEndpointMap({
                 </svg>
               )}
             </button>
-          )}
           <button
             type="button"
             className="split-map-reset-btn"
@@ -2074,7 +2085,21 @@ export default function SplitEndpointMap({
         </div>
       </div>
       {/* end canvas */}
-      {listPlacement === "side" && listShown && listPanel}
+      {placement === "side" && listShown && listPanel}
+      {placement === "sheet" && listPanel && (
+        <ResultsSheet
+          open={showList}
+          count={amenities?.length ?? 0}
+          summary={lastSummary}
+          onOpen={() => {
+            listAutoOpenedRef.current = false;
+            setShowList(true);
+          }}
+          onEditSearch={editSearchFromSheet}
+        >
+          {listPanel}
+        </ResultsSheet>
+      )}
       </div>
 
       {/* Search error — shown when a search fails */}
@@ -2109,7 +2134,7 @@ export default function SplitEndpointMap({
         </div>
       )}
 
-      {listPlacement === "below" && listShown && listPanel}
+      {placement === "below" && listShown && listPanel}
       {externalList && listShown && listHost && createPortal(listPanel, listHost)}
       {picker.confirmStop && (
         <NoHoursConfirmDialog

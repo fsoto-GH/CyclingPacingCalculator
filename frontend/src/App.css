@@ -12107,3 +12107,175 @@ button.rs-check-changes:disabled {
 .stop-use__item:focus-visible {
   background: #2f3a4a;
 }
+
+/* ── Expanded map (full screen overlay; also the Fullscreen API element) ── */
+.map-expanded {
+  position: fixed !important;
+  inset: 0;
+  /* Above the sticky app header (10001). */
+  z-index: 10010;
+  margin: 0 !important;
+  /* The page keeps a scrollbar gutter (index.css); cover it too. */
+  width: 100vw !important;
+  height: 100dvh !important;
+  display: flex;
+  flex-direction: column;
+  background: #111;
+}
+
+.map-expanded .split-map-body {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.map-expanded .split-endpoint-map-canvas,
+.map-expanded .transit-segment-map-canvas {
+  flex: 1 !important;
+  height: auto !important;
+  min-height: 0;
+  aspect-ratio: unset;
+  border: none;
+  border-radius: 0;
+}
+
+/* Expanded on a wide screen the list docks beside the map at full height. */
+.map-expanded .split-map-amenity-list--side {
+  max-height: none !important;
+}
+
+/* ── Phone bottom sheet over the expanded map ── */
+.stop-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1000;
+  height: 45%;
+  display: flex;
+  flex-direction: column;
+  background: #181818;
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.35);
+  padding-bottom: env(safe-area-inset-bottom);
+  transition: height 0.2s ease;
+}
+
+.stop-sheet--tall {
+  height: 85%;
+}
+
+.stop-sheet-handle {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  padding: 8px 0 6px;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.stop-sheet-handle span {
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background: #4a4a4a;
+}
+
+.stop-sheet-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.split-map-amenity-list--sheet {
+  margin-top: 0 !important;
+  max-height: none !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+
+/* Bigger tap targets in the sheet. */
+.split-map-amenity-list--sheet .split-map-amenity-row {
+  padding: 0.6rem 0.85rem;
+}
+
+.split-map-amenity-list--sheet .stop-use > button {
+  min-height: 36px;
+}
+
+/* With results in the sheet, its header carries the search; drop the pill. */
+.map-expanded:has(.stop-sheet, .stop-sheet-peek) .nsb-anchor:has(.nsb-pill) {
+  display: none;
+}
+
+/* Hidden sheet: a strip naming the results; tap to reopen. */
+.stop-sheet-peek {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: #181818;
+  color: #e8e8e8;
+  border: 1px solid #2e2e2e;
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+
+.stop-sheet-peek-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  background: none;
+  border: none;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.stop-sheet-peek-search {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #262626;
+  color: #6ee7b7;
+  border: 1px solid #3a3a3a;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.stop-sheet-peek-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.stop-sheet-peek-count {
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.stop-sheet-peek-summary {
+  font-size: 0.8rem;
+  color: #a3a3a3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
