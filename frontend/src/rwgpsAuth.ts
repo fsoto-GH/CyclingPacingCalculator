@@ -26,6 +26,29 @@ const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)
   ?.trim()
   .replace(/\/+$/, "");
 
+// ── Error messages ────────────────────────────────────────────────────────────
+
+/**
+ * Turn an RWGPS HTTP status into a message a non-technical user can act on.
+ * `what` names the thing being fetched, e.g. "Route 12345" or "That collection".
+ */
+export function rwgpsErrorMessage(status: number, what = "That item"): string {
+  switch (status) {
+    case 401:
+      return "Your Ride with GPS connection has expired. Please reconnect and try again.";
+    case 403:
+      return `${what} is private or you don't have access to it. Check the route's privacy settings on Ride with GPS.`;
+    case 404:
+      return `${what} wasn't found on Ride with GPS. Double-check the number in the route's URL (ridewithgps.com/routes/…).`;
+    case 429:
+      return "Ride with GPS is limiting requests right now. Wait a moment and try again.";
+    default:
+      return status >= 500
+        ? "Ride with GPS is having trouble right now. Please try again in a few minutes."
+        : `Couldn't load from Ride with GPS (error ${status}).`;
+  }
+}
+
 // ── Storage helpers ───────────────────────────────────────────────────────────
 
 export function getRwgpsToken(): string | null {

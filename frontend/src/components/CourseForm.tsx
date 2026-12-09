@@ -118,7 +118,7 @@ import TimezoneSelect, { browserTimezone } from "./TimezoneSelect";
 import { FieldErrorContext, FieldError, AllErrorsContext } from "./FieldError";
 import NumberInput from "./NumberInput";
 import { useAuth } from "../auth/useAuth";
-import { getRwgpsToken } from "../rwgpsAuth";
+import { getRwgpsToken, rwgpsErrorMessage } from "../rwgpsAuth";
 import { useGuideRoute } from "../guide/guideRoute";
 import { FieldLabel, HelpLink, TitleWithHelp } from "./HelpLink";
 import { AutoNameDialog } from "./AutoNameDialog";
@@ -539,7 +539,7 @@ async function fetchRwgpsRouteById(
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!resp.ok) {
-    throw new Error(`RWGPS error ${resp.status}`);
+    throw new Error(rwgpsErrorMessage(resp.status, `Route ${routeId}`));
   }
   const data = (await resp.json()) as {
     route: {

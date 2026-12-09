@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { GpxTrackPoint, GpxWaypoint, UnitSystem } from "../types";
-import { getRwgpsToken, clearRwgpsAuth, startRwgpsOAuth } from "../rwgpsAuth";
+import {
+  getRwgpsToken,
+  clearRwgpsAuth,
+  startRwgpsOAuth,
+  rwgpsErrorMessage,
+} from "../rwgpsAuth";
 import { TitleWithHelp } from "./HelpLink";
 
 const RWGPS_BASE = "https://ridewithgps.com";
@@ -98,11 +103,15 @@ function toAbsoluteUrl(url: string): string {
   }
 }
 
-async function fetchJson(token: string, url: string): Promise<unknown> {
+async function fetchJson(
+  token: string,
+  url: string,
+  what?: string,
+): Promise<unknown> {
   const resp = await fetch(toAbsoluteUrl(url), {
     headers: { Authorization: `Bearer ${token}` },
   });
-  if (!resp.ok) throw new Error(`RWGPS error ${resp.status}`);
+  if (!resp.ok) throw new Error(rwgpsErrorMessage(resp.status, what));
   return await resp.json();
 }
 
@@ -182,6 +191,7 @@ async function fetchRouteDetail(
   const data = (await fetchJson(
     token,
     `${RWGPS_BASE}/api/v1/routes/${id}.json`,
+    `Route ${id}`,
   )) as { route: RwgpsRouteDetail };
   return data.route;
 }
