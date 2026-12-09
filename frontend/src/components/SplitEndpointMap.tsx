@@ -473,6 +473,19 @@ export default function SplitEndpointMap({
 }: SplitEndpointMapProps) {
   const [showNearby, setShowNearby] = useState(false);
   const [showList, setShowList] = useState(false);
+  // True while the list is open because a search opened it (a repeat or a
+  // route search), not because the rider did. The next new search closes it.
+  const listAutoOpenedRef = useRef(false);
+  const autoOpenList = () => {
+    listAutoOpenedRef.current = true;
+    setShowList(true);
+  };
+  /** A new (not repeated) search: undo an earlier automatic list open. */
+  const closeAutoOpenedList = () => {
+    if (!listAutoOpenedRef.current) return;
+    listAutoOpenedRef.current = false;
+    setShowList(false);
+  };
   const [showMarkers, setShowMarkers] = useState(true);
   const [pendingClick, setPendingClick] = useState<{
     lat: number;
@@ -882,7 +895,7 @@ export default function SplitEndpointMap({
           setSearchKind("route");
           setAmenities(results);
           setShowNearby(true);
-          setShowList(true);
+          autoOpenList();
         })
         .catch((err: unknown) => {
           if ((err as { name?: string }).name === "AbortError") return;
@@ -993,7 +1006,7 @@ export default function SplitEndpointMap({
     if (searchLoading) return true;
     if (amenities === null) return false;
     setShowNearby(true);
-    setShowList(true);
+    autoOpenList();
     return true;
   };
 
@@ -1019,6 +1032,7 @@ export default function SplitEndpointMap({
     );
     const key = `around:${point.lat.toFixed(6)},${point.lon.toFixed(6)}:${radiusM}:${searchKey(asStored(what))}`;
     if (repeatOfLast(key)) return;
+    closeAutoOpenedList();
     lastRunRef.current = key;
     searchCenterRef.current = { lat: point.lat, lon: point.lon };
     setTextRadiusM(radiusM);
@@ -1048,6 +1062,7 @@ export default function SplitEndpointMap({
         if (narrowMap) setBarExpanded(false);
         return;
       }
+      closeAutoOpenedList();
       lastRunRef.current = key;
       setLastSummary(
         describeSearch(
@@ -1924,7 +1939,10 @@ export default function SplitEndpointMap({
             <button
               type="button"
               className={`split-map-list-toggle${showList ? " split-map-list-toggle--active" : ""}`}
-              onClick={() => setShowList((v) => !v)}
+              onClick={() => {
+                listAutoOpenedRef.current = false;
+                setShowList((v) => !v);
+              }}
               title={showList ? "Hide stop list" : "Show stop list"}
             >
               <i className="fa-solid fa-list" aria-hidden="true" />
