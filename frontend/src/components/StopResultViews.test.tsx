@@ -32,27 +32,51 @@ const target = (key: StopTarget["key"], label: string): StopTarget => ({
 });
 
 describe("StopResultRow", () => {
-  it("shows one button per stop the result can be used as", () => {
-    const onPick = vi.fn();
+  const render = (targets: StopTarget[], flashed = () => false, onPick = vi.fn()) => {
     act(() =>
       root.render(
-        <StopResultRow
-          a={place}
-          unitSystem="metric"
-          targets={[target("main", "Rest"), target("intermediate", "Interm.")]}
-          onPick={onPick}
-          flashed={(_id, key) => key === "intermediate"}
-        />,
+        <StopResultRow a={place} unitSystem="metric" targets={targets} onPick={onPick} flashed={flashed} />,
       ),
     );
-    const buttons = Array.from(host.querySelectorAll("button")).map((b) => b.textContent);
-    expect(buttons).toEqual(["Rest", "✓"]);
+    return onPick;
+  };
+  const buttons = () => Array.from(host.querySelectorAll("button")).map((b) => b.textContent?.trim());
+
+  it("shows the name and type, then distance; the address only as a tooltip", () => {
+    render([]);
+    expect(host.querySelector(".split-map-amenity-name")!.textContent).toBe("Mystery Place · Place");
+    expect(host.querySelector(".split-map-amenity-meta")!.textContent).toBe("300 m off route · at km 135.5");
+    expect(host.querySelector(".split-map-amenity-addr")).toBeNull();
+    expect(host.querySelector(".fa-location-dot")).not.toBeNull();
+  });
+
+  it("names the one stop it can fill on a plain button", () => {
+    const onPick = render([target("main", "Rest")]);
+    expect(buttons()).toEqual(["Rest"]);
     act(() => host.querySelector("button")!.click());
     expect(onPick).toHaveBeenCalledWith(place, "main");
-    expect(host.querySelector(".split-map-amenity-meta")!.textContent).toBe(
-      "Place · 300 m off route · at km 135.5",
-    );
-    expect(host.querySelector(".fa-location-dot")).not.toBeNull();
+  });
+
+  it("lists several stops in a Use menu", () => {
+    const onPick = render([target("main", "Rest Stop"), target("intermediate", "Intermediate")]);
+    expect(buttons()).toEqual(["Use"]);
+    act(() => host.querySelector("button")!.click());
+    expect(buttons()).toEqual(["Use", "Set as Rest Stop", "Set as Intermediate"]);
+    act(() => (host.querySelectorAll('[role="menuitem"]')[1] as HTMLButtonElement).click());
+    expect(onPick).toHaveBeenCalledWith(place, "intermediate");
+    expect(host.querySelector('[role="menu"]')).toBeNull();
+  });
+
+  it("closes the menu on Escape", () => {
+    render([target("main", "Rest Stop"), target("intermediate", "Intermediate")]);
+    act(() => host.querySelector("button")!.click());
+    act(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
+    expect(host.querySelector('[role="menu"]')).toBeNull();
+  });
+
+  it("shows a check after a pick", () => {
+    render([target("main", "Rest Stop"), target("intermediate", "Intermediate")], () => true);
+    expect(buttons()).toEqual(["✓"]);
   });
 
   it("has no buttons on a read-only map", () => {

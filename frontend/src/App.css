@@ -12011,3 +12011,66 @@ button.rs-check-changes:disabled {
 .split-map-amenity-header-actions .split-map-amenity-action-btn {
   white-space: nowrap;
 }
+
+/* ── Compact result row: name · type, then distance · hours ── */
+.split-map-amenity-cat {
+  font-weight: 400;
+  font-size: 0.75rem;
+  color: #888888;
+}
+
+/* Distance and hours share a line, wrapping when the hours are long. */
+.split-map-amenity-line2 {
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: #888888;
+}
+
+.split-map-amenity-line2 .split-map-amenity-meta,
+.split-map-amenity-line2 .split-map-amenity-hours,
+.split-map-amenity-line2 .split-map-amenity-no-hours {
+  display: inline;
+  white-space: normal;
+  overflow: visible;
+}
+
+.split-map-amenity-line2 .split-map-amenity-no-hours i {
+  margin-right: 2px;
+}
+
+.stop-use {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.stop-use__menu {
+  position: fixed;
+  z-index: 1200;
+  min-width: 11rem;
+  padding: 0.25rem 0;
+  background: #232323;
+  border: 1px solid #3a3a3a;
+  border-radius: 6px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+}
+
+.stop-use__item {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  padding: 0.45rem 0.75rem;
+  background: none;
+  border: none;
+  color: #e5e7eb;
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.stop-use__item:hover,
+.stop-use__item:focus-visible {
+  background: #2f3a4a;
+}

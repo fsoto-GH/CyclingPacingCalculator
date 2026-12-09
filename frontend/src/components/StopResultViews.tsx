@@ -2,7 +2,7 @@
  * Nearby-stop search results as the split map and the transit map show
  * them: list header, list row, map popup and the hours-unknown dialog.
  */
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { UnitSystem } from "../types";
 import {
   AMENITY_FA_ICONS,
@@ -227,7 +227,134 @@ export function StopResultsHeader({
   );
 }
 
-/** One result in the list, with a button per stop it can be used as. */
+/**
+ * The "use this result" control. With one stop to fill it is a plain button
+ * named for it; with more, a Use menu listing them. Shows ✓ briefly after a
+ * pick.
+ */
+function UseControl({
+  a,
+  targets,
+  onPick,
+  flashed,
+}: {
+  a: NearbyAmenity;
+  targets: StopTarget[];
+  onPick: (a: NearbyAmenity, key: StopTarget["key"]) => void;
+  flashed: (id: number, key: StopTarget["key"]) => boolean;
+}) {
+  // Where the open menu sits, in window coordinates: fixed positioning keeps
+  // it clear of the scrolling list that would otherwise clip it.
+  const [open, setOpen] = useState<{
+    top?: number;
+    bottom?: number;
+    right: number;
+  } | null>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const done = targets.some((t) => flashed(a.id, t.key));
+
+  // Close on a click elsewhere, Escape, or any scroll (the menu is fixed in
+  // place, so it would drift off its button).
+  const isOpen = open !== null;
+  useEffect(() => {
+    if (!isOpen) return;
+    const close = () => setOpen(null);
+    const onDown = (e: PointerEvent) => {
+      if (!wrapRef.current?.contains(e.target as Node)) close();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [isOpen]);
+
+  if (targets.length === 1) {
+    const t = targets[0];
+    return (
+      <button
+        type="button"
+        className={`split-map-amenity-use-btn${done ? " split-map-amenity-use-btn--used" : ""}`}
+        onClick={() => onPick(a, t.key)}
+      >
+        {done ? "✓" : t.label}
+      </button>
+    );
+  }
+
+  const toggle = () => {
+    if (open) {
+      setOpen(null);
+      return;
+    }
+    const r = wrapRef.current?.getBoundingClientRect();
+    if (!r) return;
+    const right = window.innerWidth - r.right;
+    // Open upward when the window has no room below the button.
+    const needed = 34 * targets.length + 16;
+    setOpen(
+      window.innerHeight - r.bottom < needed
+        ? { bottom: window.innerHeight - r.top + 4, right }
+        : { top: r.bottom + 4, right },
+    );
+  };
+
+  return (
+    <div className="stop-use" ref={wrapRef}>
+      <button
+        type="button"
+        className={`split-map-amenity-use-btn${done ? " split-map-amenity-use-btn--used" : ""}`}
+        aria-haspopup="menu"
+        aria-expanded={open !== null}
+        onClick={toggle}
+      >
+        {done ? (
+          "✓"
+        ) : (
+          <>
+            Use <i className="fa-solid fa-caret-down" aria-hidden="true" />
+          </>
+        )}
+      </button>
+      {open && (
+        <div
+          className="stop-use__menu"
+          role="menu"
+          style={{ top: open.top, bottom: open.bottom, right: open.right }}
+        >
+          {targets.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              role="menuitem"
+              className="stop-use__item"
+              onClick={() => {
+                setOpen(null);
+                onPick(a, t.key);
+              }}
+            >
+              <i className={`fa-solid ${t.icon}`} aria-hidden="true" /> Set as{" "}
+              {t.popupLabel}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * One result in the list: name and type, then distance and hours. The
+ * address is in the map popup.
+ */
 export function StopResultRow({
   a,
   unitSystem,
@@ -244,6 +371,23 @@ export function StopResultRow({
   onPick: (a: NearbyAmenity, key: StopTarget["key"]) => void;
   flashed: (id: number, key: StopTarget["key"]) => boolean;
 }) {
+  const hours = a.hours ? (
+    <span className="split-map-amenity-hours" title={a.rawHours ?? undefined}>
+      {formatHoursCompact(a.hours)}
+    </span>
+  ) : a.rawHours ? (
+    <span
+      className="split-map-amenity-hours split-map-amenity-hours--raw"
+      title={a.rawHours}
+    >
+      {a.rawHours}
+    </span>
+  ) : !stopTypeHasHours(a.amenity) ? null : (
+    <span className="split-map-amenity-no-hours">
+      <i className="fa-solid fa-clock-rotate-left" aria-hidden="true" /> Hours
+      unknown
+    </span>
+  );
   return (
     <div
       className={`split-map-amenity-row${outside ? " split-map-amenity-row--outside" : ""}`}
@@ -252,52 +396,20 @@ export function StopResultRow({
         <AmenityFaIcon amenity={a.amenity} />
       </span>
       <div className="split-map-amenity-info">
-        <span className="split-map-amenity-name">{a.name}</span>
-        <span className="split-map-amenity-meta">
-          {amenityLabel(a)} · {distanceText(a, unitSystem, false)}
+        <span className="split-map-amenity-name" title={a.address || undefined}>
+          {a.name}{" "}
+          <span className="split-map-amenity-cat">· {amenityLabel(a)}</span>
         </span>
-        {a.hours ? (
-          <span
-            className="split-map-amenity-hours"
-            title={a.rawHours ?? undefined}
-          >
-            {formatHoursCompact(a.hours)}
+        <span className="split-map-amenity-line2">
+          <span className="split-map-amenity-meta">
+            {distanceText(a, unitSystem, false)}
           </span>
-        ) : a.rawHours ? (
-          <span
-            className="split-map-amenity-hours split-map-amenity-hours--raw"
-            title={a.rawHours}
-          >
-            {a.rawHours}
-          </span>
-        ) : !stopTypeHasHours(a.amenity) ? null : (
-          <span className="split-map-amenity-no-hours">
-            <i className="fa-solid fa-clock-rotate-left" aria-hidden="true" />{" "}
-            Hours unknown
-          </span>
-        )}
-        {a.address && (
-          <span className="split-map-amenity-addr" title={a.address}>
-            {a.address}
-          </span>
-        )}
+          {hours && <span className="split-map-amenity-sep"> · </span>}
+          {hours}
+        </span>
       </div>
       {targets.length > 0 && (
-        <div className="split-map-amenity-use-col">
-          {targets.map((t) => {
-            const done = flashed(a.id, t.key);
-            return (
-              <button
-                key={t.key}
-                type="button"
-                className={`split-map-amenity-use-btn${done ? " split-map-amenity-use-btn--used" : ""}`}
-                onClick={() => onPick(a, t.key)}
-              >
-                {done ? "✓" : t.label}
-              </button>
-            );
-          })}
-        </div>
+        <UseControl a={a} targets={targets} onPick={onPick} flashed={flashed} />
       )}
     </div>
   );
