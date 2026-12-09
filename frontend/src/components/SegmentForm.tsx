@@ -46,6 +46,7 @@ import NumberInput from "./NumberInput";
 import ConfirmModal from "./ConfirmModal";
 import InsertZone from "./InsertZone";
 import MapErrorBoundary from "./MapErrorBoundary";
+import TransitLegLayout, { type TransitListProps } from "./TransitLegLayout";
 
 interface SegmentFormProps {
   segIndex: number;
@@ -189,7 +190,10 @@ export default function SegmentFormComponent({
       splitCount: "1",
       splits: value.splits
         .slice(0, 1)
-        .map((sp) => ({ ...sp, intermediate_stop: cloneIntermediateRestStop() })),
+        .map((sp) => ({
+          ...sp,
+          intermediate_stop: cloneIntermediateRestStop(),
+        })),
     });
   const [confirmReduceSplitsOpen, setConfirmReduceSplitsOpen] = useState(false);
   const [pendingSplitCountRaw, setPendingSplitCountRaw] = useState<
@@ -830,7 +834,7 @@ export default function SegmentFormComponent({
           {value.nullified ? (
             (() => {
               const transitSplit = value.splits[0] ?? makeDefaultSplit();
-              return (
+              const transitFields = (
                 <>
                   <div className="fields-grid">
                     <TimeInput
@@ -868,16 +872,6 @@ export default function SegmentFormComponent({
                     <FieldError fieldId={`${prefix}-sleep-time`} />
                   </div>
 
-                  <RestStopFormComponent
-                    prefix={`${prefix}-transit-rs`}
-                    unitSystem={unitSystem}
-                    value={transitSplit.rest_stop}
-                    etaInfo={transitEtaInfo}
-                    onChange={(rs) =>
-                      update({ splits: [{ ...transitSplit, rest_stop: rs }] })
-                    }
-                  />
-
                   <div className="field split-notes-field">
                     <label htmlFor={`${prefix}-transit-notes`}>Notes</label>
                     <textarea
@@ -893,10 +887,11 @@ export default function SegmentFormComponent({
                       }
                     />
                   </div>
-
-                  {gpxTrack &&
-                    validProfiles.length > 0 &&
-                    (() => {
+                </>
+              );
+              const renderTransitMap =
+                gpxTrack && validProfiles.length > 0
+                  ? (list: TransitListProps) => {
                       const firstProfile = validProfiles[0];
                       const lastProfile =
                         validProfiles[validProfiles.length - 1];
@@ -912,13 +907,14 @@ export default function SegmentFormComponent({
                             fallbackText="Transit map unavailable"
                           >
                             <TransitSegmentMap
+                              {...list}
                               gpxTrack={gpxTrack}
                               startKm={firstProfile.startKm}
                               endKm={lastProfile.endKm}
                               unitSystem={unitSystem}
                               segmentColor={segColor}
                               restStop={transitSplit.rest_stop}
-                              onSelectStop={(patch) =>
+                              onSelectStop={(patch) => {
                                 update({
                                   splits: [
                                     {
@@ -929,14 +925,33 @@ export default function SegmentFormComponent({
                                       },
                                     },
                                   ],
-                                })
-                              }
+                                });
+                                list.onStopPicked();
+                              }}
                             />
                           </MapErrorBoundary>
                         </Suspense>
                       );
-                    })()}
-                </>
+                    }
+                  : null;
+              return (
+                <TransitLegLayout
+                  prefix={prefix}
+                  transitFields={transitFields}
+                  stopFields={
+                    <RestStopFormComponent
+                      prefix={`${prefix}-transit-rs`}
+                      unitSystem={unitSystem}
+                      value={transitSplit.rest_stop}
+                      etaInfo={transitEtaInfo}
+                      onChange={(rs) =>
+                        update({ splits: [{ ...transitSplit, rest_stop: rs }] })
+                      }
+                    />
+                  }
+                  stopSet={transitSplit.rest_stop.enabled ? 1 : 0}
+                  renderMap={renderTransitMap}
+                />
               );
             })()
           ) : (
@@ -945,7 +960,7 @@ export default function SegmentFormComponent({
                 <TimeInput
                   id={`${prefix}-sleep-time`}
                   label="Sleep Time"
-                      help="term-sleep"
+                  help="term-sleep"
                   value={value.sleep_time}
                   onChange={(v) => update({ sleep_time: v })}
                 />

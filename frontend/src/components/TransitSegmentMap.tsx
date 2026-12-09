@@ -1,10 +1,5 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   MapContainer,
   TileLayer,
@@ -54,7 +49,10 @@ import {
   useSearchBarLayout,
   useStopSearchCriteria,
 } from "./useStopSearchBar";
-import { searchKey, type RecentStopSearch } from "../calculator/recentStopSearches";
+import {
+  searchKey,
+  type RecentStopSearch,
+} from "../calculator/recentStopSearches";
 import {
   describeSearch,
   fmtCourseDist,
@@ -173,6 +171,14 @@ interface TransitSegmentMapProps {
   segmentColor: string;
   restStop?: RestStopForm | null;
   onSelectStop?: (patch: Partial<RestStopForm>) => void;
+  /** "below" draws the stop list under the map; "external" portals it into
+   *  listHost (the form's Results tab) while a host is given. */
+  listPlacement?: "below" | "external";
+  listHost?: HTMLElement | null;
+  /** Result count after each search, or null once results are cleared. */
+  onResultsChange?: (count: number | null) => void;
+  /** Asks the parent to show its Results tab (external placement). */
+  onShowList?: () => void;
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -185,7 +191,12 @@ export default function TransitSegmentMap({
   segmentColor,
   restStop,
   onSelectStop,
+  listPlacement = "below",
+  listHost = null,
+  onResultsChange,
+  onShowList,
 }: TransitSegmentMapProps) {
+  const externalList = listPlacement === "external";
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<LeafletMap | null>(null);
 
@@ -212,6 +223,16 @@ export default function TransitSegmentMap({
   const [amenities, setAmenities] = useState<NearbyAmenity[] | null>(null);
   const [showNearby, setShowNearby] = useState(false);
   const [showList, setShowList] = useState(false);
+  // With an external list, opening it means asking the parent for its tab.
+  const listModeRef = useRef({ externalList, onShowList });
+  listModeRef.current = { externalList, onShowList };
+  const openList = useCallback(() => {
+    if (listModeRef.current.externalList) {
+      listModeRef.current.onShowList?.();
+      return;
+    }
+    setShowList(true);
+  }, []);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   // The search criteria are shared with the split maps; where this map
@@ -420,6 +441,16 @@ export default function TransitSegmentMap({
     return () => document.removeEventListener("fullscreenchange", onFsChange);
   }, [invalidateVisibleMap]);
 
+  // Beside the form the canvas changes size when the panel is dragged or the
+  // form grows; keep Leaflet's tiles in step.
+  useEffect(() => {
+    const host = canvasRef.current;
+    if (!host || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => invalidateVisibleMap());
+    ro.observe(host);
+    return () => ro.disconnect();
+  }, [invalidateVisibleMap]);
+
   // ── Nearby search handlers ─────────────────────────────────────────────────
   const anchorPoint =
     anchor === "start" && startPoint
@@ -490,7 +521,7 @@ export default function TransitSegmentMap({
         }
         setAmenities(results);
         setShowNearby(true);
-        setShowList(true);
+        openList();
       } catch (err: unknown) {
         if ((err as { name?: string }).name === "AbortError") return;
         lastRunRef.current = null;
@@ -510,7 +541,7 @@ export default function TransitSegmentMap({
         if (!ctrl.signal.aborted) setSearchLoading(false);
       }
     },
-    [enableServerFunctions, enableGooglePlaces, user],
+    [enableServerFunctions, enableGooglePlaces, user, openList],
   );
 
   /** Runs a search from the bar around the search point. */
@@ -538,7 +569,7 @@ export default function TransitSegmentMap({
       if (searchLoading) return;
       if (amenities !== null) {
         setShowNearby(true);
-        setShowList(true);
+        openList();
         return;
       }
     }
@@ -570,12 +601,24 @@ export default function TransitSegmentMap({
     : [];
   const picker = useStopPicker(stopTargets, mapRef);
 
+  const resultCount =
+    showNearby && amenities !== null ? amenities.length : null;
+  const onResultsChangeRef = useRef(onResultsChange);
+  onResultsChangeRef.current = onResultsChange;
+  // Tell the parent when results land or go away (a new search reports even
+  // when the count is unchanged, since amenities is a new array).
+  useEffect(() => {
+    onResultsChangeRef.current?.(resultCount);
+  }, [resultCount, amenities]);
+
   // ── Render ─────────────────────────────────────────────────────────────────
   if (!startPoint || !endPoint || !bounds) {
     return <div className="map-loading">Transit map unavailable</div>;
   }
 
   const interactive = !!onSelectStop;
+  const listShown =
+    showNearby && amenities !== null && (externalList ? !!listHost : showList);
 
   const activeTileUrl = GOOGLE_TILE_LAYER_KEYS.has(mapStyle)
     ? resolvedGoogleUrl
@@ -711,20 +754,21 @@ export default function TransitSegmentMap({
           {/* Search area: the radius around the search point (dotted for
               text search, where it is only a preference), and the radius
               option under the pointer */}
-          {interactive && (barExpanded || (showNearby && amenities !== null)) && (
-            <Circle
-              center={[anchorPoint.lat, anchorPoint.lon]}
-              radius={radiusM}
-              pathOptions={{
-                color: "#7fb2f5",
-                weight: 1.5,
-                opacity: 0.75,
-                fillOpacity: 0.04,
-                dashArray: searchMode === "text" ? "2 6" : undefined,
-                interactive: false,
-              }}
-            />
-          )}
+          {interactive &&
+            (barExpanded || (showNearby && amenities !== null)) && (
+              <Circle
+                center={[anchorPoint.lat, anchorPoint.lon]}
+                radius={radiusM}
+                pathOptions={{
+                  color: "#7fb2f5",
+                  weight: 1.5,
+                  opacity: 0.75,
+                  fillOpacity: 0.04,
+                  dashArray: searchMode === "text" ? "2 6" : undefined,
+                  interactive: false,
+                }}
+              />
+            )}
           {interactive && previewRadiusM != null && (
             <Circle
               center={[anchorPoint.lat, anchorPoint.lon]}
@@ -742,11 +786,7 @@ export default function TransitSegmentMap({
           {/* Nearby amenity pins */}
           {showNearby &&
             safeAmenities?.map((a) => (
-              <Marker
-                key={a.id}
-                position={[a.lat, a.lon]}
-                icon={amenityPin(a)}
-              >
+              <Marker key={a.id} position={[a.lat, a.lon]} icon={amenityPin(a)}>
                 <Popup>
                   <StopResultPopup
                     a={a}
@@ -836,9 +876,7 @@ export default function TransitSegmentMap({
           <button
             type="button"
             className="split-map-reset-btn"
-            onClick={() =>
-              mapRef.current?.fitBounds(bounds, fitOptions())
-            }
+            onClick={() => mapRef.current?.fitBounds(bounds, fitOptions())}
             title="Reset view"
             aria-label="Reset map view"
           >
@@ -850,15 +888,18 @@ export default function TransitSegmentMap({
           {showNearby && amenities !== null && (
             <button
               type="button"
-              className={`split-map-list-toggle${showList ? " split-map-list-toggle--active" : ""}`}
-              onClick={() => setShowList((v) => !v)}
-              title={showList ? "Hide stop list" : "Show stop list"}
+              className={`split-map-list-toggle${listShown ? " split-map-list-toggle--active" : ""}`}
+              onClick={() =>
+                externalList ? onShowList?.() : setShowList((v) => !v)
+              }
+              title={
+                externalList || !showList ? "Show stop list" : "Hide stop list"
+              }
             >
               <i className="fa-solid fa-list" aria-hidden="true" />
             </button>
           )}
         </div>
-
       </div>
       {/* end canvas */}
 
@@ -895,42 +936,50 @@ export default function TransitSegmentMap({
       )}
 
       {/* Amenity list */}
-      {showNearby && amenities !== null && showList && (
-        <div className="split-map-amenity-list">
-          <StopResultsHeader
-            count={safeAmenities?.length ?? 0}
-            summary={lastSummary}
-            scoutUrl={scoutMapsUrl(
-              searchMode === "text" ? textQuery : null,
-              selectedTypes,
-              anchorPoint.lat,
-              anchorPoint.lon,
+      {(() => {
+        if (!listShown) return null;
+        const listPanel = (
+          <div
+            className={`split-map-amenity-list split-map-amenity-list--${listPlacement}`}
+          >
+            <StopResultsHeader
+              count={safeAmenities?.length ?? 0}
+              summary={lastSummary}
+              scoutUrl={scoutMapsUrl(
+                searchMode === "text" ? textQuery : null,
+                selectedTypes,
+                anchorPoint.lat,
+                anchorPoint.lon,
+              )}
+              onHide={externalList ? undefined : () => setShowList(false)}
+              onClear={() => setShowNearby(false)}
+            />
+            {(safeAmenities?.length ?? 0) === 0 ? (
+              <div className="split-map-amenity-empty">
+                No stops found within {fmtDist(radiusM, unitSystem)}. Try
+                adjusting your search radius or stop types.
+              </div>
+            ) : (
+              safeAmenities?.map((a) => (
+                <StopResultRow
+                  key={a.id}
+                  a={a}
+                  unitSystem={unitSystem}
+                  targets={stopTargets}
+                  onPick={picker.pick}
+                  flashed={picker.flashed}
+                />
+              ))
             )}
-            onHide={() => setShowList(false)}
-            onClear={() => setShowNearby(false)}
-          />
-          {(safeAmenities?.length ?? 0) === 0 ? (
-            <div className="split-map-amenity-empty">
-              No stops found within {fmtDist(radiusM, unitSystem)}. Try
-              adjusting your search radius or stop types.
-            </div>
-          ) : (
-            safeAmenities?.map((a) => (
-              <StopResultRow
-                key={a.id}
-                a={a}
-                unitSystem={unitSystem}
-                targets={stopTargets}
-                onPick={picker.pick}
-                flashed={picker.flashed}
-              />
-            ))
-          )}
-          {safeAmenities && safeAmenities.length > 0 && (
-            <ResultCredits results={safeAmenities} />
-          )}
-        </div>
-      )}
+            {safeAmenities && safeAmenities.length > 0 && (
+              <ResultCredits results={safeAmenities} />
+            )}
+          </div>
+        );
+        return externalList
+          ? listHost && createPortal(listPanel, listHost)
+          : listPanel;
+      })()}
 
       {picker.confirmStop && (
         <NoHoursConfirmDialog

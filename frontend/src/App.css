@@ -7987,6 +7987,13 @@ dialog {
 .split-two-pane--stacked {
   flex-direction: column;
   height: auto;
+  /* Stacked, the map has its own height; no floor to leave a gap under it. */
+  min-height: 0;
+}
+
+/* Transit leg panel: two fields a row fits the side column. */
+.transit-leg .split-panel-pane--split .fields-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .split-form-col {
@@ -8070,7 +8077,8 @@ dialog {
 /* In the stacked layout the two-pane height is auto (indefinite), so
    child height:100% chains collapse to 0. Give the canvas an explicit
    pixel height so Leaflet always has something to measure. */
-.split-two-pane--stacked .split-map-col .split-endpoint-map-canvas {
+.split-two-pane--stacked .split-map-col .split-endpoint-map-canvas,
+.split-two-pane--stacked .split-map-col .transit-segment-map-canvas {
   height: 270px;
   flex: none;
 }
@@ -8232,7 +8240,8 @@ dialog {
      renders blank. Fix by giving the canvas an explicit pixel height that doesn't
      depend on percentage resolution. */
   .split-map-col .split-endpoint-map-canvas,
-  .split-map-col--full .split-endpoint-map-canvas {
+  .split-map-col--full .split-endpoint-map-canvas,
+  .split-map-col .transit-segment-map-canvas {
     height: 280px;
     flex: none;
   }
