@@ -31,16 +31,18 @@ export function HiddenStopHint<T extends RestStopForm | IntermediateRestStopForm
   if (undo && !value.enabled) {
     return (
       <div className="rs-hidden-hint" role="status">
-        Details cleared ·{" "}
+        Details cleared{" "}
         <button
           type="button"
-          className="rs-hidden-hint__btn"
+          className="undo-icon-btn"
+          aria-label="Undo clear"
+          title="Undo"
           onClick={() => {
             onChange(undo);
             setUndo(null);
           }}
         >
-          Undo
+          <i className="fa-solid fa-arrow-rotate-left" aria-hidden="true" />
         </button>
       </div>
     );

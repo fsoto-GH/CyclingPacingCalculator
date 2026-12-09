@@ -23,8 +23,14 @@ export function HiddenStopsNotice({
     return (
       <div className="hidden-stops-notice" role="status">
         Hidden stop details removed.{" "}
-        <button type="button" className="rs-hidden-hint__btn" onClick={onUndo}>
-          Undo
+        <button
+          type="button"
+          className="undo-icon-btn"
+          aria-label="Undo remove"
+          title="Undo"
+          onClick={onUndo}
+        >
+          <i className="fa-solid fa-arrow-rotate-left" aria-hidden="true" />
         </button>
       </div>
     );

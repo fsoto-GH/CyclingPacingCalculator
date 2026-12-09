@@ -47,7 +47,7 @@ describe("HiddenStopHint", () => {
     act(() => host.querySelector<HTMLButtonElement>(".rs-hidden-hint__btn")!.click());
     expect(host.querySelector("[data-name]")!.textContent).toBe("");
     expect(host.querySelector(".rs-hidden-hint")!.textContent).toContain("Details cleared");
-    act(() => host.querySelector<HTMLButtonElement>(".rs-hidden-hint__btn")!.click());
+    act(() => host.querySelector<HTMLButtonElement>('button[aria-label="Undo clear"]')!.click());
     expect(host.querySelector("[data-name]")!.textContent).toBe("Shell");
     act(() => host.querySelector<HTMLButtonElement>(".rs-hidden-hint__btn")!.click());
     act(() => vi.advanceTimersByTime(8000));
