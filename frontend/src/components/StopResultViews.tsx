@@ -14,9 +14,9 @@ import {
 import { fmtDist } from "../calculator/mapUtils";
 import { fmtCourseDist } from "../calculator/stopSearchSummary";
 import {
-  DAY_ABBR,
   fmtDayHours,
   formatHoursCompact,
+  groupWeekHours,
   googleMapsSearchUrl,
   googlePlaceUrl,
 } from "../calculator/stopResultFormat";
@@ -74,12 +74,12 @@ export function PopupHoursGrid({ hours }: { hours: WeekHours }) {
   return (
     <table className="popup-hours-table">
       <tbody>
-        {hours.map((entry, idx) => (
+        {groupWeekHours(hours).map(({ label, entry }) => (
           <tr
-            key={idx}
+            key={label}
             className={`popup-hours-row popup-hours-row--${entry.mode}`}
           >
-            <td className="popup-hours-day">{DAY_ABBR[idx]}</td>
+            <td className="popup-hours-day">{label}</td>
             <td className="popup-hours-time">{fmtDayHours(entry)}</td>
           </tr>
         ))}

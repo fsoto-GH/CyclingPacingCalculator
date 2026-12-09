@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NearbyAmenity } from "../calculator/nearbyStops";
-import { StopResultRow } from "./StopResultViews";
+import { PopupHoursGrid, StopResultRow } from "./StopResultViews";
 import type { StopTarget } from "./useStopPicker";
 
 let host: HTMLDivElement;
@@ -62,5 +62,15 @@ describe("StopResultRow", () => {
       ),
     );
     expect(host.querySelector("button")).toBeNull();
+  });
+});
+
+describe("PopupHoursGrid", () => {
+  it("shows one row per run of days with the same hours", () => {
+    const a = { mode: "hours" as const, opens: "06:00", closes: "21:00" };
+    const b = { mode: "hours" as const, opens: "06:00", closes: "22:00" };
+    act(() => root.render(<PopupHoursGrid hours={[a, a, a, a, b, b, a]} />));
+    const rows = [...host.querySelectorAll("tr")].map((tr) => tr.textContent);
+    expect(rows).toEqual(["Mon–Thu6a–9p", "Fri–Sat6a–10p", "Sun6a–9p"]);
   });
 });

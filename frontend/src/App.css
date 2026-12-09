@@ -3380,6 +3380,13 @@ h4 {
   gap: 0.4rem;
 }
 
+/* A RestStopForm inside another stop's section: fields only, no second box. */
+.rs-embedded-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
 .rs-header-name .eta-badge {
   margin-left: 0.3rem;
 }
@@ -8579,7 +8586,8 @@ a.split-map-popup-name-link {
 .popup-hours-day {
   color: #aaaaaa;
   font-weight: 600;
-  width: 2.4em;
+  width: 1%;
+  padding-right: 0.6em !important;
   white-space: nowrap;
 }
 
@@ -11779,6 +11787,13 @@ button.rs-check-changes:disabled {
   margin: 0.35rem 0 0.15rem;
   font-size: 0.75rem;
   color: #94a3b8;
+}
+
+/* Inside a stop's box: line up with the header row's text, clear of the border. */
+.rs-section > .rs-hidden-hint {
+  margin: 0;
+  padding: 0.4rem 0.75rem 0.5rem;
+  border-top: 1px solid #2e2e2e;
 }
 
 .rs-hidden-hint__name {

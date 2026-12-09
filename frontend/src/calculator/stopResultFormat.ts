@@ -47,11 +47,13 @@ function dayEntryKey(e: WeekHours[0]): string {
   return `${e.mode}|${e.opens}|${e.closes}`;
 }
 
-/** Compact week summary, e.g. "24/7" or "Mon–Fri: 8a–9p · Sat–Sun: 9a–6p". */
-export function formatHoursCompact(hours: WeekHours | null): string {
-  if (!hours) return "";
-  if (hours.every((h) => h.mode === "24h")) return "24/7";
-  if (hours.every((h) => h.mode === "closed")) return "Closed all week";
+/**
+ * Runs of days with the same hours, in week order, e.g. Mon–Thu then Fri–Sat
+ * then Sun. Each carries the label for the run and the hours they share.
+ */
+export function groupWeekHours(
+  hours: WeekHours,
+): { label: string; entry: WeekHours[0] }[] {
   const groups: { label: string; entry: WeekHours[0] }[] = [];
   let start = 0;
   for (let i = 1; i <= 7; i++) {
@@ -64,7 +66,17 @@ export function formatHoursCompact(hours: WeekHours | null): string {
       start = i;
     }
   }
-  return groups.map((g) => `${g.label}: ${fmtDayHours(g.entry)}`).join(" · ");
+  return groups;
+}
+
+/** Compact week summary, e.g. "24/7" or "Mon–Fri: 8a–9p · Sat–Sun: 9a–6p". */
+export function formatHoursCompact(hours: WeekHours | null): string {
+  if (!hours) return "";
+  if (hours.every((h) => h.mode === "24h")) return "24/7";
+  if (hours.every((h) => h.mode === "closed")) return "Closed all week";
+  return groupWeekHours(hours)
+    .map((g) => `${g.label}: ${fmtDayHours(g.entry)}`)
+    .join(" · ");
 }
 
 export function googleMapsSearchUrl(

@@ -97,8 +97,10 @@ export default function RestStopFormComponent({
     setDraftPerDay(next);
   };
 
+  // Embedded (hideToggle): the host draws the section box and header, so
+  // this renders just the fields, without a second box inside the first.
   return (
-    <div className="rs-section">
+    <div className={hideToggle ? "rs-embedded" : "rs-section"}>
       {/* Header row with toggle — omitted when embedded (hideToggle) */}
       {!hideToggle && (
         <div className={`rs-toggle-row${value.enabled ? " open" : ""}`}>
@@ -124,7 +126,7 @@ export default function RestStopFormComponent({
       )}
 
       {(hideToggle || value.enabled) && (
-        <div className="rs-section-body">
+        <div className={hideToggle ? "rs-embedded-body" : "rs-section-body"}>
           {/* Name + Alt URL on same row */}
           <div className="fields-grid fields-grid--2col">
             <div className="field">

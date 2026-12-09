@@ -5,6 +5,7 @@ import type { NearbyAmenity, WeekHours } from "./nearbyStops";
 import {
   applyAmenityAsStop,
   formatHoursCompact,
+  groupWeekHours,
   needsHoursConfirm,
   scoutMapsUrl,
   stopWeek,
@@ -25,6 +26,18 @@ function amenity(over: Partial<NearbyAmenity> = {}): NearbyAmenity {
     hours: null, rawHours: null, placeId: null, source: "osm", ...over,
   };
 }
+
+describe("groupWeekHours", () => {
+  it("joins runs of equal days and keeps lone days apart", () => {
+    const a = open("06:00", "21:00");
+    const b = open("06:00", "22:00");
+    expect(groupWeekHours(week(a, a, a, a, b, b, a)).map((g) => g.label)).toEqual([
+      "Mon–Thu",
+      "Fri–Sat",
+      "Sun",
+    ]);
+  });
+});
 
 describe("formatHoursCompact", () => {
   it("groups equal days with en dashes", () => {
