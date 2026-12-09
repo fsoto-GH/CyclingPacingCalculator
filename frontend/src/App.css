@@ -7974,7 +7974,8 @@ dialog {
 .split-two-pane {
   display: flex;
   overflow: hidden;
-  height: 650px;
+  /* At least 650px, taller when the form needs it (the map grows along). */
+  min-height: 650px;
 }
 
 /* Narrow desktop or mobile override: stack vertically */
@@ -7988,9 +7989,8 @@ dialog {
   overflow-y: auto;
   padding: 0.5rem 0.75rem;
   border-right: 2px solid #2e2e2e;
-  /* height:100% resolves to the parent's fixed 450px in side-by-side mode so
-     overflow-y:auto has a definite boundary to scroll against. */
-  height: 100%;
+  /* No set height: the column stretches to the pane, which grows to fit the
+     form (see .split-two-pane), so the form rarely needs to scroll. */
   box-sizing: border-box;
   /* Enables @container queries on children (pill-group, hours-range, etc.) */
   container-type: inline-size;
@@ -11953,9 +11953,52 @@ button.rs-check-changes:disabled {
   z-index: 3;
 }
 
-/* Results run edge to edge in the panel, like the tabs above them. */
-.split-panel-body--results {
-  margin: -0.5rem -0.75rem;
+/* The panel fills its column; the panes share one grid cell. */
+.split-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.split-panel-body {
+  position: relative;
+  flex: 1;
+  display: grid;
+}
+
+.split-panel-pane {
+  grid-area: 1 / 1;
+  min-width: 0;
+  visibility: hidden;
+}
+
+.split-panel-pane--active {
+  visibility: visible;
+}
+
+/* Notes take whatever height the Split pane has left. */
+.split-panel-pane--split {
+  display: flex;
+  flex-direction: column;
+}
+
+.split-panel-pane--split .split-notes-field {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.split-panel-pane--split .split-notes-textarea {
+  flex: 1;
+  resize: none;
+}
+
+/* Results lie over the panes, edge to edge like the tabs, and scroll. */
+.split-panel-results {
+  position: absolute;
+  inset: 0 -0.75rem -0.5rem;
+  overflow-y: auto;
+  background: #222222;
 }
 
 /* Docked beside the map, the list's header stays in view as rows scroll. */

@@ -1634,8 +1634,23 @@ export default function SplitFormComponent({
                 aria-labelledby={`${prefix}-tab-${activeTab}`}
                 className={`split-panel-body split-panel-body--${activeTab}`}
               >
-                {activeTab === "split" && splitFields}
-                {activeTab === "stops" && stopFields}
+                {/* Split and Stops share one grid cell, the hidden one kept
+                    in layout, so the panel is as tall as the taller of the
+                    two and switching tabs never changes its height. */}
+                <div
+                  className={`split-panel-pane split-panel-pane--split${activeTab === "split" ? " split-panel-pane--active" : ""}`}
+                  aria-hidden={activeTab !== "split"}
+                >
+                  {splitFields}
+                </div>
+                <div
+                  className={`split-panel-pane${activeTab === "stops" ? " split-panel-pane--active" : ""}`}
+                  aria-hidden={activeTab !== "stops"}
+                >
+                  {stopFields}
+                </div>
+                {/* Results lie over both and scroll on their own, so a long
+                    list never stretches the panel. */}
                 {activeTab === "results" && (
                   <div ref={setResultsHost} className="split-panel-results" />
                 )}
