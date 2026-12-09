@@ -47,6 +47,9 @@ _local_dev_origins = [
 ]
 _cors_origins = list(dict.fromkeys(settings.allowed_frontend_origins + _local_dev_origins))
 
+# Added before CORS so it runs inside it and its 413 keeps CORS headers.
+app.add_middleware(race_plan_router.RacePlanBodyLimit)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_cors_origins,

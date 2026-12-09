@@ -121,6 +121,21 @@ import { useAuth } from "../auth/useAuth";
 import { getRwgpsToken } from "../rwgpsAuth";
 import { useGuideRoute } from "../guide/guideRoute";
 import { FieldLabel, HelpLink, TitleWithHelp } from "./HelpLink";
+import { AutoNameDialog } from "./AutoNameDialog";
+import { AutoNameNotice } from "./AutoNameNotice";
+import {
+  applyAutoNames,
+  findOutdatedAutoNames,
+  keepCurrentNames,
+  outdatedSignature,
+  restoreNames,
+  sanitizeLoadedAutoName,
+  snapshotFits,
+  snapshotNames,
+  type AutoNameItem,
+  type AutoNameSnapshot,
+} from "../calculator/autoName";
+import type { AutoNameSettings } from "../types";
 
 function getInitials(name: string): string {
   return name
@@ -270,6 +285,15 @@ function stableStringify(val: unknown): string {
       .join(",") +
     "}"
   );
+}
+
+/** The server's message when a plan was refused for size, else null. */
+function planSaveTooLargeMessage(error: unknown): string | null {
+  const resp = (error as { response?: { status?: number; data?: { detail?: unknown } } })
+    ?.response;
+  if (resp?.status !== 413) return null;
+  const detail = resp.data?.detail;
+  return typeof detail === "string" ? detail : "This plan is too large to save.";
 }
 
 function savePlanCleanState(planId: string, form: CourseFormState) {
@@ -457,7 +481,7 @@ function loadSavedForm(): CourseFormState {
         Number.isFinite(routeId) && routeId > 0 ? routeId : null;
     }
 
-    return parsed as CourseFormState;
+    return sanitizeLoadedAutoName(parsed as CourseFormState);
   } catch {
     /* ignore corrupt data */
   }
@@ -826,26 +850,20 @@ export default function CourseForm() {
     },
     [],
   );
-  const [autoNameDialog, setAutoNameDialog] = useState<{
-    open: boolean;
-    namedItems: string[];
-    segmentPrefix: string;
-    splitPrefix: string;
-    includeCityRoute: boolean;
-  }>({
-    open: false,
-    namedItems: [],
-    segmentPrefix: "",
-    splitPrefix: "",
-    includeCityRoute: true,
-  });
-  const autoNameDialogRef = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const el = autoNameDialogRef.current;
-    if (!el) return;
-    if (autoNameDialog.open && !el.open) el.showModal();
-    else if (!autoNameDialog.open && el.open) el.close();
-  }, [autoNameDialog.open]);
+  const [autoNameOpen, setAutoNameOpen] = useState(false);
+  // Names as they were before the last rename, for a short Undo.
+  const [autoNameUndo, setAutoNameUndo] = useState<{
+    snapshot: AutoNameSnapshot;
+    count: number;
+  } | null>(null);
+  // Auto-names whose places or numbering changed since they were given.
+  const [outdatedAutoNames, setOutdatedAutoNames] = useState<AutoNameItem[]>(
+    [],
+  );
+  // The outdated set the rider hid; shown again once it changes.
+  const [autoNameDismissed, setAutoNameDismissed] = useState<string | null>(
+    null,
+  );
 
   const [quickSetup, setQuickSetup] = useState<{
     open: boolean;
@@ -1152,8 +1170,8 @@ export default function CourseForm() {
       setRacePlanSavedVersion((v) => v + 1);
       setSavePlanPublic(false);
       setSavePlanOpen(false);
-    } catch {
-      setSavePlanError("Failed to save plan.");
+    } catch (error) {
+      setSavePlanError(planSaveTooLargeMessage(error) ?? "Failed to save plan.");
     } finally {
       setSavePlanSaving(false);
     }
@@ -1188,7 +1206,10 @@ export default function CourseForm() {
           "You don't have permission to update this plan. Are you signed in as the right account?",
         );
       } else {
-        setUpdatePlanError("Failed to update plan — try again.");
+        setUpdatePlanError(
+          planSaveTooLargeMessage(error) ??
+            "Failed to update plan — try again.",
+        );
       }
     } finally {
       setSavePlanSaving(false);
@@ -1372,121 +1393,42 @@ export default function CourseForm() {
     setConfirmResetOpen(false);
   }, []);
 
-  const applyAutoName = useCallback(
-    (
-      overwriteAll: boolean,
-      segmentPrefix: string,
-      splitPrefix: string,
-      includeCityRoute: boolean,
-    ) => {
-      const cityPart = (label: string, idx: number) =>
-        (label.split(",")[idx] ?? "").trim();
-
-      function applyTemplate(
-        template: string,
-        segIdx: number,
-        splitIdx: number | undefined,
-        toks: {
-          fromCity: string;
-          toCity: string;
-          fromState: string;
-          toState: string;
-        },
-      ): string {
-        return template
-          .replace(/\{segment_num\}/g, String(segIdx + 1))
-          .replace(
-            /\{split_num\}/g,
-            splitIdx !== undefined ? String(splitIdx + 1) : "",
-          )
-          .replace(/\{from_city\}/g, toks.fromCity)
-          .replace(/\{to_city\}/g, toks.toCity)
-          .replace(/\{from_state\}/g, toks.fromState)
-          .replace(/\{to_state\}/g, toks.toState);
-      }
-
-      setForm((prev) => {
-        const newSegs = prev.segments.map((seg, si) => {
-          const newSplits = seg.splits.map((split, sj) => {
-            if (!overwriteAll && split.name?.trim()) return split;
-            const endCity = cityLabels[si]?.[sj];
-            if (!endCity) return split;
-            const startCity =
-              si === 0 && sj === 0
-                ? gpxStartCity
-                : sj > 0
-                  ? cityLabels[si]?.[sj - 1]
-                  : cityLabels[si - 1]?.[
-                      prev.segments[si - 1].splits.length - 1
-                    ];
-            if (!startCity) return split;
-            const toks = {
-              fromCity: cityPart(startCity, 0),
-              toCity: cityPart(endCity, 0),
-              fromState: cityPart(startCity, 1),
-              toState: cityPart(endCity, 1),
-            };
-            const cityRoute = includeCityRoute
-              ? `${toks.fromCity} → ${toks.toCity}`
-              : null;
-            const prefix = applyTemplate(splitPrefix, si, sj, toks).trimEnd();
-            const name = [prefix, cityRoute].filter(Boolean).join(" ");
-            return { ...split, name };
-          });
-
-          const segStartCity =
-            si === 0
-              ? gpxStartCity
-              : cityLabels[si - 1]?.[prev.segments[si - 1].splits.length - 1];
-          const segEndCity = cityLabels[si]?.[seg.splits.length - 1];
-          const canNameSeg = segStartCity && segEndCity;
-          let segName: Record<string, string> = {};
-          if (canNameSeg && (overwriteAll || !seg.name?.trim())) {
-            const segToks = {
-              fromCity: cityPart(segStartCity!, 0),
-              toCity: cityPart(segEndCity!, 0),
-              fromState: cityPart(segStartCity!, 1),
-              toState: cityPart(segEndCity!, 1),
-            };
-            const cityRoute = includeCityRoute
-              ? `${segToks.fromCity} → ${segToks.toCity}`
-              : null;
-            const prefix = applyTemplate(
-              segmentPrefix,
-              si,
-              undefined,
-              segToks,
-            ).trimEnd();
-            segName = { name: [prefix, cityRoute].filter(Boolean).join(" ") };
-          }
-          return { ...seg, splits: newSplits, ...segName };
-        });
-        return { ...prev, segments: newSegs };
-      });
-    },
-    [cityLabels, gpxStartCity],
+  // Every place label the course uses now: its start, then each split end.
+  const autoNameLabelsInUse = useCallback(
+    (): (string | null)[] => [
+      gpxStartCity,
+      ...form.segments.flatMap((seg, si) =>
+        seg.splits.map((_, sj) => cityLabels[si]?.[sj] ?? null),
+      ),
+    ],
+    [form.segments, cityLabels, gpxStartCity],
   );
 
-  const handleAutoName = useCallback(() => {
-    // Collect already-named segments and splits.
-    const namedItems: string[] = [];
-    form.segments.forEach((seg, si) => {
-      if (seg.name?.trim())
-        namedItems.push(`Segment ${si + 1}: "${seg.name.trim()}"`);
-      seg.splits.forEach((split, sj) => {
-        if (split.name?.trim())
-          namedItems.push(
-            `Segment ${si + 1} / Split ${sj + 1}: "${split.name.trim()}"`,
-          );
-      });
-    });
-    // Always open the dialog so user can configure prefixes
-    setAutoNameDialog((d) => ({ ...d, open: true, namedItems }));
-  }, [form.segments]);
+  const commitAutoNames = useCallback(
+    (
+      items: AutoNameItem[],
+      selectedIds: Set<string>,
+      settings: AutoNameSettings,
+    ) => {
+      setAutoNameUndo({ snapshot: snapshotNames(form), count: selectedIds.size });
+      setForm(
+        applyAutoNames(form, items, selectedIds, settings, autoNameLabelsInUse()),
+      );
+      setOutdatedAutoNames([]);
+      setAutoNameOpen(false);
+    },
+    [form, autoNameLabelsInUse],
+  );
+
+  const handleAutoName = useCallback(() => setAutoNameOpen(true), []);
 
   const handleLoadExample = useCallback(
     (example: CourseFormState, gpxUrl?: string) => {
-      setForm(stripIntermediateStopDistance(example));
+      // Plans and files come from outside: make their Auto-Name fields safe.
+      setForm(stripIntermediateStopDistance(sanitizeLoadedAutoName(example)));
+      setAutoNameUndo(null);
+      setAutoNameDismissed(null);
+      setOutdatedAutoNames([]);
       setResult(null);
       setApiError(null);
       setTouched(new Set());
@@ -2730,6 +2672,34 @@ export default function CourseForm() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gpxTrack, splitBoundariesKm]);
 
+  // Auto-names to offer again: checked once place lookups are done and the
+  // plan has been still for a moment, so a half-made edit (labels not yet
+  // re-aligned after a split is added) never raises the prompt.
+  const cityLookupBusy = cityFetching.some((row) => row?.some(Boolean));
+  useEffect(() => {
+    if (!form.autoName || !gpxStartCity || cityLookupBusy) {
+      setOutdatedAutoNames([]);
+      return;
+    }
+    const t = setTimeout(() => {
+      setOutdatedAutoNames(
+        findOutdatedAutoNames({ form, cityLabels, startCity: gpxStartCity }),
+      );
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [form, cityLabels, gpxStartCity, cityLookupBusy]);
+  const showAutoNamePrompt =
+    outdatedAutoNames.length > 0 &&
+    !autoNameOpen &&
+    outdatedSignature(outdatedAutoNames) !== autoNameDismissed;
+  const autoNameUndoAvailable =
+    autoNameUndo !== null && snapshotFits(form, autoNameUndo.snapshot);
+  const clearAutoNameUndo = useCallback(() => setAutoNameUndo(null), []);
+  const currentOutdatedAutoNames = () =>
+    gpxStartCity
+      ? findOutdatedAutoNames({ form, cityLabels, startCity: gpxStartCity })
+      : [];
+
   // ”€”€ Handlers ”€”€
   const splitHasDistanceValue = (distanceRaw: string): boolean => {
     const trimmed = distanceRaw.trim();
@@ -3561,23 +3531,24 @@ export default function CourseForm() {
             >
               <i className="fa-solid fa-gear" aria-hidden="true" />
             </button>
-            {SERVER_FUNCTIONS_ENABLED && (user ? (
-              <button
-                type="button"
-                className="signout-btn nav-btn"
-                onClick={logout}
-              >
-                Sign out
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="signin-btn nav-btn"
-                onClick={login}
-              >
-                Log in with Google
-              </button>
-            ))}
+            {SERVER_FUNCTIONS_ENABLED &&
+              (user ? (
+                <button
+                  type="button"
+                  className="signout-btn nav-btn"
+                  onClick={logout}
+                >
+                  Sign out
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="signin-btn nav-btn"
+                  onClick={login}
+                >
+                  Log in with Google
+                </button>
+              ))}
           </div>
 
           {/* Mobile: avatar + hamburger */}
@@ -3787,29 +3758,30 @@ export default function CourseForm() {
                 <i className="fa-solid fa-gear" aria-hidden="true" />
                 Settings
               </button>
-              {SERVER_FUNCTIONS_ENABLED && (user ? (
-                <button
-                  type="button"
-                  className="signout-btn nav-btn"
-                  onClick={() => {
-                    logout();
-                    setNavOpen(false);
-                  }}
-                >
-                  Sign out
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="signin-btn"
-                  onClick={() => {
-                    login();
-                    setNavOpen(false);
-                  }}
-                >
-                  Log in with Google
-                </button>
-              ))}
+              {SERVER_FUNCTIONS_ENABLED &&
+                (user ? (
+                  <button
+                    type="button"
+                    className="signout-btn nav-btn"
+                    onClick={() => {
+                      logout();
+                      setNavOpen(false);
+                    }}
+                  >
+                    Sign out
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="signin-btn"
+                    onClick={() => {
+                      login();
+                      setNavOpen(false);
+                    }}
+                  >
+                    Log in with Google
+                  </button>
+                ))}
             </div>
           </div>
         )}
@@ -4663,7 +4635,10 @@ export default function CourseForm() {
                     </div>
 
                     <div className="field">
-                      <FieldLabel htmlFor="course-min-speed" help="term-min-speed">
+                      <FieldLabel
+                        htmlFor="course-min-speed"
+                        help="term-min-speed"
+                      >
                         Min Speed ({sLabel}) *
                       </FieldLabel>
                       <NumberInput
@@ -4678,7 +4653,10 @@ export default function CourseForm() {
                     </div>
 
                     <div className="field">
-                      <FieldLabel htmlFor="course-dtr" help="term-down-time-ratio">
+                      <FieldLabel
+                        htmlFor="course-dtr"
+                        help="term-down-time-ratio"
+                      >
                         Down Time Ratio *
                       </FieldLabel>
                       <NumberInput
@@ -4712,7 +4690,10 @@ export default function CourseForm() {
                     </div>
 
                     <div className="field span-two-columns">
-                      <FieldLabel htmlFor="course-start-time" help="start-time-timezone">
+                      <FieldLabel
+                        htmlFor="course-start-time"
+                        help="start-time-timezone"
+                      >
                         Start Time *
                       </FieldLabel>
                       <input
@@ -4897,6 +4878,41 @@ export default function CourseForm() {
                       )}
                     </div>
                   </div>
+                  <AutoNameNotice
+                    outdated={showAutoNamePrompt ? outdatedAutoNames : []}
+                    renamedCount={
+                      autoNameUndoAvailable ? autoNameUndo!.count : null
+                    }
+                    onRename={() => {
+                      // Work out the list again: the plan may have changed
+                      // since the last check.
+                      const items = currentOutdatedAutoNames();
+                      if (form.autoName && items.length)
+                        commitAutoNames(
+                          items,
+                          new Set(items.map((it) => it.id)),
+                          form.autoName,
+                        );
+                    }}
+                    onReview={() => setAutoNameOpen(true)}
+                    onKeep={() => {
+                      setForm((prev) =>
+                        keepCurrentNames(prev, currentOutdatedAutoNames()),
+                      );
+                      setOutdatedAutoNames([]);
+                    }}
+                    onDismiss={() =>
+                      setAutoNameDismissed(outdatedSignature(outdatedAutoNames))
+                    }
+                    onUndo={() => {
+                      if (autoNameUndo)
+                        setForm((prev) =>
+                          restoreNames(prev, autoNameUndo.snapshot),
+                        );
+                      setAutoNameUndo(null);
+                    }}
+                    onUndoExpired={clearAutoNameUndo}
+                  />
                   {/* Pagination controls — always present so page-size preference persists */}
                   <div className="seg-pagination">
                     <button
@@ -5089,9 +5105,7 @@ export default function CourseForm() {
               </div>
             </div>
             {activeTab === "fueling" && (
-              <Suspense
-                fallback={<div className="map-loading">Loading…</div>}
-              >
+              <Suspense fallback={<div className="map-loading">Loading…</div>}>
                 <FuelingView
                   result={result}
                   form={form}
@@ -5122,7 +5136,10 @@ export default function CourseForm() {
                     // Flipping the switch makes it the rider's own choice,
                     // kept across courses until reset in Settings.
                     updateUserSettings({
-                      nutrition: { ...userSettings.nutrition, fluidUnits: units },
+                      nutrition: {
+                        ...userSettings.nutrition,
+                        fluidUnits: units,
+                      },
                     }).catch((error) =>
                       console.warn("[user_settings] units not synced:", error),
                     );
@@ -5130,7 +5147,10 @@ export default function CourseForm() {
                   onSavedItemsChange={(items) => {
                     updateUserSettings({ fuelSavedItems: items }).catch(
                       (error) =>
-                        console.warn("[user_settings] saved items not synced:", error),
+                        console.warn(
+                          "[user_settings] saved items not synced:",
+                          error,
+                        ),
                     );
                   }}
                   onSave={(target, document) => {
@@ -5757,7 +5777,9 @@ export default function CourseForm() {
             onClose={() => setQuickSetup((q) => ({ ...q, open: false }))}
           >
             <div className="legend-header">
-              <TitleWithHelp help="quick-setup"><h2>Quick Setup</h2></TitleWithHelp>
+              <TitleWithHelp help="quick-setup">
+                <h2>Quick Setup</h2>
+              </TitleWithHelp>
               <button
                 className="legend-close"
                 onClick={() => setQuickSetup((q) => ({ ...q, open: false }))}
@@ -5946,190 +5968,15 @@ export default function CourseForm() {
             </div>
           </dialog>
 
-          {/* Auto-name dialog */}
-          <dialog
-            ref={autoNameDialogRef}
-            className="legend-modal"
-            onClose={() => setAutoNameDialog((d) => ({ ...d, open: false }))}
-          >
-            <div className="legend-header">
-              <TitleWithHelp help="auto-name"><h2>Auto-Name by Cities</h2></TitleWithHelp>
-              <button
-                className="legend-close"
-                onClick={() =>
-                  setAutoNameDialog((d) => ({ ...d, open: false }))
-                }
-                aria-label="Close"
-              >
-                ✕
-              </button>
-            </div>
-            <div className="legend-body">
-              {/* Prefix template inputs */}
-              <div className="auto-name-prefix-section">
-                <p
-                  style={{
-                    marginTop: 0,
-                    marginBottom: "0.6rem",
-                    fontSize: "0.85rem",
-                    color: "#aaa",
-                  }}
-                >
-                  Optionally add a prefix to each name. Available tokens:{" "}
-                  <code className="autoname-token">{"{segment_num}"}</code>{" "}
-                  <code className="autoname-token">{"{split_num}"}</code>{" "}
-                  <code className="autoname-token">{"{from_city}"}</code>{" "}
-                  <code className="autoname-token">{"{to_city}"}</code>{" "}
-                  <code className="autoname-token">{"{from_state}"}</code>{" "}
-                  <code className="autoname-token">{"{to_state}"}</code>
-                </p>
-                <div className="auto-name-prefix-rows">
-                  <div className="auto-name-prefix-row">
-                    <label htmlFor="an-seg-prefix">Segment prefix</label>
-                    <input
-                      id="an-seg-prefix"
-                      type="text"
-                      className="auto-name-prefix-input"
-                      value={autoNameDialog.segmentPrefix}
-                      onChange={(e) =>
-                        setAutoNameDialog((d) => ({
-                          ...d,
-                          segmentPrefix: e.target.value,
-                        }))
-                      }
-                      placeholder={`e.g. Day {segment_num}:`}
-                    />
-                    {autoNameDialog.segmentPrefix.trim() && (
-                      <span className="auto-name-prefix-preview">
-                        →{" "}
-                        <em>
-                          {autoNameDialog.segmentPrefix
-                            .replace(/\{segment_num\}/g, "1")
-                            .replace(/\{from_city\}/g, "Chicago")
-                            .replace(/\{to_city\}/g, "Milwaukee")
-                            .replace(/\{from_state\}/g, "IL")
-                            .replace(/\{to_state\}/g, "WI")
-                            .trimEnd()}
-                          {autoNameDialog.includeCityRoute &&
-                            " Chicago → Milwaukee"}
-                        </em>
-                      </span>
-                    )}
-                  </div>
-                  <div className="auto-name-prefix-row">
-                    <label htmlFor="an-spl-prefix">Split prefix</label>
-                    <input
-                      id="an-spl-prefix"
-                      type="text"
-                      className="auto-name-prefix-input"
-                      value={autoNameDialog.splitPrefix}
-                      onChange={(e) =>
-                        setAutoNameDialog((d) => ({
-                          ...d,
-                          splitPrefix: e.target.value,
-                        }))
-                      }
-                      placeholder={`e.g. D{segment_num}.S{split_num}`}
-                    />
-                    {autoNameDialog.splitPrefix.trim() && (
-                      <span className="auto-name-prefix-preview">
-                        →{" "}
-                        <em>
-                          {autoNameDialog.splitPrefix
-                            .replace(/\{segment_num\}/g, "1")
-                            .replace(/\{split_num\}/g, "1")
-                            .replace(/\{from_city\}/g, "Chicago")
-                            .replace(/\{to_city\}/g, "Milwaukee")
-                            .replace(/\{from_state\}/g, "IL")
-                            .replace(/\{to_state\}/g, "WI")
-                            .trimEnd()}
-                          {autoNameDialog.includeCityRoute &&
-                            " Chicago → Milwaukee"}
-                        </em>
-                      </span>
-                    )}
-                  </div>
-                </div>
-                {/* City route toggle */}
-                <label className="auto-name-city-toggle">
-                  <input
-                    type="checkbox"
-                    checked={autoNameDialog.includeCityRoute}
-                    onChange={(e) =>
-                      setAutoNameDialog((d) => ({
-                        ...d,
-                        includeCityRoute: e.target.checked,
-                      }))
-                    }
-                  />
-                  <span>Append "City A → City B" route</span>
-                </label>
-              </div>
-
-              {/* Existing-names warning (only when items present) */}
-              {autoNameDialog.namedItems.length > 0 && (
-                <>
-                  <p
-                    style={{
-                      margin: "0.75rem 0 0.4rem",
-                      fontSize: "0.85rem",
-                      color: "#aaa",
-                    }}
-                  >
-                    The following segments and splits already have names:
-                  </p>
-                  <ul style={{ paddingLeft: "1.25rem", margin: "0 0 0.5rem" }}>
-                    {autoNameDialog.namedItems.map((item) => (
-                      <li
-                        key={item}
-                        style={{ marginBottom: "0.25rem", fontSize: "0.82rem" }}
-                      >
-                        {item}
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </div>
-            <div className="legend-footer">
-              {autoNameDialog.namedItems.length > 0 && (
-                <button
-                  type="button"
-                  className="action-btn action-btn-export"
-                  onClick={() => {
-                    const { segmentPrefix, splitPrefix, includeCityRoute } =
-                      autoNameDialog;
-                    setAutoNameDialog((d) => ({ ...d, open: false }));
-                    applyAutoName(
-                      false,
-                      segmentPrefix,
-                      splitPrefix,
-                      includeCityRoute,
-                    );
-                  }}
-                >
-                  Rename Unnamed Only
-                </button>
-              )}
-              <button
-                type="button"
-                className="action-btn action-btn-export"
-                onClick={() => {
-                  const { segmentPrefix, splitPrefix, includeCityRoute } =
-                    autoNameDialog;
-                  setAutoNameDialog((d) => ({ ...d, open: false }));
-                  applyAutoName(
-                    true,
-                    segmentPrefix,
-                    splitPrefix,
-                    includeCityRoute,
-                  );
-                }}
-              >
-                {autoNameDialog.namedItems.length > 0 ? "Rename All" : "Apply"}
-              </button>
-            </div>
-          </dialog>
+          <AutoNameDialog
+            open={autoNameOpen}
+            form={form}
+            cityLabels={cityLabels}
+            startCity={gpxStartCity}
+            labelsLoading={cityLookupBusy}
+            onCancel={() => setAutoNameOpen(false)}
+            onApply={commitAutoNames}
+          />
         </div>
       </FieldErrorContext.Provider>
     </AllErrorsContext.Provider>

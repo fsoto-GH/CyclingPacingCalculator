@@ -221,6 +221,9 @@ export interface SplitForm {
   /** Optimized fueling plan for this split (Fueling tab). Its hourly rates and
    *  inventory stay valid when the split's time changes; its schedule does not. */
   nutrition?: NutritionPlanDocument;
+  /** The name Auto-Name gave this split. Unset if it was never auto-named or
+   *  the rider chose to keep their own; a name that differs was typed by hand. */
+  autoName?: string;
 }
 
 export interface SegmentForm {
@@ -235,6 +238,8 @@ export interface SegmentForm {
   splits: SplitForm[];
   nullified?: boolean;
   fixed_elapsed_time: string; // minutes
+  /** The name Auto-Name gave this segment (see SplitForm.autoName). */
+  autoName?: string;
 }
 
 export interface CourseForm {
@@ -257,6 +262,30 @@ export interface CourseForm {
   start_time: string;
   segmentCount: string;
   segments: SegmentForm[];
+  /** Auto-Name's templates, options and place-name corrections. */
+  autoName?: AutoNameSettings;
+}
+
+export interface AutoNameOptions {
+  /** Number riding legs on their own; transit segments count as T1, T2… */
+  separateTransit: boolean;
+  /** "Doyle Township" → "Doyle". */
+  dropTownship: boolean;
+  /** "Saint Ignace → Saint Ignace" → "Around Saint Ignace". */
+  mergeSamePlace: boolean;
+  /** Leave a split unnamed when it is its segment's only split. */
+  skipSoleSplit: boolean;
+  /** "Chicago, IL → Milwaukee, WI" when a split crosses a state line. */
+  statesOnCrossing: boolean;
+}
+
+export interface AutoNameSettings {
+  segmentTemplate: string;
+  splitTemplate: string;
+  transitTemplate: string;
+  options: AutoNameOptions;
+  /** Looked-up place label ("Doyle Township, MI") → the town name to use. */
+  placeOverrides: Record<string, string>;
 }
 
 // ── API response types ──
