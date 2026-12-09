@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hoursCheckNote } from "./hoursCheck";
+import { hoursCheckNote, staleHoursTip } from "./hoursCheck";
 
 const now = new Date("2026-12-08T12:00:00Z");
 const daysAgo = (d: number) => new Date(now.getTime() - d * 86_400_000).toISOString();
@@ -32,5 +32,14 @@ describe("hoursCheckNote", () => {
   });
   it("treats a clock-skewed future date as today", () => {
     expect(note({ hoursCheckedAt: daysAgo(-2) })).toEqual({ text: "Hours checked today", stale: false });
+  });
+});
+
+describe("staleHoursTip", () => {
+  it("speaks up only for stale stops", () => {
+    expect(staleHoursTip({ hoursCheckedAt: daysAgo(10) }, now)).toBeNull();
+    expect(staleHoursTip({}, now)).toBeNull();
+    expect(staleHoursTip({ hoursCheckedAt: daysAgo(130) }, now)).toBe("Hours checked 4 mo ago. Recheck on the Course tab.");
+    expect(staleHoursTip({ googlePlaceId: "abc" }, now)).toBe("Hours not checked. Recheck on the Course tab.");
   });
 });

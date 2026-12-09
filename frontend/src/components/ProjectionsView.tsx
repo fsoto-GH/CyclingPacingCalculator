@@ -46,6 +46,7 @@ const TransitSegmentMap = lazy(() => import("./TransitSegmentMap"));
 import { SteepBadge, GradeDistributionBar } from "./GradeTooltip";
 import MapErrorBoundary from "./MapErrorBoundary";
 import { HoursCheckedNote } from "./HoursCheckedNote";
+import { staleHoursTip } from "../calculator/hoursCheck";
 
 interface EtaInfo {
   status: "open" | "near-open" | "near-close" | "closed";
@@ -913,6 +914,9 @@ function ProjectionSegment({
           etaMarginClose,
         )
       : null;
+  const transitStaleTip = transitFormSplit?.rest_stop.enabled
+    ? staleHoursTip(transitFormSplit.rest_stop)
+    : null;
   const transitMapAvailable = !!gpxTrack && !!transitProfile;
   const transitStartTz = transitSplit?.start_timezone || null;
   const transitEndTz =
@@ -946,6 +950,18 @@ function ProjectionSegment({
     etaMarginOpen,
     etaMarginClose,
   ]);
+
+  // Stops in this segment whose hours are due a recheck, for a header chip.
+  const segStaleHoursCount = useMemo(() => {
+    if (isTransitSegment || !formSegment) return 0;
+    let n = 0;
+    for (const sp of formSegment.splits) {
+      if (sp.rest_stop.enabled && staleHoursTip(sp.rest_stop)) n += 1;
+      if (sp.intermediate_stop?.enabled && staleHoursTip(sp.intermediate_stop))
+        n += 1;
+    }
+    return n;
+  }, [isTransitSegment, formSegment]);
 
   const segRestStopStatusCounts = useMemo(() => {
     if (segRestStopEtaInfos.length === 0) return null;
@@ -1164,15 +1180,16 @@ function ProjectionSegment({
             (isTransitSegment &&
               transitFormSplit?.rest_stop.enabled &&
               transitEtaInfo) ||
-            (!isTransitSegment && !!segRestStopStatusCounts)) && (
+            (!isTransitSegment && !!segRestStopStatusCounts) ||
+            segStaleHoursCount > 0) && (
             <div className="proj-segment-header-location">
               {isTransitSegment &&
                 transitFormSplit?.rest_stop.enabled &&
                 transitEtaInfo && (
                   <>
                     <span
-                      className={`eta-badge eta-${transitEtaInfo.status}`}
-                      title={`${transitEtaInfo.statusWord} (${transitEtaInfo.nearDetail ? transitEtaInfo.nearDetail : transitEtaInfo.hoursLabel})`}
+                      className={`eta-badge eta-${transitEtaInfo.status}${transitStaleTip ? " eta-badge--unverified" : ""}`}
+                      title={`${transitEtaInfo.statusWord} (${transitEtaInfo.nearDetail ? transitEtaInfo.nearDetail : transitEtaInfo.hoursLabel})${transitStaleTip ? ` | ${transitStaleTip}` : ""}`}
                     >
                       {transitFormSplit.rest_stop.name && (
                         <span className="proj-segment-city">
@@ -1187,6 +1204,13 @@ function ProjectionSegment({
                       {transitEtaInfo.status === "near-open" && "Near open"}
                       {transitEtaInfo.status === "near-close" && "Near close"}
                       {transitEtaInfo.status === "closed" && "Closed"}
+                      {transitStaleTip && (
+                        <i
+                          className="fa-solid fa-hourglass-half eta-badge-stale-icon"
+                          role="img"
+                          aria-label="Hours due a recheck"
+                        />
+                      )}
                     </span>
                   </>
                 )}
@@ -1217,6 +1241,18 @@ function ProjectionSegment({
                     );
                   },
                 )}
+              {segStaleHoursCount > 0 && (
+                <span
+                  className="proj-stale-hours-chip"
+                  title={`${segStaleHoursCount === 1 ? "1 stop has" : `${segStaleHoursCount} stops have`} hours not checked in the last 90 days. Recheck them on the Course tab.`}
+                >
+                  <i
+                    className="fa-solid fa-hourglass-half"
+                    aria-hidden="true"
+                  />{" "}
+                  {segStaleHoursCount} to recheck
+                </span>
+              )}
               {!segEndCityFetching && citySummary && (
                 <span className="proj-segment-city">{citySummary}</span>
               )}
@@ -2069,6 +2105,12 @@ function ProjectionSplit({
     formSplit != null
       ? buildEtaInfo(split, formSplit, courseTz, etaMarginOpen, etaMarginClose)
       : null;
+  const restStaleTip = formSplit?.rest_stop.enabled
+    ? staleHoursTip(formSplit.rest_stop)
+    : null;
+  const intermStaleTip = formSplit?.intermediate_stop?.enabled
+    ? staleHoursTip(formSplit.intermediate_stop)
+    : null;
 
   const KM_PER_MI = 1.60934;
   const intermediateKm = useMemo(() => {
@@ -2579,8 +2621,8 @@ function ProjectionSplit({
             {etaInfo && (
               <>
                 <span
-                  className={`eta-badge eta-${etaInfo.status}`}
-                  title={`${etaInfo.statusWord} (${etaInfo.nearDetail ? etaInfo.nearDetail : etaInfo.hoursLabel})${formSplit?.intermediate_stop?.enabled && intermHoursInfo ? ` | ${formSplit.intermediate_stop.name || "Intermediate stop"}: ${intermHoursInfo.statusWord} (${intermHoursInfo.nearDetail ? intermHoursInfo.nearDetail : intermHoursInfo.hoursLabel})` : ""}`}
+                  className={`eta-badge eta-${etaInfo.status}${restStaleTip ? " eta-badge--unverified" : ""}`}
+                  title={`${etaInfo.statusWord} (${etaInfo.nearDetail ? etaInfo.nearDetail : etaInfo.hoursLabel})${restStaleTip ? ` | ${restStaleTip}` : ""}${formSplit?.intermediate_stop?.enabled && intermHoursInfo ? ` | ${formSplit.intermediate_stop.name || "Intermediate stop"}: ${intermHoursInfo.statusWord} (${intermHoursInfo.nearDetail ? intermHoursInfo.nearDetail : intermHoursInfo.hoursLabel})` : ""}`}
                 >
                   {formSplit?.rest_stop.name && (
                     <span className="proj-segment-city">
@@ -2593,16 +2635,29 @@ function ProjectionSplit({
                   {etaInfo.status === "near-open" && "Near open"}
                   {etaInfo.status === "near-close" && "Near close"}
                   {etaInfo.status === "closed" && "Closed"}
+                  {restStaleTip && (
+                    <i
+                      className="fa-solid fa-hourglass-half eta-badge-stale-icon"
+                      role="img"
+                      aria-label="Hours due a recheck"
+                    />
+                  )}
                 </span>
               </>
             )}
             {formSplit?.intermediate_stop?.enabled && (
               <span
                 className={`intermediate-stop-asterisk${intermHoursInfo ? ` intermediate-stop-asterisk--${intermHoursInfo.status}` : ""}`}
-                title={`Intermediate stop${formSplit.intermediate_stop.name ? `: ${formSplit.intermediate_stop.name}` : ""}${intermHoursInfo ? ` | ${intermHoursInfo.statusWord} (${intermHoursInfo.nearDetail ? intermHoursInfo.nearDetail : intermHoursInfo.hoursLabel})` : ""}`}
-                aria-label="Intermediate stop set"
+                title={`Intermediate stop${formSplit.intermediate_stop.name ? `: ${formSplit.intermediate_stop.name}` : ""}${intermHoursInfo ? ` | ${intermHoursInfo.statusWord} (${intermHoursInfo.nearDetail ? intermHoursInfo.nearDetail : intermHoursInfo.hoursLabel})` : ""}${intermStaleTip ? ` | ${intermStaleTip}` : ""}`}
+                aria-label={`Intermediate stop set${intermStaleTip ? ", hours due a recheck" : ""}`}
               >
                 *
+                {intermStaleTip && (
+                  <i
+                    className="fa-solid fa-hourglass-half eta-badge-stale-icon"
+                    aria-hidden="true"
+                  />
+                )}
               </span>
             )}
             {nearbyCity && (

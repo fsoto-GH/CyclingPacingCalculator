@@ -29,7 +29,7 @@ export function HoursCheckedNote({
       className={`split-results-rs-checked${note.stale ? "" : " split-results-rs-checked--recent"}`}
       title={title}
     >
-      <i className="fa-solid fa-clock-rotate-left" aria-hidden="true" />{" "}
+      <i className="fa-solid fa-hourglass-half" aria-hidden="true" />{" "}
       {note.text}
     </div>
   );

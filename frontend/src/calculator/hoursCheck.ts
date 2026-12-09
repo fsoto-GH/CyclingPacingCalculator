@@ -50,3 +50,16 @@ export function hoursCheckNote(
     checkedOn: new Date(t),
   };
 }
+
+/**
+ * Tooltip line for a stop whose hours are due a recheck, or null when they
+ * are recent (or there is nothing to go on). Marks the Race Sheet's
+ * open/closed badges so an old check shows without opening the split.
+ */
+export function staleHoursTip(
+  stop: Pick<RestStopForm, "hoursCheckedAt" | "googlePlaceId">,
+  now: Date = new Date(),
+): string | null {
+  const note = hoursCheckNote(stop, now);
+  return note?.stale ? `${note.text}. Recheck on the Course tab.` : null;
+}

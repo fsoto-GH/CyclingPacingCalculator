@@ -7009,6 +7009,43 @@ dialog {
   color: #f87171;
 }
 
+/* Hours not checked in a while: the badge's color still says open/closed;
+   a dashed border and a clock say "don't fully trust this". */
+.eta-badge--unverified {
+  outline: 1px dashed currentColor;
+  outline-offset: -1px;
+}
+
+.eta-badge-stale-icon {
+  margin-left: 0.3em;
+  font-size: 0.85em;
+  opacity: 0.85;
+}
+
+.proj-stale-hours-chip {
+  display: inline-block;
+  margin-right: 0.2rem;
+  padding: 0.1rem 0.5rem;
+  border: 1px dashed #6b7280;
+  border-radius: 4px;
+  color: #b6bec9;
+  font-size: 0.75rem;
+  font-weight: 600;
+  vertical-align: middle;
+  white-space: nowrap;
+  cursor: help;
+}
+
+@media print {
+  .eta-badge--unverified {
+    outline: none;
+  }
+  .eta-badge-stale-icon,
+  .proj-stale-hours-chip {
+    display: none;
+  }
+}
+
 /* ── Stacked layout: Results row above Form/Map pane ── */
 .split-stacked-layout {
   display: flex;
