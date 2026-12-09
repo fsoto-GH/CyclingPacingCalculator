@@ -19,6 +19,10 @@ export const MAX_PLACE_LENGTH = 80;
 export const MAX_PLACE_OVERRIDES = 200;
 export const MAX_NAME_LENGTH = 200;
 
+/** Between the two places in {route}. Plain ASCII so names survive GPX
+ *  export to bike computers; the Arrows preset composes "→" instead. */
+export const ROUTE_SEPARATOR = " - ";
+
 export const DEFAULT_AUTO_NAME_OPTIONS: AutoNameOptions = {
   separateTransit: true,
   dropTownship: true,
@@ -36,7 +40,7 @@ export const DEFAULT_AUTO_NAME_SETTINGS: AutoNameSettings = {
 };
 
 export const AUTO_NAME_TOKENS: { token: string; help: string }[] = [
-  { token: "{route}", help: "From → to, shaped by the options below" },
+  { token: "{route}", help: "From - To, shaped by the options below" },
   { token: "{from_city}", help: "Town at the start" },
   { token: "{to_city}", help: "Town at the end" },
   { token: "{stop}", help: "Rest stop at the end of a split; the town if none" },
@@ -63,6 +67,12 @@ export const AUTO_NAME_PRESETS: {
     segmentTemplate: "{route}",
     splitTemplate: "{route}",
     transitTemplate: "Transit: {route}",
+  },
+  {
+    label: "Arrows",
+    segmentTemplate: "{from_city} → {to_city}",
+    splitTemplate: "{from_city} → {to_city}",
+    transitTemplate: "Transit: {from_city} → {to_city}",
   },
   {
     label: "Leg N: route",
@@ -261,8 +271,8 @@ export function buildAutoNameItems({
     const sa = splitPlaceLabel(a).state;
     const sb = splitPlaceLabel(b).state;
     if (options.statesOnCrossing && sa && sb && sa !== sb)
-      return `${A}, ${sa} → ${B}, ${sb}`;
-    return `${A} → ${B}`;
+      return `${A}, ${sa}${ROUTE_SEPARATOR}${B}, ${sb}`;
+    return `${A}${ROUTE_SEPARATOR}${B}`;
   };
 
   const items: AutoNameItem[] = [];

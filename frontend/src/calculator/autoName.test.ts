@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AutoNameSettings, CourseForm, SegmentForm } from "../types";
 import { cloneRestStop, makeDefaultSplit } from "../defaults";
 import {
+  AUTO_NAME_PRESETS,
   DEFAULT_AUTO_NAME_SETTINGS,
   applyAutoNames,
   buildAutoNameItems,
@@ -28,7 +29,7 @@ function seg(splits: ReturnType<typeof split>[], over: Partial<SegmentForm> = {}
   return { splits, ...over } as unknown as SegmentForm;
 }
 
-/** Chicago → Saint Ignace, ferry, Mackinaw City → Chicago (shortened). */
+/** Chicago - Saint Ignace, ferry, Mackinaw City - Chicago (shortened). */
 function mishigami(): CourseForm {
   return {
     unitSystem: "imperial",
@@ -62,12 +63,12 @@ function names(form: CourseForm, s = settings()) {
 describe("auto-name templates", () => {
   it("drops Township, merges a same-place split and skips a sole split", () => {
     const n = names(mishigami());
-    expect(n["0.0"]).toBe("Chicago → Milwaukee");
-    expect(n["0.1"]).toBe("Milwaukee → Doyle");
+    expect(n["0.0"]).toBe("Chicago - Milwaukee");
+    expect(n["0.1"]).toBe("Milwaukee - Doyle");
     expect(n["0.2"]).toBe("Around Doyle");
-    expect(n["s1"]).toBe("Transit: Doyle → Mackinaw City");
+    expect(n["s1"]).toBe("Transit: Doyle - Mackinaw City");
     expect(n["1.0"]).toBeNull();
-    expect(n["2.0"]).toBe("Mackinaw City → Muskegon");
+    expect(n["2.0"]).toBe("Mackinaw City - Muskegon");
   });
 
   it("numbers riding legs apart from transit", () => {
@@ -118,8 +119,8 @@ describe("auto-name templates", () => {
       mishigami(),
       settings({ options: { ...DEFAULT_AUTO_NAME_SETTINGS.options, statesOnCrossing: true } }),
     );
-    expect(n["0.0"]).toBe("Chicago, IL → Milwaukee, WI");
-    expect(n["2.0"]).toBe("Mackinaw City → Muskegon");
+    expect(n["0.0"]).toBe("Chicago, IL - Milwaukee, WI");
+    expect(n["2.0"]).toBe("Mackinaw City - Muskegon");
   });
 
   it("applies a place correction to every split that uses it", () => {
@@ -127,13 +128,20 @@ describe("auto-name templates", () => {
       mishigami(),
       settings({ placeOverrides: { "doyle township, mi": "Manistique" } }),
     );
-    expect(n["0.1"]).toBe("Milwaukee → Manistique");
+    expect(n["0.1"]).toBe("Milwaukee - Manistique");
     expect(n["0.2"]).toBe("Around Manistique");
+  });
+
+  it("lets a template compose its own separator, as the Arrows preset does", () => {
+    const arrows = AUTO_NAME_PRESETS.find((p) => p.label === "Arrows")!;
+    const n = names(mishigami(), settings({ ...arrows }));
+    expect(n["0.0"]).toBe("Chicago → Milwaukee");
+    expect(n["s1"]).toBe("Transit: Doyle → Mackinaw City");
   });
 
   it("leaves unknown tokens as typed", () => {
     expect(names(mishigami(), settings({ splitTemplate: "{nope} {route}" }))["0.0"]).toBe(
-      "{nope} Chicago → Milwaukee",
+      "{nope} Chicago - Milwaukee",
     );
   });
 
@@ -169,8 +177,8 @@ describe("selection, applying and outdated names", () => {
     const s = settings();
     const items = buildAutoNameItems({ form, cityLabels: labels, startCity: "Chicago, IL", settings: s });
     const next = applyAutoNames(form, items, new Set(["0.0", "s0"]), s, ["Chicago, IL", ...labels.flat()]);
-    expect(next.segments[0].splits[0]).toMatchObject({ name: "Chicago → Milwaukee", autoName: "Chicago → Milwaukee" });
-    expect(next.segments[0].name).toBe("Chicago → Doyle");
+    expect(next.segments[0].splits[0]).toMatchObject({ name: "Chicago - Milwaukee", autoName: "Chicago - Milwaukee" });
+    expect(next.segments[0].name).toBe("Chicago - Doyle");
     expect(next.segments[0].splits[1].autoName).toBeUndefined();
     expect(next.autoName?.splitTemplate).toBe("{route}");
   });
@@ -187,8 +195,8 @@ describe("selection, applying and outdated names", () => {
     moved[2][0] = "Muskegon, MI";
     const outdated = findOutdatedAutoNames({ form, cityLabels: moved, startCity: "Chicago, IL" });
     expect(outdated.map((it) => [it.id, it.proposed])).toEqual([
-      ["0.0", "Chicago → Racine"],
-      ["0.1", "Racine → Doyle"],
+      ["0.0", "Chicago - Racine"],
+      ["0.1", "Racine - Doyle"],
     ]);
     // Muskegon Charter Township and Muskegon both show as "Muskegon": no change.
   });

@@ -71,8 +71,8 @@ describe("AutoNameDialog", () => {
   it("previews names with transit numbered apart and townships trimmed", () => {
     render();
     const rows = rowText();
-    expect(rows.some((r) => r.includes("Milwaukee → Doyle"))).toBe(true);
-    expect(rows.some((r) => r.includes("Transit: Doyle → Mackinaw City"))).toBe(true);
+    expect(rows.some((r) => r.includes("Milwaukee - Doyle"))).toBe(true);
+    expect(rows.some((r) => r.includes("Transit: Doyle - Mackinaw City"))).toBe(true);
     expect(host.querySelector("#an-tpl-transit")).not.toBeNull();
   });
 

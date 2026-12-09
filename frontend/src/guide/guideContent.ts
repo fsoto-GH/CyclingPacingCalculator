@@ -323,9 +323,9 @@ With a GPX loaded, each split shows a map of its endpoint. From there you can se
         keywords: "auto name city label rename template token preset transit leg township place correction stop distance cumulative out of date undo",
         requires: ["gpx"],
         body: `
-Once the course's starting city has loaded, **{{icon fa-solid fa-tags}} Auto-Name** appears in the segments toolbar. Pick a preset or write a template for segments, splits and (if the plan has any) transit segments, using these tokens. Click a token to insert it where the cursor is.
+Once the course's starting city has loaded, **{{icon fa-solid fa-tags}} Auto-Name** appears in the segments toolbar. Pick a preset or write a template for segments, splits and (if the plan has any) transit segments, using these tokens. Click a token to insert it where the cursor is. For a different separator, compose your own, such as \`{from_city} → {to_city}\` (the **Arrows** preset).
 
-- \`{route}\` — *From → To*, shaped by the options
+- \`{route}\` — *From - To*, shaped by the options
 - \`{from_city}\` / \`{to_city}\` — town at the start and end
 - \`{stop}\` — the split's rest stop, or the town if it has none
 - \`{segment_num}\` / \`{split_num}\` — segment number, and split number within it
@@ -333,7 +333,7 @@ Once the course's starting city has loaded, **{{icon fa-solid fa-tags}} Auto-Nam
 - \`{distance}\` / \`{cum_distance}\` — length of the item, and distance from the start at its end
 - \`{from_state}\` / \`{to_state}\` — state or region at each end
 
-**Options.** *Number transit separately* counts only riding legs, so a ride with a ferry in the middle reads Leg 1, Transit, Leg 2. You can also drop "Township" from place names, call a split that starts and ends in the same town *Around X*, skip a split that is its segment's only split, and add states only where a split crosses a state line.
+**Options.** *Number transit separately* counts only riding legs, so a ride with a ferry in the middle reads Leg 1, Transit, Leg 2. You can also drop "Township" from place names and skip a split that is its segment's only split. Two more shape only \`{route}\`: calling a split that starts and ends in the same town *Around X*, and adding states where a split crosses a state line.
 
 **Place names.** The lookup sometimes picks a township or a name riders wouldn't use. Places that look off are listed with an orange mark; edit one and every split that starts or ends there changes. Corrections are saved with the plan.
 
