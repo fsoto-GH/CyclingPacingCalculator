@@ -27,6 +27,7 @@ import {
   googlePlaceUrl,
 } from "../calculator/stopResultFormat";
 import type { StopTarget } from "./useStopPicker";
+import { scrollRowIntoList } from "./useResultFocus";
 
 /** A stop type's icon; places of no known stop type get a map pin. */
 export function AmenityFaIcon({
@@ -383,11 +384,20 @@ export function StopResultRow({
   onPick,
   flashed,
   onOpen,
+  openLabel,
+  selected = false,
 }: {
   a: NearbyAmenity;
   unitSystem: UnitSystem;
-  /** Opens the result's place card (phone sheet); the name becomes a button. */
+  /**
+   * Shows the result: its place card in the phone sheet, its pin's popup
+   * elsewhere. The name area becomes a button.
+   */
   onOpen?: () => void;
+  /** Screen-reader label for that button. */
+  openLabel?: string;
+  /** Its pin is the one open on the map: the row is highlighted. */
+  selected?: boolean;
   /** Beyond the search radius (Google text search can return these). */
   outside?: boolean;
   targets: StopTarget[];
@@ -411,9 +421,16 @@ export function StopResultRow({
       unknown
     </span>
   );
+  const rowRef = useRef<HTMLDivElement>(null);
+  // A pin clicked on the map brings its row into the list's view.
+  useEffect(() => {
+    if (selected && rowRef.current) scrollRowIntoList(rowRef.current);
+  }, [selected]);
   return (
     <div
-      className={`split-map-amenity-row${outside ? " split-map-amenity-row--outside" : ""}`}
+      ref={rowRef}
+      className={`split-map-amenity-row${outside ? " split-map-amenity-row--outside" : ""}${selected ? " split-map-amenity-row--selected" : ""}`}
+      aria-current={selected || undefined}
     >
       <span className="split-map-amenity-icon">
         <AmenityFaIcon amenity={a.amenity} />
@@ -424,7 +441,7 @@ export function StopResultRow({
           ? {
               role: "button",
               tabIndex: 0,
-              "aria-label": `Show details for ${a.name}`,
+              "aria-label": openLabel ?? `Show details for ${a.name}`,
               onClick: onOpen,
               onKeyDown: (e: ReactKeyboardEvent) => {
                 if (e.key === "Enter" || e.key === " ") {

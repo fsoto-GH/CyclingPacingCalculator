@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useExpandedMap, usePhoneScreen } from "./useExpandedMap";
 import { usePlaceCard } from "./usePlaceCard";
+import { useResultFocus } from "./useResultFocus";
 import {
   MapContainer,
   TileLayer,
@@ -579,6 +580,10 @@ export default function TransitSegmentMap({
   const picker = useStopPicker(stopTargets, mapRef);
   // Phone sheet: a tapped pin or row opens its place card in the sheet.
   const card = usePlaceCard(safeAmenities, mapRef, placement === "sheet");
+  // Elsewhere a row click opens its pin's popup and the open pin's row is lit.
+  const focus = useResultFocus(safeAmenities, mapRef);
+  const selectedStop =
+    placement === "sheet" ? card.stop : focus.focused;
   const cardPick = (a: NearbyAmenity, key: StopTarget["key"]) => {
     picker.pick(a, key);
     card.close();
@@ -648,7 +653,15 @@ export default function TransitSegmentMap({
                   targets={stopTargets}
                   onPick={picker.pick}
                   flashed={picker.flashed}
-                onOpen={placement === "sheet" ? () => card.show(a) : undefined}
+                onOpen={
+                  placement === "sheet"
+                    ? () => card.show(a)
+                    : () => focus.focus(a)
+                }
+                openLabel={
+                  placement === "sheet" ? undefined : `Show ${a.name} on the map`
+                }
+                selected={selectedStop?.id === a.id}
                 />
               ))
             )}
@@ -830,6 +843,8 @@ export default function TransitSegmentMap({
                 key={a.id}
                 position={[a.lat, a.lon]}
                 icon={amenityPin(a)}
+                ref={focus.markerRef(a.id)}
+                zIndexOffset={selectedStop?.id === a.id ? 1000 : 0}
                 eventHandlers={
                   placement === "sheet"
                     ? {
@@ -838,7 +853,7 @@ export default function TransitSegmentMap({
                           setShowList(true);
                         },
                       }
-                    : undefined
+                    : focus.markerHandlers(a)
                 }
               >
                 {placement !== "sheet" && (
@@ -853,9 +868,9 @@ export default function TransitSegmentMap({
                 )}
               </Marker>
             ))}
-          {card.stop && (
+          {selectedStop && (
             <CircleMarker
-              center={[card.stop.lat, card.stop.lon]}
+              center={[selectedStop.lat, selectedStop.lon]}
               radius={18}
               pathOptions={{
                 color: "#4ade80",

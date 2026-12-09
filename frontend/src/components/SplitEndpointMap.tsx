@@ -93,6 +93,7 @@ import {
 } from "./StopResultViews";
 import { useExpandedMap, usePhoneScreen } from "./useExpandedMap";
 import { usePlaceCard } from "./usePlaceCard";
+import { useResultFocus } from "./useResultFocus";
 import { useAppSettings } from "../AppSettingsContext";
 import { searchAlongRoute, searchPlacesText } from "../api";
 import { encodePolyline, sampleTrackForRoute } from "../utils";
@@ -1183,6 +1184,10 @@ export default function SplitEndpointMap({
   const picker = useStopPicker(stopTargets, mapRef);
   // Phone sheet: a tapped pin or row opens its place card in the sheet.
   const card = usePlaceCard(amenities, mapRef, placement === "sheet");
+  // Elsewhere a row click opens its pin's popup and the open pin's row is lit.
+  const focus = useResultFocus(amenities, mapRef);
+  const selectedStop =
+    placement === "sheet" ? card.stop : focus.focused;
   const cardPick = (a: NearbyAmenity, key: StopTarget["key"]) => {
     picker.pick(a, key);
     card.close();
@@ -1274,7 +1279,15 @@ export default function SplitEndpointMap({
                 targets={stopTargets}
                 onPick={picker.pick}
                 flashed={picker.flashed}
-                onOpen={placement === "sheet" ? () => card.show(a) : undefined}
+                onOpen={
+                  placement === "sheet"
+                    ? () => card.show(a)
+                    : () => focus.focus(a)
+                }
+                openLabel={
+                  placement === "sheet" ? undefined : `Show ${a.name} on the map`
+                }
+                selected={selectedStop?.id === a.id}
               />
               </Fragment>
             ))}
@@ -1788,6 +1801,8 @@ export default function SplitEndpointMap({
                 key={a.id}
                 position={[a.lat, a.lon]}
                 icon={amenityPin(a, isOutsideRadius(a))}
+                ref={focus.markerRef(a.id)}
+                zIndexOffset={selectedStop?.id === a.id ? 1000 : 0}
                 eventHandlers={
                   placement === "sheet"
                     ? {
@@ -1796,7 +1811,7 @@ export default function SplitEndpointMap({
                           setShowList(true);
                         },
                       }
-                    : undefined
+                    : focus.markerHandlers(a)
                 }
               >
                 {placement !== "sheet" && (
@@ -1811,9 +1826,9 @@ export default function SplitEndpointMap({
                 )}
               </Marker>
             ))}
-          {card.stop && (
+          {selectedStop && (
             <CircleMarker
-              center={[card.stop.lat, card.stop.lon]}
+              center={[selectedStop.lat, selectedStop.lon]}
               radius={18}
               pathOptions={{
                 color: "#4ade80",

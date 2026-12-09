@@ -12297,6 +12297,17 @@ button.rs-check-changes:disabled {
   border-radius: 4px;
 }
 
+/* The row whose pin is open on the map (or on the place card). */
+.split-map-amenity-row:has(.split-map-amenity-info--open:hover) {
+  background: #1f1f1f;
+}
+
+.split-map-amenity-row--selected,
+.split-map-amenity-row--selected:has(.split-map-amenity-info--open:hover) {
+  background: rgba(74, 222, 128, 0.1);
+  box-shadow: inset 3px 0 0 #4ade80;
+}
+
 /* ── Place card (phone sheet) ── */
 .place-card {
   padding: 0 14px 14px;
