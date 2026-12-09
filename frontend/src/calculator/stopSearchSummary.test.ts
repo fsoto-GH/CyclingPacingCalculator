@@ -74,6 +74,15 @@ describe("onCourseText", () => {
     );
   });
 
+  it("says how far off the course a place set back from it is", () => {
+    expect(
+      onCourseText({ km: 85.3, fromEndKm: -1.287, offRouteM: 402 }, "imperial"),
+    ).toBe("0.25 mi off course at mi 53.0, 0.80 mi before split end");
+    expect(onCourseText({ km: 85.3, fromEndKm: 0, offRouteM: 150 }, "metric")).toBe(
+      "on course at split end",
+    );
+  });
+
   it("says at split end within 50 m of it", () => {
     expect(onCourseText({ km: 100.03, fromEndKm: 0.03 }, "metric")).toBe(
       "on course at split end",

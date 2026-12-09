@@ -128,7 +128,7 @@ import {
   planContents,
   planEnd,
 } from "../calculator/quickSetup";
-import { AutoNameNotice } from "./AutoNameNotice";
+import { AutoNameOutdatedBadge, AutoNameUndoToast } from "./AutoNameNotice";
 import {
   applyAutoNames,
   findOutdatedAutoNames,
@@ -4287,7 +4287,7 @@ export default function CourseForm() {
           {/* Update confirmation: hidden stops that still hold details */}
           <dialog
             ref={updateConfirmDialogRef}
-            className="legend-modal confirm-modal"
+            className="legend-modal confirm-modal update-confirm-modal"
             onClose={() => setUpdateConfirmOpen(false)}
           >
             <div className="legend-header">
@@ -4992,33 +4992,37 @@ export default function CourseForm() {
                           <i className="fa-solid fa-tags"></i> Auto-Name
                         </button>
                       )}
+                      <AutoNameOutdatedBadge
+                        outdated={showAutoNamePrompt ? outdatedAutoNames : []}
+                        onRename={() => {
+                          // Work out the list again: the plan may have
+                          // changed since the last check.
+                          const items = currentOutdatedAutoNames();
+                          if (form.autoName && items.length)
+                            commitAutoNames(
+                              items,
+                              new Set(items.map((it) => it.id)),
+                              form.autoName,
+                            );
+                        }}
+                        onReview={() => setAutoNameOpen(true)}
+                        onKeep={() => {
+                          setForm((prev) =>
+                            keepCurrentNames(prev, currentOutdatedAutoNames()),
+                          );
+                          setOutdatedAutoNames([]);
+                        }}
+                        onDismiss={() =>
+                          setAutoNameDismissed(
+                            outdatedSignature(outdatedAutoNames),
+                          )
+                        }
+                      />
                     </div>
                   </div>
-                  <AutoNameNotice
-                    outdated={showAutoNamePrompt ? outdatedAutoNames : []}
+                  <AutoNameUndoToast
                     renamedCount={
                       autoNameUndoAvailable ? autoNameUndo!.count : null
-                    }
-                    onRename={() => {
-                      // Work out the list again: the plan may have changed
-                      // since the last check.
-                      const items = currentOutdatedAutoNames();
-                      if (form.autoName && items.length)
-                        commitAutoNames(
-                          items,
-                          new Set(items.map((it) => it.id)),
-                          form.autoName,
-                        );
-                    }}
-                    onReview={() => setAutoNameOpen(true)}
-                    onKeep={() => {
-                      setForm((prev) =>
-                        keepCurrentNames(prev, currentOutdatedAutoNames()),
-                      );
-                      setOutdatedAutoNames([]);
-                    }}
-                    onDismiss={() =>
-                      setAutoNameDismissed(outdatedSignature(outdatedAutoNames))
                     }
                     onUndo={() => {
                       if (autoNameUndo)

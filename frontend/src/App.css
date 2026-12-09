@@ -6759,28 +6759,126 @@ dialog {
   }
 }
 
-/* ── Auto-Name: out-of-date prompt and Undo ── */
-.an-notice {
-  margin: 0.5rem 0;
+/* ── Auto-Name: out-of-date count and floating Undo ── */
+
+/* The count beside the Auto-Name button, and the panel it opens. */
+.an-outdated {
+  position: relative;
+  display: inline-flex;
+}
+
+.an-outdated-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: 30px;
+  padding: 0 0.55rem;
+  border: 1px solid rgba(245, 166, 35, 0.55);
+  border-radius: 6px;
+  background: rgba(245, 166, 35, 0.12);
+  color: #f6d2a8;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  animation: an-outdated-in 600ms ease-out;
+}
+
+.an-outdated-btn:hover,
+.an-outdated-btn--open {
+  background: rgba(245, 166, 35, 0.24);
+}
+
+.an-outdated-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(245, 166, 35, 0.45);
+}
+
+/* A short pulse when the count first shows. */
+@keyframes an-outdated-in {
+  0% {
+    box-shadow: 0 0 0 0 rgba(245, 166, 35, 0.6);
+  }
+  100% {
+    box-shadow: 0 0 0 8px rgba(245, 166, 35, 0);
+  }
+}
+
+.an-outdated-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  width: min(440px, 92vw);
   padding: 0.75rem 0.9rem;
   border: 1px solid rgba(245, 166, 35, 0.45);
   border-radius: 8px;
-  background: rgba(245, 166, 35, 0.07);
+  background: #241f18;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
   font-size: 0.85rem;
+  text-align: left;
 }
 
-.an-notice--done {
-  position: relative;
-  overflow: hidden;
-  flex-direction: row;
+/* The Undo message floating at the bottom of the screen. */
+.an-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  z-index: 1000;
+  display: flex;
   align-items: center;
-  gap: 0.5rem;
-  border-color: #2d6a4f;
-  background: rgba(45, 106, 79, 0.15);
-  transform-origin: top center;
+  gap: 0.6rem;
+  max-width: calc(100vw - 2rem);
+  padding: 0.55rem 0.6rem 0.65rem 0.9rem;
+  overflow: hidden;
+  border: 1px solid #2d6a4f;
+  border-radius: 8px;
+  background: #1b2a23;
+  color: #e8f5ee;
+  font-size: 0.85rem;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  transform: translateX(-50%);
+  animation: an-toast-in 220ms ease-out;
+}
+
+.an-toast-icon {
+  color: #52b788;
+}
+
+.an-toast .undo-timer {
+  height: 3px;
+  background: #52b788;
+}
+
+@keyframes an-toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 16px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+/* Out of time: it slides back down and fades. */
+.an-toast--leaving {
+  animation: an-toast-out 260ms ease-in forwards;
+  pointer-events: none;
+}
+
+@keyframes an-toast-out {
+  from {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, 16px);
+  }
 }
 
 .an-undo-btn {
@@ -6808,36 +6906,12 @@ dialog {
   box-shadow: 0 0 0 2px rgba(82, 183, 136, 0.5);
 }
 
-/* Out of time: the banner rolls up and the space closes. */
-.an-notice--leaving {
-  animation: an-roll-up 320ms ease-in forwards;
-  pointer-events: none;
-}
-
-@keyframes an-roll-up {
-  from {
-    max-height: 4rem;
-    opacity: 1;
-    transform: perspective(600px) rotateX(0deg);
-  }
-  to {
-    max-height: 0;
-    margin-top: 0;
-    margin-bottom: 0;
-    padding-top: 0;
-    padding-bottom: 0;
-    border-width: 0;
-    opacity: 0;
-    transform: perspective(600px) rotateX(-90deg);
-  }
-}
-
-.an-notice--done .undo-timer {
-  background: #52b788;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .an-notice--leaving {
+  .an-outdated-btn,
+  .an-toast {
+    animation: none;
+  }
+  .an-toast--leaving {
     animation-duration: 1ms;
   }
 }
@@ -6935,6 +7009,11 @@ dialog {
   display: flex;
   justify-content: flex-end;
   gap: 0.75rem;
+}
+
+/* Update's hidden-stops check: the list sits clear of the buttons. */
+.update-confirm-modal .hidden-stops-notice {
+  margin: 0 0 1.25rem;
 }
 
 .confirm-modal__confirm-btn {
@@ -13157,10 +13236,6 @@ button.rs-check-changes:disabled {
   background: currentColor;
   transform-origin: left center;
   animation: undo-drain linear forwards;
-}
-
-.an-notice--done .undo-timer {
-  height: 3px;
 }
 
 .undo-paused .undo-timer {

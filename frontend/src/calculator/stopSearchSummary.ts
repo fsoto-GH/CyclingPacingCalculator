@@ -1,5 +1,6 @@
 import type { StopSearchMode } from "../amenityContext";
 import type { UnitSystem } from "../types";
+import { ON_COURSE_M } from "./gpxParser";
 import { fmtStep } from "./searchRadius";
 import { STOP_CATEGORIES, STOP_CATEGORY_BY_KEY } from "./stopCategories";
 
@@ -70,19 +71,25 @@ export function fmtCourseDist(km: number, unitSystem: UnitSystem): string {
 }
 
 /**
- * Where an around result sits on the course, relative to the split end:
+ * Where a result sits on the course, relative to the split end:
  * "on course at mi 53.1, 0.80 mi past split end", "…, 0.40 mi before split
- * end", or "on course at split end" within 50 m of it.
+ * end", or "on course at split end" within 50 m of it. A place set back
+ * from the road (more than ON_COURSE_M) says how far: "0.25 mi off course
+ * at mi 53.1, …".
  */
 export function onCourseText(
-  c: { km: number; fromEndKm: number },
+  c: { km: number; fromEndKm: number; offRouteM?: number },
   unitSystem: UnitSystem,
 ): string {
-  if (Math.abs(c.fromEndKm) < 0.05) return "on course at split end";
-  const gap =
+  const fmt = (km: number) =>
     unitSystem === "imperial"
-      ? `${(Math.abs(c.fromEndKm) / 1.609344).toFixed(2)} mi`
-      : `${Math.abs(c.fromEndKm).toFixed(2)} km`;
+      ? `${(km / 1.609344).toFixed(2)} mi`
+      : `${km.toFixed(2)} km`;
+  const lead =
+    c.offRouteM != null && c.offRouteM > ON_COURSE_M
+      ? `${fmt(c.offRouteM / 1000)} off course`
+      : "on course";
+  if (Math.abs(c.fromEndKm) < 0.05) return `${lead} at split end`;
   const side = c.fromEndKm > 0 ? "past" : "before";
-  return `on course at ${fmtCourseDist(c.km, unitSystem)}, ${gap} ${side} split end`;
+  return `${lead} at ${fmtCourseDist(c.km, unitSystem)}, ${fmt(Math.abs(c.fromEndKm))} ${side} split end`;
 }

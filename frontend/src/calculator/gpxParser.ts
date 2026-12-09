@@ -74,8 +74,10 @@ export function findNearestTrackPoint(
 
 /**
  * Where a place sits relative to a split: the course distance (km) of the
- * closest track point within [startKm, endKm], and how far the place is
- * from it in metres. Null when the slice has no points.
+ * closest point on the track line within [startKm, endKm], and how far the
+ * place is from it in metres. Measured to the line between track points,
+ * not to the points themselves, so a sparse track doesn't push a roadside
+ * place off the course. Null when the track doesn't reach the range.
  */
 export function placeOnTrack(
   track: GpxTrackPoint[],
@@ -84,9 +86,51 @@ export function placeOnTrack(
   startKm: number,
   endKm: number,
 ): { km: number; offRouteM: number } | null {
-  const pt = findNearestTrackPoint(track, lat, lon, startKm, endKm);
-  if (!pt) return null;
-  return { km: pt.cumDist, offRouteM: haversineKm(lat, lon, pt.lat, pt.lon) * 1000 };
+  if (track.length === 0 || endKm < startKm) return null;
+  // Flat x/y in km around the place: fine at the scale of a split.
+  const kx = 111.32 * Math.cos((lat * Math.PI) / 180);
+  const ky = 110.574;
+  let best: { km: number; lat: number; lon: number; d2: number } | null = null;
+  const consider = (km: number, pLat: number, pLon: number) => {
+    const x = (pLon - lon) * kx;
+    const y = (pLat - lat) * ky;
+    const d2 = x * x + y * y;
+    if (!best || d2 < best.d2) best = { km, lat: pLat, lon: pLon, d2 };
+  };
+  if (track.length === 1) {
+    const p = track[0];
+    if (p.cumDist >= startKm && p.cumDist <= endKm)
+      consider(p.cumDist, p.lat, p.lon);
+  }
+  for (let i = 0; i + 1 < track.length; i++) {
+    const a = track[i];
+    const b = track[i + 1];
+    if (b.cumDist < startKm || a.cumDist > endKm) continue;
+    const len = b.cumDist - a.cumDist;
+    // The part of this piece inside the range, as fractions along it.
+    const t0 = len > 0 ? Math.max(0, (startKm - a.cumDist) / len) : 0;
+    const t1 = len > 0 ? Math.min(1, (endKm - a.cumDist) / len) : 0;
+    const ax = (a.lon - lon) * kx;
+    const ay = (a.lat - lat) * ky;
+    const dx = (b.lon - a.lon) * kx;
+    const dy = (b.lat - a.lat) * ky;
+    const dd = dx * dx + dy * dy;
+    const t = Math.min(
+      t1,
+      Math.max(t0, dd > 0 ? -(ax * dx + ay * dy) / dd : t0),
+    );
+    consider(
+      a.cumDist + t * len,
+      a.lat + t * (b.lat - a.lat),
+      a.lon + t * (b.lon - a.lon),
+    );
+  }
+  const found = best as { km: number; lat: number; lon: number } | null;
+  if (!found) return null;
+  return {
+    km: found.km,
+    offRouteM: haversineKm(lat, lon, found.lat, found.lon) * 1000,
+  };
 }
 
 /**
@@ -140,6 +184,13 @@ export function courseAheadInCircle(
 
 /** How close (m) a place must be to the course to count as on it. */
 export const ON_COURSE_M = 200;
+
+/**
+ * How close (m) a place must be to the course to offer moving the split end
+ * to it: a short detour from the end, as at a campground or a store set
+ * back from the road.
+ */
+export const NEAR_COURSE_M = 600;
 
 // ── GPX parsing ─────────────────────────────────────────────────────────────
 

@@ -116,8 +116,18 @@ describe("placeOnTrack", () => {
     expect(place?.offRouteM).toBeLessThan(570);
   });
 
+  it("measures to the line between sparse track points", () => {
+    // Halfway between the first two points, 100 m north of the line: about
+    // 555 m from either point, but only 100 m off the route.
+    const place = placeOnTrack(track, 0.0009, 0.005, 0, 10);
+    expect(place?.km).toBeCloseTo(0.555, 2);
+    expect(place?.offRouteM).toBeGreaterThan(95);
+    expect(place?.offRouteM).toBeLessThan(105);
+  });
+
   it("only considers the split's own stretch of track", () => {
-    expect(placeOnTrack(track, 0, 0.03, 0, 1.5)?.km).toBeCloseTo(1.11, 2);
+    // The nearest point inside the range is its far end, part way along.
+    expect(placeOnTrack(track, 0, 0.03, 0, 1.5)?.km).toBeCloseTo(1.5, 2);
     expect(placeOnTrack(track, 0, 0, 20, 30)).toBeNull();
   });
 });

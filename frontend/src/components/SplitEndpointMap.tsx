@@ -40,7 +40,7 @@ import {
   placeOnTrack,
   aheadScanKm,
   courseAheadInCircle,
-  ON_COURSE_M,
+  NEAR_COURSE_M,
 } from "../calculator/gpxParser";
 import {
   queryNearbyAmenities,
@@ -983,9 +983,18 @@ export default function SplitEndpointMap({
         raw.map((r) => {
           const a = fromApiResult(r);
           const place = placeOnTrack(gpxTrack, a.lat, a.lon, fromKm, endKm);
-          return place
-            ? { ...a, distanceM: Math.round(place.offRouteM), routeKm: place.km }
-            : a;
+          if (!place) return a;
+          const offRouteM = Math.round(place.offRouteM);
+          return {
+            ...a,
+            distanceM: offRouteM,
+            routeKm: place.km,
+            // Close enough to end the split there.
+            onCourse:
+              offRouteM <= NEAR_COURSE_M
+                ? { km: place.km, fromEndKm: place.km - endKm, offRouteM }
+                : undefined,
+          };
         });
       const ridingOrder: ResultOrder = (a, b) =>
         (a.routeKm ?? Infinity) - (b.routeKm ?? Infinity) ||
@@ -1037,8 +1046,9 @@ export default function SplitEndpointMap({
     ],
   );
 
-  // Around results that sit on the course get their course position, so a
-  // place a mile off the split end shows as on course ahead, not a detour.
+  // Around results on or near the course get their course position, so a
+  // place a mile off the split end shows as on course ahead, not a detour,
+  // and the split end can move to it.
   // The course looked at runs from the split start to as far past its end
   // as the search circle could reach along it.
   const markOnCourse = useCallback(
@@ -1050,8 +1060,12 @@ export default function SplitEndpointMap({
         return {
           ...a,
           onCourse:
-            place && place.offRouteM <= ON_COURSE_M
-              ? { km: place.km, fromEndKm: place.km - endKm }
+            place && place.offRouteM <= NEAR_COURSE_M
+              ? {
+                  km: place.km,
+                  fromEndKm: place.km - endKm,
+                  offRouteM: Math.round(place.offRouteM),
+                }
               : undefined,
         };
       });
