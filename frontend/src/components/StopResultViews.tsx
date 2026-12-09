@@ -26,7 +26,7 @@ import {
   googleMapsSearchUrl,
   googlePlaceUrl,
 } from "../calculator/stopResultFormat";
-import type { StopTarget } from "./useStopPicker";
+import type { StopPickQuestion, StopTarget } from "./useStopPicker";
 import { scrollRowIntoList } from "./useResultFocus";
 import type { DistanceFilter } from "./useDistanceFilter";
 import type { MoreResults } from "./useMoreResults";
@@ -623,13 +623,17 @@ export function StopResultRow({
   );
 }
 
-/** Asks before using a result whose opening hours aren't known. */
-export function NoHoursConfirmDialog({
-  stop,
+/**
+ * Asks before using a result as a stop: when its opening hours aren't
+ * known, and when it would replace a stop already set. Both questions share
+ * one dialog.
+ */
+export function StopConfirmDialog({
+  question: { stop, hoursUnknown, replaces },
   onUseAnyway,
   onCancel,
 }: {
-  stop: NearbyAmenity;
+  question: StopPickQuestion;
   onUseAnyway: () => void;
   onCancel: () => void;
 }) {
@@ -645,7 +649,11 @@ export function NoHoursConfirmDialog({
       onClose={onCancel}
     >
       <div className="legend-header">
-        <h2>Hours Unknown</h2>
+        <h2>
+          {replaces
+            ? `Replace ${replaces.noun}?`
+            : "Hours Unknown"}
+        </h2>
         <button
           className="legend-close"
           onClick={() => ref.current?.close()}
@@ -655,20 +663,35 @@ export function NoHoursConfirmDialog({
         </button>
       </div>
       <div className="legend-body no-hours-confirm__body">
-        <p>
-          <strong>{stop.name}</strong> has no listed hours in OpenStreetMap.
-          Visit its Google Maps page to look up hours, then enter them manually
-          after adding the stop.
-        </p>
-        <a
-          href={googleMapsSearchUrl(stop.name, stop.lat, stop.lon, stop.placeId)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="no-hours-confirm__maps-link"
-        >
-          <i className="fa-solid fa-map" aria-hidden="true" /> Open Google Maps
-          to look up hours
-        </a>
+        {replaces && (
+          <p>
+            <strong>{stop.name}</strong> will replace{" "}
+            <strong>{replaces.name}</strong> as this split's {replaces.noun}.
+          </p>
+        )}
+        {hoursUnknown && (
+          <>
+            <p>
+              <strong>{stop.name}</strong> has no listed hours in
+              OpenStreetMap. Visit its Google Maps page to look up hours, then
+              enter them manually after adding the stop.
+            </p>
+            <a
+              href={googleMapsSearchUrl(
+                stop.name,
+                stop.lat,
+                stop.lon,
+                stop.placeId,
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="no-hours-confirm__maps-link"
+            >
+              <i className="fa-solid fa-map" aria-hidden="true" /> Open Google
+              Maps to look up hours
+            </a>
+          </>
+        )}
       </div>
       <div className="legend-footer">
         <button
@@ -679,7 +702,7 @@ export function NoHoursConfirmDialog({
             ref.current?.close();
           }}
         >
-          Use Anyway
+          {replaces ? "Replace" : "Use Anyway"}
         </button>
       </div>
     </dialog>

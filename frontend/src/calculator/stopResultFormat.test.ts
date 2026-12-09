@@ -7,6 +7,7 @@ import {
   formatHoursCompact,
   groupWeekHours,
   needsHoursConfirm,
+  replacedStopName,
   scoutMapsUrl,
   stopWeek,
 } from "./stopResultFormat";
@@ -100,5 +101,42 @@ describe("stopWeek", () => {
     expect(formatHoursCompact(stopWeek({ sameHoursEveryDay: true, allDays: daily, perDay }))).toBe("Mon–Sun: 6a–10p");
     expect(formatHoursCompact(stopWeek({ sameHoursEveryDay: false, allDays: daily, perDay }))).toBe("Mon–Sun: 9a–5p");
     expect(formatHoursCompact(stopWeek({ sameHoursEveryDay: true, allDays: allDay, perDay }))).toBe("24/7");
+  });
+});
+
+describe("replacedStopName", () => {
+  const place = {
+    id: 1, name: "Casey's", amenity: "fuel", distanceM: 100, lat: 43.03,
+    lon: -87.91, address: "", streetLine: "", hasLocality: false,
+    hours: null, rawHours: null, placeId: "g1", source: "google",
+  } as NearbyAmenity;
+  const stop = { enabled: true, name: "Kwik Trip", googlePlaceId: "g2", lat: 43.1, lon: -87.9 };
+
+  it("names the stop a different place would replace", () => {
+    expect(replacedStopName(stop, place)).toBe("Kwik Trip");
+  });
+
+  it("is null when nothing is set", () => {
+    expect(replacedStopName(null, place)).toBeNull();
+    expect(replacedStopName({ ...stop, enabled: false }, place)).toBeNull();
+    expect(
+      replacedStopName({ enabled: true, name: " " }, place),
+    ).toBeNull();
+  });
+
+  it("is null when the place is already the stop", () => {
+    expect(replacedStopName({ ...stop, googlePlaceId: "g1" }, place)).toBeNull();
+    expect(
+      replacedStopName(
+        { ...stop, googlePlaceId: null, lat: 43.03, lon: -87.91 },
+        place,
+      ),
+    ).toBeNull();
+  });
+
+  it("falls back to the address for a stop with no name", () => {
+    expect(
+      replacedStopName({ ...stop, name: "", address: "43.1, -87.9" }, place),
+    ).toBe("43.1, -87.9");
   });
 });

@@ -71,7 +71,7 @@ import {
 } from "../calculator/stopResultFormat";
 import { useStopPicker, type StopTarget } from "./useStopPicker";
 import {
-  NoHoursConfirmDialog,
+  StopConfirmDialog,
   StopResultPopup,
   StopResultRow,
   ShowMoreResults,
@@ -590,6 +590,8 @@ export default function TransitSegmentMap({
           popupLabel: "Rest Stop",
           icon: "fa-bookmark",
           select: onSelectStop,
+          current: restStop,
+          noun: "rest stop",
         },
       ]
     : [];
@@ -1072,9 +1074,9 @@ export default function TransitSegmentMap({
         listHost &&
         createPortal(listPanel, listHost)}
 
-      {picker.confirmStop && (
-        <NoHoursConfirmDialog
-          stop={picker.confirmStop}
+      {picker.question && (
+        <StopConfirmDialog
+          question={picker.question}
           onUseAnyway={picker.useAnyway}
           onCancel={picker.cancelConfirm}
         />

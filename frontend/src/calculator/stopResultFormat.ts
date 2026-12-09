@@ -147,6 +147,38 @@ export function amenityPin(a: NearbyAmenity, outsideRadius = false) {
   );
 }
 
+/** A stop already on the plan (rest or intermediate), as far as replacing it goes. */
+export interface CurrentStop {
+  enabled: boolean;
+  name: string;
+  address?: string;
+  googlePlaceId?: string | null;
+  lat?: number;
+  lon?: number;
+}
+
+/**
+ * The name of the stop that choosing `a` would replace, or null when no
+ * stop is set (enabled with a name or a position) or `a` is that place.
+ */
+export function replacedStopName(
+  current: CurrentStop | null | undefined,
+  a: NearbyAmenity,
+): string | null {
+  if (!current?.enabled) return null;
+  const name = current.name.trim();
+  const placed = current.lat != null && current.lon != null;
+  if (!name && !placed) return null;
+  if (a.placeId && current.googlePlaceId === a.placeId) return null;
+  if (
+    placed &&
+    Math.abs(current.lat! - a.lat) < 1e-5 &&
+    Math.abs(current.lon! - a.lon) < 1e-5
+  )
+    return null;
+  return name || current.address?.trim() || "the current stop";
+}
+
 /** True when choosing this result should first warn that its hours are unknown. */
 export function needsHoursConfirm(a: NearbyAmenity): boolean {
   return a.hours == null && stopTypeHasHours(a.amenity);

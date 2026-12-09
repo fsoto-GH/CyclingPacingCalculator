@@ -85,11 +85,16 @@ import {
   googleMapsSearchUrl,
   scoutMapsUrl,
   applyAmenityAsStop,
-  needsHoursConfirm,
+  replacedStopName,
 } from "../calculator/stopResultFormat";
-import { useStopPicker, type StopTarget } from "./useStopPicker";
 import {
-  NoHoursConfirmDialog,
+  stopPickQuestion,
+  useStopPicker,
+  type StopPickQuestion,
+  type StopTarget,
+} from "./useStopPicker";
+import {
+  StopConfirmDialog,
   StopResultPopup,
   StopResultRow,
   ShowMoreResults,
@@ -1299,6 +1304,8 @@ export default function SplitEndpointMap({
             popupLabel: "Rest Stop",
             icon: "fa-bookmark",
             select: onSelectStop,
+            current: restStop,
+            noun: "rest stop",
           },
         ]
       : []),
@@ -1313,6 +1320,8 @@ export default function SplitEndpointMap({
               onSelectIntermediateStop(
                 patch as Partial<IntermediateRestStopForm>,
               ),
+            current: intermediateStop,
+            noun: "intermediate stop",
           },
         ]
       : []),
@@ -1321,10 +1330,10 @@ export default function SplitEndpointMap({
 
   // "Stop here": move the split end to a result and make it the rest stop,
   // as one change (the parent applies both together). Asks first when the
-  // place's hours are unknown, like the Rest button does.
-  const [stopHereConfirm, setStopHereConfirm] = useState<NearbyAmenity | null>(
-    null,
-  );
+  // place's hours are unknown or it would replace the rest stop, like the
+  // Rest button does.
+  const [stopHereConfirm, setStopHereConfirm] =
+    useState<StopPickQuestion | null>(null);
   const stopHere = (a: NearbyAmenity) => {
     const km = a.onCourse?.km;
     if (!onMoveEnd || km == null) return;
@@ -1336,18 +1345,13 @@ export default function SplitEndpointMap({
   const askStopHere = (a: NearbyAmenity) => {
     mapRef.current?.closePopup();
     card.close();
-    if (needsHoursConfirm(a)) setStopHereConfirm(a);
+    const question = stopPickQuestion(
+      a,
+      stopTargets.find((t) => t.key === "main"),
+    );
+    if (question) setStopHereConfirm(question);
     else stopHere(a);
   };
-
-  /** Whether the split's rest stop is this place. */
-  const isRestStop = (a: NearbyAmenity) =>
-    !!restStop?.enabled &&
-    ((!!a.placeId && restStop.googlePlaceId === a.placeId) ||
-      (restStop.lat != null &&
-        restStop.lon != null &&
-        Math.abs(restStop.lat - a.lat) < 1e-5 &&
-        Math.abs(restStop.lon - a.lon) < 1e-5));
 
   // Moving the split end to a result on the course, when the new end stays
   // inside the split's start and the next split's end.
@@ -1356,7 +1360,6 @@ export default function SplitEndpointMap({
     if (!onMoveEnd || !c || Math.abs(c.fromEndKm) < 0.05) return undefined;
     if (c.km <= startKm + 0.05) return undefined;
     if (moveEndMaxKm != null && c.km >= moveEndMaxKm - 0.05) return undefined;
-    const restSet = !!restStop?.enabled && !!restStop.name;
     return {
       at: fmtCourseDist(c.km, unitSystem),
       onStopHere: onSelectStop ? () => askStopHere(a) : undefined,
@@ -1366,7 +1369,7 @@ export default function SplitEndpointMap({
         card.close();
         onMoveEnd(c.km);
       },
-      keepsRest: restSet && !isRestStop(a) ? restStop!.name : null,
+      keepsRest: replacedStopName(restStop, a),
     };
   };
   // Phone sheet: a tapped pin or row opens its place card in the sheet.
@@ -2435,18 +2438,18 @@ export default function SplitEndpointMap({
 
       {placement === "below" && listShown && listPanel}
       {externalList && listShown && listHost && createPortal(listPanel, listHost)}
-      {picker.confirmStop && (
-        <NoHoursConfirmDialog
-          stop={picker.confirmStop}
+      {picker.question && (
+        <StopConfirmDialog
+          question={picker.question}
           onUseAnyway={picker.useAnyway}
           onCancel={picker.cancelConfirm}
         />
       )}
       {stopHereConfirm && (
-        <NoHoursConfirmDialog
-          stop={stopHereConfirm}
+        <StopConfirmDialog
+          question={stopHereConfirm}
           onUseAnyway={() => {
-            const a = stopHereConfirm;
+            const a = stopHereConfirm.stop;
             setStopHereConfirm(null);
             stopHere(a);
           }}
