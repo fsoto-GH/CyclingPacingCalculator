@@ -76,6 +76,7 @@ import {
 } from "../calculator/geocode";
 import { saveGpx, loadGpx, clearGpx } from "../gpxStore";
 import SegmentFormComponent from "./SegmentForm";
+import type { SplitPanelTab } from "./SplitForm";
 import InsertZone from "./InsertZone";
 import { GradeDistributionBar } from "./GradeTooltip";
 import SplitMetricsChart from "./SplitMetricsChart";
@@ -911,16 +912,19 @@ export default function CourseForm() {
     segIdx: number;
     splitIdx: number;
     rev: number;
+    /** The split's side-panel tab to open, if not the one it shows. */
+    tab?: SplitPanelTab;
   } | null>(null);
   // Ref so that handleMapMarkerClick always sees the current page size without
   // needing to be recreated when the user changes it.
   const segPageSizeRef = useRef(5);
   const handleMapMarkerClick = useCallback(
-    (segIdx: number, splitIdx: number) => {
+    (segIdx: number, splitIdx: number, tab?: SplitPanelTab) => {
       setMapNavTarget((prev) => ({
         segIdx,
         splitIdx,
         rev: (prev?.rev ?? 0) + 1,
+        tab,
       }));
       // Jump to the page that contains the target segment.
       setSegPage(Math.floor(segIdx / segPageSizeRef.current));
@@ -950,7 +954,7 @@ export default function CourseForm() {
     setShareModalOpen(false);
     setValidationDialogOpen(false);
     setActiveTab("course");
-    handleMapMarkerClick(h.segIdx, h.splitIdx);
+    handleMapMarkerClick(h.segIdx, h.splitIdx, "stops");
   };
   const hiddenStopsNotice = (
     <HiddenStopsNotice
@@ -4993,6 +4997,11 @@ export default function CourseForm() {
                               mapNavTarget?.segIdx === i
                                 ? mapNavTarget.splitIdx
                                 : -1
+                            }
+                            expandTab={
+                              mapNavTarget?.segIdx === i
+                                ? mapNavTarget.tab
+                                : undefined
                             }
                             collapseSignal={collapseAllSignal || undefined}
                             expandAllSignal={expandAllSignal || undefined}

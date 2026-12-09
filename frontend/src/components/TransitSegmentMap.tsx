@@ -906,7 +906,8 @@ export default function TransitSegmentMap({
               anchorPoint.lat,
               anchorPoint.lon,
             )}
-            onClose={() => setShowNearby(false)}
+            onHide={() => setShowList(false)}
+            onClear={() => setShowNearby(false)}
           />
           {(safeAmenities?.length ?? 0) === 0 ? (
             <div className="split-map-amenity-empty">

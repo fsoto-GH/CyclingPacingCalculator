@@ -39,7 +39,7 @@ import { cloneIntermediateRestStop, makeDefaultSplit } from "../defaults";
 import { hasTransitDroppableIntermediate } from "../calculator/hiddenStops";
 import TimeInput from "./TimeInput";
 import { SteepBadge } from "./GradeTooltip";
-import SplitFormComponent from "./SplitForm";
+import SplitFormComponent, { type SplitPanelTab } from "./SplitForm";
 import RestStopFormComponent from "./RestStopForm";
 import { FieldError } from "./FieldError";
 import NumberInput from "./NumberInput";
@@ -76,6 +76,8 @@ interface SegmentFormProps {
   expandSignal?: number;
   /** Which split index should be expanded when expandSignal fires (-1 = none) */
   expandSplitIdx?: number;
+  /** The tab that split opens on (e.g. Stops, from a hidden-stop link). */
+  expandTab?: SplitPanelTab;
   /** Increment to collapse this segment and all its splits. */
   collapseSignal?: number;
   /** Increment to expand this segment and all its splits without scrolling. */
@@ -131,6 +133,7 @@ export default function SegmentFormComponent({
   segmentStartDist,
   segmentStartCity,
   expandSignal,
+  expandTab,
   expandSplitIdx = -1,
   collapseSignal,
   expandAllSignal,
@@ -198,6 +201,9 @@ export default function SegmentFormComponent({
   ] = useState(0);
   const [targetSplitIdx, setTargetSplitIdx] = useState<number>(-1);
   const [targetSplitSignal, setTargetSplitSignal] = useState(0);
+  const [targetSplitTab, setTargetSplitTab] = useState<
+    SplitPanelTab | undefined
+  >(undefined);
   const [transitJumpPulse, setTransitJumpPulse] = useState(false);
   const transitPulseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null,
@@ -254,6 +260,7 @@ export default function SegmentFormComponent({
     }
     if (expandSplitIdx >= 0) {
       setTargetSplitIdx(expandSplitIdx);
+      setTargetSplitTab(expandTab);
       setTargetSplitSignal((s) => s + 1);
     }
     // Scroll after the DOM has expanded
@@ -1093,6 +1100,9 @@ export default function SegmentFormComponent({
                       gpxTotalDist={gpxTotalDist ?? null}
                       expandSignal={
                         targetSplitIdx === j ? targetSplitSignal : undefined
+                      }
+                      expandTab={
+                        targetSplitIdx === j ? targetSplitTab : undefined
                       }
                       collapseSignal={splitCollapseSignal || undefined}
                       expandAllSignal={undefined}

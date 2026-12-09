@@ -1,4 +1,12 @@
-import { useState, useEffect, useRef, lazy, Suspense, useMemo } from "react";
+import {
+  useState,
+  useEffect,
+  useRef,
+  lazy,
+  Suspense,
+  useMemo,
+  useContext,
+} from "react";
 import tzlookup from "tz-lookup";
 import type {
   SplitForm,
@@ -43,11 +51,14 @@ interface EtaInfo {
 import TimeInput from "./TimeInput";
 import RestStopFormComponent from "./RestStopForm";
 import TimezoneSelect from "./TimezoneSelect";
-import { FieldError } from "./FieldError";
+import { FieldError, FieldErrorContext } from "./FieldError";
 import NumberInput from "./NumberInput";
 import ConfirmModal from "./ConfirmModal";
 import MapErrorBoundary from "./MapErrorBoundary";
 const SplitEndpointMap = lazy(() => import("./SplitEndpointMap"));
+
+/** The split's side panel: its own fields, its stops, and map results. */
+export type SplitPanelTab = "split" | "stops" | "results";
 
 interface SplitFormProps {
   segIndex: number;
@@ -76,6 +87,8 @@ interface SplitFormProps {
    * it into view (passed down from a CourseMap popup navigation).
    */
   expandSignal?: number;
+  /** The side-panel tab to open when expandSignal fires (e.g. a stop link). */
+  expandTab?: SplitPanelTab;
   /** Increment to collapse this split (from collapse-all). */
   collapseSignal?: number;
   /** Increment to expand this split without scrolling (from expand-all). */
@@ -125,6 +138,7 @@ export default function SplitFormComponent({
   cumulativeDist,
   gpxTotalDist,
   expandSignal,
+  expandTab,
   collapseSignal,
   expandAllSignal,
   splitResult,
@@ -187,6 +201,11 @@ export default function SplitFormComponent({
   const [jumpHighlight, setJumpHighlight] = useState(false);
   const [showForm, setShowForm] = useState(true);
   const [showMap, setShowMap] = useState(false);
+  const [panelTab, setPanelTab] = useState<SplitPanelTab>("split");
+  // Results on the split map (null: none shown). The list renders into the
+  // Results tab through resultsHost while the form is beside the map.
+  const [resultsCount, setResultsCount] = useState<number | null>(null);
+  const [resultsHost, setResultsHost] = useState<HTMLDivElement | null>(null);
   const prevCollapseSignalRef = useRef(collapseSignal);
   const prevExpandAllSignalRef = useRef(expandAllSignal);
   const jumpHighlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
@@ -201,6 +220,10 @@ export default function SplitFormComponent({
     if (!expandSignal || expandSignal === lastFiredExpandRef.current) return;
     lastFiredExpandRef.current = expandSignal;
     setCollapsed(false);
+    if (expandTab) {
+      setShowForm(true);
+      setPanelTab(expandTab);
+    }
     setJumpHighlight(true);
     if (jumpHighlightTimerRef.current !== null) {
       clearTimeout(jumpHighlightTimerRef.current);
@@ -218,7 +241,7 @@ export default function SplitFormComponent({
     return () => {
       lastFiredExpandRef.current = undefined;
     };
-  }, [expandSignal]);
+  }, [expandSignal]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     return () => {
@@ -242,7 +265,7 @@ export default function SplitFormComponent({
     setCollapsed(false);
   }, [expandAllSignal]);
 
-  const [formColWidth, setFormColWidth] = useState(350);
+  const [formColWidth, setFormColWidth] = useState(380);
   const isDragging = useRef(false);
   const dragStartX = useRef(0);
   const dragStartWidth = useRef(0);
@@ -360,6 +383,20 @@ export default function SplitFormComponent({
   const sLabel = speedLabel(unitSystem);
   const dLabel = distanceLabel(unitSystem);
   const prefix = `seg${segIndex}-split${splitIndex}`;
+
+  // Which tabs hold a shown validation error, so a tab can flag it.
+  const fieldErrors = useContext(FieldErrorContext);
+  const tabErrors = useMemo(() => {
+    let split = false;
+    let stops = false;
+    for (const key of Object.keys(fieldErrors)) {
+      if (!key.startsWith(`${prefix}-`)) continue;
+      if (key.startsWith(`${prefix}-rs`) || key.startsWith(`${prefix}-interm`))
+        stops = true;
+      else split = true;
+    }
+    return { split, stops };
+  }, [fieldErrors, prefix]);
 
   const elevUnit = unitSystem === "imperial" ? "ft" : "m";
   const toElevUnit = (m: number) =>
@@ -1171,8 +1208,45 @@ export default function SplitFormComponent({
       {!collapsed &&
         (() => {
           // ── Shared form content (distance, overrides, sub-splits, rest stop) ──
-          const formContent = (
-            <div>
+          // ── The side panel: Split, Stops and (with map results) Results ──
+          const resultsTabAvailable =
+            showForm && showMap && mapAvailable && resultsCount !== null;
+          const activeTab: SplitPanelTab =
+            panelTab === "results" && !resultsTabAvailable ? "stops" : panelTab;
+          const stopsSet =
+            (value.rest_stop.enabled ? 1 : 0) +
+            (intermediateAvailable && intermediateStop.enabled ? 1 : 0);
+          const tabButton = (
+            tab: SplitPanelTab,
+            label: string,
+            badge: number | null,
+            hasError: boolean,
+          ) => (
+            <button
+              type="button"
+              role="tab"
+              id={`${prefix}-tab-${tab}`}
+              aria-selected={activeTab === tab}
+              aria-controls={`${prefix}-panel`}
+              className={`split-panel-tab${activeTab === tab ? " split-panel-tab--active" : ""}`}
+              onClick={() => setPanelTab(tab)}
+            >
+              {label}
+              {badge !== null && badge > 0 && (
+                <span className="split-panel-tab-badge">{badge}</span>
+              )}
+              {hasError && (
+                <span
+                  className="split-panel-tab-error"
+                  title="This tab has a field to fix"
+                  aria-label="has errors"
+                />
+              )}
+            </button>
+          );
+
+          const splitFields = (
+            <>
               {/* Row 1: Distance */}
               <div className="field">
                 <label htmlFor={`${prefix}-distance`}>
@@ -1394,6 +1468,23 @@ export default function SplitFormComponent({
                 </div>
               )}
 
+              {/* Notes */}
+              <div className="field split-notes-field">
+                <label htmlFor={`${prefix}-notes`}>Notes</label>
+                <textarea
+                  id={`${prefix}-notes`}
+                  className="split-notes-textarea"
+                  rows={3}
+                  placeholder="Optional rider notes for this split…"
+                  value={value.notes ?? ""}
+                  onChange={(e) => update({ notes: e.target.value })}
+                />
+              </div>
+            </>
+          );
+
+          const stopFields = (
+            <>
               {/* Rest stop */}
               <RestStopFormComponent
                 prefix={`${prefix}-rs`}
@@ -1526,17 +1617,28 @@ export default function SplitFormComponent({
                 </div>
               )}
 
-              {/* Notes */}
-              <div className="field split-notes-field">
-                <label htmlFor={`${prefix}-notes`}>Notes</label>
-                <textarea
-                  id={`${prefix}-notes`}
-                  className="split-notes-textarea"
-                  rows={3}
-                  placeholder="Optional rider notes for this split…"
-                  value={value.notes ?? ""}
-                  onChange={(e) => update({ notes: e.target.value })}
-                />
+            </>
+          );
+
+          const formContent = (
+            <div className="split-panel">
+              <div className="split-panel-tabs" role="tablist">
+                {tabButton("split", "Split", null, tabErrors.split)}
+                {tabButton("stops", "Stops", stopsSet, tabErrors.stops)}
+                {resultsTabAvailable &&
+                  tabButton("results", "Results", resultsCount, false)}
+              </div>
+              <div
+                id={`${prefix}-panel`}
+                role="tabpanel"
+                aria-labelledby={`${prefix}-tab-${activeTab}`}
+                className={`split-panel-body split-panel-body--${activeTab}`}
+              >
+                {activeTab === "split" && splitFields}
+                {activeTab === "stops" && stopFields}
+                {activeTab === "results" && (
+                  <div ref={setResultsHost} className="split-panel-results" />
+                )}
               </div>
             </div>
           );
@@ -1559,20 +1661,30 @@ export default function SplitFormComponent({
                   endpointDefined={endpointDefined}
                   unitSystem={unitSystem}
                   showPlanningControls={true}
-                  restStop={value.rest_stop}
-                  onSelectStop={(patch) =>
-                    update({ rest_stop: { ...value.rest_stop, ...patch } })
+                  listPlacement={
+                    showForm ? "external" : isNarrow ? "below" : "side"
                   }
+                  listHost={activeTab === "results" ? resultsHost : null}
+                  onResultsChange={(count) => {
+                    setResultsCount(count);
+                    if (count !== null) setPanelTab("results");
+                  }}
+                  onShowList={() => setPanelTab("results")}
+                  restStop={value.rest_stop}
+                  onSelectStop={(patch) => {
+                    update({ rest_stop: { ...value.rest_stop, ...patch } });
+                    setPanelTab("stops");
+                  }}
                   onAddressLoading={setAddressLoading}
                   intermediateStop={value.intermediate_stop}
                   intermediateKm={intermediateKm}
-                  onSelectIntermediateStop={(patch) =>
-                    intermediateAvailable
-                      ? update({
-                          intermediate_stop: { ...intermediateStop, ...patch },
-                        })
-                      : undefined
-                  }
+                  onSelectIntermediateStop={(patch) => {
+                    if (!intermediateAvailable) return;
+                    update({
+                      intermediate_stop: { ...intermediateStop, ...patch },
+                    });
+                    setPanelTab("stops");
+                  }}
                   onPolylineClick={(absoluteKm, lat, lon) => {
                     let formDist: number;
                     if (mode === "target_distance") {
@@ -1948,34 +2060,40 @@ export default function SplitFormComponent({
                     </div>
                   );
                 }
-                if (showForm && showMap && mapAvailable) {
-                  return (
-                    <div className="split-two-pane">
-                      <div
-                        className="split-form-col"
-                        style={{ width: formColWidth }}
-                      >
-                        {formContent}
-                      </div>
-                      <div
-                        ref={resizeHandleRef}
-                        className="split-resize-handle"
-                        onMouseDown={(e) => {
-                          isDragging.current = true;
-                          dragStartX.current = e.clientX;
-                          dragStartWidth.current = formColWidth;
-                          resizeHandleRef.current?.classList.add("active");
-                          e.preventDefault();
-                        }}
-                      />
-                      <div className="split-map-col">{mapContent}</div>
-                    </div>
-                  );
-                }
+                // Form beside the map, or the map alone: one tree for both, so
+                // turning the form off or on keeps the map (and its search
+                // results) mounted instead of building a new one.
                 if (showMap && mapAvailable) {
                   return (
                     <div className="split-two-pane">
-                      <div className="split-map-col--full">{mapContent}</div>
+                      {showForm && (
+                        <div
+                          className="split-form-col"
+                          style={{ width: formColWidth }}
+                        >
+                          {formContent}
+                        </div>
+                      )}
+                      {showForm && (
+                        <div
+                          ref={resizeHandleRef}
+                          className="split-resize-handle"
+                          onMouseDown={(e) => {
+                            isDragging.current = true;
+                            dragStartX.current = e.clientX;
+                            dragStartWidth.current = formColWidth;
+                            resizeHandleRef.current?.classList.add("active");
+                            e.preventDefault();
+                          }}
+                        />
+                      )}
+                      <div
+                        className={
+                          showForm ? "split-map-col" : "split-map-col--full"
+                        }
+                      >
+                        {mapContent}
+                      </div>
                     </div>
                   );
                 }

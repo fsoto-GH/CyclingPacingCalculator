@@ -19,6 +19,7 @@ import {
   useMapEvents,
   AttributionControl,
 } from "react-leaflet";
+import { createPortal } from "react-dom";
 import { divIcon, latLng } from "leaflet";
 import type {
   FitBoundsOptions,
@@ -452,6 +453,17 @@ interface SplitEndpointMapProps {
   onPolylineClick?: (km: number, lat: number, lon: number) => void;
   /** Enables Planning-only controls such as Search along route. */
   showPlanningControls?: boolean;
+  /**
+   * Where the result list goes: under the map (default), docked beside it,
+   * or "external": into listHost, an element the parent owns (a side panel
+   * tab). External lists show whenever listHost is set; the parent decides.
+   */
+  listPlacement?: "below" | "side" | "external";
+  listHost?: HTMLElement | null;
+  /** The number of results on the map, or null when none are shown. */
+  onResultsChange?: (count: number | null) => void;
+  /** External list: the map wants the list shown (list button, repeat search). */
+  onShowList?: () => void;
 }
 
 export default function SplitEndpointMap({
@@ -470,19 +482,32 @@ export default function SplitEndpointMap({
   intermediateKm,
   onPolylineClick,
   showPlanningControls = false,
+  listPlacement = "below",
+  listHost = null,
+  onResultsChange,
+  onShowList,
 }: SplitEndpointMapProps) {
+  const externalList = listPlacement === "external";
   const [showNearby, setShowNearby] = useState(false);
   const [showList, setShowList] = useState(false);
   // True while the list is open because a search opened it (a repeat or a
   // route search), not because the rider did. The next new search closes it.
   const listAutoOpenedRef = useRef(false);
-  const autoOpenList = () => {
+  // Read through a ref: search callbacks made earlier must see the current
+  // placement (the form can be turned on or off after a search starts).
+  const listModeRef = useRef({ externalList, onShowList });
+  listModeRef.current = { externalList, onShowList };
+  const autoOpenList = useCallback(() => {
+    if (listModeRef.current.externalList) {
+      listModeRef.current.onShowList?.();
+      return;
+    }
     listAutoOpenedRef.current = true;
     setShowList(true);
-  };
+  }, []);
   /** A new (not repeated) search: undo an earlier automatic list open. */
   const closeAutoOpenedList = () => {
-    if (!listAutoOpenedRef.current) return;
+    if (externalList || !listAutoOpenedRef.current) return;
     listAutoOpenedRef.current = false;
     setShowList(false);
   };
@@ -906,7 +931,7 @@ export default function SplitEndpointMap({
         })
         .finally(() => setSearchLoading(false));
     },
-    [gpxTrack, endKm, user, enableServerFunctions, enableGooglePlaces],
+    [gpxTrack, endKm, user, enableServerFunctions, enableGooglePlaces, autoOpenList],
   );
 
   const handleSearch = useCallback(
@@ -1156,12 +1181,94 @@ export default function SplitEndpointMap({
   // Guard against NaN coordinates — can occur transiently when the parent
   // re-renders with an incomplete profile (e.g. during tab switch).
   // Returning null prevents Leaflet from throwing "Invalid LatLng (NaN, NaN)".
+  const resultCount = showNearby && amenities !== null ? amenities.length : null;
+  const onResultsChangeRef = useRef(onResultsChange);
+  onResultsChangeRef.current = onResultsChange;
+  // Tell the parent when results land or go away. A new search reports even
+  // when the count is unchanged, since amenities is a new array.
+  useEffect(() => {
+    onResultsChangeRef.current?.(resultCount);
+  }, [resultCount, amenities]);
+
   if (!Number.isFinite(endLat) || !Number.isFinite(endLon)) {
     return <div className="split-endpoint-map" />;
   }
 
+  const listShown =
+    showNearby && amenities !== null && (externalList ? !!listHost : showList);
+  const listPanel =
+    showNearby && amenities !== null ? (
+      <div
+          className={`split-map-amenity-list split-map-amenity-list--${listPlacement}`}
+        >
+          <StopResultsHeader
+            count={amenities.length}
+            summary={lastSummary}
+            scoutUrl={scoutMapsUrl(
+              effectiveMode === "text" ? textQuery : null,
+              selectedTypes,
+              anchorPoint.lat,
+              anchorPoint.lon,
+            )}
+            onHide={
+              externalList
+                ? undefined
+                : () => {
+                    listAutoOpenedRef.current = false;
+                    setShowList(false);
+                  }
+            }
+            onClear={() => setShowNearby(false)}
+          />
+          {amenities.length === 0 ? (
+            <div className="split-map-amenity-empty">
+              {searchKind === "route"
+                ? "No results found along the route. Try a different search term."
+                : searchKind === "text"
+                  ? `No results found. Try a different search term or adjusting your search radius.`
+                  : `No stops found within ${fmtDist(textRadiusM ?? radiusM, unitSystem)}. Try adjusting your search radius or stop types.`}
+            </div>
+          ) : (
+            <>
+            {searchKind === "route" && (
+              <div className="split-map-amenity-divider" role="note">
+                Results are near the route, not within a set distance. Each
+                shows how far it is off the route and where along the course.
+              </div>
+            )}
+            {amenities.map((a, i) => (
+              <Fragment key={a.id}>
+              {isOutsideRadius(a) &&
+                (i === 0 || !isOutsideRadius(amenities[i - 1])) && (
+                  <div className="split-map-amenity-divider" role="note">
+                    <strong>
+                      Outside {fmtDist(textRadiusM ?? 0, unitSystem)}.
+                    </strong>{" "}
+                    Google can include strong matches beyond the search
+                    radius.
+                  </div>
+                )}
+              <StopResultRow
+                a={a}
+                unitSystem={unitSystem}
+                outside={isOutsideRadius(a)}
+                targets={stopTargets}
+                onPick={picker.pick}
+                flashed={picker.flashed}
+              />
+              </Fragment>
+            ))}
+            </>
+          )}
+          {amenities.length > 0 && <ResultCredits results={amenities} />}
+        </div>
+    ) : null;
+
   return (
     <div className="split-endpoint-map">
+      <div
+        className={`split-map-body${listPlacement === "side" && listShown ? " split-map-body--side" : ""}`}
+      >
       <div
         className={`split-endpoint-map-canvas${picking ? " split-endpoint-map-canvas--picking" : ""}`}
         ref={canvasRef}
@@ -1938,12 +2045,22 @@ export default function SplitEndpointMap({
           {showNearby && amenities !== null && (
             <button
               type="button"
-              className={`split-map-list-toggle${showList ? " split-map-list-toggle--active" : ""}`}
+              className={`split-map-list-toggle${listShown ? " split-map-list-toggle--active" : ""}`}
               onClick={() => {
+                if (externalList) {
+                  onShowList?.();
+                  return;
+                }
                 listAutoOpenedRef.current = false;
                 setShowList((v) => !v);
               }}
-              title={showList ? "Hide stop list" : "Show stop list"}
+              title={
+                externalList
+                  ? "Show stop list"
+                  : showList
+                    ? "Hide stop list"
+                    : "Show stop list"
+              }
             >
               <i className="fa-solid fa-list" aria-hidden="true" />
             </button>
@@ -1957,6 +2074,8 @@ export default function SplitEndpointMap({
         </div>
       </div>
       {/* end canvas */}
+      {listPlacement === "side" && listShown && listPanel}
+      </div>
 
       {/* Search error — shown when a search fails */}
       {searchError && (
@@ -1990,63 +2109,8 @@ export default function SplitEndpointMap({
         </div>
       )}
 
-      {/* Amenity list — shown whenever a search has been run and results are visible */}
-      {showNearby && amenities !== null && showList && (
-        <div className="split-map-amenity-list">
-          <StopResultsHeader
-            count={amenities.length}
-            summary={lastSummary}
-            scoutUrl={scoutMapsUrl(
-              effectiveMode === "text" ? textQuery : null,
-              selectedTypes,
-              anchorPoint.lat,
-              anchorPoint.lon,
-            )}
-            onClose={() => setShowNearby(false)}
-          />
-          {amenities.length === 0 ? (
-            <div className="split-map-amenity-empty">
-              {searchKind === "route"
-                ? "No results found along the route. Try a different search term."
-                : searchKind === "text"
-                  ? `No results found. Try a different search term or adjusting your search radius.`
-                  : `No stops found within ${fmtDist(textRadiusM ?? radiusM, unitSystem)}. Try adjusting your search radius or stop types.`}
-            </div>
-          ) : (
-            <>
-            {searchKind === "route" && (
-              <div className="split-map-amenity-divider" role="note">
-                Results are near the route, not within a set distance. Each
-                shows how far it is off the route and where along the course.
-              </div>
-            )}
-            {amenities.map((a, i) => (
-              <Fragment key={a.id}>
-              {isOutsideRadius(a) &&
-                (i === 0 || !isOutsideRadius(amenities[i - 1])) && (
-                  <div className="split-map-amenity-divider" role="note">
-                    <strong>
-                      Outside {fmtDist(textRadiusM ?? 0, unitSystem)}.
-                    </strong>{" "}
-                    Google can include strong matches beyond the search
-                    radius.
-                  </div>
-                )}
-              <StopResultRow
-                a={a}
-                unitSystem={unitSystem}
-                outside={isOutsideRadius(a)}
-                targets={stopTargets}
-                onPick={picker.pick}
-                flashed={picker.flashed}
-              />
-              </Fragment>
-            ))}
-            </>
-          )}
-          {amenities.length > 0 && <ResultCredits results={amenities} />}
-        </div>
-      )}
+      {listPlacement === "below" && listShown && listPanel}
+      {externalList && listShown && listHost && createPortal(listPanel, listHost)}
       {picker.confirmStop && (
         <NoHoursConfirmDialog
           stop={picker.confirmStop}

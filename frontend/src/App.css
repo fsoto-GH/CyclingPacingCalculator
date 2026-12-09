@@ -8109,6 +8109,44 @@ dialog {
   height: 100%;
 }
 
+/* The canvas and (when docked beside it) the result list. */
+.split-map-col .split-map-body,
+.split-map-col--full .split-map-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.split-map-body--side {
+  flex-direction: row !important;
+}
+
+.split-map-body--side .split-endpoint-map-canvas {
+  min-width: 0;
+}
+
+/* Docked beside the map: full height, its own scroll. */
+.split-map-amenity-list--side {
+  width: 340px;
+  flex: none;
+  margin-top: 0 !important;
+  max-height: none !important;
+  border-radius: 0 !important;
+  border-left: none !important;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+/* In the split form's Results tab: the panel scrolls, not the list. */
+.split-map-amenity-list--external {
+  margin-top: 0 !important;
+  max-height: none !important;
+  border: none !important;
+  border-radius: 0 !important;
+}
+
 .split-map-col .transit-segment-map,
 .split-map-col--full .transit-segment-map {
   flex: 1;
@@ -9312,7 +9350,7 @@ path.polyline-clickable {
   border-color: #666666;
 }
 
-.split-map-amenity-action-btn--close:hover {
+.split-map-amenity-action-btn--clear:hover {
   color: #f87171;
   border-color: #f87171;
 }
@@ -11853,4 +11891,80 @@ button.rs-check-changes:disabled {
 
 .hidden-stops-notice__name {
   color: #94a3b8;
+}
+
+/* ── Split side panel: Split / Stops / Results tabs ── */
+.split-panel-tabs {
+  display: flex;
+  gap: 0.15rem;
+  margin: -0.5rem -0.75rem 0.5rem;
+  padding: 0 0.5rem;
+  background: #222222;
+  border-bottom: 1px solid #2e2e2e;
+}
+
+.split-panel-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 2.4rem;
+  padding: 0 0.75rem;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: #9ca3af;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.split-panel-tab:hover {
+  color: #e5e7eb;
+}
+
+.split-panel-tab--active {
+  color: #f3f4f6;
+  border-bottom-color: #4ade80;
+}
+
+.split-panel-tab-badge {
+  min-width: 1.1rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: #333333;
+  color: #e5e7eb;
+  font-size: 0.7rem;
+  line-height: 1.1rem;
+  text-align: center;
+}
+
+.split-panel-tab-error {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: #f87171;
+}
+
+/* Beside the map the column scrolls: keep the tabs at its top. */
+.split-form-col .split-panel-tabs {
+  position: sticky;
+  top: -0.5rem;
+  z-index: 3;
+}
+
+/* Results run edge to edge in the panel, like the tabs above them. */
+.split-panel-body--results {
+  margin: -0.5rem -0.75rem;
+}
+
+/* Docked beside the map, the list's header stays in view as rows scroll. */
+.split-map-amenity-list--side .split-map-amenity-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.split-map-amenity-header-actions .split-map-amenity-action-btn {
+  white-space: nowrap;
 }

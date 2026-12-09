@@ -162,17 +162,23 @@ export function StopResultPopup({
   );
 }
 
-/** Results list header: count, what was searched, Scout link and close. */
+/**
+ * Results list header: count, what was searched, Scout link, and the list's
+ * own controls. Hide only puts the list away: the pins stay on the map.
+ * Clear takes the results off the map as well.
+ */
 export function StopResultsHeader({
   count,
   summary,
   scoutUrl,
-  onClose,
+  onHide,
+  onClear,
 }: {
   count: number;
   summary: string | null;
   scoutUrl: string;
-  onClose: () => void;
+  onHide?: () => void;
+  onClear?: () => void;
 }) {
   return (
     <div className="split-map-amenity-header">
@@ -196,14 +202,26 @@ export function StopResultsHeader({
         >
           <i className="fa-solid fa-map" aria-hidden="true" /> Scout
         </a>
-        <button
-          type="button"
-          className="split-map-amenity-action-btn split-map-amenity-action-btn--close"
-          onClick={onClose}
-          title="Hide results"
-        >
-          ✕
-        </button>
+        {onClear && (
+          <button
+            type="button"
+            className="split-map-amenity-action-btn split-map-amenity-action-btn--clear"
+            onClick={onClear}
+            title="Clear these results from the map"
+          >
+            Clear
+          </button>
+        )}
+        {onHide && (
+          <button
+            type="button"
+            className="split-map-amenity-action-btn"
+            onClick={onHide}
+            title="Hide the list (the pins stay on the map)"
+          >
+            Hide
+          </button>
+        )}
       </div>
     </div>
   );
