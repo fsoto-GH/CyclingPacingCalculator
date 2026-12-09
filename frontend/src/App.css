@@ -7131,6 +7131,11 @@ dialog {
   cursor: help;
 }
 
+/* A recent check: there for reassurance, not a warning. */
+.split-results-rs-checked--recent {
+  color: #8b95a3;
+}
+
 @media print {
   .split-results-rs-checked {
     display: none;
