@@ -65,7 +65,7 @@ export function AutoNameOutdatedBadge({
     <span className="an-outdated" ref={wrapRef}>
       <button
         type="button"
-        className={`an-outdated-btn${open ? " an-outdated-btn--open" : ""}`}
+        className={`segments-toggle-btn an-outdated-btn${open ? " an-outdated-btn--open" : ""}`}
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-label={title}
