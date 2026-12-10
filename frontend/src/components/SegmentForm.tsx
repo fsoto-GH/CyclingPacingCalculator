@@ -924,6 +924,25 @@ export default function SegmentFormComponent({
                               endKm={lastProfile.endKm}
                               unitSystem={unitSystem}
                               segmentColor={segColor}
+                              etaTimes={
+                                splitResults?.[0]
+                                  ? {
+                                      startIso: splitResults[0].start_time,
+                                      endIso: splitResults[0].end_time,
+                                      startTz:
+                                        splitResults[0].start_timezone ||
+                                        courseTz,
+                                      endTz:
+                                        splitResults[0].end_timezone ||
+                                        (transitSplit.differentTimezone &&
+                                        transitSplit.timezone
+                                          ? transitSplit.timezone
+                                          : courseTz),
+                                      marginOpen: etaMarginOpen,
+                                      marginClose: etaMarginClose,
+                                    }
+                                  : null
+                              }
                               restStop={transitSplit.rest_stop}
                               onSelectStop={(patch) => {
                                 update({

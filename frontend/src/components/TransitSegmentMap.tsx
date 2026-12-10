@@ -40,6 +40,12 @@ import {
 } from "../calculator/mapTileLayers";
 import { getGoogleTileUrlTemplate } from "../calculator/googleTileSession";
 import {
+  resultEta,
+  type ResultEta,
+  type ResultEtaContext,
+} from "../calculator/resultEta";
+import { sortResults, type ResultSort } from "../calculator/resultSort";
+import {
   queryNearbyAmenities,
   fromApiResult,
   sortByHoursThenDistance,
@@ -186,6 +192,18 @@ interface TransitSegmentMapProps {
   onResultsChange?: (count: number | null) => void;
   /** Asks the parent to show its Results tab (external placement). */
   onShowList?: () => void;
+  /** The transit's times, to show each result's ETA and open status. */
+  etaTimes?: TransitEtaTimes | null;
+}
+
+/** When the transit leaves and arrives, from the calculated plan. */
+export interface TransitEtaTimes {
+  startIso: string;
+  endIso: string;
+  startTz: string;
+  endTz: string;
+  marginOpen: number;
+  marginClose: number;
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -202,6 +220,7 @@ export default function TransitSegmentMap({
   listHost = null,
   onResultsChange,
   onShowList,
+  etaTimes = null,
 }: TransitSegmentMapProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const { expanded, toggle: toggleExpanded } = useExpandedMap(rootRef);
@@ -280,6 +299,9 @@ export default function TransitSegmentMap({
     circleFitPadding,
   } = useSearchBarLayout(canvasRef);
   const [anchor, setAnchor] = useState<TransitAnchor>("end");
+  // Where the shown results were searched: places by the transit start are
+  // reached when it leaves; by the end or rest stop, when it arrives.
+  const [resultsAnchor, setResultsAnchor] = useState<TransitAnchor>("end");
   // Describes the search behind the listed results.
   const [lastSummary, setLastSummary] = useState("");
   // What the last search looked for, where; running it again while its
@@ -437,7 +459,30 @@ export default function TransitSegmentMap({
   );
   // The list's "within" limit; the pins and list show what it keeps.
   const distanceFilter = useDistanceFilter(validAmenities, false, unitSystem);
-  const safeAmenities = distanceFilter.shown;
+  const etaContext: ResultEtaContext | null = etaTimes
+    ? (() => {
+        const atStart = resultsAnchor === "start";
+        const iso = atStart ? etaTimes.startIso : etaTimes.endIso;
+        // One moment, not a stretch of course: the same time for every result.
+        return {
+          startIso: iso,
+          endIso: iso,
+          startKm: 0,
+          endKm: 0,
+          tz: atStart ? etaTimes.startTz : etaTimes.endTz,
+          marginOpen: etaTimes.marginOpen,
+          marginClose: etaTimes.marginClose,
+        };
+      })()
+    : null;
+  const etaOf = (a: NearbyAmenity): ResultEta | null =>
+    etaContext ? resultEta(a, etaContext) : null;
+  const [sortBy, setSortBy] = useState<ResultSort>("default");
+  const activeSort: ResultSort =
+    sortBy === "eta" && !etaContext ? "default" : sortBy;
+  const safeAmenities = distanceFilter.shown
+    ? sortResults(distanceFilter.shown, activeSort, etaOf)
+    : distanceFilter.shown;
 
   // ── Nearby search handlers ─────────────────────────────────────────────────
   const anchorPoint =
@@ -568,6 +613,7 @@ export default function TransitSegmentMap({
       }
     }
     lastRunRef.current = key;
+    setResultsAnchor(anchor);
     setLastSummary(
       describeSearch(
         { ...what, radiusM, where: "around", anchorLabel: point.label },
@@ -645,6 +691,12 @@ export default function TransitSegmentMap({
             <StopResultsHeader
               count={validAmenities?.length ?? 0}
               filter={distanceFilter}
+              sort={{
+                value: activeSort,
+                set: setSortBy,
+                route: false,
+                etaAvailable: !!etaContext,
+              }}
               unitSystem={unitSystem}
               summary={lastSummary}
               scoutUrl={scoutMapsUrl(
@@ -670,6 +722,7 @@ export default function TransitSegmentMap({
                   key={a.id}
                   a={a}
                   unitSystem={unitSystem}
+                  eta={etaOf(a)}
                   targets={stopTargets}
                   onPick={picker.pick}
                   flashed={picker.flashed}
@@ -887,6 +940,7 @@ export default function TransitSegmentMap({
                       unitSystem={unitSystem}
                       targets={stopTargets}
                       onPick={picker.pick}
+                      eta={etaOf(a)}
                     />
                   </Popup>
                 )}
@@ -1027,6 +1081,7 @@ export default function TransitSegmentMap({
                 onPick={cardPick}
                 onBack={card.close}
                 onStep={card.step}
+                eta={etaOf(card.stop)}
               />
             )
           }
