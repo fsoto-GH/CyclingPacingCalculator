@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { TextareaHTMLAttributes } from "react";
+import { registerDraft } from "../hooks/pendingDrafts";
 
 type Props = Omit<
   TextareaHTMLAttributes<HTMLTextAreaElement>,
@@ -62,9 +63,16 @@ export default function DraftTextarea({
     flushRef.current = flush;
   });
 
-  // Don't lose a pending edit when the field unmounts (split collapsed,
-  // tab switched) before the pause elapses.
-  useEffect(() => () => flushRef.current(), []);
+  // Let the page save pending text before it is hidden or closed, and don't
+  // lose a pending edit when the field unmounts (split collapsed, tab
+  // switched) before the pause elapses.
+  useEffect(() => {
+    const unregister = registerDraft(() => flushRef.current());
+    return () => {
+      unregister();
+      flushRef.current();
+    };
+  }, []);
 
   return (
     <>

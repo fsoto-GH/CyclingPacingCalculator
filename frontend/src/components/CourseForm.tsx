@@ -9,6 +9,7 @@
   lazy,
   Suspense,
 } from "react";
+import { flushSync } from "react-dom";
 import type {
   CourseForm as CourseFormState,
   SegmentForm as SegmentFormState,
@@ -130,6 +131,7 @@ import {
 } from "../calculator/quickSetup";
 import { AutoNameOutdatedBadge, AutoNameUndoToast } from "./AutoNameNotice";
 import DraftTextarea from "./DraftTextarea";
+import { flushAllDrafts } from "../hooks/pendingDrafts";
 import {
   applyAutoNames,
   findOutdatedAutoNames,
@@ -1333,6 +1335,29 @@ export default function CourseForm() {
     }, 500);
     return () => clearTimeout(timer);
   }, [form]);
+
+  // Save at once when the page is hidden or closed: phones often kill a
+  // background tab without warning, and neither the 500 ms write above nor a
+  // DraftTextarea's pause would have run yet. flushSync applies pending text
+  // to the form (and so to formPersistRef) before the write.
+  useEffect(() => {
+    const saveNow = () => {
+      flushSync(() => flushAllDrafts());
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify(stripIntermediateStopDistance(formPersistRef.current)),
+      );
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") saveNow();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", saveNow);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", saveNow);
+    };
+  }, []);
 
   // Persist active plan reference to localStorage so "Update" works across reloads
   useEffect(() => {

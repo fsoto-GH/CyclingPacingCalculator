@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import DraftTextarea from "./DraftTextarea";
+import { flushAllDrafts } from "../hooks/pendingDrafts";
 
 let host: HTMLDivElement;
 let root: Root;
@@ -61,6 +62,25 @@ describe("DraftTextarea", () => {
     type("late");
     act(() => root.render(<></>));
     expect(onCommit).toHaveBeenCalledWith("late");
+  });
+
+  it("commits pending text when the page flushes all drafts", () => {
+    const onCommit = vi.fn();
+    act(() => root.render(<DraftTextarea value="" onCommit={onCommit} />));
+    type("before close");
+    act(() => flushAllDrafts());
+    expect(onCommit).toHaveBeenCalledWith("before close");
+    act(() => flushAllDrafts()); // nothing pending: no second commit
+    act(() => vi.advanceTimersByTime(400));
+    expect(onCommit).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops flushing once unmounted", () => {
+    const onCommit = vi.fn();
+    act(() => root.render(<DraftTextarea value="" onCommit={onCommit} />));
+    act(() => root.render(<></>));
+    act(() => flushAllDrafts());
+    expect(onCommit).not.toHaveBeenCalled();
   });
 
   it("adopts an outside change but ignores its own echo", () => {
