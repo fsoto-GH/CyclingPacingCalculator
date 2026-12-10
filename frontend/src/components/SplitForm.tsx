@@ -1681,6 +1681,19 @@ export default function SplitFormComponent({
                   gpxTrack={gpxTrack!}
                   startKm={displayProfile!.startKm}
                   endKm={displayProfile!.endKm}
+                  etaContext={
+                    splitResult
+                      ? {
+                          startIso: splitResult.start_time,
+                          endIso: splitResult.adjustment_start,
+                          startKm: displayProfile!.startKm,
+                          endKm: displayProfile!.endKm,
+                          tz: splitEndTz ?? courseTz,
+                          marginOpen: etaMarginOpen,
+                          marginClose: etaMarginClose,
+                        }
+                      : null
+                  }
                   endLat={displayProfile!.endLat}
                   endLon={displayProfile!.endLon}
                   endpointDefined={endpointDefined}

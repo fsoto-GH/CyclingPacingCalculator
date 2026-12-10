@@ -19,6 +19,8 @@ import {
 } from "../calculator/nearbyStops";
 import { fmtDist } from "../calculator/mapUtils";
 import { fmtCourseDist, onCourseText } from "../calculator/stopSearchSummary";
+import type { ResultSort } from "../calculator/resultSort";
+import type { ResultEta } from "../calculator/resultEta";
 import {
   fmtDayHours,
   formatHoursCompact,
@@ -129,12 +131,14 @@ export function StopResultPopup({
   targets,
   onPick,
   moveEnd,
+  eta = null,
 }: {
   a: NearbyAmenity;
   unitSystem: UnitSystem;
   targets: StopTarget[];
   onPick: (a: NearbyAmenity, key: StopTarget["key"]) => void;
   moveEnd?: MoveEndAction;
+  eta?: ResultEta | null;
 }) {
   return (
     <div className="split-map-popup">
@@ -164,6 +168,11 @@ export function StopResultPopup({
       {a.address && (
         <div className="split-map-popup-addr" title={a.address}>
           {a.address}
+        </div>
+      )}
+      {eta && (
+        <div className="split-map-popup-eta">
+          <ResultEtaChip eta={eta} long />
         </div>
       )}
       <div className="split-map-popup-hours">
@@ -247,11 +256,14 @@ export function StopResultsHeader({
   onEditSearch,
   filter,
   unitSystem,
+  sort,
 }: {
   count: number;
   summary: string | null;
   /** The "within" limit; the count then reads "3 of 12". */
   filter?: DistanceFilter;
+  /** The list's order. */
+  sort?: ResultSortControl;
   unitSystem?: UnitSystem;
   scoutUrl: string;
   onHide?: () => void;
@@ -272,8 +284,13 @@ export function StopResultsHeader({
             {summary}
           </span>
         )}
-        {filter && unitSystem && filter.steps.length > 0 && (
-          <DistanceFilterSelect filter={filter} unitSystem={unitSystem} />
+        {((filter && unitSystem && filter.steps.length > 0) || sort) && (
+          <div className="split-map-amenity-controls">
+            {filter && unitSystem && filter.steps.length > 0 && (
+              <DistanceFilterSelect filter={filter} unitSystem={unitSystem} />
+            )}
+            {sort && <ResultSortSelect sort={sort} />}
+          </div>
         )}
       </div>
       <div className="split-map-amenity-header-actions">
@@ -362,6 +379,35 @@ function fmtStep(m: number, unitSystem: UnitSystem): string {
     n.toLocaleString(undefined, { maximumFractionDigits: 2 });
   if (unitSystem === "imperial") return `${trim(m / 1609.344)} mi`;
   return m < 1000 ? `${Math.round(m)} m` : `${trim(m / 1000)} km`;
+}
+
+export interface ResultSortControl {
+  value: ResultSort;
+  set: (s: ResultSort) => void;
+  /** Along-route results: the search's order is riding order. */
+  route: boolean;
+  /** Sorting by open status needs the plan's arrival times. */
+  etaAvailable: boolean;
+}
+
+/** Orders the list: as found, by distance, or by open status at the ETA. */
+function ResultSortSelect({ sort }: { sort: ResultSortControl }) {
+  return (
+    <label
+      className={`split-map-amenity-filter${sort.value !== "default" ? " split-map-amenity-filter--on" : ""}`}
+    >
+      <span>Sort</span>
+      <select
+        value={sort.value}
+        onChange={(e) => sort.set(e.target.value as ResultSort)}
+        aria-label="Sort results"
+      >
+        <option value="default">{sort.route ? "riding order" : "best match"}</option>
+        <option value="distance">{sort.route ? "off route" : "distance"}</option>
+        {sort.etaAvailable && <option value="eta">open at ETA</option>}
+      </select>
+    </label>
+  );
 }
 
 /**
@@ -525,8 +571,44 @@ function UseControl({
 }
 
 /**
- * One result in the list: name and type, then distance and hours. The
- * address is in the map popup.
+ * When the rider would get to a result and whether it is open then:
+ * "ETA 1:31 PM CDT · Open". Grey when the place's hours aren't known.
+ */
+export function ResultEtaChip({
+  eta,
+  long = false,
+}: {
+  eta: ResultEta;
+  /** Adds that day's hours and how near opening or closing. */
+  long?: boolean;
+}) {
+  const extra = long
+    ? [eta.nearDetail, eta.hoursLabel && eta.status !== "closed" ? eta.hoursLabel : null]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
+  const tip = [
+    `Estimated arrival ${eta.time}`,
+    eta.hoursLabel ? `hours that day: ${eta.hoursLabel}` : "hours unknown",
+    eta.nearDetail,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <span
+      className={`eta-badge result-eta ${eta.status ? `eta-${eta.status}` : "eta-unknown"}`}
+      title={tip}
+    >
+      ETA {eta.time}
+      {eta.statusWord ? ` · ${eta.statusWord}` : " · hours unknown"}
+      {extra && <span className="result-eta-extra"> ({extra})</span>}
+    </span>
+  );
+}
+
+/**
+ * One result in the list: name and type, then distance and hours, and the
+ * ETA with whether it's open then. The address is in the map popup.
  */
 export function StopResultRow({
   a,
@@ -538,9 +620,12 @@ export function StopResultRow({
   onOpen,
   openLabel,
   selected = false,
+  eta = null,
 }: {
   a: NearbyAmenity;
   unitSystem: UnitSystem;
+  /** Arrival and open status, when the plan has been calculated. */
+  eta?: ResultEta | null;
   /**
    * Shows the result: its place card in the phone sheet, its pin's popup
    * elsewhere. The name area becomes a button.
@@ -615,6 +700,11 @@ export function StopResultRow({
           {hours && <span className="split-map-amenity-sep"> · </span>}
           {hours}
         </span>
+        {eta && (
+          <span className="split-map-amenity-line3">
+            <ResultEtaChip eta={eta} />
+          </span>
+        )}
       </div>
       {targets.length > 0 && (
         <UseControl a={a} targets={targets} onPick={onPick} flashed={flashed} />
@@ -798,6 +888,7 @@ export function PlaceCard({
   onBack,
   onStep,
   moveEnd,
+  eta = null,
 }: {
   a: NearbyAmenity;
   index: number;
@@ -808,6 +899,7 @@ export function PlaceCard({
   onBack: () => void;
   onStep: (delta: 1 | -1) => void;
   moveEnd?: MoveEndAction;
+  eta?: ResultEta | null;
 }) {
   return (
     <div className="place-card">
@@ -840,6 +932,7 @@ export function PlaceCard({
         targets={targets}
         onPick={onPick}
         moveEnd={moveEnd}
+        eta={eta}
       />
       <a
         className="place-card-gmaps"

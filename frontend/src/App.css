@@ -10070,10 +10070,11 @@ path.polyline-clickable {
   gap: 4px;
 }
 
+/* Neutral: whether it's open when the rider arrives is the ETA chip's job. */
 .split-map-amenity-hours {
   font-size: 0.72rem;
-  color: #4ade80;
-  font-weight: 600;
+  color: #cbd5e1;
+  font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -13699,10 +13700,46 @@ button.rs-check-changes:disabled {
   background: #1f1f1f;
 }
 
+/* Blue, not green: selected says "this one is on the map", not "good". */
 .split-map-amenity-row--selected,
 .split-map-amenity-row--selected:has(.split-map-amenity-info--open:hover) {
-  background: rgba(74, 222, 128, 0.1);
-  box-shadow: inset 3px 0 0 #4ade80;
+  background: rgba(96, 165, 250, 0.1);
+  box-shadow: inset 3px 0 0 #60a5fa;
+}
+
+/* The result's ETA and open status, under its distance and hours. */
+.split-map-amenity-line3 {
+  display: block;
+  margin-top: 0.2rem;
+}
+
+.eta-badge.result-eta {
+  margin-right: 0;
+  padding: 0.05rem 0.4rem;
+  font-size: 0.68rem;
+  white-space: normal;
+}
+
+.eta-unknown {
+  background: #2a2f36;
+  color: #9aa4b2;
+}
+
+.result-eta-extra {
+  font-weight: 400;
+  opacity: 0.85;
+}
+
+.split-map-popup-eta {
+  margin: 0.15rem 0 0.35rem;
+}
+
+/* Within and Sort, side by side under the heading. */
+.split-map-amenity-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
 }
 
 /* ── Place card (phone sheet) ── */

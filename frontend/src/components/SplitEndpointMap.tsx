@@ -42,6 +42,12 @@ import {
   courseAheadInCircle,
   NEAR_COURSE_M,
 } from "../calculator/gpxParser";
+import { sortResults, type ResultSort } from "../calculator/resultSort";
+import {
+  resultEta,
+  type ResultEta,
+  type ResultEtaContext,
+} from "../calculator/resultEta";
 import {
   queryNearbyAmenities,
   fromApiResult,
@@ -494,6 +500,8 @@ interface SplitEndpointMapProps {
   onMoveEnd?: (km: number, restPatch?: Partial<RestStopForm>) => void;
   /** The end can't move to or past this km (the next split's end). */
   moveEndMaxKm?: number | null;
+  /** The split's timing, to show each result's ETA and open status. */
+  etaContext?: ResultEtaContext | null;
 }
 
 export default function SplitEndpointMap({
@@ -518,6 +526,7 @@ export default function SplitEndpointMap({
   onShowList,
   onMoveEnd,
   moveEndMaxKm = null,
+  etaContext = null,
 }: SplitEndpointMapProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const { expanded, toggle: toggleExpanded } = useExpandedMap(rootRef);
@@ -1367,6 +1376,10 @@ export default function SplitEndpointMap({
     else stopHere(a);
   };
 
+  // When the rider would reach a result, and whether it's open then.
+  const etaOf = (a: NearbyAmenity): ResultEta | null =>
+    etaContext ? resultEta(a, etaContext) : null;
+
   // Moving the split end to a result on the course, when the new end stays
   // inside the split's start and the next split's end.
   const moveEndFor = (a: NearbyAmenity): MoveEndAction | undefined => {
@@ -1393,7 +1406,13 @@ export default function SplitEndpointMap({
     searchKind === "route",
     unitSystem,
   );
-  const shownAmenities = distanceFilter.shown;
+  // The list's order; pins don't change. Open-at-ETA needs the plan's times.
+  const [sortBy, setSortBy] = useState<ResultSort>("default");
+  const activeSort: ResultSort =
+    sortBy === "eta" && !etaContext ? "default" : sortBy;
+  const shownAmenities = distanceFilter.shown
+    ? sortResults(distanceFilter.shown, activeSort, etaOf)
+    : distanceFilter.shown;
   const card = usePlaceCard(shownAmenities, mapRef, placement === "sheet");
   // Elsewhere a row click opens its pin's popup and the open pin's row is lit.
   const focus = useResultFocus(shownAmenities, mapRef);
@@ -1439,6 +1458,12 @@ export default function SplitEndpointMap({
             count={amenities.length}
             summary={lastSummary}
             filter={distanceFilter}
+            sort={{
+              value: activeSort,
+              set: setSortBy,
+              route: searchKind === "route",
+              etaAvailable: !!etaContext,
+            }}
             unitSystem={unitSystem}
             scoutUrl={scoutMapsUrl(
               effectiveMode === "text" ? textQuery : null,
@@ -1475,7 +1500,8 @@ export default function SplitEndpointMap({
             )}
             {(shownAmenities ?? []).map((a, i, shown) => (
               <Fragment key={a.id}>
-              {isOutsideRadius(a) &&
+              {activeSort !== "eta" &&
+                isOutsideRadius(a) &&
                 (i === 0 || !isOutsideRadius(shown[i - 1])) && (
                   <div className="split-map-amenity-divider" role="note">
                     <strong>
@@ -1489,6 +1515,7 @@ export default function SplitEndpointMap({
                 a={a}
                 unitSystem={unitSystem}
                 outside={isOutsideRadius(a)}
+                eta={etaOf(a)}
                 targets={stopTargets}
                 onPick={picker.pick}
                 flashed={picker.flashed}
@@ -2072,6 +2099,7 @@ export default function SplitEndpointMap({
                     targets={stopTargets}
                     onPick={picker.pick}
                     moveEnd={moveEndFor(a)}
+                    eta={etaOf(a)}
                   />
                 </Popup>
                 )}
@@ -2409,6 +2437,7 @@ export default function SplitEndpointMap({
                 onBack={card.close}
                 onStep={card.step}
                 moveEnd={moveEndFor(card.stop)}
+                eta={etaOf(card.stop)}
               />
             )
           }
