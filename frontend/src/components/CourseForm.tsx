@@ -129,6 +129,7 @@ import {
   planEnd,
 } from "../calculator/quickSetup";
 import { AutoNameOutdatedBadge, AutoNameUndoToast } from "./AutoNameNotice";
+import DraftTextarea from "./DraftTextarea";
 import {
   applyAutoNames,
   findOutdatedAutoNames,
@@ -3366,6 +3367,17 @@ export default function CourseForm() {
     }
   }, []);
 
+  // What the calculation actually reads. Text-only fields (notes,
+  // description, names) leave this unchanged, so typing in them doesn't
+  // re-run the course and re-render every result view.
+  const calcKey = useMemo(() => {
+    try {
+      return JSON.stringify(serializeCourse(form, gpxProfiles));
+    } catch (err) {
+      return `error:${String(err)}`;
+    }
+  }, [form, gpxProfiles]);
+
   // -- Auto-calculate whenever the form becomes valid --
   useEffect(() => {
     if (Object.keys(allErrors).length > 0) return;
@@ -3399,10 +3411,10 @@ export default function CourseForm() {
       cancelled = true;
       clearTimeout(timer);
     };
-    // Keep dependencies narrow intentionally; include gpxProfiles so timezone
-    // endpoint data can trigger recalculation once GPX profiling completes.
+    // Keyed on calcKey, not form: it covers every input the calculation
+    // reads, including GPX profiles once profiling completes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allErrors, form, gpxProfiles]);
+  }, [allErrors, calcKey]);
 
   return (
     <AllErrorsContext.Provider value={allErrors}>
@@ -4718,22 +4730,18 @@ export default function CourseForm() {
                   {/* Course-level inputs */}
                   <div className="field course-description-field">
                     <label htmlFor="course-description">Description</label>
-                    <textarea
+                    <DraftTextarea
                       id="course-description"
                       className="course-description-textarea"
                       value={form.description ?? ""}
-                      onChange={(e) =>
-                        update({
-                          description: e.target.value.slice(0, 400),
-                        })
+                      onCommit={(text) =>
+                        update({ description: text.slice(0, 400) })
                       }
                       placeholder="Optional notes about this course…"
                       rows={3}
                       maxLength={400}
+                      countClassName="course-description-charcount"
                     />
-                    <span className="course-description-charcount">
-                      {(form.description ?? "").length}/400
-                    </span>
                   </div>
 
                   <div className="fields-grid">

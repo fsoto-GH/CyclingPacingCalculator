@@ -56,6 +56,7 @@ import { FieldError, FieldErrorContext } from "./FieldError";
 import NumberInput from "./NumberInput";
 import ConfirmModal from "./ConfirmModal";
 import MapErrorBoundary from "./MapErrorBoundary";
+import DraftTextarea from "./DraftTextarea";
 const SplitEndpointMap = lazy(() => import("./SplitEndpointMap"));
 
 /** The split's side panel: its own fields, its stops, and map results. */
@@ -1481,13 +1482,13 @@ export default function SplitFormComponent({
               {/* Notes */}
               <div className="field split-notes-field">
                 <label htmlFor={`${prefix}-notes`}>Notes</label>
-                <textarea
+                <DraftTextarea
                   id={`${prefix}-notes`}
                   className="split-notes-textarea"
                   rows={3}
                   placeholder="Optional rider notes for this split…"
                   value={value.notes ?? ""}
-                  onChange={(e) => update({ notes: e.target.value })}
+                  onCommit={(notes) => update({ notes })}
                 />
               </div>
             </>
