@@ -44,6 +44,15 @@ import {
 } from "../calculator/gpxParser";
 import { sortResults, type ResultSort } from "../calculator/resultSort";
 import {
+  ROAD_COLORS,
+  SURFACE_COLORS,
+  roadGroup,
+  surfaceClass,
+  type SurfaceRoadStats,
+} from "../calculator/surfaceRoad";
+import SurfaceRoadPanel from "./SurfaceRoadPanel";
+import { useRouteColourMode } from "./useRouteColourMode";
+import {
   resultEta,
   type ResultEta,
   type ResultEtaContext,
@@ -502,6 +511,12 @@ interface SplitEndpointMapProps {
   moveEndMaxKm?: number | null;
   /** The split's timing, to show each result's ETA and open status. */
   etaContext?: ResultEtaContext | null;
+  /**
+   * Surface and road breakdown for this split (RideWithGPS routes). When
+   * given, a Surface & roads section sits under the map and the route can be
+   * coloured by surface or road type.
+   */
+  surfaceRoad?: SurfaceRoadStats | null;
 }
 
 export default function SplitEndpointMap({
@@ -527,6 +542,7 @@ export default function SplitEndpointMap({
   onMoveEnd,
   moveEndMaxKm = null,
   etaContext = null,
+  surfaceRoad = null,
 }: SplitEndpointMapProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const { expanded, toggle: toggleExpanded } = useExpandedMap(rootRef);
@@ -762,6 +778,33 @@ export default function SplitEndpointMap({
     const slice = sliceTrackPoints(gpxTrack, startKm, endKm);
     return decimateTrack(slice);
   }, [gpxTrack, startKm, endKm]);
+
+  // Route coloured by surface or road type: one line per run of points in
+  // the same class, each starting where the last ended so there are no gaps.
+  const [routeColour, setRouteColour] = useRouteColourMode();
+  const colouredRoute = useMemo(() => {
+    if (!surfaceRoad || routeColour === "plain") return null;
+    const slice = sliceTrackPoints(gpxTrack, startKm, endKm);
+    const colourOf = (p: GpxTrackPoint) =>
+      routeColour === "surface"
+        ? SURFACE_COLORS[surfaceClass(p.surface)]
+        : ROAD_COLORS[roadGroup(p.road)];
+    const lines: { color: string; positions: [number, number][] }[] = [];
+    for (let i = 0; i < slice.length; i++) {
+      const p = slice[i];
+      const color = colourOf(p);
+      const last = lines[lines.length - 1];
+      if (last && last.color === color) {
+        last.positions.push([p.lat, p.lon]);
+      } else {
+        const start: [number, number][] = last
+          ? [last.positions[last.positions.length - 1]]
+          : [];
+        lines.push({ color, positions: [...start, [p.lat, p.lon]] });
+      }
+    }
+    return lines.filter((l) => l.positions.length >= 2);
+  }, [surfaceRoad, routeColour, gpxTrack, startKm, endKm]);
 
   // Arrow icon: bearing computed from points 150 m before → 50 m after endpoint
   const arrowIcon = useMemo(() => {
@@ -1591,14 +1634,26 @@ export default function SplitEndpointMap({
             />
           )}
 
+          {/* Route coloured by surface or road type (drawn under the plain
+              line, which turns transparent but still takes clicks) */}
+          {colouredRoute?.map((line, i) => (
+            <Polyline
+              key={`${routeColour}-${i}`}
+              positions={line.positions as LatLngExpression[]}
+              pathOptions={{ color: line.color, weight: 4, opacity: 0.95 }}
+              pane="route-lines"
+              interactive={false}
+            />
+          ))}
+
           {/* Route slice polyline */}
           {polyline.length >= 2 && (
             <Polyline
               positions={polyline as LatLngExpression[]}
               pathOptions={{
                 color: "#6b8aff",
-                weight: 3,
-                opacity: 0.85,
+                weight: colouredRoute ? 6 : 3,
+                opacity: colouredRoute ? 0 : 0.85,
                 ...(onPolylineClick ? { className: "polyline-clickable" } : {}),
               }}
               pane="route-lines"
@@ -2446,6 +2501,17 @@ export default function SplitEndpointMap({
         </ResultsSheet>
       )}
       </div>
+
+      {surfaceRoad && (
+        <SurfaceRoadPanel
+          stats={surfaceRoad}
+          startKm={startKm}
+          endKm={endKm}
+          unitSystem={unitSystem}
+          mode={routeColour}
+          onModeChange={setRouteColour}
+        />
+      )}
 
       {/* Search error — shown when a search fails */}
       {searchError && (

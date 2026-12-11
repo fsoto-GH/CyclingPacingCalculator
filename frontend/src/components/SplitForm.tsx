@@ -57,6 +57,7 @@ import NumberInput from "./NumberInput";
 import ConfirmModal from "./ConfirmModal";
 import MapErrorBoundary from "./MapErrorBoundary";
 import DraftTextarea from "./DraftTextarea";
+import { UnpavedChip } from "./SurfaceRoadPanel";
 const SplitEndpointMap = lazy(() => import("./SplitEndpointMap"));
 
 /** The split's side panel: its own fields, its stops, and map results. */
@@ -996,13 +997,21 @@ export default function SplitFormComponent({
                         maxGradePct={gpxProfile.maxGradePct}
                       />
                     )}
-                    {gpxProfile.surface !== "unknown" && (
-                      <span
-                        className="split-header-meta-item split-header-meta-item--surface"
-                        title="Dominant surface"
-                      >
-                        {gpxProfile.surface}
-                      </span>
+                    {gpxProfile.surfaceRoad &&
+                    gpxProfile.surfaceRoad.unpavedPct > 0 ? (
+                      <UnpavedChip
+                        stats={gpxProfile.surfaceRoad}
+                        unitSystem={unitSystem}
+                      />
+                    ) : (
+                      gpxProfile.surface !== "unknown" && (
+                        <span
+                          className="split-header-meta-item split-header-meta-item--surface"
+                          title="Dominant surface"
+                        >
+                          {gpxProfile.surface}
+                        </span>
+                      )
                     )}
                   </>
                 )}
@@ -1682,6 +1691,7 @@ export default function SplitFormComponent({
                   gpxTrack={gpxTrack!}
                   startKm={displayProfile!.startKm}
                   endKm={displayProfile!.endKm}
+                  surfaceRoad={displayProfile!.surfaceRoad ?? null}
                   etaContext={
                     splitResult
                       ? {

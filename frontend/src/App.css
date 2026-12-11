@@ -3162,6 +3162,32 @@ h4 {
   color: #94a3b8;
 }
 
+/* Unpaved share from RideWithGPS surface codes: a pill, toned by share */
+.unpaved-chip {
+  font-weight: 600;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+
+.unpaved-chip--low {
+  color: #c4cad3;
+  background: rgba(125, 135, 150, 0.18);
+  border-color: rgba(196, 202, 211, 0.28);
+}
+
+.unpaved-chip--mixed {
+  color: #f3c98b;
+  background: rgba(243, 201, 139, 0.12);
+  border-color: rgba(243, 201, 139, 0.35);
+}
+
+.unpaved-chip--high {
+  color: #ffb066;
+  background: rgba(232, 137, 42, 0.18);
+  border-color: rgba(255, 176, 102, 0.5);
+}
+
 /* slate  — surface */
 
 /* Mobile-only detail block shown inside the form body */
@@ -13815,4 +13841,132 @@ button.rs-check-changes:disabled {
   margin-top: 10px;
   font-size: 0.9rem;
   color: #7dd3a8;
+}
+
+/* ── Surface & roads section under the split map ──
+   Shown for RideWithGPS routes. The pane's 650px floor grows by the
+   section's height so the map keeps its size and the form column extends. */
+.split-two-pane:has(.surface-panel) {
+  min-height: 790px;
+}
+
+.split-two-pane--stacked .split-map-col:has(.surface-panel) {
+  height: auto;
+}
+
+.surface-panel {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.6rem 0.75rem 0.7rem;
+  border-top: 1px solid #2e2e2e;
+  background: #181c21;
+  font-size: 0.78rem;
+  color: #c4cad3;
+}
+
+.surface-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.surface-panel-title {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #8a9099;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.surface-panel-mode {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.surface-panel-mode-label {
+  color: #8a9099;
+}
+
+.surface-panel-mode-btn {
+  font: inherit;
+  font-weight: 600;
+  padding: 0.15rem 0.55rem;
+  border: 1px solid #343b45;
+  border-radius: 4px;
+  background: #12161b;
+  color: #a9b0ba;
+  cursor: pointer;
+}
+
+.surface-panel-mode-btn:hover {
+  color: #f0f2f5;
+  border-color: #4a5260;
+}
+
+.surface-panel-mode-btn--active {
+  background: #3b8cf0;
+  border-color: #3b8cf0;
+  color: #ffffff;
+}
+
+.surface-panel-grid {
+  display: grid;
+  grid-template-columns: 3.4rem minmax(0, 1fr);
+  column-gap: 0.5rem;
+  row-gap: 0.3rem;
+  align-items: center;
+}
+
+.surface-panel-rowlabel {
+  font-size: 0.7rem;
+  color: #8a9099;
+  text-align: right;
+}
+
+.surface-panel-strip {
+  display: block;
+  width: 100%;
+  height: 12px;
+  border-radius: 2px;
+  background: #2a3038;
+}
+
+.surface-panel-axis {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.68rem;
+  color: #8a9099;
+}
+
+.surface-panel-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.9rem;
+  font-size: 0.72rem;
+}
+
+.surface-panel-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.surface-panel-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+
+.surface-panel-summary {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.surface-panel-summary strong {
+  color: #f0f2f5;
 }

@@ -256,6 +256,7 @@ A split's fields are in tabs: **Split** (distance, overrides, sub-splits and not
 - **Sub-splits**: override the course sub-split mode for this split.
 - **Rest Stop** at the end of the split, and an **Intermediate Rest Stop** inside it (offered when the split is at least 20 mi / 32 km long).
 - **Notes**, shown in the results and exports.
+- With a RideWithGPS route, a **Surface & roads** section sits under the split's map (see [Surface & Roads](#guide/surface-roads)).
 - Buttons: zoom to map, open RideWithGPS at this split, move to the previous segment (first split only), shift up or down, move to the next segment (last split only), and delete.
 
 #### Inserting, collapsing and paging
@@ -614,9 +615,53 @@ Split boundaries come from your split distances, measured along the route from i
         body: `
 **Search Routes** opens *Find a route*. After you authorize RideWithGPS, pick a route from your **collections** (search by name) or enter a **route ID**.
 
-A RideWithGPS route also brings its **course points** (turn cues), **points of interest** and **controls** (checkpoints), which the cue sheet and GPX export can include. The banner links to the route, and each segment and split has a button that opens RideWithGPS at that part of the route.
+A RideWithGPS route also brings its **course points** (turn cues), **points of interest** and **controls** (checkpoints), which the cue sheet and GPX export can include, and the **surface and road type** of every track point (see [Surface & Roads](#guide/surface-roads)). The banner links to the route, and each segment and split has a button that opens RideWithGPS at that part of the route.
 
 Plans that use a RideWithGPS route restore the route on reload or import, and on shared plans, after the viewer logs in to RideWithGPS.
+`,
+      },
+      {
+        id: "surface-roads",
+        title: "Surface & Roads",
+        summary: "How much of each split is unpaved, and on what kind of road.",
+        keywords: "surface unpaved gravel paved dirt road type highway arterial local bike path cycleway trunk primary chip strip route colour color rough sand mud track openstreetmap",
+        requires: ["ridewithgps"],
+        body: `
+RideWithGPS routes tag every track point with a **surface** and a **road type**, taken from OpenStreetMap. The app turns them into:
+
+- A **% unpaved** chip on each split header: gray under 30%, tan from 30% to 60%, orange over 60%. Hover it for the unpaved distance, the share tagged gravel and the longest unpaved stretch.
+- A **Surface & roads** section under each split's map, with two strips along the split (**Surface** and **Road**, hover a piece for its type and mile range), a legend, and a summary: unpaved distance and share, the share tagged gravel, the longest unpaved stretch, any rough surfaces, the road mix and where any highway stretches are.
+- **Route** buttons in that section: **Plain**, **Surface** or **Road** colour the split's route on the map. The choice applies to every split map and is remembered in this browser.
+
+GPX files don't carry these codes, so plans built from a GPX file show none of this.
+
+#### Surface classes
+
+| Class | RideWithGPS surfaces |
+| --- | --- |
+| {{color #7d8796 Paved}} | paved, asphalt, chipseal, concrete (lanes, plates), paving stones, sett, paved (type unknown); also metal, wood, acrylic and metal grid (bridges and decks) |
+| {{color #e8892a Gravel}} | gravel, fine gravel, compacted |
+| {{color #f3c98b Unpaved, type not tagged}} | unpaved, unpaved (type unknown), dirt, earth, ground, grass, grass paver, sand, mud, rock, pebblestone, clay, cobblestone, unhewn cobblestone, stepping stones, woodchips, artificial turf, snow, ice, salt |
+| No data | unknown, other, or no tag |
+
+**Gravel** counts only what is tagged as gravel. Much of OpenStreetMap is tagged only *unpaved*, so a split can be mostly unpaved with little "gravel".
+
+#### Road groups
+
+| Group | RideWithGPS road types |
+| --- | --- |
+| {{color #ff6b7a Highway}} | motorway, trunk, primary, and their links |
+| {{color #8f9bb0 Arterial}} | secondary, tertiary, and their links |
+| Local | residential, unclassified, service, living street, road, track, and the rest |
+| {{color #3fbf9a Bike/Ped}} | cycleway, cycle lanes, path, footway, sidewalk, pedestrian, bridleway, steps, crossing |
+
+In rural areas *residential* is often a gravel county road, which is why the app groups it with the other local roads.
+
+#### How it's measured
+
+- Each piece of track between two points takes the surface and road type of its first point; shares are of the split's distance.
+- A stretch (unpaved or highway) continues across breaks shorter than 0.2 km (0.12 mi), such as a paved bridge on a gravel road.
+- **Rough** lists sand, mud, grass, grass paver, rock, cobblestone, unhewn cobblestone, sett, stepping stones, woodchips, snow, ice, tracks, bridleways and steps, when they add up to at least 0.1 km on the split.
 `,
       },
       {
@@ -662,7 +707,8 @@ A full-course elevation chart appears below the map, with each segment's range i
 - {{color #f87171 Red}} ({{icon fas fa-arrow-down}}) — elevation loss.
 - {{color #94a3b8 Gray}} — average grade.
 - {{color #fbbf24 Yellow}} ({{icon fa-solid fa-triangle-exclamation}}) — steepness: share of distance steeper than 5%, uphill *or* downhill.
-- Surface — the most common surface tag in the whole GPX (the same on every split).
+- Unpaved chip — with a RideWithGPS route, the share of the split that is unpaved (see [Surface & Roads](#guide/surface-roads)).
+- Surface — for a GPX file with surface tags, the most common tag in the whole file (the same on every split).
 - {{color #c4b5fd Purple timezone badge}} — the timezones the segment passes through, in order; amber with ✏️ when set manually.
 `,
       },
@@ -1063,6 +1109,22 @@ Stop data, addresses and hours come from **OpenStreetMap** volunteers, and accur
 `,
       },
       {
+        id: "surface-road-data",
+        title: "Surface & Road Data",
+        summary: "Where the surface and road types come from, and how far to trust them.",
+        keywords: "surface road type accuracy openstreetmap ridewithgps tags gravel unpaved coverage verify",
+        requires: ["ridewithgps"],
+        body: `
+Surface and road types come from **OpenStreetMap** tags, passed on by **RideWithGPS**. Volunteers map them, so coverage and accuracy vary by region, and tags can be years out of date.
+
+- Many roads are tagged only *paved* or *unpaved*. Gravel counts only roads tagged as gravel, so it can be far below the unpaved share.
+- A surface tag says what a road is made of, not what state it's in: fresh gravel, washboard, mud after rain and minimum-maintenance roads can all carry the same tag.
+- Road type describes the road's role in the network, not how busy it is at the time you ride it.
+
+Check unfamiliar stretches yourself (satellite or street-level imagery, recent rides, the event's notes) before relying on them.
+`,
+      },
+      {
         id: "address-resolution",
         title: "Address Resolution",
         summary: "What happens when a stop has no usable address.",
@@ -1215,6 +1277,7 @@ Hours entries are \`{ "mode": "hours" | "24h" | "closed", "opens": "HH:MM", "clo
 | localStorage | \`user_settings_v1\`, \`user_settings_account\` | Settings, and the account they last synced with |
 | localStorage | \`rwgps_access_token\`, \`rwgps_user_id\` | RideWithGPS authorization |
 | localStorage | \`geo:*\` | Cached city labels |
+| localStorage | \`split_map_route_colour_v1\` | How split maps colour the route (Plain, Surface or Road) |
 | IndexedDB | \`ultra-cycling-planner-gpx\` | GPX files, by file name and as \`current\` |
 | sessionStorage | \`om-*\` | Cached weather (1 hour) |
 

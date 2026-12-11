@@ -7,6 +7,10 @@ import {
   RwgpsError,
   rwgpsRouteUrl,
 } from "../rwgpsAuth";
+import {
+  rwgpsTrackToGpx,
+  type RwgpsTrackPointRaw,
+} from "../calculator/surfaceRoad";
 import { TitleWithHelp } from "./HelpLink";
 
 const RWGPS_BASE = "https://ridewithgps.com";
@@ -37,12 +41,7 @@ interface RwgpsCollection {
   isPinned?: boolean;
 }
 
-interface RwgpsTrackPoint {
-  x: number; // lon
-  y: number; // lat
-  e: number; // elevation m
-  d: number; // cumulative dist m
-}
+type RwgpsTrackPoint = RwgpsTrackPointRaw;
 
 interface RwgpsCoursePointRaw {
   x: number;
@@ -449,12 +448,7 @@ export default function GpxSearchModal({
         routeIdPreview && routeIdPreview.id === id
           ? routeIdPreview
           : await fetchRouteDetail(rwgpsToken, id);
-      const track: GpxTrackPoint[] = detail.track_points.map((p) => ({
-        lat: p.y,
-        lon: p.x,
-        ele: p.e,
-        cumDist: p.d / 1000,
-      }));
+      const track: GpxTrackPoint[] = rwgpsTrackToGpx(detail.track_points);
       const { pois, coursePoints } = mapRwgpsWaypoints(detail);
       onSelect(track, detail.name, detail.id, pois, coursePoints);
       onClose();

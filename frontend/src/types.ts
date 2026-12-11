@@ -10,6 +10,10 @@ export interface GpxTrackPoint {
   lon: number;
   ele: number; // metres
   cumDist: number; // km from track start
+  /** RideWithGPS surface code (`S`); absent on GPX files. See surfaceRoad.ts. */
+  surface?: number;
+  /** RideWithGPS road-type code (`R`); absent on GPX files. */
+  road?: number;
 }
 
 /** % of total split distance in each absolute-grade bucket (2 % resolution). */
@@ -45,6 +49,8 @@ export interface SplitGpxProfile {
   minGradePct: number; // most negative (steepest descent)
   maxGradePct: number; // most positive (steepest ascent)
   surface: string; // e.g. "paved" | "gravel" | "unknown"
+  /** Surface and road breakdown from RideWithGPS codes; null without them. */
+  surfaceRoad?: import("./calculator/surfaceRoad").SurfaceRoadStats | null;
   startLat: number;
   startLon: number;
   endLat: number;

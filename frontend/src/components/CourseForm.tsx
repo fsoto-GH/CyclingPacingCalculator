@@ -57,6 +57,10 @@ import {
   interpolateLatLon,
 } from "../calculator/gpxParser";
 import {
+  rwgpsTrackToGpx,
+  type RwgpsTrackPointRaw,
+} from "../calculator/surfaceRoad";
+import {
   computeHourlyCoursePoints,
   fetchHourlyCourseWeather,
   deriveWeatherPairsFromHourly,
@@ -495,12 +499,7 @@ function loadActivePlan(): RacePlanSummary | null {
 const KM_PER_MI = 1.60934;
 const RWGPS_BASE = "https://ridewithgps.com";
 
-interface RwgpsTrackPoint {
-  x: number;
-  y: number;
-  e: number;
-  d: number;
-}
+type RwgpsTrackPoint = RwgpsTrackPointRaw;
 
 interface RwgpsCoursePointRaw {
   x: number;
@@ -547,12 +546,7 @@ async function fetchRwgpsRouteById(
   return {
     id: data.route.id,
     name: data.route.name,
-    track: data.route.track_points.map((p) => ({
-      lat: p.y,
-      lon: p.x,
-      ele: p.e,
-      cumDist: p.d / 1000,
-    })),
+    track: rwgpsTrackToGpx(data.route.track_points),
     pois: (data.route.points_of_interest ?? [])
       .filter((p) => p.lat != null && p.lng != null)
       .map((p) => ({

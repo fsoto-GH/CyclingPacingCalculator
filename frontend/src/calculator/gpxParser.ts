@@ -6,6 +6,7 @@
 import tzlookup from "tz-lookup";
 import type { GpxTrackPoint, GradeBuckets, SplitGpxProfile } from "../types";
 import type { GpxWaypoint } from "../types";
+import { computeSurfaceRoadStats } from "./surfaceRoad";
 
 // ── Grade bucket helpers ─────────────────────────────────────────────────────
 /** Zero-initialised GradeBuckets (2 % resolution, 20 keys). */
@@ -489,6 +490,7 @@ export function computeSplitProfile(
       minGradePct: 0,
       maxGradePct: 0,
       surface,
+      surfaceRoad: null,
       startLat: closest.lat,
       startLon: closest.lon,
       endLat: closest.lat,
@@ -603,6 +605,7 @@ export function computeSplitProfile(
     minGradePct: Math.round(minGradePct * 10) / 10,
     maxGradePct: Math.round(maxGradePct * 10) / 10,
     surface,
+    surfaceRoad: computeSurfaceRoadStats(track, startKm, endKm),
     startLat: startPt.lat,
     startLon: startPt.lon,
     endLat: endPt.lat,
