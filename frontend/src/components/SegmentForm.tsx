@@ -48,6 +48,8 @@ import ConfirmModal from "./ConfirmModal";
 import InsertZone from "./InsertZone";
 import MapErrorBoundary from "./MapErrorBoundary";
 import TransitLegLayout, { type TransitListProps } from "./TransitLegLayout";
+import { UnpavedChip } from "./SurfaceRoadPanel";
+import { computeSurfaceRoadStats } from "../calculator/surfaceRoad";
 
 interface SegmentFormProps {
   segIndex: number;
@@ -434,6 +436,16 @@ export default function SegmentFormComponent({
     if (!indices) return null;
     return `https://ridewithgps.com/routes/${rwgpsRouteId}?highlight=${indices[0]}-${indices[1]}`;
   }, [gpxTrack, rwgpsRouteId, validProfiles]);
+  // Surface over the whole segment, so a stretch across a split end counts once.
+  const segStartKm = validProfiles[0]?.startKm;
+  const segEndKm = validProfiles[validProfiles.length - 1]?.endKm;
+  const segSurfaceRoad = useMemo(
+    () =>
+      gpxTrack && segStartKm != null && segEndKm != null
+        ? computeSurfaceRoadStats(gpxTrack, segStartKm, segEndKm)
+        : null,
+    [gpxTrack, segStartKm, segEndKm],
+  );
   const aggGpx =
     validProfiles.length > 0
       ? (() => {
@@ -696,6 +708,9 @@ export default function SegmentFormComponent({
                   minGradePct={aggGpx.minGradePct}
                   maxGradePct={aggGpx.maxGradePct}
                 />
+              )}
+              {segSurfaceRoad && segSurfaceRoad.unpavedPct > 0 && (
+                <UnpavedChip stats={segSurfaceRoad} unitSystem={unitSystem} />
               )}
             </div>
           )}
