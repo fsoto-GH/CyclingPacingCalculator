@@ -678,6 +678,7 @@ The collapsible **Course Map** shows the route coloured by segment; parts not ye
 - Clicking a split endpoint opens a popup; **Go to split** ({{icon fas fa-arrow-down}}) jumps to that split's form.
 - Buttons zoom to the course start, the last configured split, or the end of the GPX; **Reset view** returns to the full course; the map style picker changes the base map.
 - After **Forecast** loads weather, the map shows wind arrows along the route and a chart of **Temp**, **Wind** and **Cover** (cloud) over time, with day, segment, sunrise and sunset lines. Hover the chart to see the point on the map.
+- Sunrise and sunset are worked out on your device for where you'll be at the time, along your planned pace and stops, not taken from the forecast. They're about a minute accurate, and right across time zones: the chart shows them in the course's time zone.
 
 Base maps: Standard, Topographic, CyclOSM, Carto Dark Matter and Carto Positron for everyone; Google Maps, Satellite, Terrain and Dark with Google Maps access. Set the default in **Settings → Map**.
 `,

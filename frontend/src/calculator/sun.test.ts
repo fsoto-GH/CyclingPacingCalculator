@@ -1,0 +1,111 @@
+import { describe, expect, it } from "vitest";
+import SunCalc from "suncalc";
+import { courseSunEvents, type CoursePosition } from "./sun";
+
+const MIN = 60_000;
+const QUARTER = 15 * MIN;
+
+/** Positions every 15 minutes from `startIso` for `hours`, moving lat/lon linearly. */
+function ride(
+  startIso: string,
+  hours: number,
+  from: [number, number],
+  to: [number, number] = from,
+): CoursePosition[] {
+  const start = Date.parse(startIso);
+  const n = (hours * 60) / 15;
+  return Array.from({ length: n + 1 }, (_, i) => ({
+    ms: start + i * QUARTER,
+    lat: from[0] + ((to[0] - from[0]) * i) / n,
+    lon: from[1] + ((to[1] - from[1]) * i) / n,
+  }));
+}
+
+/** Local clock time ("6:33 PM") in a time zone. */
+const clock = (ms: number, tz: string) =>
+  new Date(ms).toLocaleTimeString("en-US", {
+    timeZone: tz,
+    hour: "numeric",
+    minute: "2-digit",
+  });
+
+describe("courseSunEvents", () => {
+  it("finds the sunset and next sunrise at one place", () => {
+    const dubuque: [number, number] = [42.5, -90.66];
+    // Sat 10/3 8:00 AM CDT (after sunrise) to Sun 10/4 2:00 PM CDT.
+    const ev = courseSunEvents(ride("2026-10-03T13:00:00Z", 30, dubuque));
+    expect(ev.map((e) => e.type)).toEqual(["sunset", "sunrise"]);
+
+    const sat = SunCalc.getTimes(new Date("2026-10-03T18:00:00Z"), ...dubuque);
+    const sun = SunCalc.getTimes(new Date("2026-10-04T18:00:00Z"), ...dubuque);
+    expect(ev[0].ms).toBe(sat.sunset.getTime());
+    expect(ev[1].ms).toBe(sun.sunrise.getTime());
+    expect(clock(ev[0].ms, "America/Chicago")).toMatch(/^6:\d\d PM$/);
+    expect(clock(ev[1].ms, "America/Chicago")).toMatch(/^7:\d\d AM$/);
+  });
+
+  it("uses the rider's position when the course crosses a time zone", () => {
+    // East from Iowa (Central) to Ohio (Eastern) along 41.5°N over 30 hours.
+    const west: [number, number] = [41.5, -91.5];
+    const east: [number, number] = [41.5, -82.5];
+    const positions = ride("2026-10-03T13:00:00Z", 30, west, east);
+    const ev = courseSunEvents(positions);
+    expect(ev.map((e) => e.type)).toEqual(["sunset", "sunrise"]);
+
+    // Each event matches the sun where the rider is at that moment.
+    for (const e of ev) {
+      const before = positions.filter((p) => p.ms <= e.ms);
+      const at = before[before.length - 1];
+      const t = SunCalc.getTimes(new Date(e.ms), at.lat, at.lon);
+      expect(Math.abs(t[e.type].getTime() - e.ms)).toBeLessThan(2 * MIN);
+    }
+
+    // Further east, the sun sets earlier than it would have back west.
+    const westSunset = SunCalc.getTimes(
+      new Date("2026-10-03T18:00:00Z"),
+      ...west,
+    ).sunset.getTime();
+    expect(westSunset - ev[0].ms).toBeGreaterThan(5 * MIN);
+
+    // By sunrise the rider is in Ohio: about 7:30 AM Eastern, which would
+    // read 6:30 AM on a Central clock. The instant is the same either way.
+    expect(clock(ev[1].ms, "America/New_York")).toMatch(/^7:\d\d AM$/);
+    expect(clock(ev[1].ms, "America/Chicago")).toMatch(/^6:\d\d AM$/);
+  });
+
+  it("finds a sunrise during a rest stop", () => {
+    const here: [number, number] = [43.8, -91.25];
+    // Ride until 11 PM CDT, sleep 9 hours, ride on from 8 AM CDT.
+    const evening = ride("2026-10-03T22:00:00Z", 6, here);
+    const morning = ride("2026-10-04T13:00:00Z", 3, here);
+    const ev = courseSunEvents([...evening, ...morning]);
+    expect(ev.map((e) => e.type)).toEqual(["sunset", "sunrise"]);
+    expect(clock(ev[1].ms, "America/Chicago")).toMatch(/^7:\d\d AM$/);
+  });
+
+  it("catches a sunset just after UTC midnight", () => {
+    // Coastal California: sunset about 6:45 PM PDT, about 01:45 UTC next day.
+    const ev = courseSunEvents(ride("2026-10-03T23:00:00Z", 5, [36.6, -121.9]));
+    expect(ev.map((e) => e.type)).toEqual(["sunset"]);
+    expect(new Date(ev[0].ms).getUTCDate()).toBe(4);
+    expect(clock(ev[0].ms, "America/Los_Angeles")).toMatch(/^6:\d\d PM$/);
+  });
+
+  it("keeps one event when positions straddle it", () => {
+    // Fast eastward movement makes each position's sunset jump around.
+    const ev = courseSunEvents(
+      ride("2026-10-03T20:00:00Z", 8, [40, -100], [40, -80]),
+    );
+    expect(ev.filter((e) => e.type === "sunset")).toHaveLength(1);
+  });
+
+  it("adds nothing in polar day and handles empty input", () => {
+    expect(
+      courseSunEvents(ride("2026-06-20T00:00:00Z", 48, [78.2, 15.6])),
+    ).toEqual([]);
+    expect(courseSunEvents([])).toEqual([]);
+    expect(courseSunEvents(ride("2026-10-03T12:00:00Z", 0, [42, -90]))).toEqual(
+      [],
+    );
+  });
+});

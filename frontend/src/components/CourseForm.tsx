@@ -67,6 +67,7 @@ import {
   type SplitWeatherPair,
   type SunriseSunsetEntry,
 } from "../calculator/weather";
+import { courseSunEvents } from "../calculator/sun";
 import type { HourlyWeatherPoint } from "../types";
 import { useAppSettings } from "../AppSettingsContext";
 import type { AuthUser } from "../AppSettingsContext";
@@ -1404,7 +1405,6 @@ export default function CourseForm() {
     setGpxMissingWarning(null);
     setGpxProfiles(null);
     setHourlyWeather(null);
-    setSunriseSunset([]);
     setCityLabels([]);
     setCityFetching([]);
     setGpxStartCity(null);
@@ -2134,14 +2134,26 @@ export default function CourseForm() {
   const [hourlyWeather, setHourlyWeather] = useState<
     HourlyWeatherPoint[] | null
   >(null);
-  const [sunriseSunset, setSunriseSunset] = useState<SunriseSunsetEntry[]>([]);
   const [weatherLoading, setWeatherLoading] = useState(false);
 
   // Clear stale weather whenever the result or GPX profiles change.
   useEffect(() => {
     setHourlyWeather(null);
-    setSunriseSunset([]);
   }, [result, gpxProfiles]);
+
+  // Sunrise and sunset where the rider is when they happen. Worked out on the
+  // device from the plan and route, so no forecast is needed.
+  const sunriseSunset = useMemo<SunriseSunsetEntry[]>(() => {
+    if (!gpxProfiles || !result || !gpxTrack) return [];
+    return courseSunEvents(
+      computeHourlyCoursePoints(
+        result,
+        gpxProfiles,
+        gpxTrack,
+        interpolateLatLon,
+      ).map((p) => ({ ms: Date.parse(p.timeIso), lat: p.lat, lon: p.lon })),
+    );
+  }, [result, gpxProfiles, gpxTrack]);
 
   // Derive the per-split SplitWeatherPair[][] from hourly data (no re-fetch).
   const splitWeather = useMemo<(SplitWeatherPair | null)[][] | null>(() => {
@@ -2385,13 +2397,11 @@ export default function CourseForm() {
     if (coords.length === 0) return;
 
     setWeatherLoading(true);
-    fetchHourlyCourseWeather(coords, (partial, ss) => {
+    fetchHourlyCourseWeather(coords, (partial) => {
       setHourlyWeather(partial);
-      setSunriseSunset(ss);
     })
-      .then(({ points, sunriseSunset: ss }) => {
+      .then(({ points }) => {
         setHourlyWeather(points.length > 0 ? points : null);
-        setSunriseSunset(ss);
         setWeatherLoading(false);
       })
       .catch(() => {
