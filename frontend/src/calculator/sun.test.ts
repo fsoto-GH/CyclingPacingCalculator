@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import SunCalc from "suncalc";
-import { courseSunEvents, lightAt, type CoursePosition } from "./sun";
+import {
+  courseSunEvents,
+  lightAt,
+  lightRuns,
+  type CoursePosition,
+} from "./sun";
 
 const MIN = 60_000;
 const QUARTER = 15 * MIN;
@@ -130,5 +135,33 @@ describe("lightAt", () => {
     expect(lightAt(Date.parse("2026-12-21T12:00:00Z"), 78.2, 15.6)).toBe(
       "dark",
     );
+  });
+});
+
+describe("lightRuns", () => {
+  // 100 km east from Dubuque, ridden 5 PM to 9 PM CDT on Oct 3.
+  const startMs = Date.parse("2026-10-03T22:00:00Z");
+  const endMs = startMs + 4 * 3_600_000;
+  const eta = (km: number) => startMs + (km / 100) * (endMs - startMs);
+  const pos = (km: number) => ({ lat: 42.5, lon: -90.66 + km * 0.0122 });
+
+  it("splits the ride into day, dusk and dark, end to end", () => {
+    const runs = lightRuns(0, 100, eta, pos);
+    expect(runs.map((r) => r.light)).toEqual(["day", "dusk", "dark"]);
+    expect(runs[0].startKm).toBe(0);
+    expect(runs[runs.length - 1].endKm).toBe(100);
+    for (let i = 1; i < runs.length; i++) {
+      expect(runs[i].startKm).toBe(runs[i - 1].endKm);
+    }
+    // Sunset about 6:40 PM CDT, 1 h 40 min in: about 42 km.
+    expect(runs[0].endKm).toBeGreaterThan(38);
+    expect(runs[0].endKm).toBeLessThan(44);
+    expect(runs[1].endMs).toBeGreaterThan(runs[1].startMs);
+  });
+
+  it("is empty without usable times or positions", () => {
+    expect(lightRuns(0, 100, () => null, pos)).toEqual([]);
+    expect(lightRuns(0, 100, eta, () => null)).toEqual([]);
+    expect(lightRuns(5, 5, eta, pos)).toEqual([]);
   });
 });

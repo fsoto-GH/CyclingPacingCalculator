@@ -62,4 +62,71 @@ describe("SurfaceRoadPanel", () => {
     act(() => surfaceBtn.click());
     expect(onModeChange).toHaveBeenCalledWith("surface");
   });
+
+  it("adds a Light row from the split's ETAs, with times on hover", () => {
+    const t = Date.parse("2026-10-03T23:00:00Z");
+    const el = render(
+      <SurfaceRoadPanel
+        stats={stats}
+        startKm={0}
+        endKm={8}
+        unitSystem="metric"
+        mode="plain"
+        onModeChange={vi.fn()}
+        light={{
+          tz: "America/Chicago",
+          runs: [
+            {
+              startKm: 0,
+              endKm: 3,
+              light: "day",
+              startMs: t,
+              endMs: t + 600_000,
+            },
+            {
+              startKm: 3,
+              endKm: 8,
+              light: "dusk",
+              startMs: t + 600_000,
+              endMs: t + 1_800_000,
+            },
+          ],
+        }}
+      />,
+    );
+    const labels = [...el.querySelectorAll(".surface-panel-rowlabel")].map(
+      (l) => l.textContent,
+    );
+    expect(labels).toEqual(["Light", "Surface", "Road"]);
+    const titles = [
+      ...el.querySelectorAll('svg[aria-label^="Daylight"] title'),
+    ].map((x) => x.textContent);
+    expect(titles[0]).toMatch(
+      /^Day · km 0\.0 – 3\.0 \(3\.0 km\) · Sat 6:00\sPM – Sat 6:10\sPM$/,
+    );
+    expect(titles[1]).toMatch(/^Dusk · /);
+    const keys = [...el.querySelectorAll(".surface-panel-key")].map(
+      (k) => k.textContent,
+    );
+    expect(keys).toEqual(expect.arrayContaining(["Day", "Dawn/dusk"]));
+    expect(keys).not.toContain("Dark");
+  });
+
+  it("has no Light row without timing", () => {
+    const el = render(
+      <SurfaceRoadPanel
+        stats={stats}
+        startKm={0}
+        endKm={8}
+        unitSystem="metric"
+        mode="plain"
+        onModeChange={vi.fn()}
+      />,
+    );
+    expect(
+      [...el.querySelectorAll(".surface-panel-rowlabel")].map(
+        (l) => l.textContent,
+      ),
+    ).toEqual(["Surface", "Road"]);
+  });
 });

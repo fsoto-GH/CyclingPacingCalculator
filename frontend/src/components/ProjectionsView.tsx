@@ -3363,6 +3363,11 @@ function ProjectionSplit({
                       intermediateKm={intermediateKm}
                       splitHourlyWeather={splitHourlyWeather}
                       surfaceRoad={profile.surfaceRoad ?? null}
+                      lightTiming={{
+                        startMs: Date.parse(split.start_time),
+                        endMs: Date.parse(split.adjustment_start),
+                        tz: splitStartTz ?? courseTz,
+                      }}
                     />
                   </MapErrorBoundary>
                 </Suspense>

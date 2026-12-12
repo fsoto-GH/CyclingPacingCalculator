@@ -51,6 +51,8 @@ import {
   type SurfaceRoadStats,
 } from "../calculator/surfaceRoad";
 import SurfaceRoadPanel from "./SurfaceRoadPanel";
+import { lightRuns } from "../calculator/sun";
+import { etaAtKm } from "../calculator/courseCues";
 import { useRouteColourMode } from "./useRouteColourMode";
 import {
   resultEta,
@@ -517,6 +519,12 @@ interface SplitEndpointMapProps {
    * coloured by surface or road type.
    */
   surfaceRoad?: SurfaceRoadStats | null;
+  /**
+   * When the rider starts the split and stops riding it (UTC ms), and the zone
+   * to show times in. With surfaceRoad, adds a Light row (day, dawn/dusk,
+   * dark at the ETAs) to the Surface & roads section.
+   */
+  lightTiming?: { startMs: number; endMs: number; tz: string } | null;
 }
 
 export default function SplitEndpointMap({
@@ -543,6 +551,7 @@ export default function SplitEndpointMap({
   moveEndMaxKm = null,
   etaContext = null,
   surfaceRoad = null,
+  lightTiming = null,
 }: SplitEndpointMapProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const { expanded, toggle: toggleExpanded } = useExpandedMap(rootRef);
@@ -782,6 +791,28 @@ export default function SplitEndpointMap({
   // Route coloured by surface or road type: one line per run of points in
   // the same class, each starting where the last ended so there are no gaps.
   const [routeColour, setRouteColour] = useRouteColourMode();
+  const lightStartMs = lightTiming?.startMs;
+  const lightEndMs = lightTiming?.endMs;
+  const lightTz = lightTiming?.tz;
+  const light = useMemo(() => {
+    if (
+      !surfaceRoad ||
+      !gpxTrack ||
+      lightStartMs == null ||
+      lightEndMs == null ||
+      !lightTz
+    ) {
+      return null;
+    }
+    const split = { startKm, endKm, startMs: lightStartMs, endMs: lightEndMs };
+    const runs = lightRuns(
+      startKm,
+      endKm,
+      (km) => etaAtKm(km, split),
+      (km) => interpolateLatLon(gpxTrack, km),
+    );
+    return runs.length ? { runs, tz: lightTz } : null;
+  }, [surfaceRoad, gpxTrack, startKm, endKm, lightStartMs, lightEndMs, lightTz]);
   const colouredRoute = useMemo(() => {
     if (!surfaceRoad || routeColour === "plain") return null;
     const slice = sliceTrackPoints(gpxTrack, startKm, endKm);
@@ -2510,6 +2541,7 @@ export default function SplitEndpointMap({
           unitSystem={unitSystem}
           mode={routeColour}
           onModeChange={setRouteColour}
+          light={light}
         />
       )}
 

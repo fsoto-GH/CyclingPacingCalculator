@@ -631,6 +631,7 @@ RideWithGPS routes tag every track point with a **surface** and a **road type**,
 
 - A **{{icon fa-solid fa-mound}} % unpaved** stat on each segment and split header, coloured by share: gray under 30%, tan from 30% to 60%, orange over 60%. Hover it for the unpaved distance, the share tagged gravel and the longest unpaved stretch. The segment's stat measures the whole segment, so a stretch that crosses a split end counts as one.
 - A **Surface & roads** section under each split's map, with two strips along the split (**Surface** and **Road**, hover a piece for its type and mile range), a legend, and a summary: unpaved distance and share, the share tagged gravel, the longest unpaved stretch, any rough surfaces, the road mix and where any highway stretches are.
+- On the Race Sheet, a **Light** strip above them: where along the split you ride in daylight, at dawn or dusk (civil twilight), or in the dark, from the split's ETAs and the sun where you'll be. Hover a piece for its mile range and clock times. ETAs spread the split's riding time evenly over its distance.
 - **Route** buttons in that section: **Plain**, **Surface** or **Road** colour the split's route on the map. The choice applies to every split map and is remembered in this browser.
 
 GPX files don't carry these codes, so plans built from a GPX file show none of this.

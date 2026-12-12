@@ -94,3 +94,64 @@ export function lightAt(ms: number, lat: number, lon: number): Light {
   if (a < CIVIL_DEG) return "dark";
   return alt(ms + 10 * 60_000) > a ? "dawn" : "dusk";
 }
+
+/** A stretch of a split ridden in one kind of light. */
+export interface LightRun {
+  startKm: number;
+  endKm: number;
+  light: Light;
+  /** When the rider reaches its start and end, UTC ms. */
+  startMs: number;
+  endMs: number;
+}
+
+/** Samples along a split; more on long splits, but never more than this. */
+const MAX_LIGHT_SAMPLES = 400;
+/** Sample spacing on short splits, km. */
+const LIGHT_STEP_KM = 0.25;
+
+/**
+ * The light along a split, as the rider meets it: Day, Dawn, Dusk or Dark
+ * stretches in course order. ETAs spread the split's riding time evenly over
+ * its distance (`etaAt`); the light at each point is where the rider is then.
+ * Empty when the times or positions can't be used.
+ */
+export function lightRuns(
+  startKm: number,
+  endKm: number,
+  etaAt: (km: number) => number | null,
+  positionAt: (km: number) => { lat: number; lon: number } | null,
+): LightRun[] {
+  if (!(endKm > startKm)) return [];
+  const n = Math.min(
+    MAX_LIGHT_SAMPLES,
+    Math.max(2, Math.ceil((endKm - startKm) / LIGHT_STEP_KM)),
+  );
+  const runs: LightRun[] = [];
+  for (let i = 0; i <= n; i++) {
+    const km = startKm + ((endKm - startKm) * i) / n;
+    const ms = etaAt(km);
+    const p = positionAt(km);
+    if (ms == null || !p) return [];
+    const light = lightAt(ms, p.lat, p.lon);
+    const last = runs[runs.length - 1];
+    if (last && last.light === light) {
+      last.endKm = km;
+      last.endMs = ms;
+    } else {
+      // A change falls between samples: start the new run at the boundary.
+      if (last) {
+        last.endKm = km;
+        last.endMs = ms;
+      }
+      runs.push({
+        startKm: last ? km : startKm,
+        endKm: km,
+        light,
+        startMs: ms,
+        endMs: ms,
+      });
+    }
+  }
+  return runs.filter((r) => r.endKm > r.startKm);
+}
