@@ -44,6 +44,8 @@ import {
 const SplitEndpointMap = lazy(() => import("./SplitEndpointMap"));
 const TransitSegmentMap = lazy(() => import("./TransitSegmentMap"));
 import { SteepBadge, GradeDistributionBar } from "./GradeTooltip";
+import { UnpavedStat } from "./SurfaceRoadPanel";
+import { computeSurfaceRoadStats } from "../calculator/surfaceRoad";
 import MapErrorBoundary from "./MapErrorBoundary";
 import { HoursCheckedNote } from "./HoursCheckedNote";
 import { staleHoursTip } from "../calculator/hoursCheck";
@@ -552,6 +554,17 @@ function ProjectionSegment({
 
   const validProfiles = (gpxProfiles ?? []).filter(
     (p): p is SplitGpxProfile => p != null,
+  );
+
+  // Over the whole segment, so a stretch that crosses a split end counts once.
+  const segStartKm = validProfiles[0]?.startKm;
+  const segEndKm = validProfiles[validProfiles.length - 1]?.endKm;
+  const segSurfaceRoad = useMemo(
+    () =>
+      gpxTrack && segStartKm != null && segEndKm != null
+        ? computeSurfaceRoadStats(gpxTrack, segStartKm, segEndKm)
+        : null,
+    [gpxTrack, segStartKm, segEndKm],
   );
 
   const aggGpx =
@@ -1101,6 +1114,9 @@ function ProjectionSegment({
                   minGradePct={aggGpx.minGradePct}
                   maxGradePct={aggGpx.maxGradePct}
                 />
+              )}
+              {segSurfaceRoad && segSurfaceRoad.unpavedPct > 0 && (
+                <UnpavedStat stats={segSurfaceRoad} unitSystem={unitSystem} />
               )}
             </div>
           )}
@@ -2508,13 +2524,21 @@ function ProjectionSplit({
                         maxGradePct={profile.maxGradePct}
                       />
                     )}
-                    {profile.surface !== "unknown" && (
-                      <span
-                        className="split-header-meta-item split-header-meta-item--surface"
-                        title="Dominant surface"
-                      >
-                        {profile.surface}
-                      </span>
+                    {profile.surfaceRoad &&
+                    profile.surfaceRoad.unpavedPct > 0 ? (
+                      <UnpavedStat
+                        stats={profile.surfaceRoad}
+                        unitSystem={unitSystem}
+                      />
+                    ) : (
+                      profile.surface !== "unknown" && (
+                        <span
+                          className="split-header-meta-item split-header-meta-item--surface"
+                          title="Dominant surface"
+                        >
+                          {profile.surface}
+                        </span>
+                      )
                     )}
                   </>
                 )}
@@ -3330,6 +3354,7 @@ function ProjectionSplit({
                       intermediateStop={formSplit?.intermediate_stop ?? null}
                       intermediateKm={intermediateKm}
                       splitHourlyWeather={splitHourlyWeather}
+                      surfaceRoad={profile.surfaceRoad ?? null}
                     />
                   </MapErrorBoundary>
                 </Suspense>

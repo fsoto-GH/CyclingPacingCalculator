@@ -13841,6 +13841,14 @@ button.rs-check-changes:disabled {
   height: auto;
 }
 
+/* The Race Sheet's phone layout has no pane floor (see .projections-view
+   .split-two-pane above); the section must not bring one back. */
+@media (max-width: 599px) {
+  .projections-view .split-two-pane:has(.surface-panel) {
+    min-height: 0;
+  }
+}
+
 .surface-panel {
   flex: none;
   display: flex;

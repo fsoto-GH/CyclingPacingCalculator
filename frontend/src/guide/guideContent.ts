@@ -624,10 +624,10 @@ Plans that use a RideWithGPS route restore the route on reload or import, and on
         id: "surface-roads",
         title: "Surface & Roads",
         summary: "How much of each split is unpaved, and on what kind of road.",
-        keywords: "surface unpaved gravel paved dirt road type highway arterial local bike path cycleway trunk primary chip stat strip route colour color rough sand mud track openstreetmap",
+        keywords: "surface unpaved gravel paved dirt road type highway arterial local bike path cycleway trunk primary chip stat strip route colour color rough sand mud track openstreetmap race sheet",
         requires: ["ridewithgps"],
         body: `
-RideWithGPS routes tag every track point with a **surface** and a **road type**, taken from OpenStreetMap. The app turns them into:
+RideWithGPS routes tag every track point with a **surface** and a **road type**, taken from OpenStreetMap. The app turns them into the following, on both the Course and Race Sheet tabs:
 
 - A **{{icon fa-solid fa-mound}} % unpaved** stat on each segment and split header, coloured by share: gray under 30%, tan from 30% to 60%, orange over 60%. Hover it for the unpaved distance, the share tagged gravel and the longest unpaved stretch. The segment's stat measures the whole segment, so a stretch that crosses a split end counts as one.
 - A **Surface & roads** section under each split's map, with two strips along the split (**Surface** and **Road**, hover a piece for its type and mile range), a legend, and a summary: unpaved distance and share, the share tagged gravel, the longest unpaved stretch, any rough surfaces, the road mix and where any highway stretches are.
