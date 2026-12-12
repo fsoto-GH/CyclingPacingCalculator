@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import SunCalc from "suncalc";
-import { courseSunEvents, type CoursePosition } from "./sun";
+import { courseSunEvents, lightAt, type CoursePosition } from "./sun";
 
 const MIN = 60_000;
 const QUARTER = 15 * MIN;
@@ -106,6 +106,29 @@ describe("courseSunEvents", () => {
     expect(courseSunEvents([])).toEqual([]);
     expect(courseSunEvents(ride("2026-10-03T12:00:00Z", 0, [42, -90]))).toEqual(
       [],
+    );
+  });
+});
+
+describe("lightAt", () => {
+  const dubuque: [number, number] = [42.5, -90.66];
+  // Oct 3 at Dubuque: sunrise about 7:03 AM CDT, sunset about 6:42 PM CDT.
+  it("tells day, dusk, dark and dawn apart", () => {
+    expect(lightAt(Date.parse("2026-10-03T17:00:00Z"), ...dubuque)).toBe("day");
+    expect(lightAt(Date.parse("2026-10-03T23:55:00Z"), ...dubuque)).toBe(
+      "dusk",
+    );
+    expect(lightAt(Date.parse("2026-10-04T05:00:00Z"), ...dubuque)).toBe(
+      "dark",
+    );
+    expect(lightAt(Date.parse("2026-10-04T11:50:00Z"), ...dubuque)).toBe(
+      "dawn",
+    );
+  });
+  it("handles polar day and night", () => {
+    expect(lightAt(Date.parse("2026-06-21T00:00:00Z"), 78.2, 15.6)).toBe("day");
+    expect(lightAt(Date.parse("2026-12-21T12:00:00Z"), 78.2, 15.6)).toBe(
+      "dark",
     );
   });
 });

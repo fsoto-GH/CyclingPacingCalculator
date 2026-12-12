@@ -11,6 +11,11 @@ import {
   type RecentStopSearch,
 } from "./calculator/recentStopSearches";
 import {
+  normalizeCueShow,
+  normalizeCueUnpavedMinKm,
+  type CueShow,
+} from "./calculator/courseCues";
+import {
   sanitizeQuickSetupPrefs,
   type QuickSetupPrefs,
 } from "./calculator/quickSetupPrefs";
@@ -27,6 +32,10 @@ export interface UserSettings {
   stopRadiusM?: number;
   /** Stop searches starred in the map's search bar, in the order saved. */
   savedStopSearches?: RecentStopSearch[];
+  /** Race Sheet course cues: shortest unpaved stretch listed, km. Undefined = 1.5 mi. */
+  cueUnpavedMinKm?: number;
+  /** Race Sheet course cues: which kinds are shown; set from the table's chips. */
+  cueShow?: CueShow;
   /** Default map tile layer for all map components. */
   defaultMapStyle?: MapTileLayerKey;
   nutrition: NutritionSettings;
@@ -70,6 +79,8 @@ export function normalizeUserSettings(settings: StoredUserSettings): UserSetting
     sweatTests: normalizeSweatTests(settings.sweatTests),
     savedStopSearches: normalizeSavedSearches(settings.savedStopSearches),
     quickSetup: sanitizeQuickSetupPrefs(settings.quickSetup),
+    cueUnpavedMinKm: normalizeCueUnpavedMinKm(settings.cueUnpavedMinKm),
+    cueShow: normalizeCueShow(settings.cueShow),
     updatedAt: typeof settings.updatedAt === "string" ? settings.updatedAt : undefined,
     settingsVersion: SETTINGS_VERSION,
   };

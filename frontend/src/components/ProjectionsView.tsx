@@ -45,6 +45,7 @@ const SplitEndpointMap = lazy(() => import("./SplitEndpointMap"));
 const TransitSegmentMap = lazy(() => import("./TransitSegmentMap"));
 import { SteepBadge, GradeDistributionBar } from "./GradeTooltip";
 import { UnpavedStat } from "./SurfaceRoadPanel";
+import CourseCues from "./CourseCues";
 import { computeSurfaceRoadStats } from "../calculator/surfaceRoad";
 import MapErrorBoundary from "./MapErrorBoundary";
 import { HoursCheckedNote } from "./HoursCheckedNote";
@@ -3360,6 +3361,19 @@ function ProjectionSplit({
                 </Suspense>
               </div>
             </div>
+          )}
+
+          {profile?.surfaceRoad && gpxTrack && (
+            <CourseCues
+              stats={profile.surfaceRoad}
+              gpxTrack={gpxTrack}
+              startKm={profile.startKm}
+              endKm={profile.endKm}
+              startMs={Date.parse(split.start_time)}
+              endMs={Date.parse(split.adjustment_start)}
+              courseTz={courseTz}
+              unitSystem={unitSystem}
+            />
           )}
         </div>
       )}

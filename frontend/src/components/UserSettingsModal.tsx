@@ -15,6 +15,10 @@ import {
 } from "../nutritionSettings";
 import { cToF, fToC, planSweat } from "../sweatLog";
 import { TitleWithHelp } from "./HelpLink";
+import {
+  CUE_UNPAVED_MIN_KM_RANGE,
+  DEFAULT_CUE_UNPAVED_MIN_KM,
+} from "../calculator/courseCues";
 import { StopTypeChecks } from "./StopTypeChecks";
 
 const SweatLogModal = lazy(() => import("./SweatLogModal"));
@@ -105,14 +109,43 @@ const IMPERIAL_FIELD_TEXT: Partial<Record<keyof NutritionSettingsDraft, Pick<Nut
 
 // ── Tabs ─────────────────────────────────────────────────────────────────────
 
-type SettingsTab = "stops" | "map" | "fueling" | "sweat";
+type SettingsTab = "stops" | "map" | "raceSheet" | "fueling" | "sweat";
 
 const SETTINGS_TABS: { id: SettingsTab; label: string; icon: string; hint: string; help: string }[] = [
   { id: "stops", label: "Rest stops", icon: "fa-store", hint: "How rest stops are found along the course, and when their ETA badges warn you.", help: "nearby-stops" },
   { id: "map", label: "Map", icon: "fa-map", hint: "Applied as the starting map style for all map views.", help: "course-map" },
+  { id: "raceSheet", label: "Race Sheet", icon: "fa-file-alt", hint: "What each split's course cues list on the Race Sheet.", help: "course-cues" },
   { id: "fueling", label: "Fueling", icon: "fa-bottle-water", hint: "Defaults for new fueling plans. Plans you already made keep their own values.", help: "nutrition-settings" },
   { id: "sweat", label: "Sweat", icon: "fa-droplet", hint: "Your sweat test and sweat log set the fluid and sodium that new plans start from.", help: "sweat-log" },
 ];
+
+// ── Course cue cut-off (stored in km, typed in the course unit) ─────────────
+
+const KM_PER_MI = 1.60934;
+
+function cueMinDraft(km: number | undefined, unitSystem: UnitSystem): string {
+  const v = km ?? DEFAULT_CUE_UNPAVED_MIN_KM;
+  return String(
+    Math.round((unitSystem === "imperial" ? v / KM_PER_MI : v) * 10) / 10,
+  );
+}
+
+function cueMinBounds(unitSystem: UnitSystem): string {
+  const [lo, hi] = CUE_UNPAVED_MIN_KM_RANGE;
+  return unitSystem === "imperial"
+    ? `${(lo / KM_PER_MI).toFixed(1)} and ${Math.floor(hi / KM_PER_MI)} mi`
+    : `${lo} and ${hi} km`;
+}
+
+/** The typed cut-off in km, or null when it's not a number in range. */
+function parseCueMin(text: string, unitSystem: UnitSystem): number | null {
+  const v = Number(text);
+  if (text.trim() === "" || !Number.isFinite(v)) return null;
+  const km = unitSystem === "imperial" ? v * KM_PER_MI : v;
+  const [lo, hi] = CUE_UNPAVED_MIN_KM_RANGE;
+  // The shown bounds are rounded, so allow a hair either side.
+  return km >= lo - 0.02 && km <= hi + 0.02 ? Math.min(hi, Math.max(lo, km)) : null;
+}
 
 /** The tab holding the field a nutrition error is about. */
 function nutritionErrorTab(error: string): SettingsTab {
@@ -201,6 +234,9 @@ export default function UserSettingsModal({
       ? userSettings.defaultMapStyle
       : "osm",
   );
+  const [cueMin, setCueMin] = useState(() =>
+    cueMinDraft(userSettings.cueUnpavedMinKm, unitSystem),
+  );
   const [validationError, setValidationError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [nutritionDraft, setNutritionDraft] = useState(() =>
@@ -220,6 +256,7 @@ export default function UserSettingsModal({
     setEtaClose(String(userSettings.etaMarginClose));
     setNutritionDraft(shownNutritionDraft(nutritionSettingsDraft(userSettings.nutrition), unitSystem === "imperial"));
     setSliderIndex(closestStepIndex(radiusM, steps));
+    setCueMin(cueMinDraft(userSettings.cueUnpavedMinKm, unitSystem));
     const def = userSettings.defaultMapStyle;
     setMapStyle(
       def && (!GOOGLE_TILE_LAYER_KEYS.has(def) || enableGoogleMaps)
@@ -273,6 +310,15 @@ export default function UserSettingsModal({
       return;
     }
 
+    const cueMinKm = parseCueMin(cueMin, unitSystem);
+    if (cueMinKm == null) {
+      setTab("raceSheet");
+      setValidationError(
+        `Unpaved cue cut-off must be between ${cueMinBounds(unitSystem)}.`,
+      );
+      return;
+    }
+
     const nutrition = parseNutritionSettings(storedNutritionDraft(nutritionDraft, unitSystem === "imperial"));
     if (nutrition.error) {
       setTab(nutritionErrorTab(nutrition.error));
@@ -292,6 +338,7 @@ export default function UserSettingsModal({
         stopTypes: [...selectedTypes],
         stopRadiusM: currentRadiusM,
         defaultMapStyle: mapStyle,
+        cueUnpavedMinKm: cueMinKm,
         nutrition: nutrition.settings,
       });
       onClose();
@@ -496,6 +543,30 @@ export default function UserSettingsModal({
           )}
         </select>
       </div>
+    ),
+    raceSheet: (
+      <section className="nutrition-settings-group" aria-label="Course cues">
+        <h4 className="nutrition-settings-heading">Course cues</h4>
+        <div className="field">
+          <label htmlFor="usm-cue-min">
+            Shortest unpaved stretch ({unitSystem === "imperial" ? "mi" : "km"})
+          </label>
+          <input
+            id="usm-cue-min"
+            type="number"
+            min={0.1}
+            step={0.1}
+            value={cueMin}
+            aria-describedby="usm-cue-min-help"
+            onChange={(e) => setCueMin(e.target.value)}
+          />
+          <p className="nutrition-setting-description" id="usm-cue-min-help">
+            Unpaved stretches at least this long are listed in each split&rsquo;s
+            course cues (RideWithGPS routes). Highway stretches are always
+            listed.
+          </p>
+        </div>
+      </section>
     ),
     fueling: (
       <>

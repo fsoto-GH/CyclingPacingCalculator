@@ -180,6 +180,11 @@ export interface KmRange {
   endKm: number;
 }
 
+export interface UnpavedStretch extends KmRange {
+  /** Km of the stretch tagged gravel; the rest is other unpaved or a short break. */
+  gravelKm: number;
+}
+
 export interface SurfaceRun extends KmRange {
   cls: SurfaceClass;
 }
@@ -201,6 +206,8 @@ export interface SurfaceRoadStats {
   gravelPct: number;
   /** The longest unpaved stretch, or null when there is none. */
   longestUnpaved: KmRange | null;
+  /** Every unpaved stretch, in course order, with how much is tagged gravel. */
+  unpavedStretches: UnpavedStretch[];
   /** Highway stretches, in course order. */
   highwayStretches: KmRange[];
   /** Rough surfaces and road types, by name, longest first. */
@@ -346,6 +353,18 @@ export function computeSurfaceRoadStats(
     }
   }
 
+  const withGravel: UnpavedStretch[] = unpavedStretches.map((r) => ({
+    ...r,
+    gravelKm: surfaceRuns
+      .filter((g) => g.cls === "gravel")
+      .reduce(
+        (km, g) =>
+          km +
+          Math.max(0, Math.min(g.endKm, r.endKm) - Math.max(g.startKm, r.startKm)),
+        0,
+      ),
+  }));
+
   const unpavedKm = surfaceKm.gravel + surfaceKm.unpaved;
   return {
     totalKm,
@@ -355,6 +374,7 @@ export function computeSurfaceRoadStats(
     unpavedPct: Math.round((unpavedKm / totalKm) * 100),
     gravelPct: Math.round((surfaceKm.gravel / totalKm) * 100),
     longestUnpaved,
+    unpavedStretches: withGravel,
     highwayStretches: joinRanges(roadRuns.filter((r) => r.group === "highway")),
     rough: [...roughKm.entries()]
       .filter(([, km]) => km >= MIN_ROUGH_KM)

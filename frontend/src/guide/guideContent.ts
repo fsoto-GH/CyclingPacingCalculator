@@ -803,6 +803,25 @@ Click **{{icon fa-solid fa-cloud-sun}} Forecast** on the Race Sheet toolbar to l
 `,
       },
       {
+        id: "course-cues",
+        title: "Course Cues",
+        summary: "Long unpaved stretches and highway on each split, with ETA and light.",
+        keywords: "course cues unpaved gravel highway stretch eta light dark dawn dusk day cut-off push gap race sheet",
+        requires: ["ridewithgps", "calculated"],
+        body: `
+With a RideWithGPS route, each Race Sheet split lists its **course cues** under the map, in course order:
+
+- **{{icon fa-solid fa-mound}} Unpaved** — unpaved stretches at least as long as your cut-off (default 1.5 mi / 2.4 km; set it in **Settings → Race Sheet**). *Detail* says whether it's gravel, partly tagged gravel, or unpaved of an untagged type. Useful for planning where to push or make a gap.
+- **{{icon fa-solid fa-car-side}} Highway** — every motorway, trunk or primary stretch, however short.
+
+Each cue shows its start and end (course distance), length, **ETA** at its start, and the **Light**: *Day*, *Dawn* or *Dusk* (civil twilight, when the sun is up to 6° below the horizon) or *Dark*. When the light changes along the stretch it shows both, such as *Dark → Dawn*.
+
+- The **Unpaved** and **Highway** buttons show or hide each kind on every split; the choice is saved with your settings. Unpaved is on and Highway off until you change them. The count on each is the split's total, shown or not.
+- ETAs spread the split's riding time evenly over its distance, as the intermediate stop's ETA does, so a stretch on a long climb comes a little later in practice. A time in another time zone than the course's shows its zone.
+- Stretches are measured as in [Surface & Roads](#guide/surface-roads): breaks under 0.2 km (0.12 mi) don't split them.
+`,
+      },
+      {
         id: "split-metrics-chart",
         title: "Split Metrics Chart & Difficulty Score",
         summary: "The per-split chart and how the 0–100 difficulty score is calculated.",
@@ -1037,12 +1056,13 @@ Switching a rest stop or intermediate stop off only hides it: its name, address 
         id: "settings-dialog",
         title: "Settings",
         summary: "What each section of the Settings dialog controls, and how settings sync.",
-        keywords: "settings tabs rest stops eta margins stop search radius types map style fueling sweat nutrition sync device account",
+        keywords: "settings tabs rest stops eta margins stop search radius types map style race sheet course cues unpaved cut-off fueling sweat nutrition sync device account",
         body: `
-**Settings** (top bar) has four tabs:
+**Settings** (top bar) has five tabs:
 
 - **Rest stops** — search radius (0.5–25 mi or 1–40 km; default 1 km) and stop types, and the **ETA margins**: the *Near open* and *Near close* windows for rest stop badges, in whole minutes (default 15 and 7). With Google Places access, a text search (for this session only) replaces the types.
 - **Map** — the starting base map for every map.
+- **Race Sheet** — the shortest unpaved stretch listed in each split's [course cues](#guide/course-cues) (default 1.5 mi / 2.4 km).
 - **Fueling** — fluid units, hourly targets, schedule and absorption limits for new fueling plans.
 - **Sweat** — your sweat test values and the **sweat log**; see [Fueling & Sweat Settings](#guide/nutrition-settings).
 
@@ -1195,6 +1215,7 @@ The calculation runs in your browser, in this order:
 | Intermediate stop | — | splits ≥ 20 mi (32 km) |
 | ETA margins | 15 / 7 min | whole minutes ≥ 0 |
 | Stop search radius | 1 km | 0.5–25 mi or 1–40 km |
+| Unpaved cue cut-off | 1.5 mi / 2.4 km | 0.1–62 mi or 0.1–100 km |
 | Fluid units | Match course | course, ml, fl oz |
 | Hourly targets | blank | ≥ 0 |
 | Sodium replaced | 100% | 0–100% |

@@ -72,3 +72,25 @@ export function courseSunEvents(
         .some((p) => p.type === e.type && e.ms - p.ms < SAME_EVENT_MS),
   );
 }
+
+/** How light it is: the sun up, in civil twilight, or below that. */
+export type Light = "day" | "dawn" | "dusk" | "dark";
+
+/** Sun altitude at sunrise and sunset (refraction and the sun's radius). */
+const HORIZON_DEG = -0.833;
+/** Civil twilight ends here; riders need lights below it. */
+const CIVIL_DEG = -6;
+const RAD_TO_DEG = 180 / Math.PI;
+
+/**
+ * How light it is at a place and moment. Works from the sun's altitude, so it
+ * needs no time zone and also handles polar day and night.
+ */
+export function lightAt(ms: number, lat: number, lon: number): Light {
+  const alt = (t: number) =>
+    SunCalc.getPosition(new Date(t), lat, lon).altitude * RAD_TO_DEG;
+  const a = alt(ms);
+  if (a >= HORIZON_DEG) return "day";
+  if (a < CIVIL_DEG) return "dark";
+  return alt(ms + 10 * 60_000) > a ? "dawn" : "dusk";
+}

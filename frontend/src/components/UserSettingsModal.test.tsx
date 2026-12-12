@@ -143,6 +143,22 @@ describe("nutrition settings modal", () => {
     expect(shownPanel()[0].id).toBe("usm-panel-stops");
   });
 
+  it("saves the course cue cut-off in km and rejects one out of range", async () => {
+    const update = vi.fn().mockResolvedValue(undefined);
+    renderModal(update, vi.fn());
+    openTab("Race Sheet");
+    expect(host.querySelector<HTMLInputElement>("#usm-cue-min")?.value).toBe("2.4");
+    fill("usm-cue-min", "0");
+    openTab("Map");
+    await save();
+    expect(update).not.toHaveBeenCalled();
+    expect(shownPanel()[0].id).toBe("usm-panel-raceSheet");
+    expect(host.querySelector(".fnm-validation-error")?.textContent).toContain("cut-off");
+    fill("usm-cue-min", "3");
+    await save();
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ cueUnpavedMinKm: 3 }));
+  });
+
   it("opens the tab holding an invalid value on save", async () => {
     const update = vi.fn().mockResolvedValue(undefined);
     renderModal(update, vi.fn());

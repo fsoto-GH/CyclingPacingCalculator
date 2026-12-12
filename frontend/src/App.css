@@ -13965,3 +13965,122 @@ button.rs-check-changes:disabled {
 .surface-panel-summary strong {
   color: #f0f2f5;
 }
+
+/* ── Course cues (Race Sheet split) ── */
+.course-cues {
+  margin-top: 0.75rem;
+  padding: 0.6rem 0.75rem 0.7rem;
+  border: 1px solid #2e2e2e;
+  border-radius: 6px;
+  background: #181c21;
+  font-size: 0.8rem;
+  color: #c4cad3;
+}
+
+.course-cues-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.4rem;
+}
+
+.course-cues-title {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #8a9099;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.course-cues-filters {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.course-cues-chip {
+  font: inherit;
+  font-size: 0.75rem;
+  min-height: 28px;
+  padding: 0 0.6rem;
+  border-radius: 999px;
+  border: 1px solid #3a3f46;
+  background: #22262c;
+  color: #8a9099;
+  cursor: pointer;
+}
+
+.course-cues-chip[aria-pressed="true"] {
+  background: #2b3340;
+  border-color: rgba(96, 165, 250, 0.5);
+  color: #e5e7eb;
+}
+
+.course-cues-chip:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 2px;
+}
+
+.course-cues-count {
+  color: #8a9099;
+  font-variant-numeric: tabular-nums;
+}
+
+.course-cues-scroll {
+  overflow-x: auto;
+}
+
+.course-cues-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.course-cues-table th {
+  text-align: left;
+  font-weight: 600;
+  color: #8a9099;
+  padding: 0.3rem 0.5rem;
+  border-bottom: 1px solid #2e2e2e;
+  white-space: nowrap;
+}
+
+.course-cues-table td {
+  padding: 0.3rem 0.5rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  white-space: nowrap;
+}
+
+.course-cues-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.course-cues-type--gravel {
+  color: #e8892a;
+}
+
+.course-cues-type--unpaved {
+  color: #f3c98b;
+}
+
+.course-cues-type--highway {
+  color: #ff8a96;
+}
+
+.course-cues-light--dark {
+  color: #a5b4fc;
+}
+
+.course-cues-light--dawn,
+.course-cues-light--dusk {
+  color: #f5c46a;
+}
+
+.course-cues-empty,
+.course-cues-note {
+  margin: 0.4rem 0 0;
+  color: #8a9099;
+  font-size: 0.75rem;
+}
