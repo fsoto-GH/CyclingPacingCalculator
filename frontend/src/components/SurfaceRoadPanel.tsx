@@ -34,9 +34,9 @@ function fmtRange(r: KmRange, unitSystem: UnitSystem): string {
 const pct = (part: number, whole: number) =>
   whole > 0 ? Math.round((part / whole) * 100) : 0;
 
-// ── Header chip ─────────────────────────────────────────────────────────────
+// ── Header stat ─────────────────────────────────────────────────────────────
 
-export function UnpavedChip({
+export function UnpavedStat({
   stats,
   unitSystem,
 }: {
@@ -49,10 +49,10 @@ export function UnpavedChip({
     : "";
   return (
     <span
-      className={`split-header-meta-item unpaved-chip unpaved-chip--${tone}`}
+      className={`split-header-meta-item split-header-meta-item--unpaved split-header-meta-item--unpaved-${tone}`}
       title={`Unpaved: ${fmtLen(stats.unpavedKm, unitSystem)}, ${stats.gravelPct}% tagged gravel${longest}`}
     >
-      {stats.unpavedPct}% unpaved
+      <i className="fas fa-road" /> {stats.unpavedPct}% unpaved
     </span>
   );
 }

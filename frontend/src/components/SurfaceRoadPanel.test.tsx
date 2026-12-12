@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 import type { GpxTrackPoint } from "../types";
 import { computeSurfaceRoadStats } from "../calculator/surfaceRoad";
-import SurfaceRoadPanel, { UnpavedChip } from "./SurfaceRoadPanel";
+import SurfaceRoadPanel, { UnpavedStat } from "./SurfaceRoadPanel";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -26,12 +26,13 @@ function render(node: React.ReactNode) {
   return el;
 }
 
-describe("UnpavedChip", () => {
+describe("UnpavedStat", () => {
   it("shows the share, toned by how much is unpaved", () => {
-    const el = render(<UnpavedChip stats={stats} unitSystem="metric" />);
-    const chip = el.querySelector(".unpaved-chip")!;
-    expect(chip.textContent).toBe("50% unpaved");
-    expect(chip.className).toContain("unpaved-chip--mixed");
+    const el = render(<UnpavedStat stats={stats} unitSystem="metric" />);
+    const chip = el.querySelector(".split-header-meta-item--unpaved")!;
+    expect(chip.textContent?.trim()).toBe("50% unpaved");
+    expect(chip.querySelector("i.fa-road")).not.toBeNull();
+    expect(chip.className).toContain("split-header-meta-item--unpaved-mixed");
     expect(chip.getAttribute("title")).toContain("4.0 km");
   });
 });

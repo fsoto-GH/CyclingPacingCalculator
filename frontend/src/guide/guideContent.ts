@@ -624,12 +624,12 @@ Plans that use a RideWithGPS route restore the route on reload or import, and on
         id: "surface-roads",
         title: "Surface & Roads",
         summary: "How much of each split is unpaved, and on what kind of road.",
-        keywords: "surface unpaved gravel paved dirt road type highway arterial local bike path cycleway trunk primary chip strip route colour color rough sand mud track openstreetmap",
+        keywords: "surface unpaved gravel paved dirt road type highway arterial local bike path cycleway trunk primary chip stat strip route colour color rough sand mud track openstreetmap",
         requires: ["ridewithgps"],
         body: `
 RideWithGPS routes tag every track point with a **surface** and a **road type**, taken from OpenStreetMap. The app turns them into:
 
-- A **% unpaved** chip on each segment and split header: gray under 30%, tan from 30% to 60%, orange over 60%. Hover it for the unpaved distance, the share tagged gravel and the longest unpaved stretch. The segment's chip measures the whole segment, so a stretch that crosses a split end counts as one.
+- A **{{icon fa-solid fa-road}} % unpaved** stat on each segment and split header, coloured by share: gray under 30%, tan from 30% to 60%, orange over 60%. Hover it for the unpaved distance, the share tagged gravel and the longest unpaved stretch. The segment's stat measures the whole segment, so a stretch that crosses a split end counts as one.
 - A **Surface & roads** section under each split's map, with two strips along the split (**Surface** and **Road**, hover a piece for its type and mile range), a legend, and a summary: unpaved distance and share, the share tagged gravel, the longest unpaved stretch, any rough surfaces, the road mix and where any highway stretches are.
 - **Route** buttons in that section: **Plain**, **Surface** or **Road** colour the split's route on the map. The choice applies to every split map and is remembered in this browser.
 
@@ -707,7 +707,7 @@ A full-course elevation chart appears below the map, with each segment's range i
 - {{color #f87171 Red}} ({{icon fas fa-arrow-down}}) — elevation loss.
 - {{color #94a3b8 Gray}} — average grade.
 - {{color #fbbf24 Yellow}} ({{icon fa-solid fa-triangle-exclamation}}) — steepness: share of distance steeper than 5%, uphill *or* downhill.
-- Unpaved chip — with a RideWithGPS route, the share of the segment or split that is unpaved (see [Surface & Roads](#guide/surface-roads)).
+- {{icon fa-solid fa-road}} Unpaved — with a RideWithGPS route, the share of the segment or split that is unpaved (see [Surface & Roads](#guide/surface-roads)).
 - Surface — for a GPX file with surface tags, the most common tag in the whole file (the same on every split).
 - {{color #c4b5fd Purple timezone badge}} — the timezones the segment passes through, in order; amber with ✏️ when set manually.
 `,

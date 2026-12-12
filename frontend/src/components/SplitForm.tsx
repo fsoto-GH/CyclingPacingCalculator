@@ -57,7 +57,7 @@ import NumberInput from "./NumberInput";
 import ConfirmModal from "./ConfirmModal";
 import MapErrorBoundary from "./MapErrorBoundary";
 import DraftTextarea from "./DraftTextarea";
-import { UnpavedChip } from "./SurfaceRoadPanel";
+import { UnpavedStat } from "./SurfaceRoadPanel";
 const SplitEndpointMap = lazy(() => import("./SplitEndpointMap"));
 
 /** The split's side panel: its own fields, its stops, and map results. */
@@ -999,7 +999,7 @@ export default function SplitFormComponent({
                     )}
                     {gpxProfile.surfaceRoad &&
                     gpxProfile.surfaceRoad.unpavedPct > 0 ? (
-                      <UnpavedChip
+                      <UnpavedStat
                         stats={gpxProfile.surfaceRoad}
                         unitSystem={unitSystem}
                       />

@@ -3162,30 +3162,17 @@ h4 {
   color: #94a3b8;
 }
 
-/* Unpaved share from RideWithGPS surface codes: a pill, toned by share */
-.unpaved-chip {
-  font-weight: 600;
-  padding: 0 0.45rem;
-  border-radius: 999px;
-  border: 1px solid transparent;
+/* Unpaved share from RideWithGPS surface codes; colour by share */
+.split-header-meta-item--unpaved-low {
+  color: #94a3b8;
 }
 
-.unpaved-chip--low {
-  color: #c4cad3;
-  background: rgba(125, 135, 150, 0.18);
-  border-color: rgba(196, 202, 211, 0.28);
-}
-
-.unpaved-chip--mixed {
+.split-header-meta-item--unpaved-mixed {
   color: #f3c98b;
-  background: rgba(243, 201, 139, 0.12);
-  border-color: rgba(243, 201, 139, 0.35);
 }
 
-.unpaved-chip--high {
-  color: #ffb066;
-  background: rgba(232, 137, 42, 0.18);
-  border-color: rgba(255, 176, 102, 0.5);
+.split-header-meta-item--unpaved-high {
+  color: #fb923c;
 }
 
 /* slate  — surface */

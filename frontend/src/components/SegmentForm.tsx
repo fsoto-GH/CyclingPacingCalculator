@@ -48,7 +48,7 @@ import ConfirmModal from "./ConfirmModal";
 import InsertZone from "./InsertZone";
 import MapErrorBoundary from "./MapErrorBoundary";
 import TransitLegLayout, { type TransitListProps } from "./TransitLegLayout";
-import { UnpavedChip } from "./SurfaceRoadPanel";
+import { UnpavedStat } from "./SurfaceRoadPanel";
 import { computeSurfaceRoadStats } from "../calculator/surfaceRoad";
 
 interface SegmentFormProps {
@@ -710,7 +710,7 @@ export default function SegmentFormComponent({
                 />
               )}
               {segSurfaceRoad && segSurfaceRoad.unpavedPct > 0 && (
-                <UnpavedChip stats={segSurfaceRoad} unitSystem={unitSystem} />
+                <UnpavedStat stats={segSurfaceRoad} unitSystem={unitSystem} />
               )}
             </div>
           )}
