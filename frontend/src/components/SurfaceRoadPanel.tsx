@@ -52,7 +52,7 @@ export function UnpavedStat({
       className={`split-header-meta-item split-header-meta-item--unpaved split-header-meta-item--unpaved-${tone}`}
       title={`Unpaved: ${fmtLen(stats.unpavedKm, unitSystem)}, ${stats.gravelPct}% tagged gravel${longest}`}
     >
-      <i className="fas fa-road" /> {stats.unpavedPct}% unpaved
+      <i className="fas fa-mound" /> {stats.unpavedPct}% unpaved
     </span>
   );
 }

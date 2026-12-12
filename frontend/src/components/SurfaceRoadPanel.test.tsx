@@ -31,7 +31,7 @@ describe("UnpavedStat", () => {
     const el = render(<UnpavedStat stats={stats} unitSystem="metric" />);
     const chip = el.querySelector(".split-header-meta-item--unpaved")!;
     expect(chip.textContent?.trim()).toBe("50% unpaved");
-    expect(chip.querySelector("i.fa-road")).not.toBeNull();
+    expect(chip.querySelector("i.fa-mound")).not.toBeNull();
     expect(chip.className).toContain("split-header-meta-item--unpaved-mixed");
     expect(chip.getAttribute("title")).toContain("4.0 km");
   });
