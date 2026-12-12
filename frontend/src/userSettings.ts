@@ -16,6 +16,11 @@ import {
   type CueShow,
 } from "./calculator/courseCues";
 import {
+  normalizeClimbMinCat,
+  normalizeClimbSteepPct,
+  type ClimbMinCat,
+} from "./calculator/climbs";
+import {
   sanitizeQuickSetupPrefs,
   type QuickSetupPrefs,
 } from "./calculator/quickSetupPrefs";
@@ -36,6 +41,10 @@ export interface UserSettings {
   cueUnpavedMinKm?: number;
   /** Race Sheet course cues: which kinds are shown; set from the table's chips. */
   cueShow?: CueShow;
+  /** Climbs: lowest category listed, or "all". Undefined = Cat 4. */
+  climbMinCat?: ClimbMinCat;
+  /** Climbs: also list any climb with a 100 m stretch this steep, %; null = off. Undefined = 12. */
+  climbSteepPct?: number | null;
   /** Default map tile layer for all map components. */
   defaultMapStyle?: MapTileLayerKey;
   nutrition: NutritionSettings;
@@ -81,6 +90,8 @@ export function normalizeUserSettings(settings: StoredUserSettings): UserSetting
     quickSetup: sanitizeQuickSetupPrefs(settings.quickSetup),
     cueUnpavedMinKm: normalizeCueUnpavedMinKm(settings.cueUnpavedMinKm),
     cueShow: normalizeCueShow(settings.cueShow),
+    climbMinCat: normalizeClimbMinCat(settings.climbMinCat),
+    climbSteepPct: normalizeClimbSteepPct(settings.climbSteepPct),
     updatedAt: typeof settings.updatedAt === "string" ? settings.updatedAt : undefined,
     settingsVersion: SETTINGS_VERSION,
   };

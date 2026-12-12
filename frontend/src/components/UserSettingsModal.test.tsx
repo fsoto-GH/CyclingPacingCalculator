@@ -159,6 +159,30 @@ describe("nutrition settings modal", () => {
     expect(update).toHaveBeenCalledWith(expect.objectContaining({ cueUnpavedMinKm: 3 }));
   });
 
+  it("saves which climbs are listed", async () => {
+    const update = vi.fn().mockResolvedValue(undefined);
+    renderModal(update, vi.fn());
+    openTab("Race Sheet");
+    const select = host.querySelector<HTMLSelectElement>("#usm-climb-min-cat")!;
+    expect(select.value).toBe("4");
+    act(() => {
+      select.value = "3";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    fill("usm-climb-steep-pct", "2");
+    await save();
+    expect(update).not.toHaveBeenCalled();
+    expect(host.querySelector(".fnm-validation-error")?.textContent).toContain("Steep pitch");
+    fill("usm-climb-steep-pct", "9");
+    await save();
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ climbMinCat: "3", climbSteepPct: 9 }));
+
+    const off = host.querySelector<HTMLInputElement>("#usm-climb-steep-on")!;
+    act(() => off.click());
+    await save();
+    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ climbSteepPct: null }));
+  });
+
   it("opens the tab holding an invalid value on save", async () => {
     const update = vi.fn().mockResolvedValue(undefined);
     renderModal(update, vi.fn());

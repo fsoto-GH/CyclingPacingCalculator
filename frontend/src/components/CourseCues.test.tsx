@@ -159,3 +159,63 @@ describe("CourseCues", () => {
     expect(rows(other)[0][4]).toMatch(/6:30\sPM CDT$/);
   });
 });
+
+describe("CourseCues climbs", () => {
+  // A GPX route (no surface codes): flat 5 km, 3 km at 6% (180 m), flat 2 km.
+  const hilly: GpxTrackPoint[] = Array.from({ length: 1001 }, (_, i) => {
+    const km = i / 100;
+    const ele = km < 5 ? 200 : km < 8 ? 200 + (km - 5) * 60 : 380;
+    return { lat: 42.5, lon: -90.66 + km * 0.0122, ele, cumDist: km };
+  });
+
+  function renderHilly(settings: Partial<UserSettings>) {
+    const context = {
+      userSettings: { ...USER_SETTINGS_DEFAULTS, ...settings },
+      updateUserSettings: vi.fn().mockResolvedValue(undefined),
+    } as unknown as AppSettingsContextValue;
+    const el = document.createElement("div");
+    document.body.appendChild(el);
+    const startMs = Date.parse("2026-10-03T15:00:00Z");
+    act(() =>
+      createRoot(el).render(
+        <AppSettingsContext.Provider value={context}>
+          <CourseCues
+            stats={null}
+            gpxTrack={hilly}
+            startKm={0}
+            endKm={10}
+            startMs={startMs}
+            endMs={startMs + 3_600_000}
+            courseTz="America/Chicago"
+            unitSystem="imperial"
+          />
+        </AppSettingsContext.Provider>,
+      ),
+    );
+    return el;
+  }
+
+  it("lists a climb with its category and detail, without surface chips", () => {
+    const el = renderHilly({});
+    expect(
+      [...el.querySelectorAll(".course-cues-chip")].map((b) =>
+        b.textContent?.trim(),
+      ),
+    ).toEqual(["Climbs 1"]);
+    const r = rows(el);
+    expect(r).toHaveLength(1);
+    // 3,000 m × 6% = 18,000: Cat 3.
+    expect(r[0][0]).toBe("Cat 3");
+    expect(r[0][3]).toMatch(/^\+5\d\d ft at (5\.[5-9]|6\.[0-2])%, max 6%$/);
+    expect(r[0][4]).toMatch(/^Sat 10:(2[89]|30)\sAM$/);
+    expect(r[0][5]).toBe("Day");
+  });
+
+  it("follows the climb settings", () => {
+    const el = renderHilly({ climbMinCat: "2", climbSteepPct: null });
+    expect(rows(el)).toHaveLength(0);
+    expect(el.querySelector(".course-cues-empty")?.textContent).toBe(
+      "No listed climbs on this split.",
+    );
+  });
+});

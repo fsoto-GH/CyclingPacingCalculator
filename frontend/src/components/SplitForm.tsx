@@ -58,6 +58,7 @@ import ConfirmModal from "./ConfirmModal";
 import MapErrorBoundary from "./MapErrorBoundary";
 import DraftTextarea from "./DraftTextarea";
 import { UnpavedStat } from "./SurfaceRoadPanel";
+import { ClimbStat } from "./ClimbStat";
 const SplitEndpointMap = lazy(() => import("./SplitEndpointMap"));
 
 /** The split's side panel: its own fields, its stops, and map results. */
@@ -1013,6 +1014,11 @@ export default function SplitFormComponent({
                         </span>
                       )
                     )}
+                    <ClimbStat
+                      track={gpxTrack}
+                      startKm={gpxProfile.startKm}
+                      endKm={gpxProfile.endKm}
+                    />
                   </>
                 )}
               </div>

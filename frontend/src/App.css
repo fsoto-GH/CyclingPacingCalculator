@@ -3171,6 +3171,10 @@ h4 {
   color: #f3c98b;
 }
 
+.split-header-meta-item--climbs {
+  color: #e2e8f0;
+}
+
 .split-header-meta-item--unpaved-high {
   color: #fb923c;
 }
@@ -14083,4 +14087,38 @@ button.rs-check-changes:disabled {
   margin: 0.4rem 0 0;
   color: #8a9099;
   font-size: 0.75rem;
+}
+
+.course-cues-type--climb-4 {
+  color: #facc15;
+}
+
+.course-cues-type--climb-3 {
+  color: #fb923c;
+}
+
+.course-cues-type--climb-2 {
+  color: #f87171;
+}
+
+.course-cues-type--climb-1,
+.course-cues-type--climb-HC {
+  color: #e879f9;
+}
+
+.course-cues-type--climb-steep {
+  color: #cbd5e1;
+}
+
+/* Settings → Race Sheet: a checkbox inside a .field label row */
+.field label.usm-check {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+}
+
+.field label.usm-check input {
+  width: auto;
+  margin: 0;
 }

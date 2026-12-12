@@ -49,6 +49,7 @@ import InsertZone from "./InsertZone";
 import MapErrorBoundary from "./MapErrorBoundary";
 import TransitLegLayout, { type TransitListProps } from "./TransitLegLayout";
 import { UnpavedStat } from "./SurfaceRoadPanel";
+import { ClimbStat } from "./ClimbStat";
 import { computeSurfaceRoadStats } from "../calculator/surfaceRoad";
 
 interface SegmentFormProps {
@@ -712,6 +713,7 @@ export default function SegmentFormComponent({
               {segSurfaceRoad && segSurfaceRoad.unpavedPct > 0 && (
                 <UnpavedStat stats={segSurfaceRoad} unitSystem={unitSystem} />
               )}
+              <ClimbStat track={gpxTrack} startKm={segStartKm} endKm={segEndKm} />
             </div>
           )}
         </div>

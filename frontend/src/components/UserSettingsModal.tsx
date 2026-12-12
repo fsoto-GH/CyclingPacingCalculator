@@ -19,6 +19,12 @@ import {
   CUE_UNPAVED_MIN_KM_RANGE,
   DEFAULT_CUE_UNPAVED_MIN_KM,
 } from "../calculator/courseCues";
+import {
+  CLIMB_STEEP_PCT_RANGE,
+  DEFAULT_CLIMB_MIN_CAT,
+  DEFAULT_CLIMB_STEEP_PCT,
+  type ClimbMinCat,
+} from "../calculator/climbs";
 import { StopTypeChecks } from "./StopTypeChecks";
 
 const SweatLogModal = lazy(() => import("./SweatLogModal"));
@@ -114,7 +120,7 @@ type SettingsTab = "stops" | "map" | "raceSheet" | "fueling" | "sweat";
 const SETTINGS_TABS: { id: SettingsTab; label: string; icon: string; hint: string; help: string }[] = [
   { id: "stops", label: "Rest stops", icon: "fa-store", hint: "How rest stops are found along the course, and when their ETA badges warn you.", help: "nearby-stops" },
   { id: "map", label: "Map", icon: "fa-map", hint: "Applied as the starting map style for all map views.", help: "course-map" },
-  { id: "raceSheet", label: "Race Sheet", icon: "fa-file-alt", hint: "What each split's course cues list on the Race Sheet.", help: "course-cues" },
+  { id: "raceSheet", label: "Race Sheet", icon: "fa-file-alt", hint: "Which climbs count, and what each split's course cues list.", help: "course-cues" },
   { id: "fueling", label: "Fueling", icon: "fa-bottle-water", hint: "Defaults for new fueling plans. Plans you already made keep their own values.", help: "nutrition-settings" },
   { id: "sweat", label: "Sweat", icon: "fa-droplet", hint: "Your sweat test and sweat log set the fluid and sodium that new plans start from.", help: "sweat-log" },
 ];
@@ -237,6 +243,15 @@ export default function UserSettingsModal({
   const [cueMin, setCueMin] = useState(() =>
     cueMinDraft(userSettings.cueUnpavedMinKm, unitSystem),
   );
+  const [climbMinCat, setClimbMinCat] = useState<ClimbMinCat>(
+    () => userSettings.climbMinCat ?? DEFAULT_CLIMB_MIN_CAT,
+  );
+  const [steepOn, setSteepOn] = useState(
+    () => userSettings.climbSteepPct !== null,
+  );
+  const [steepPct, setSteepPct] = useState(() =>
+    String(userSettings.climbSteepPct ?? DEFAULT_CLIMB_STEEP_PCT),
+  );
   const [validationError, setValidationError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [nutritionDraft, setNutritionDraft] = useState(() =>
@@ -257,6 +272,9 @@ export default function UserSettingsModal({
     setNutritionDraft(shownNutritionDraft(nutritionSettingsDraft(userSettings.nutrition), unitSystem === "imperial"));
     setSliderIndex(closestStepIndex(radiusM, steps));
     setCueMin(cueMinDraft(userSettings.cueUnpavedMinKm, unitSystem));
+    setClimbMinCat(userSettings.climbMinCat ?? DEFAULT_CLIMB_MIN_CAT);
+    setSteepOn(userSettings.climbSteepPct !== null);
+    setSteepPct(String(userSettings.climbSteepPct ?? DEFAULT_CLIMB_STEEP_PCT));
     const def = userSettings.defaultMapStyle;
     setMapStyle(
       def && (!GOOGLE_TILE_LAYER_KEYS.has(def) || enableGoogleMaps)
@@ -319,6 +337,22 @@ export default function UserSettingsModal({
       return;
     }
 
+    const [steepLo, steepHi] = CLIMB_STEEP_PCT_RANGE;
+    const steepN = Number(steepPct);
+    if (
+      steepOn &&
+      (steepPct.trim() === "" ||
+        !Number.isFinite(steepN) ||
+        steepN < steepLo ||
+        steepN > steepHi)
+    ) {
+      setTab("raceSheet");
+      setValidationError(
+        `Steep pitch grade must be between ${steepLo}% and ${steepHi}%.`,
+      );
+      return;
+    }
+
     const nutrition = parseNutritionSettings(storedNutritionDraft(nutritionDraft, unitSystem === "imperial"));
     if (nutrition.error) {
       setTab(nutritionErrorTab(nutrition.error));
@@ -339,6 +373,8 @@ export default function UserSettingsModal({
         stopRadiusM: currentRadiusM,
         defaultMapStyle: mapStyle,
         cueUnpavedMinKm: cueMinKm,
+        climbMinCat,
+        climbSteepPct: steepOn ? steepN : null,
         nutrition: nutrition.settings,
       });
       onClose();
@@ -545,6 +581,57 @@ export default function UserSettingsModal({
       </div>
     ),
     raceSheet: (
+      <>
+      <section className="nutrition-settings-group" aria-label="Climbs">
+        <h4 className="nutrition-settings-heading">Climbs</h4>
+        <p className="nutrition-setting-description">
+          Climbs average at least 3% over at least 0.5 km (0.3 mi). Their
+          category comes from length × grade, as on Strava. Listed climbs are
+          counted in split and segment headers and shown in the course cues.
+        </p>
+        <div className="field">
+          <label htmlFor="usm-climb-min-cat">Show climbs from</label>
+          <select
+            id="usm-climb-min-cat"
+            value={climbMinCat}
+            onChange={(e) => setClimbMinCat(e.target.value as ClimbMinCat)}
+          >
+            <option value="all">All climbs</option>
+            <option value="4">Cat 4 and harder</option>
+            <option value="3">Cat 3 and harder</option>
+            <option value="2">Cat 2 and harder</option>
+          </select>
+        </div>
+        <div className="field">
+          <label className="usm-check">
+            <input
+              id="usm-climb-steep-on"
+              type="checkbox"
+              checked={steepOn}
+              disabled={climbMinCat === "all"}
+              onChange={(e) => setSteepOn(e.target.checked)}
+            />{" "}
+            Also list shorter climbs with a pitch of at least
+          </label>
+          <input
+            id="usm-climb-steep-pct"
+            type="number"
+            min={CLIMB_STEEP_PCT_RANGE[0]}
+            max={CLIMB_STEEP_PCT_RANGE[1]}
+            step={1}
+            value={steepPct}
+            disabled={!steepOn || climbMinCat === "all"}
+            aria-label="Steep pitch grade (%)"
+            aria-describedby="usm-climb-steep-help"
+            onChange={(e) => setSteepPct(e.target.value)}
+          />
+          <p className="nutrition-setting-description" id="usm-climb-steep-help">
+            Grade (%) over the steepest 100 m. Catches short walls that score
+            below the category, such as a 0.5 mi climb that hits 15%. Lower it
+            if 8% already feels steep to you.
+          </p>
+        </div>
+      </section>
       <section className="nutrition-settings-group" aria-label="Course cues">
         <h4 className="nutrition-settings-heading">Course cues</h4>
         <div className="field">
@@ -567,6 +654,7 @@ export default function UserSettingsModal({
           </p>
         </div>
       </section>
+      </>
     ),
     fueling: (
       <>

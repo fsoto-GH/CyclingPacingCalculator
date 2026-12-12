@@ -709,6 +709,7 @@ A full-course elevation chart appears below the map, with each segment's range i
 - {{color #94a3b8 Gray}} — average grade.
 - {{color #fbbf24 Yellow}} ({{icon fa-solid fa-triangle-exclamation}}) — steepness: share of distance steeper than 5%, uphill *or* downhill.
 - {{icon fa-solid fa-mound}} Unpaved — with a RideWithGPS route, the share of the segment or split that is unpaved (see [Surface & Roads](#guide/surface-roads)).
+- {{icon fa-solid fa-mountain}} Climbs — how many climbs your settings list start on the segment or split (see [Climbs & Course Cues](#guide/course-cues)).
 - Surface — for a GPX file with surface tags, the most common tag in the whole file (the same on every split).
 - {{color #c4b5fd Purple timezone badge}} — the timezones the segment passes through, in order; amber with ✏️ when set manually.
 `,
@@ -804,21 +805,40 @@ Click **{{icon fa-solid fa-cloud-sun}} Forecast** on the Race Sheet toolbar to l
       },
       {
         id: "course-cues",
-        title: "Course Cues",
-        summary: "Long unpaved stretches and highway on each split, with ETA and light.",
-        keywords: "course cues unpaved gravel highway stretch eta light dark dawn dusk day cut-off push gap race sheet",
-        requires: ["ridewithgps", "calculated"],
+        title: "Climbs & Course Cues",
+        summary: "Significant climbs, long unpaved stretches and highway on each split, with ETA and light.",
+        keywords: "climbs climb category cat 4 3 2 1 hc steep pitch grade gain course cues unpaved gravel highway stretch eta light dark dawn dusk day cut-off push gap race sheet",
+        requires: ["gpx", "calculated"],
         body: `
-With a RideWithGPS route, each Race Sheet split lists its **course cues** under the map, in course order:
+Each Race Sheet split lists its **course cues** under the map, in course order:
 
-- **{{icon fa-solid fa-mound}} Unpaved** — unpaved stretches at least as long as your cut-off (default 1.5 mi / 2.4 km; set it in **Settings → Race Sheet**). *Detail* says whether it's gravel, partly tagged gravel, or unpaved of an untagged type. Useful for planning where to push or make a gap.
-- **{{icon fa-solid fa-car-side}} Highway** — every motorway, trunk or primary stretch, however short.
+- **{{icon fa-solid fa-mountain}} Climbs** — the climbs your settings list (below), with gain, average and steepest grade, and with a RideWithGPS route how much of the climb is unpaved.
+- **{{icon fa-solid fa-mound}} Unpaved** — with a RideWithGPS route, unpaved stretches at least as long as your cut-off (default 1.5 mi / 2.4 km). *Detail* says whether it's gravel, partly tagged gravel, or unpaved of an untagged type. Useful for planning where to push or make a gap.
+- **{{icon fa-solid fa-car-side}} Highway** — with a RideWithGPS route, every motorway, trunk or primary stretch, however short.
 
 Each cue shows its start and end (course distance), length, **ETA** at its start, and the **Light**: *Day*, *Dawn* or *Dusk* (civil twilight, when the sun is up to 6° below the horizon) or *Dark*. When the light changes along the stretch it shows both, such as *Dark → Dawn*.
 
-- The **Unpaved** and **Highway** buttons show or hide each kind on every split; the choice is saved with your settings. Unpaved is on and Highway off until you change them. The count on each is the split's total, shown or not.
-- ETAs spread the split's riding time evenly over its distance, as the intermediate stop's ETA does, so a stretch on a long climb comes a little later in practice. A time in another time zone than the course's shows its zone.
-- Stretches are measured as in [Surface & Roads](#guide/surface-roads): breaks under 0.2 km (0.12 mi) don't split them.
+- The **Climbs**, **Unpaved** and **Highway** buttons show or hide each kind on every split; the choice is saved with your settings. Climbs and Unpaved are on and Highway off until you change them. The count on each is the split's total, shown or not.
+- ETAs spread the split's riding time evenly over its distance, as the intermediate stop's ETA does, so the top of a long climb comes a little later in practice. A time in another time zone than the course's shows its zone.
+- Unpaved and highway stretches are measured as in [Surface & Roads](#guide/surface-roads): breaks under 0.2 km (0.12 mi) don't split them.
+
+#### Climbs
+
+A climb runs from a low point to the top, and counts when it averages at least **3%** over at least **0.5 km (0.3 mi)**. Short dips (under 10 m, or a quarter of the height gained so far) don't end it. Elevation is smoothed over about 140 m first, so GPS noise doesn't make or break climbs. A climb that crosses a split end belongs to the split it starts in.
+
+Its **category** comes from its score, length (m) × average grade (%), much as Strava and bike computers rate climbs:
+
+| Category | Score |
+| --- | --- |
+| HC | 80,000 or more |
+| Cat 1 | 64,000 |
+| Cat 2 | 32,000 |
+| Cat 3 | 16,000 |
+| Cat 4 | 8,000 |
+
+**Settings → Race Sheet** chooses which climbs are listed: **All climbs**, or **Cat 4**, **Cat 3** or **Cat 2 and harder** (default Cat 4). **Also list shorter climbs with a pitch of at least** (default on, 12%) adds climbs below that category whose steepest 100 m reaches the grade, shown as **Steep**. Rolling terrain is full of short, steep climbs that score below Cat 4; lower the grade if they matter to you.
+
+Split and segment headers show **{{icon fa-solid fa-mountain}} N climbs**: how many listed climbs start there. Hover it for the mix by category and the steepest pitch.
 `,
       },
       {
@@ -1062,7 +1082,7 @@ Switching a rest stop or intermediate stop off only hides it: its name, address 
 
 - **Rest stops** — search radius (0.5–25 mi or 1–40 km; default 1 km) and stop types, and the **ETA margins**: the *Near open* and *Near close* windows for rest stop badges, in whole minutes (default 15 and 7). With Google Places access, a text search (for this session only) replaces the types.
 - **Map** — the starting base map for every map.
-- **Race Sheet** — the shortest unpaved stretch listed in each split's [course cues](#guide/course-cues) (default 1.5 mi / 2.4 km).
+- **Race Sheet** — which [climbs](#guide/course-cues) are listed (default Cat 4 and harder, plus shorter climbs with a 12% pitch), and the shortest unpaved stretch in each split's course cues (default 1.5 mi / 2.4 km).
 - **Fueling** — fluid units, hourly targets, schedule and absorption limits for new fueling plans.
 - **Sweat** — your sweat test values and the **sweat log**; see [Fueling & Sweat Settings](#guide/nutrition-settings).
 
@@ -1216,6 +1236,8 @@ The calculation runs in your browser, in this order:
 | ETA margins | 15 / 7 min | whole minutes ≥ 0 |
 | Stop search radius | 1 km | 0.5–25 mi or 1–40 km |
 | Unpaved cue cut-off | 1.5 mi / 2.4 km | 0.1–62 mi or 0.1–100 km |
+| Climbs listed | Cat 4 and harder | All, Cat 4, 3 or 2 and harder |
+| Steep pitch | 12% (on) | 4–30%, or off |
 | Fluid units | Match course | course, ml, fl oz |
 | Hourly targets | blank | ≥ 0 |
 | Sodium replaced | 100% | 0–100% |

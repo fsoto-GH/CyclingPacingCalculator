@@ -1,17 +1,19 @@
 import type { KmRange, SurfaceRoadStats } from "./surfaceRoad";
+import { climbListed, type Climb, type ClimbFilter } from "./climbs";
 
 /** Unpaved stretches shorter than this are left out by default: 1.5 mi. */
 export const DEFAULT_CUE_UNPAVED_MIN_KM = 2.414;
 /** Bounds for the setting, km. */
 export const CUE_UNPAVED_MIN_KM_RANGE: readonly [number, number] = [0.1, 100];
 
-export type CueKind = "unpaved" | "highway";
+export type CueKind = "climb" | "unpaved" | "highway";
 
 /** Which kinds of cue the Race Sheet shows; a missing key uses CUE_SHOW_DEFAULTS. */
 export type CueShow = Partial<Record<CueKind, boolean>>;
 
-/** Shown until the rider changes it: unpaved on, highway off. */
+/** Shown until the rider changes it: climbs and unpaved on, highway off. */
 export const CUE_SHOW_DEFAULTS: Readonly<Record<CueKind, boolean>> = {
+  climb: true,
   unpaved: true,
   highway: false,
 };
@@ -25,6 +27,23 @@ export interface CourseCue extends KmRange {
   kind: CueKind;
   /** Unpaved only: share tagged gravel, 0–100, rounded. */
   gravelPct?: number;
+  /** Climb only: the climb. */
+  climb?: Climb;
+}
+
+/** The climbs the rider's settings list, as cues. */
+export function climbCues(
+  climbs: Climb[],
+  filter: ClimbFilter | undefined,
+): CourseCue[] {
+  return climbs
+    .filter((c) => climbListed(c, filter))
+    .map((c) => ({
+      kind: "climb",
+      startKm: c.startKm,
+      endKm: c.endKm,
+      climb: c,
+    }));
 }
 
 /**
@@ -86,7 +105,7 @@ export function normalizeCueUnpavedMinKm(v: unknown): number | undefined {
 export function normalizeCueShow(v: unknown): CueShow | undefined {
   if (!v || typeof v !== "object") return undefined;
   const out: CueShow = {};
-  for (const k of ["unpaved", "highway"] as const) {
+  for (const k of ["climb", "unpaved", "highway"] as const) {
     const b = (v as Record<string, unknown>)[k];
     if (typeof b === "boolean") out[k] = b;
   }
