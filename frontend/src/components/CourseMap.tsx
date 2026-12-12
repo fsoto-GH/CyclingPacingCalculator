@@ -40,6 +40,7 @@ import {
   MAP_TILE_LAYERS,
   MapTileLayerKey,
   GOOGLE_TILE_LAYER_KEYS,
+  tileZoomProps,
 } from "../calculator/mapTileLayers";
 import { getGoogleTileUrlTemplate } from "../calculator/googleTileSession";
 import { useAppSettings } from "../AppSettingsContext";
@@ -1073,7 +1074,7 @@ export default function CourseMap({
               key={mapStyle}
               url={activeTileUrl}
               attribution={MAP_TILE_LAYERS[mapStyle].attribution}
-              maxZoom={MAP_TILE_LAYERS[mapStyle].maxZoom}
+              {...tileZoomProps(mapStyle)}
             />
           )}
           {/* Ghost track — always visible; covers sections with no splits assigned */}

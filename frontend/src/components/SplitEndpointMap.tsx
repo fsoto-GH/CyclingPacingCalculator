@@ -77,6 +77,7 @@ import {
   MAP_TILE_LAYERS,
   MapTileLayerKey,
   GOOGLE_TILE_LAYER_KEYS,
+  tileZoomProps,
 } from "../calculator/mapTileLayers";
 import { getGoogleTileUrlTemplate } from "../calculator/googleTileSession";
 import type { NearbyAmenity } from "../calculator/nearbyStops";
@@ -1654,7 +1655,7 @@ export default function SplitEndpointMap({
                 key={mapStyle}
                 url={activeTileUrl}
                 attribution={MAP_TILE_LAYERS[mapStyle].attribution}
-                maxZoom={MAP_TILE_LAYERS[mapStyle].maxZoom}
+                {...tileZoomProps(mapStyle)}
               />
             ) : null;
           })()}
