@@ -3171,6 +3171,19 @@ h4 {
   color: #f3c98b;
 }
 
+.split-header-meta-item--light-day {
+  color: #fcd34d;
+}
+
+.split-header-meta-item--light-dawn,
+.split-header-meta-item--light-dusk {
+  color: #d8b4fe;
+}
+
+.split-header-meta-item--light-dark {
+  color: #a5b4fc;
+}
+
 .split-header-meta-item--climbs {
   color: #e2e8f0;
 }

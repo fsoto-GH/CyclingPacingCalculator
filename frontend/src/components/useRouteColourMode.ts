@@ -1,14 +1,14 @@
 import { useCallback, useState } from "react";
 
 /** How the split map colours its route; shared by every split map and kept between visits. */
-export type RouteColourMode = "plain" | "surface" | "road";
+export type RouteColourMode = "plain" | "surface" | "road" | "light";
 
 const MODE_KEY = "split_map_route_colour_v1";
 
 function readMode(): RouteColourMode {
   try {
     const v = localStorage.getItem(MODE_KEY);
-    if (v === "surface" || v === "road") return v;
+    if (v === "surface" || v === "road" || v === "light") return v;
   } catch {
     /* storage unavailable */
   }

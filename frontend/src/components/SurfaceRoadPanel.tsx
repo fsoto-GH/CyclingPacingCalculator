@@ -13,22 +13,20 @@ import {
   type SurfaceRoadStats,
 } from "../calculator/surfaceRoad";
 
-import type { Light, LightRun } from "../calculator/sun";
+import {
+  LIGHT_COLORS,
+  LIGHT_LABELS,
+  type Light,
+  type LightRun,
+} from "../calculator/sun";
 
 const KM_PER_MI = 1.60934;
 
-const LIGHT_COLORS: Readonly<Record<Light, string>> = {
-  day: "#d6c27a",
-  dawn: "#c084fc",
-  dusk: "#c084fc",
-  dark: "#312e81",
-};
-
-const LIGHT_LABELS: Readonly<Record<Light, string>> = {
-  day: "Day",
-  dawn: "Dawn",
-  dusk: "Dusk",
-  dark: "Dark",
+const MODE_LABELS: Record<RouteColourMode, string> = {
+  plain: "Plain",
+  surface: "Surface",
+  road: "Road",
+  light: "Light",
 };
 
 /** "Sun 7:05 AM" in a time zone. */
@@ -214,7 +212,14 @@ export default function SurfaceRoadPanel({
           aria-label="Colour the route by"
         >
           <span className="surface-panel-mode-label">Route</span>
-          {(["plain", "surface", "road"] as RouteColourMode[]).map((m) => (
+          {(
+            [
+              "plain",
+              "surface",
+              "road",
+              ...(light ? ["light"] : []),
+            ] as RouteColourMode[]
+          ).map((m) => (
             <button
               key={m}
               type="button"
@@ -222,7 +227,7 @@ export default function SurfaceRoadPanel({
               aria-pressed={mode === m}
               onClick={() => onModeChange(m)}
             >
-              {m === "plain" ? "Plain" : m === "surface" ? "Surface" : "Road"}
+              {MODE_LABELS[m]}
             </button>
           ))}
         </div>

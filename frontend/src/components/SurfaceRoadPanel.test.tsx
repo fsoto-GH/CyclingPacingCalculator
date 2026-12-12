@@ -110,6 +110,10 @@ describe("SurfaceRoadPanel", () => {
     );
     expect(keys).toEqual(expect.arrayContaining(["Day", "Dawn/dusk"]));
     expect(keys).not.toContain("Dark");
+    const modes = [...el.querySelectorAll(".surface-panel-mode-btn")].map(
+      (b) => b.textContent,
+    );
+    expect(modes).toEqual(["Plain", "Surface", "Road", "Light"]);
   });
 
   it("has no Light row without timing", () => {
@@ -128,5 +132,10 @@ describe("SurfaceRoadPanel", () => {
         (l) => l.textContent,
       ),
     ).toEqual(["Surface", "Road"]);
+    expect(
+      [...el.querySelectorAll(".surface-panel-mode-btn")].map(
+        (b) => b.textContent,
+      ),
+    ).toEqual(["Plain", "Surface", "Road"]);
   });
 });

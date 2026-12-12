@@ -632,7 +632,7 @@ RideWithGPS routes tag every track point with a **surface** and a **road type**,
 - A **{{icon fa-solid fa-mound}} % unpaved** stat on each segment and split header, coloured by share: gray under 30%, tan from 30% to 60%, orange over 60%. Hover it for the unpaved distance, the share tagged gravel and the longest unpaved stretch. The segment's stat measures the whole segment, so a stretch that crosses a split end counts as one.
 - A **Surface & roads** section under each split's map, with two strips along the split (**Surface** and **Road**, hover a piece for its type and mile range), a legend, and a summary: unpaved distance and share, the share tagged gravel, the longest unpaved stretch, any rough surfaces, the road mix and where any highway stretches are.
 - On the Race Sheet, a **Light** strip above them: where along the split you ride in daylight, at dawn or dusk (civil twilight), or in the dark, from the split's ETAs and the sun where you'll be. Hover a piece for its mile range and clock times. ETAs spread the split's riding time evenly over its distance.
-- **Route** buttons in that section: **Plain**, **Surface** or **Road** colour the split's route on the map. The choice applies to every split map and is remembered in this browser.
+- **Route** buttons in that section: **Plain**, **Surface** or **Road** colour the split's route on the map, and on the Race Sheet **Light** colours it by daylight, dawn/dusk and dark. The choice applies to every split map and is remembered in this browser; where Light isn't offered (the Course tab) the route is plain.
 
 GPX files don't carry these codes, so plans built from a GPX file show none of this.
 
@@ -711,6 +711,7 @@ A full-course elevation chart appears below the map, with each segment's range i
 - {{color #fbbf24 Yellow}} ({{icon fa-solid fa-triangle-exclamation}}) — steepness: share of distance steeper than 5%, uphill *or* downhill.
 - {{icon fa-solid fa-mound}} Unpaved — with a RideWithGPS route, the share of the segment or split that is unpaved (see [Surface & Roads](#guide/surface-roads)).
 - {{icon fa-solid fa-mountain}} Climbs — how many climbs your settings list start on the segment or split (see [Climbs & Course Cues](#guide/course-cues)).
+- {{icon fa-solid fa-moon}} Light — on the Race Sheet, when a segment or split rides into other light at its ETAs, such as **Day → Night** or **Night → Day**. Dawn or dusk between day and night is left out; a split that ends in twilight shows it, such as **Day → Dusk**. A segment counts a change during a rest stop too. Hover it for where and when each starts.
 - Surface — for a GPX file with surface tags, the most common tag in the whole file (the same on every split).
 - {{color #c4b5fd Purple timezone badge}} — the timezones the segment passes through, in order; amber with ✏️ when set manually.
 `,
@@ -1322,7 +1323,7 @@ Hours entries are \`{ "mode": "hours" | "24h" | "closed", "opens": "HH:MM", "clo
 | localStorage | \`user_settings_v1\`, \`user_settings_account\` | Settings, and the account they last synced with |
 | localStorage | \`rwgps_access_token\`, \`rwgps_user_id\` | RideWithGPS authorization |
 | localStorage | \`geo:*\` | Cached city labels |
-| localStorage | \`split_map_route_colour_v1\` | How split maps colour the route (Plain, Surface or Road) |
+| localStorage | \`split_map_route_colour_v1\` | How split maps colour the route (Plain, Surface, Road or Light) |
 | IndexedDB | \`ultra-cycling-planner-gpx\` | GPX files, by file name and as \`current\` |
 | sessionStorage | \`om-*\` | Cached weather (1 hour) |
 

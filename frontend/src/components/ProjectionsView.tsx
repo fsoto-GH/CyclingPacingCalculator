@@ -46,6 +46,7 @@ const TransitSegmentMap = lazy(() => import("./TransitSegmentMap"));
 import { SteepBadge, GradeDistributionBar } from "./GradeTooltip";
 import { UnpavedStat } from "./SurfaceRoadPanel";
 import { ClimbStat } from "./ClimbStat";
+import { LightStat } from "./LightStat";
 import CourseCues from "./CourseCues";
 import { computeSurfaceRoadStats } from "../calculator/surfaceRoad";
 import MapErrorBoundary from "./MapErrorBoundary";
@@ -1121,6 +1122,24 @@ function ProjectionSegment({
                 <UnpavedStat stats={segSurfaceRoad} unitSystem={unitSystem} />
               )}
               <ClimbStat track={gpxTrack} startKm={segStartKm} endKm={segEndKm} />
+              <LightStat
+                track={gpxTrack}
+                legs={segment.split_details.flatMap((sd, i) => {
+                  const p = gpxProfiles?.[i];
+                  return p
+                    ? [
+                        {
+                          startKm: p.startKm,
+                          endKm: p.endKm,
+                          startMs: Date.parse(sd.start_time),
+                          endMs: Date.parse(sd.adjustment_start),
+                        },
+                      ]
+                    : [];
+                })}
+                tz={segment.split_details[0]?.start_timezone || courseTz}
+                unitSystem={unitSystem}
+              />
             </div>
           )}
 
@@ -2547,6 +2566,19 @@ function ProjectionSplit({
                       track={gpxTrack}
                       startKm={profile.startKm}
                       endKm={profile.endKm}
+                    />
+                    <LightStat
+                      track={gpxTrack}
+                      legs={[
+                        {
+                          startKm: profile.startKm,
+                          endKm: profile.endKm,
+                          startMs: Date.parse(split.start_time),
+                          endMs: Date.parse(split.adjustment_start),
+                        },
+                      ]}
+                      tz={splitStartTz ?? courseTz}
+                      unitSystem={unitSystem}
                     />
                   </>
                 )}

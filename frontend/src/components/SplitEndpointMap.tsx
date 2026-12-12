@@ -51,9 +51,11 @@ import {
   type SurfaceRoadStats,
 } from "../calculator/surfaceRoad";
 import SurfaceRoadPanel from "./SurfaceRoadPanel";
-import { lightRuns } from "../calculator/sun";
-import { etaAtKm } from "../calculator/courseCues";
-import { useRouteColourMode } from "./useRouteColourMode";
+import { LIGHT_COLORS, lightAlong } from "../calculator/sun";
+import {
+  useRouteColourMode,
+  type RouteColourMode,
+} from "./useRouteColourMode";
 import {
   resultEta,
   type ResultEta,
@@ -804,22 +806,24 @@ export default function SplitEndpointMap({
     ) {
       return null;
     }
-    const split = { startKm, endKm, startMs: lightStartMs, endMs: lightEndMs };
-    const runs = lightRuns(
-      startKm,
-      endKm,
-      (km) => etaAtKm(km, split),
-      (km) => interpolateLatLon(gpxTrack, km),
-    );
+    const runs = lightAlong(gpxTrack, startKm, endKm, lightStartMs, lightEndMs);
     return runs.length ? { runs, tz: lightTz } : null;
   }, [surfaceRoad, gpxTrack, startKm, endKm, lightStartMs, lightEndMs, lightTz]);
+  // "Light" is only offered with timing (the Race Sheet); elsewhere it's plain.
+  const routeMode: RouteColourMode =
+    routeColour === "light" && !light ? "plain" : routeColour;
   const colouredRoute = useMemo(() => {
-    if (!surfaceRoad || routeColour === "plain") return null;
+    if (!surfaceRoad || routeMode === "plain") return null;
     const slice = sliceTrackPoints(gpxTrack, startKm, endKm);
-    const colourOf = (p: GpxTrackPoint) =>
-      routeColour === "surface"
-        ? SURFACE_COLORS[surfaceClass(p.surface)]
-        : ROAD_COLORS[roadGroup(p.road)];
+    const runs = light?.runs ?? [];
+    let r = 0;
+    const colourOf = (p: GpxTrackPoint) => {
+      if (routeMode === "surface") return SURFACE_COLORS[surfaceClass(p.surface)];
+      if (routeMode === "road") return ROAD_COLORS[roadGroup(p.road)];
+      // Points come in course order, so walk the runs along with them.
+      while (r < runs.length - 1 && p.cumDist >= runs[r].endKm) r++;
+      return LIGHT_COLORS[runs[r].light];
+    };
     const lines: { color: string; positions: [number, number][] }[] = [];
     for (let i = 0; i < slice.length; i++) {
       const p = slice[i];
@@ -835,7 +839,7 @@ export default function SplitEndpointMap({
       }
     }
     return lines.filter((l) => l.positions.length >= 2);
-  }, [surfaceRoad, routeColour, gpxTrack, startKm, endKm]);
+  }, [surfaceRoad, routeMode, light, gpxTrack, startKm, endKm]);
 
   // Arrow icon: bearing computed from points 150 m before → 50 m after endpoint
   const arrowIcon = useMemo(() => {
@@ -1669,7 +1673,7 @@ export default function SplitEndpointMap({
               line, which turns transparent but still takes clicks) */}
           {colouredRoute?.map((line, i) => (
             <Polyline
-              key={`${routeColour}-${i}`}
+              key={`${routeMode}-${i}`}
               positions={line.positions as LatLngExpression[]}
               pathOptions={{ color: line.color, weight: 4, opacity: 0.95 }}
               pane="route-lines"
@@ -2539,7 +2543,7 @@ export default function SplitEndpointMap({
           startKm={startKm}
           endKm={endKm}
           unitSystem={unitSystem}
-          mode={routeColour}
+          mode={routeMode}
           onModeChange={setRouteColour}
           light={light}
         />

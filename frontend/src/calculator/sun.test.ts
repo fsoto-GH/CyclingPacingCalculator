@@ -3,8 +3,10 @@ import SunCalc from "suncalc";
 import {
   courseSunEvents,
   lightAt,
+  lightChanges,
   lightRuns,
   type CoursePosition,
+  type LightRun,
 } from "./sun";
 
 const MIN = 60_000;
@@ -163,5 +165,48 @@ describe("lightRuns", () => {
     expect(lightRuns(0, 100, () => null, pos)).toEqual([]);
     expect(lightRuns(0, 100, eta, () => null)).toEqual([]);
     expect(lightRuns(5, 5, eta, pos)).toEqual([]);
+  });
+});
+
+describe("lightChanges", () => {
+  const run = (light: LightRun["light"], startKm: number): LightRun => ({
+    light,
+    startKm,
+    endKm: startKm + 10,
+    startMs: startKm * 60_000,
+    endMs: (startKm + 10) * 60_000,
+  });
+  const names = (runs: LightRun[]) => lightChanges(runs).map((c) => c.light);
+
+  it("leaves out twilight between day and night", () => {
+    expect(names([run("day", 0), run("dusk", 10), run("dark", 20)])).toEqual([
+      "day",
+      "dark",
+    ]);
+    expect(names([run("dark", 0), run("dawn", 10), run("day", 20)])).toEqual([
+      "dark",
+      "day",
+    ]);
+  });
+
+  it("keeps twilight at either end", () => {
+    expect(names([run("day", 0), run("dusk", 10)])).toEqual(["day", "dusk"]);
+    expect(names([run("dawn", 0), run("day", 10)])).toEqual(["dawn", "day"]);
+  });
+
+  it("joins runs from several splits and reports where each starts", () => {
+    const c = lightChanges([
+      run("day", 0),
+      run("day", 10),
+      run("dusk", 20),
+      run("dark", 30),
+      run("dark", 40),
+    ]);
+    expect(c).toEqual([
+      { light: "day", atKm: 0, atMs: 0 },
+      { light: "dark", atKm: 30, atMs: 30 * 60_000 },
+    ]);
+    expect(names([run("dark", 0)])).toEqual(["dark"]);
+    expect(lightChanges([])).toEqual([]);
   });
 });

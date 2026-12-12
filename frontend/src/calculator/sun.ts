@@ -1,5 +1,8 @@
 import SunCalc from "suncalc";
 import type { SunriseSunsetEntry } from "./weather";
+import type { GpxTrackPoint } from "../types";
+import { etaAtKm } from "./courseCues";
+import { interpolateLatLon } from "./gpxParser";
 
 /** Where the rider is at one moment along the course. */
 export interface CoursePosition {
@@ -154,4 +157,68 @@ export function lightRuns(
     }
   }
   return runs.filter((r) => r.endKm > r.startKm);
+}
+
+/** The light along a split of the track, from its riding times (UTC ms). */
+export function lightAlong(
+  track: GpxTrackPoint[],
+  startKm: number,
+  endKm: number,
+  startMs: number,
+  endMs: number,
+): LightRun[] {
+  const split = { startKm, endKm, startMs, endMs };
+  return lightRuns(
+    startKm,
+    endKm,
+    (km) => etaAtKm(km, split),
+    (km) => interpolateLatLon(track, km),
+  );
+}
+
+export const LIGHT_COLORS: Readonly<Record<Light, string>> = {
+  day: "#d6c27a",
+  dawn: "#c084fc",
+  dusk: "#c084fc",
+  dark: "#312e81",
+};
+
+export const LIGHT_LABELS: Readonly<Record<Light, string>> = {
+  day: "Day",
+  dawn: "Dawn",
+  dusk: "Dusk",
+  dark: "Dark",
+};
+
+/** One kind of light the rider rides into, and where and when it starts. */
+export interface LightChange {
+  light: Light;
+  atKm: number;
+  atMs: number;
+}
+
+/**
+ * The kinds of light a split or segment passes through, in order, with where
+ * each starts: the first is the light at the start. Runs from several splits
+ * can be passed in course order; a change during a rest stop shows as the
+ * next split starting in other light. Dawn or dusk between day and dark is
+ * left out (day into night already says it), but kept at either end, such as
+ * a split that ends at dusk.
+ */
+export function lightChanges(runs: LightRun[]): LightChange[] {
+  const merged: LightChange[] = [];
+  for (const r of runs) {
+    if (merged[merged.length - 1]?.light !== r.light) {
+      merged.push({ light: r.light, atKm: r.startKm, atMs: r.startMs });
+    }
+  }
+  const twilight = (l: Light) => l === "dawn" || l === "dusk";
+  const out = merged.filter((c, i) => {
+    if (!twilight(c.light) || i === 0 || i === merged.length - 1) return true;
+    const a = merged[i - 1].light;
+    const b = merged[i + 1].light;
+    return !((a === "day" && b === "dark") || (a === "dark" && b === "day"));
+  });
+  // Dropping twilight can leave two of the same side by side.
+  return out.filter((c, i) => i === 0 || out[i - 1].light !== c.light);
 }
