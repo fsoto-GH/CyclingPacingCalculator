@@ -23,6 +23,8 @@ import {
   formatFluidTotal,
   fuelingPlanStatus,
   planCues,
+  planLeftovers,
+  planSchedule,
   splitDurationMin,
   UNDER_TARGET_RATIO,
   type FluidUnits,
@@ -162,18 +164,34 @@ function CueList({
   tz: string;
 }) {
   const units = useContext(FluidUnitsContext);
-  const cues = planCues(document, false, units);
-  const bottles = document.config.bottles.length;
+  const [detailed, setDetailed] = useState(false);
+  const cues = detailed ? planCues(document, true, units) : planSchedule(document, units);
   return (
     <details className="fueling-cues">
       <summary>
-        Cue list · {cues.length} {cues.length === 1 ? "stop" : "stops"} to eat
-        or refill
-        {bottles > 0 &&
-          `, plus bottle sips every ${document.config.slotMin} min`}
+        Cue list · {cues.length} {cues.length === 1 ? "cue" : "cues"}
+        {detailed ? ", every event" : ""}
       </summary>
+      <div className="fueling-cue-modes" role="group" aria-label="Cue list detail">
+        <button
+          type="button"
+          className={`fueling-cue-mode${detailed ? "" : " fueling-cue-mode--active"}`}
+          aria-pressed={!detailed}
+          onClick={() => setDetailed(false)}
+        >
+          Simple
+        </button>
+        <button
+          type="button"
+          className={`fueling-cue-mode${detailed ? " fueling-cue-mode--active" : ""}`}
+          aria-pressed={detailed}
+          onClick={() => setDetailed(true)}
+        >
+          Every event
+        </button>
+      </div>
       {cues.length === 0 ? (
-        <p className="fueling-muted">Only bottle sips in this plan.</p>
+        <p className="fueling-muted">Nothing to take in this plan.</p>
       ) : (
         <ol className="fueling-cue-list">
           {cues.map((cue) => (
@@ -190,6 +208,19 @@ function CueList({
         </ol>
       )}
     </details>
+  );
+}
+
+/** What the saved plan leaves unused at the end of the split. */
+function Leftovers({ document }: { document: NutritionPlanDocument }) {
+  const units = useContext(FluidUnitsContext);
+  const left = planLeftovers(document, units);
+  return (
+    <p className="fueling-split-note fueling-leftovers">
+      {left.length
+        ? `Left over at the end: ${left.join(", ")}.`
+        : "Everything packed gets used."}
+    </p>
   );
 }
 
@@ -424,6 +455,9 @@ function FuelingSplit({
               totals={status.totals}
               dimmed={status.kind === "stale"}
             />
+          )}
+          {(status.kind === "current" || status.kind === "stale") && row.formSplit?.nutrition && (
+            <Leftovers document={row.formSplit.nutrition} />
           )}
           {status.kind === "current" && row.formSplit?.nutrition && (
             <CueList

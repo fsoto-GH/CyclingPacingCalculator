@@ -177,6 +177,103 @@ export function planCues(
 }
 
 /**
+ * What a saved plan leaves unused at the end of the split: vest water, bottle
+ * sips never drunk, and gels, chews or salt tabs never taken. Empty when
+ * everything packed is used.
+ */
+export function planLeftovers(
+  document: NutritionPlanDocument,
+  units: FluidUnits = "ml",
+): string[] {
+  const { config, events } = document;
+  const left: string[] = [];
+  const vestDrunk = events
+    .filter((event) => event.kind === "water")
+    .reduce((sum, event) => sum + event.fluid * event.qty, 0);
+  const vestLeft = config.vestVolumeMl - vestDrunk;
+  if (vestLeft >= 0.5) left.push(`${formatFluid(vestLeft, units)} vest water`);
+  config.bottles.forEach((bottle, index) => {
+    const drunk = events
+      .filter((event) => event.kind === "sip" && event.bottleNumber === index + 1)
+      .reduce((sum, event) => sum + event.qty, 0);
+    const sipsLeft = bottle.sips - drunk;
+    if (sipsLeft <= 0) return;
+    const name = bottle.label?.trim() ? `Bottle ${index + 1} · ${bottle.label.trim()}` : `Bottle ${index + 1}`;
+    const sips = sipsLeft === bottle.sips ? "all" : `${sipsLeft} of ${bottle.sips}`;
+    left.push(`${sips} sips of ${name} (${formatFluid((bottle.volumeMl * sipsLeft) / bottle.sips, units)})`);
+  });
+  for (const item of config.solids) {
+    const used = events
+      .filter((event) => event.itemId === item.id)
+      .reduce((sum, event) => sum + event.qty * item.portion, 0);
+    const count = Math.round((item.stock - used) * 2) / 2;
+    if (count > 0) left.push(`${item.label} ×${count}`);
+  }
+  return left;
+}
+
+/**
+ * A cue sheet short enough for an ultra: one line when each bottle starts
+ * (which is also when the one before should be empty), one when the last
+ * bottle should be finished, each gel, chew and salt as planned, and vest
+ * water as one total per hour at the hour mark.
+ */
+export function planSchedule(
+  document: NutritionPlanDocument,
+  units: FluidUnits = "ml",
+): CueLine[] {
+  const events = [...document.events].sort((a, b) => a.tMin - b.tMin);
+  // Lines at the same minute, bottles first, then food, then water.
+  const lines: { tMin: number; order: number; text: string }[] = [];
+
+  const bottles = new Map<number, { label: string; first: number; last: number; sips: number }>();
+  for (const event of events) {
+    if (event.kind !== "sip") continue;
+    const number = event.bottleNumber ?? 1;
+    const bottle = bottles.get(number);
+    if (bottle) {
+      bottle.last = event.tMin;
+      bottle.sips += event.qty;
+    } else {
+      bottles.set(number, { label: event.label || `Bottle ${number}`, first: event.tMin, last: event.tMin, sips: event.qty });
+    }
+  }
+  const drunk = [...bottles.values()].sort((a, b) => a.first - b.first);
+  drunk.forEach((bottle, index) => {
+    const every = bottle.last > bottle.first ? Math.round((bottle.last - bottle.first) / (bottle.sips - 1)) : 0;
+    const pace = `· ${bottle.sips} ${bottle.sips === 1 ? "sip" : "sips"}${every ? `, about every ${every} min` : ""}`;
+    const previous = drunk[index - 1];
+    const start = previous ? `Finish ${previous.label} · start ${bottle.label}` : `Start ${bottle.label}`;
+    lines.push({ tMin: bottle.first, order: 0, text: `${start} ${pace}` });
+  });
+  const last = drunk[drunk.length - 1];
+  if (last && last.last > last.first) lines.push({ tMin: last.last, order: 0, text: `Finish ${last.label}` });
+
+  const vestByHour = new Map<number, number>();
+  for (const event of events) {
+    if (event.kind === "sip") continue;
+    if (event.kind === "water") {
+      const hour = Math.floor(event.tMin / 60);
+      vestByHour.set(hour, (vestByHour.get(hour) ?? 0) + event.fluid * event.qty);
+      continue;
+    }
+    lines.push({ tMin: event.tMin, order: 1, text: `${event.label}${event.qty > 1 ? ` ×${event.qty}` : ""}` });
+  }
+  for (const [hour, ml] of vestByHour) {
+    if (ml < 1) continue;
+    const until = Math.min((hour + 1) * 60, document.config.durationMin);
+    lines.push({ tMin: hour * 60, order: 2, text: `Vest water ${formatFluid(ml, units)} before ${formatElapsedMin(until)}` });
+  }
+
+  const byMinute = new Map<number, string[]>();
+  for (const line of lines.sort((a, b) => a.tMin - b.tMin || a.order - b.order)) {
+    const tMin = Math.floor(line.tMin);
+    byMinute.set(tMin, [...(byMinute.get(tMin) ?? []), line.text]);
+  }
+  return [...byMinute].map(([tMin, items]) => ({ tMin, items }));
+}
+
+/**
  * Planner defaults from the user's nutrition settings: cadence and spacing,
  * absorption limits, and the sweat test (in ml). The sweat rate and sodium
  * are the ones typed in Settings, else read from the sweat log (planSweat).

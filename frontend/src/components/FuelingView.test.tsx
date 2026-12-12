@@ -195,6 +195,18 @@ describe("Fueling tab", () => {
     expect(first.getAttribute("aria-expanded")).toBe("true");
     expect(host.textContent).toContain("Cue list");
     expect(host.querySelector(".fueling-summary")?.textContent).toMatch(/\d\.\d\d L/);
+    expect(host.querySelector(".fueling-leftovers")?.textContent).toMatch(/^Left over at the end: |^Everything packed gets used\.$/);
+    // The cue list starts simple; "Every event" lists each sip too.
+    const cueCount = () => host.querySelectorAll(".fueling-cue-list li").length;
+    const simple = cueCount();
+    const [simpleButton, everyButton] = host.querySelectorAll<HTMLButtonElement>(".fueling-cue-mode");
+    expect(simpleButton.getAttribute("aria-pressed")).toBe("true");
+    act(() => everyButton.click());
+    expect(everyButton.getAttribute("aria-pressed")).toBe("true");
+    expect(host.querySelector(".fueling-cues summary")?.textContent).toContain("every event");
+    expect(cueCount()).toBeGreaterThanOrEqual(simple);
+    act(() => simpleButton.click());
+    expect(cueCount()).toBe(simple);
 
     act(() =>
       root.render(

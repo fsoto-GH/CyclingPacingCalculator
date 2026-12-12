@@ -8,6 +8,8 @@ import {
   formatFluidTotal,
   fuelingPlanStatus,
   planCues,
+  planLeftovers,
+  planSchedule,
   planTotals,
   plannerDefaults,
   splitDurationMin,
@@ -182,6 +184,71 @@ describe("planCues", () => {
       tMin: 0,
       items: ["Bottle 1 sip"],
     });
+  });
+});
+
+describe("planLeftovers", () => {
+  it("lists vest water, undrunk sips and untaken food", () => {
+    // 2 of 12 sips drunk, 120 ml of a 2 L vest, 1 of 3 gels, no chew, both salt tabs.
+    expect(planLeftovers(makeDocument())).toEqual([
+      "1,880 ml vest water",
+      "10 of 12 sips of Bottle 1 (592 ml)",
+      "Gel ×2",
+      "Chew ×1",
+    ]);
+    expect(planLeftovers(makeDocument(), "floz")[0]).toBe("63.6 fl oz vest water");
+  });
+
+  it("names a labelled bottle and is empty when everything is used", () => {
+    const document = makeDocument();
+    document.config.bottles = [{ ...document.config.bottles[0], label: "Sprite", sips: 2 }];
+    document.config.vestVolumeMl = 120;
+    document.config.solids = document.config.solids.filter((item) => item.id === "salt");
+    expect(planLeftovers(document)).toEqual([]);
+    document.config.bottles[0].sips = 3;
+    expect(planLeftovers(document)).toEqual(["1 of 3 sips of Bottle 1 · Sprite (237 ml)"]);
+  });
+});
+
+describe("planSchedule", () => {
+  /** Two bottles of spread sips, a half gel, a salt tab and vest water over 150 min. */
+  function spreadDocument(): NutritionPlanDocument {
+    const document = makeDocument(150);
+    const sip = (tMin: number, bottleNumber: number, label: string) => ({
+      tMin, itemId: "bottle", label, kind: "sip" as const, qty: 1, carbs: 10, sodium: 100, fluid: 60, bottleNumber,
+    });
+    const water = (tMin: number, ml: number) => ({
+      tMin, itemId: "vest", label: "Vest water", kind: "water" as const, qty: ml, carbs: 0, sodium: 0, fluid: 1,
+    });
+    document.events = [
+      ...[10, 20, 40, 50].map((t) => sip(t, 1, "Bottle 1 · Fanta")),
+      ...[70, 90, 110].map((t) => sip(t, 2, "Bottle 2")),
+      { tMin: 35, itemId: "gel", label: "Gel ½", kind: "solid", qty: 1, carbs: 22.5, sodium: 0, fluid: 0 },
+      { tMin: 70, itemId: "salt", label: "Salt tab", kind: "salt", qty: 2, carbs: 0, sodium: 250, fluid: 0 },
+      water(30, 90), water(40, 60), water(130, 150),
+    ];
+    return document;
+  }
+
+  it("says when each bottle starts and ends, with food and hourly vest water", () => {
+    expect(planSchedule(spreadDocument())).toEqual([
+      { tMin: 0, items: ["Vest water 150 ml before 1:00"] },
+      { tMin: 10, items: ["Start Bottle 1 · Fanta · 4 sips, about every 13 min"] },
+      { tMin: 35, items: ["Gel ½"] },
+      { tMin: 70, items: ["Finish Bottle 1 · Fanta · start Bottle 2 · 3 sips, about every 20 min", "Salt tab ×2"] },
+      { tMin: 110, items: ["Finish Bottle 2"] },
+      { tMin: 120, items: ["Vest water 150 ml before 2:30"] },
+    ]);
+    expect(planSchedule(spreadDocument(), "floz")[0].items).toEqual(["Vest water 5.1 fl oz before 1:00"]);
+  });
+
+  it("handles a legacy single sip event and a plan without bottles", () => {
+    expect(planSchedule(makeDocument())[0]).toEqual({ tMin: 0, items: ["Start Bottle 1 · 2 sips", "Vest water 120 ml before 1:00"] });
+    const noBottles = spreadDocument();
+    noBottles.events = noBottles.events.filter((event) => event.kind !== "sip");
+    expect(planSchedule(noBottles).map((cue) => cue.items.join(" | "))).toEqual([
+      "Vest water 150 ml before 1:00", "Gel ½", "Salt tab ×2", "Vest water 150 ml before 2:30",
+    ]);
   });
 });
 

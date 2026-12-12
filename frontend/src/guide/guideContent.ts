@@ -901,7 +901,8 @@ The Fueling tab lists every riding split (transit segments are left out) with it
 
 - **Course fueling** at the top: how many splits are planned, how many need re-optimizing, how many are under target, and course totals.
 - Each split shows a status: **Planned**, **Re-optimize**, **Unreadable** or **No plan**, and **C / F / Na** — planned carbs, fluid and sodium as a share of target. Below 90% is flagged.
-- Open a split for its nutrient meters and **cue list**: what to take and when, timed from the split's start. Bottle sips are left out of the list; vest water is included.
+- Under the meters, **Left over at the end** lists what the plan doesn't use: vest water, bottle sips never drunk, and gels, chews or salt tabs never taken.
+- Open a split for its nutrient meters and **cue list**: what to take and when, timed from the split's start. **Simple** (the default) is a short sheet for long rides: when to start each bottle, with its sip count and roughly how often to sip (the same line says to finish the bottle before it), when to finish the last one, each gel, chew and salt tab, and vest water as one total per hour. **Every event** lists each sip and vest drink.
 - **Plan fueling** / **Edit plan** opens the planner. Set hourly targets and what you carry, **optimize**, then save. Closing with unsaved changes asks first.
 - In the planner, the ml / fl oz switch also sets your **Fluid units** setting, and ☆ saves an item for reuse on other splits.
 - When a split's duration changes, its plan shows **Re-optimize**: targets and inventory still apply; only the schedule must be solved again.
@@ -921,8 +922,10 @@ The **Fueling** and **Sweat** tabs in **Settings** prefill each *new* split plan
 - **Fluid units** — how the planner shows volumes: match the course units, ml, or fl oz.
 - **Hourly targets** (carbs g/h, sodium mg/h, fluid ml/h) start every hour of a new plan. Carbs left blank start at 0; sodium or fluid left blank are filled from your sweat test if there is one, else 0.
 - On the **Sweat** tab, **sweat rate** (L/h) and **sweat sodium** (mg/L) are optional. Typed in, they replace the sweat log. With a sweat rate, new plans fill fluid targets from it, less the **allowed fluid deficit** over the split; with sweat sodium too, they fill sodium targets.
-- **Sodium replaced** — the share of sweat sodium those filled targets put back; 100% replaces all of it.
-- **Sip cadence** — minutes between drink sips. **Solid offset** — minutes after a sip to schedule a gel or chew; less than the cadence. **Minimum solid gap** — minutes between gels and chews; item rules may need longer.
+- The **allowed fluid deficit** is per split, not for the whole ride: each split's plan spreads it evenly over that split's hours, and every split allows it again. Example: sweat rate 1.0 L/h, deficit 0.6 L, 3 h split → fluid target 1000 − 600 ÷ 3 = **800 ml/h**. Three such splits end the ride about 1.8 L down; for a whole-ride limit of 0.6 L, enter 0.2 L.
+- **Sodium replaced** — the share of sweat sodium those filled targets put back; 100% replaces all of it. It's based on everything you sweat, so the deficit doesn't lower it: 1.0 L/h × 900 mg/L × 75% = **675 mg/h**.
+- Sweat settings only fill targets when a split's plan is first created. In the planner, edits to the **Sweat test** fields change the hourly targets only when you press **Apply sweat estimate to targets**.
+- **Sip cadence** — the shortest time between drink sips. Bottles are drunk in order; when they hold fewer sips than the split has cadence slots, the optimizer skips some slots so the drinks last to the finish and stay near the target curve. **Solid offset** — minutes after a sip to schedule a gel or chew; less than the cadence. **Minimum solid gap** — minutes between gels and chews; item rules may need longer.
 - **Concentration cap** limits carbohydrate relative to fluid over the **rolling window**.
 
 These are planning estimates, not medical guidance. Check labels and test your strategy in training.

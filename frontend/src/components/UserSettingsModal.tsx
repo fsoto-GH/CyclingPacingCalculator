@@ -54,7 +54,7 @@ const NUTRITION_GROUPS: { title: string; hint?: string; sweatLog?: boolean; fiel
     sweatLog: true,
     fields: [
       { key: "sweatRateLph", label: "Sweat rate (L/h)", description: "Fluid lost per hour. Typed in, it replaces your sweat log; blank uses the log.", min: 0, step: "any", optional: true },
-      { key: "allowedDeficitL", label: "Allowed fluid deficit (L)", description: "Fluid loss allowed over a split; blank means no deficit.", min: 0, step: "any", optional: true },
+      { key: "allowedDeficitL", label: "Allowed fluid deficit (L)", description: "Fluid loss allowed in each split, spread over its hours; a ride with several splits allows it in every one. Blank means no deficit.", min: 0, step: "any", optional: true },
       { key: "sweatSodiumMgL", label: "Sweat sodium (mg/L)", description: "Sodium per litre of sweat. Blank uses the average of logged tests that have it.", min: 0, step: "any", optional: true },
       { key: "sodiumSharePct", label: "Sodium replaced (%)", description: "Share of sweat sodium that filled sodium targets put back; 100 replaces all of it.", min: 0, max: 100, step: 5 },
       { key: "sweatPlanTempC", label: "Planning temperature (°C)", description: "Temperature new plans read your sweat log at. Blank uses your tests' average.", min: -30, max: 55, step: 0.5, optional: true },

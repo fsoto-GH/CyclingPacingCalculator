@@ -361,6 +361,32 @@ h1 {
   font-variant-numeric: tabular-nums;
 }
 
+.fueling-cue-modes {
+  display: inline-flex;
+  margin-top: 0.5rem;
+  border: 1px solid #3a3a3a;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.fueling-cue-mode {
+  padding: 0.2rem 0.65rem;
+  border: none;
+  background: transparent;
+  color: #9a9a9a;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.fueling-cue-mode + .fueling-cue-mode {
+  border-left: 1px solid #3a3a3a;
+}
+
+.fueling-cue-mode--active {
+  background: #1e3a5f;
+  color: #dbeafe;
+}
+
 .fueling-split-actions {
   display: flex;
   flex-wrap: wrap;
