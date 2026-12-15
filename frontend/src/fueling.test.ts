@@ -9,6 +9,7 @@ import {
   fuelingPlanStatus,
   planCues,
   planLeftovers,
+  planMakeUp,
   planSchedule,
   planTotals,
   plannerDefaults,
@@ -170,6 +171,7 @@ describe("planCues", () => {
     expect(planCues(makeDocument())).toEqual([
       { tMin: 15, items: ["Gel", "Vest water 4 sips (120 ml)"] },
       { tMin: 45, items: ["Salt tab ×2"] },
+      { tMin: 90, items: ["At the stop · make up 28 g carbs, 200 mg sodium, 512 ml"] },
     ]);
     expect(planCues(makeDocument(), false, "floz")[0].items).toEqual([
       "Gel",
@@ -184,6 +186,16 @@ describe("planCues", () => {
       tMin: 0,
       items: ["Bottle 1 sip"],
     });
+  });
+});
+
+describe("planMakeUp", () => {
+  it("says how far short the plan ends, ignoring rounding", () => {
+    expect(planMakeUp(makeDocument())).toBe("28 g carbs, 200 mg sodium, 512 ml");
+    expect(planMakeUp(makeDocument(), "floz")).toBe("28 g carbs, 200 mg sodium, 17.3 fl oz");
+    const onTarget = makeDocument();
+    onTarget.events.push({ tMin: 60, itemId: "top-up", label: "Top-up", kind: "solid", qty: 1, carbs: 25, sodium: 160, fluid: 500 });
+    expect(planMakeUp(onTarget)).toBeNull();
   });
 });
 
@@ -238,6 +250,7 @@ describe("planSchedule", () => {
       { tMin: 70, items: ["Finish Bottle 1 · Fanta · start Bottle 2 · 3 sips, about every 20 min", "Salt tab ×2"] },
       { tMin: 110, items: ["Finish Bottle 2"] },
       { tMin: 120, items: ["Vest water 5 sips (150 ml) before 2:30"] },
+      { tMin: 150, items: ["At the stop · make up 58 g carbs, 300 mg sodium, 530 ml"] },
     ]);
     expect(planSchedule(spreadDocument(), "floz")[0].items).toEqual(["Vest water 5 sips (5.1 fl oz) before 1:00"]);
     const offGrid = spreadDocument();
@@ -251,6 +264,7 @@ describe("planSchedule", () => {
     noBottles.events = noBottles.events.filter((event) => event.kind !== "sip");
     expect(planSchedule(noBottles).map((cue) => cue.items.join(" | "))).toEqual([
       "Vest water 5 sips (150 ml) before 1:00", "Gel ½", "Salt tab ×2", "Vest water 5 sips (150 ml) before 2:30",
+      "At the stop · make up 128 g carbs, 1,000 mg sodium, 950 ml",
     ]);
   });
 });

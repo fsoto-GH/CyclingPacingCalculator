@@ -173,7 +173,10 @@ export function planCues(
     items.push(text);
     byMinute.set(tMin, items);
   }
-  return [...byMinute].map(([tMin, items]) => ({ tMin, items }));
+  const cues = [...byMinute].map(([tMin, items]) => ({ tMin, items }));
+  const makeUp = planMakeUp(document, units);
+  if (makeUp) cues.push({ tMin: Math.floor(document.config.durationMin), items: [`At the stop · make up ${makeUp}`] });
+  return cues;
 }
 
 /**
@@ -187,6 +190,28 @@ function vestAmount(ml: number, sipMl: number | undefined, units: FluidUnits): s
   const sips = Math.round(ml / sipMl);
   if (sips < 1 || Math.abs(ml - sips * sipMl) > 0.5) return amount;
   return `${sips} ${sips === 1 ? "sip" : "sips"} (${amount})`;
+}
+
+/**
+ * What's left to eat and drink at the stop that ends the split: how far short
+ * of its targets the plan ends ("12 g carbs, 200 mg sodium"). Null when it
+ * ends on target. Gaps within rounding (the planner's tolerances) don't count.
+ */
+export function planMakeUp(document: NutritionPlanDocument, units: FluidUnits = "ml"): string | null {
+  const { planned, target } = planTotals(document);
+  const tolerance: NutrientTotals = {
+    carbs: Math.max(5, target.carbs * 0.01),
+    sodium: Math.max(50, target.sodium * 0.01),
+    fluid: Math.max(document.config.vestSipMl, target.fluid * 0.01),
+  };
+  const short = (key: keyof NutrientTotals) =>
+    target[key] - planned[key] > tolerance[key] ? target[key] - planned[key] : 0;
+  const parts = [
+    short("carbs") && `${Math.round(short("carbs"))} g carbs`,
+    short("sodium") && `${Math.round(short("sodium")).toLocaleString()} mg sodium`,
+    short("fluid") && formatFluid(short("fluid"), units),
+  ].filter(Boolean);
+  return parts.length ? parts.join(", ") : null;
 }
 
 /**
@@ -277,6 +302,9 @@ export function planSchedule(
     const until = Math.min((hour + 1) * 60, document.config.durationMin);
     lines.push({ tMin: hour * 60, order: 2, text: `Vest water ${vestAmount(ml, document.config.vestSipMl, units)} before ${formatElapsedMin(until)}` });
   }
+
+  const makeUp = planMakeUp(document, units);
+  if (makeUp) lines.push({ tMin: document.config.durationMin, order: 3, text: `At the stop · make up ${makeUp}` });
 
   const byMinute = new Map<number, string[]>();
   for (const line of lines.sort((a, b) => a.tMin - b.tMin || a.order - b.order)) {
