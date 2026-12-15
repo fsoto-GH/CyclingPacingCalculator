@@ -168,12 +168,12 @@ describe("fuelingPlanStatus", () => {
 describe("planCues", () => {
   it("groups non-sip events by minute", () => {
     expect(planCues(makeDocument())).toEqual([
-      { tMin: 15, items: ["Gel", "Vest water 120 ml"] },
+      { tMin: 15, items: ["Gel", "Vest water 4 sips (120 ml)"] },
       { tMin: 45, items: ["Salt tab ×2"] },
     ]);
     expect(planCues(makeDocument(), false, "floz")[0].items).toEqual([
       "Gel",
-      "Vest water 4.1 fl oz",
+      "Vest water 4 sips (4.1 fl oz)",
     ]);
     const named = makeDocument();
     named.events = named.events.map((event) =>
@@ -232,22 +232,25 @@ describe("planSchedule", () => {
 
   it("says when each bottle starts and ends, with food and hourly vest water", () => {
     expect(planSchedule(spreadDocument())).toEqual([
-      { tMin: 0, items: ["Vest water 150 ml before 1:00"] },
+      { tMin: 0, items: ["Vest water 5 sips (150 ml) before 1:00"] },
       { tMin: 10, items: ["Start Bottle 1 · Fanta · 4 sips, about every 13 min"] },
       { tMin: 35, items: ["Gel ½"] },
       { tMin: 70, items: ["Finish Bottle 1 · Fanta · start Bottle 2 · 3 sips, about every 20 min", "Salt tab ×2"] },
       { tMin: 110, items: ["Finish Bottle 2"] },
-      { tMin: 120, items: ["Vest water 150 ml before 2:30"] },
+      { tMin: 120, items: ["Vest water 5 sips (150 ml) before 2:30"] },
     ]);
-    expect(planSchedule(spreadDocument(), "floz")[0].items).toEqual(["Vest water 5.1 fl oz before 1:00"]);
+    expect(planSchedule(spreadDocument(), "floz")[0].items).toEqual(["Vest water 5 sips (5.1 fl oz) before 1:00"]);
+    const offGrid = spreadDocument();
+    offGrid.events = offGrid.events.map((event) => (event.kind === "water" && event.tMin === 30 ? { ...event, qty: 92 } : event));
+    expect(planSchedule(offGrid)[0].items).toEqual(["Vest water 152 ml before 1:00"]);
   });
 
   it("handles a legacy single sip event and a plan without bottles", () => {
-    expect(planSchedule(makeDocument())[0]).toEqual({ tMin: 0, items: ["Start Bottle 1 · 2 sips", "Vest water 120 ml before 1:00"] });
+    expect(planSchedule(makeDocument())[0]).toEqual({ tMin: 0, items: ["Start Bottle 1 · 2 sips", "Vest water 4 sips (120 ml) before 1:00"] });
     const noBottles = spreadDocument();
     noBottles.events = noBottles.events.filter((event) => event.kind !== "sip");
     expect(planSchedule(noBottles).map((cue) => cue.items.join(" | "))).toEqual([
-      "Vest water 150 ml before 1:00", "Gel ½", "Salt tab ×2", "Vest water 150 ml before 2:30",
+      "Vest water 5 sips (150 ml) before 1:00", "Gel ½", "Salt tab ×2", "Vest water 5 sips (150 ml) before 2:30",
     ]);
   });
 });

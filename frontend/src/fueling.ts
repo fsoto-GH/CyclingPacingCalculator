@@ -167,13 +167,26 @@ export function planCues(
       event.kind === "sip"
         ? `${event.label || `Bottle ${event.bottleNumber}`} sip`
         : event.kind === "water"
-          ? `Vest water ${formatFluid(event.fluid * event.qty, units)}`
+          ? `Vest water ${vestAmount(event.fluid * event.qty, document.config.vestSipMl, units)}`
           : `${event.label}${event.qty > 1 ? ` ×${event.qty}` : ""}`;
     const items = byMinute.get(tMin) ?? [];
     items.push(text);
     byMinute.set(tMin, items);
   }
   return [...byMinute].map(([tMin, items]) => ({ tMin, items }));
+}
+
+/**
+ * Vest water as whole sips of the vest's sip size with the amount after it,
+ * e.g. "4 sips (120 ml)". Amounts that aren't whole sips (plans saved before
+ * vest water was planned in sips) show only the amount.
+ */
+function vestAmount(ml: number, sipMl: number | undefined, units: FluidUnits): string {
+  const amount = formatFluid(ml, units);
+  if (!sipMl || sipMl <= 0) return amount;
+  const sips = Math.round(ml / sipMl);
+  if (sips < 1 || Math.abs(ml - sips * sipMl) > 0.5) return amount;
+  return `${sips} ${sips === 1 ? "sip" : "sips"} (${amount})`;
 }
 
 /**
@@ -262,7 +275,7 @@ export function planSchedule(
   for (const [hour, ml] of vestByHour) {
     if (ml < 1) continue;
     const until = Math.min((hour + 1) * 60, document.config.durationMin);
-    lines.push({ tMin: hour * 60, order: 2, text: `Vest water ${formatFluid(ml, units)} before ${formatElapsedMin(until)}` });
+    lines.push({ tMin: hour * 60, order: 2, text: `Vest water ${vestAmount(ml, document.config.vestSipMl, units)} before ${formatElapsedMin(until)}` });
   }
 
   const byMinute = new Map<number, string[]>();

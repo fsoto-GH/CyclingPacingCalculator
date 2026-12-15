@@ -894,7 +894,7 @@ totalDifficulty     = clamp(0..100, climb + technicalDescent + variability)
         id: "fueling-tab",
         title: "Fueling Tab",
         summary: "Planning food and drink for each split, and what the status chips mean.",
-        keywords: "fueling plan optimize re-optimize carbs fluid sodium bottle gel chew salt vest water cue list target planner remove saved items star",
+        keywords: "fueling plan optimize re-optimize carbs fluid sodium bottle gel chew salt vest water cue list target planner greedy preview solver remove saved items star",
         requires: ["calculated"],
         body: `
 The Fueling tab lists every riding split (transit segments are left out) with its duration: moving + down + adjustment time, in whole minutes.
@@ -902,8 +902,10 @@ The Fueling tab lists every riding split (transit segments are left out) with it
 - **Course fueling** at the top: how many splits are planned, how many need re-optimizing, how many are under target, and course totals.
 - Each split shows a status: **Planned**, **Re-optimize**, **Unreadable** or **No plan**, and **C / F / Na** — planned carbs, fluid and sodium as a share of target. Below 90% is flagged.
 - Under the meters, **Left over at the end** lists what the plan doesn't use: vest water, bottle sips never drunk, and gels, chews or salt tabs never taken.
-- Open a split for its nutrient meters and **cue list**: what to take and when, timed from the split's start. **Simple** (the default) is a short sheet for long rides: when to start each bottle, with its sip count and roughly how often to sip (the same line says to finish the bottle before it), when to finish the last one, each gel, chew and salt tab, and vest water as one total per hour. **Every event** lists each sip and vest drink.
+- Open a split for its nutrient meters and **cue list**: what to take and when, timed from the split's start. **Simple** (the default) is a short sheet for long rides: when to start each bottle, with its sip count and roughly how often to sip (the same line says to finish the bottle before it), when to finish the last one, each gel, chew and salt tab, and vest water as one total per hour, counted in sips of the vest's sip size (e.g. "Vest water 4 sips (120 ml) before 1:00"). **Every event** lists each sip and vest drink.
 - **Plan fueling** / **Edit plan** opens the planner. Set hourly targets and what you carry, **optimize**, then save. Closing with unsaved changes asks first.
+- **Greedy preview** vs **Optimize plan**: the preview is instant and works without the solver. It spreads bottle sips evenly over the split, adds one kind of solid (the first packed item that needs water) whenever carbs fall behind, then tops up fluid with vest water. It doesn't balance sodium or apply every limit (such as the concentration cap), and it can't be saved; use it for a quick look at what you packed. **Optimize plan** runs the HiGHS solver (usually about a second). It uses every item, chooses which slots get bottle sips, keeps carbs, sodium and fluid as close to their target curves as it can, with carbs given the most weight, and applies every limit. Only an optimized plan can be saved.
+- Above the results, the shaded box lists **problems**: targets the plan can't reach, or limits a preview breaks. Plain notes under it are for information only. For example, a bottle mixed at more than 2,000 mg/L sodium gets a note: that's how salty each sip tastes, not a limit, since the other fluids you drink dilute it. A bottle's editor shows its mix (carbs % and sodium mg/L) as you type.
 - In the planner, the ml / fl oz switch also sets your **Fluid units** setting, and ☆ saves an item for reuse on other splits.
 - When a split's duration changes, its plan shows **Re-optimize**: targets and inventory still apply; only the schedule must be solved again.
 - **Remove plan** deletes a split's plan. A split can't be planned if it has no riding time or lasts more than 24 hours; split it on the Course tab.
