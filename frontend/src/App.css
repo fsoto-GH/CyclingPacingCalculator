@@ -11656,6 +11656,9 @@ path.polyline-clickable {
 /* -- Course description field --------------------------------------------- */
 .course-description-field {
   margin-bottom: 0.75rem;
+  /* Contain the floated char count; otherwise the fields grid below shrinks
+     to sit beside it and its inputs stop short of the right edge. */
+  display: flow-root;
 }
 
 .course-description-textarea {
@@ -14190,8 +14193,7 @@ button.rs-check-changes:disabled {
   color: #f5c46a;
 }
 
-.course-cues-empty,
-.course-cues-note {
+.course-cues-empty {
   margin: 0.4rem 0 0;
   color: #8a9099;
   font-size: 0.75rem;
@@ -14229,4 +14231,351 @@ button.rs-check-changes:disabled {
 .field label.usm-check input {
   width: auto;
   margin: 0;
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   Phone layout — designed for iPhone 17 / 17 Pro portrait (402 px), also
+   checked at Pro Max (440 px). Kept in one block, after everything else,
+   so it wins over the older breakpoints without !important.
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* Stacked split (a card under 700px wide, any screen): the map canvas has a
+   fixed height, so the side-by-side pane's 650/790px floor only left an empty
+   gap between the map and Surface & roads. */
+.split-two-pane--stacked,
+.split-two-pane--stacked:has(.surface-panel) {
+  min-height: 0;
+}
+
+.split-two-pane--stacked .split-map-col:has(.surface-panel) {
+  height: auto;
+  min-height: 0;
+}
+
+.split-two-pane--stacked .split-map-body {
+  flex: none;
+}
+
+/* Short/long label pairs: long everywhere but on a phone. */
+.lbl-short {
+  display: none;
+}
+
+/* Compact course header (phone, or a title too long for the full row):
+   the title may wrap instead of being cut short, and the four slots sit
+   on the right. */
+.course-settings-header--compact > .split-header-left {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.course-settings-header--compact .split-header-titlerow {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+
+.course-settings-header--compact .split-header-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.course-header-actions--compact {
+  flex-wrap: nowrap;
+}
+
+/* "⋯" header menu (compact header). */
+.hdr-overflow {
+  position: relative;
+}
+
+.hdr-overflow-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 50;
+  min-width: 11rem;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  background: #1c1f24;
+  border: 1px solid #343b45;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+.hdr-overflow-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 40px;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #e2e8f0;
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hdr-overflow-item:hover:not(:disabled),
+.hdr-overflow-item:focus-visible {
+  background: #2a3039;
+}
+
+.hdr-overflow-item:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+@media (max-width: 599px) {
+  /* ── 0. Give the width back ── */
+  .app-container {
+    padding: 0.5rem;
+  }
+
+  .projections-tab {
+    padding: 0.5rem;
+  }
+
+  .course-form .segment-body,
+  .course-settings-card > .segment-body {
+    padding: 8px;
+  }
+
+  .course-settings-card > .course-settings-header,
+  .segment-form > .segment-header,
+  .split-form > .split-header {
+    padding: 0.5rem 8px;
+  }
+
+  .split-body,
+  .rs-section-body {
+    padding: 0.5rem 8px;
+  }
+
+  /* Text under 16px makes iPhone Safari zoom in on focus. */
+  .field input,
+  .field select,
+  .field textarea,
+  .course-description-field textarea,
+  .tz-input {
+    font-size: 16px;
+  }
+
+  .field input[type="number"],
+  .field input[type="text"],
+  .field input[type="datetime-local"],
+  .field select,
+  .tz-input {
+    height: 36px;
+  }
+
+  /* ── 1. Header actions: Export / Share / Save / ⋯, same on every tab ── */
+  .course-header-actions--phone {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) 40px;
+    gap: 6px;
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .course-header-actions--phone > .segments-toggle-btn,
+  .course-header-actions--phone .hdr-overflow-btn {
+    width: 100%;
+    min-height: 32px;
+    justify-content: center;
+    font-size: 0.78rem;
+  }
+
+  .course-header-actions--phone > .update-plan-error {
+    grid-column: 1 / -1;
+  }
+
+  /* ── 2. Course inputs: two columns that fill their cells ── */
+  .fields-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem 0.6rem;
+  }
+
+  .fields-grid .span-two-columns {
+    grid-column: 1 / -1;
+  }
+
+  /* The ▲/▼ steppers are too small to tap; the keypad does the job. */
+  .number-input-steppers {
+    display: none;
+  }
+
+  /* Units / Distance Mode: one tidy row each, hint in the ? popover. */
+  .toggle-row--inline {
+    flex-wrap: nowrap;
+    padding: 0.4rem 0.6rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .toggle-row--inline .toggle-row-label-group {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .toggle-row--inline .toggle-row-label-group .hint {
+    display: none;
+  }
+
+  .toggle-row--inline .toggle-group {
+    width: 11rem;
+    flex: none;
+  }
+
+  /* ── 3. Toolbar: four equal buttons on one row; pagination on one row ── */
+  .lbl-long {
+    display: none;
+  }
+
+  .lbl-short {
+    display: inline;
+  }
+
+  .segments-toolbar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .segments-toolbar-left,
+  .segments-toolbar-right {
+    display: contents;
+  }
+
+  .segments-toolbar .segments-toggle-btn:not(.an-outdated-btn) {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 32px;
+    justify-content: center;
+  }
+
+  .seg-pagination {
+    flex-wrap: nowrap;
+  }
+
+  .seg-pagination .seg-page-btn {
+    min-width: 36px;
+    min-height: 32px;
+  }
+
+  .seg-page-label {
+    text-align: center;
+  }
+
+  /* ── 4. Splits: full width, a coloured stripe instead of an indent ── */
+  .course-form .splits-container {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .splits-container > .split-form {
+    border-left: 3px solid rgba(67, 97, 238, 0.55);
+  }
+
+  .split-view-bar,
+  .segment-view-bar {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+
+  .split-layout-btn {
+    line-height: 26px;
+    font-size: 12px;
+  }
+
+  /* Rest stop cards lose their box: a divider is enough at this width. */
+  .rs-section {
+    border: 0;
+    border-top: 1px solid #2e2e2e;
+    border-radius: 0;
+    background: none;
+    margin-top: 0.4rem;
+  }
+
+  .rs-toggle-row {
+    padding: 0.45rem 0;
+    background: none;
+  }
+
+  .rs-section-body {
+    padding: 0.4rem 0 0.6rem;
+  }
+
+  .split-map-col--full:has(.surface-panel) {
+    height: auto;
+    min-height: 0;
+  }
+
+  /* ── 6. Surface & roads: full-width mode control, nothing cut off ── */
+  .surface-panel-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.4rem;
+  }
+
+  .surface-panel-mode {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .surface-panel-mode-label {
+    display: none;
+  }
+
+  .surface-panel-mode-btn {
+    min-height: 30px;
+    padding: 0 0.25rem;
+  }
+
+  /* ── 7. Race Sheet: tile summary ── */
+  .split-results-notes--clampable {
+    cursor: pointer;
+  }
+
+  .split-results-notes--clampable:not(.split-results-notes--open)
+    .split-results-notes-body {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .split-results-notes--clampable .split-results-notes-header::after {
+    content: "▸";
+    color: #64748b;
+  }
+
+  .split-results-notes--open .split-results-notes-header::after {
+    content: "▾";
+  }
+
+  .course-proj-summary > .split-results-panel {
+    padding: 0.5rem 0;
+  }
+
+  /* Rows that are zero or repeat another (Sleep 0, Active = Elapsed…). */
+  .race-summary-grid > .rs-row--redundant {
+    display: none;
+  }
+
+  /* Every result grid (course summary, its More details, segments,
+     splits): the same two-column label-over-value list. */
+  .split-results-grid,
+  .projections-view .proj-split-results-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem 0.75rem;
+  }
+
+  .split-results-grid dd,
+  .projections-view .proj-split-results-grid dd {
+    font-variant-numeric: tabular-nums;
+  }
 }

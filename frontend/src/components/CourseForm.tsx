@@ -4,6 +4,7 @@
   useCallback,
   useMemo,
   useRef,
+  useLayoutEffect,
   useTransition,
   useDeferredValue,
   lazy,
@@ -136,6 +137,8 @@ import {
 } from "../calculator/quickSetup";
 import { AutoNameOutdatedBadge, AutoNameUndoToast } from "./AutoNameNotice";
 import DraftTextarea from "./DraftTextarea";
+import { usePhoneScreen } from "./useExpandedMap";
+import { HeaderOverflowMenu, type OverflowItem } from "./HeaderOverflowMenu";
 import { flushAllDrafts } from "../hooks/pendingDrafts";
 import {
   applyAutoNames,
@@ -1296,6 +1299,15 @@ export default function CourseForm() {
   const { user, userSettings, updateUserSettings, enableRealtimeView } =
     useAppSettings();
   const { login, logout } = useAuth();
+  const isPhone = usePhoneScreen();
+  const [descExpanded, setDescExpanded] = useState(false);
+  /** Race Sheet totals: on a phone, drop the seconds once there are minutes. */
+  const fmtDur = (h: number, mode?: "full") =>
+    mode === "full"
+      ? formatHours(h, mode)
+      : isPhone && Math.abs(h) >= 1 / 60
+      ? formatHours(h).replace(/ \d+s$/, "")
+      : formatHours(h);
   const { setSelectedTypes, setRadiusM } = React.useContext(AmenityContext);
 
   useEffect(() => {
@@ -3445,6 +3457,183 @@ export default function CourseForm() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allErrors, calcKey]);
 
+  // The header switches to the compact action row (Export / Share / Save /
+  // ⋯) on a phone, and on any width where the full row leaves the title
+  // too little room: cut short, or its lock and dot pushed to a new line.
+  const courseHeaderRef = useRef<HTMLDivElement>(null);
+  const [headerCrowded, setHeaderCrowded] = useState(false);
+  // Header width at which the full row fits again (hysteresis, no flicker).
+  const headerFitsAtRef = useRef(0);
+  const compactHeader = isPhone || headerCrowded;
+  // Anything that changes the title or the buttons: try the full row again.
+  useLayoutEffect(() => {
+    setHeaderCrowded(false);
+  }, [activeTab, form.name, activePlan, isPlanDirty, user]);
+  useLayoutEffect(() => {
+    const header = courseHeaderRef.current;
+    if (!header || isPhone) return;
+    const check = () => {
+      if (headerCrowded) {
+        if (header.clientWidth >= headerFitsAtRef.current)
+          setHeaderCrowded(false);
+        return;
+      }
+      const row = header.querySelector<HTMLElement>(".split-header-titlerow");
+      if (!row) return;
+      const kids = Array.from(row.children) as HTMLElement[];
+      const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+      // Each item's one-line width; the title's measured with wrapping and
+      // clipping lifted for a moment, since it may be wrapped or cut short.
+      const natural =
+        kids.reduce((w, k) => {
+          if (!k.classList.contains("split-header-title"))
+            return w + k.getBoundingClientRect().width;
+          const { whiteSpace, maxWidth } = k.style;
+          k.style.whiteSpace = "nowrap";
+          k.style.maxWidth = "none";
+          const tw = k.scrollWidth;
+          k.style.whiteSpace = whiteSpace;
+          k.style.maxWidth = maxWidth;
+          return w + tw;
+        }, 0) +
+        gap * Math.max(0, kids.length - 1);
+      const extra = natural - row.clientWidth;
+      if (extra > 1) {
+        headerFitsAtRef.current = header.clientWidth + extra + 8;
+        setHeaderCrowded(true);
+      }
+    };
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(header);
+    return () => ro.disconnect();
+  }, [isPhone, headerCrowded, activeTab, form.name, activePlan, isPlanDirty]);
+
+  /** Compact header: Export / Share / Save in fixed slots on every tab, the
+   *  rest in a "⋯" menu listing only what this tab offers. */
+  function renderPhoneHeaderActions() {
+    const hasErrors = Object.keys(allErrors).length > 0;
+    const canSave =
+      SERVER_FUNCTIONS_ENABLED && !!user && activeTab !== "race_sheet";
+    const items: OverflowItem[] = [];
+    if (activeTab === "course") {
+      items.push(
+        {
+          key: "reset",
+          label: <>↺ Reset</>,
+          onSelect: () => setConfirmResetOpen(true),
+        },
+        {
+          key: "import",
+          label: (
+            <>
+              <i className="fas fa-download" /> Import
+            </>
+          ),
+          onSelect: () => fileInputRef.current?.click(),
+        },
+      );
+    }
+    if (canSave && activePlan) {
+      items.push({
+        key: "update",
+        label: (
+          <>
+            <i className="fa-regular fa-floppy-disk" />
+            {savePlanSaving ? " Saving…" : " Update"}
+          </>
+        ),
+        onSelect: requestUpdatePlan,
+        disabled: savePlanSaving,
+      });
+    }
+    if (activeTab === "race_sheet" && gpxTrack) {
+      if (!hourlyWeather) {
+        items.push({
+          key: "forecast",
+          label: (
+            <>
+              <i className="fa-solid fa-cloud-sun" />{" "}
+              {weatherLoading ? "Loading forecast…" : "Forecast"}
+            </>
+          ),
+          onSelect: handleFetchWeather,
+          disabled: !weatherAvailable || weatherLoading,
+        });
+      }
+      items.push({
+        key: "gpx",
+        label: (
+          <>
+            <i className="fa-solid fa-download" /> GPX
+          </>
+        ),
+        onSelect: () => setShowGpxExportModal(true),
+      });
+    }
+    return (
+      <>
+        <button
+          type="button"
+          className="segments-toggle-btn segments-toggle-btn--export"
+          onClick={() => setShowExportModal(true)}
+          disabled={hasErrors}
+          title={
+            hasErrors
+              ? "Fix validation errors before exporting"
+              : "Export course configuration or cue sheet"
+          }
+        >
+          <i className="fa-solid fa-file-export"></i> Export
+        </button>
+        {SERVER_FUNCTIONS_ENABLED && (
+          <button
+            type="button"
+            className="segments-toggle-btn segments-toggle-btn--share"
+            onClick={handleShare}
+            disabled={!activePlan}
+            title={activePlan ? "Share this plan" : "Save the plan to share it"}
+          >
+            {shareCopied ? (
+              <>
+                <i className="fas fa-check" /> Copied!
+              </>
+            ) : (
+              <>
+                <i className="fas fa-share-nodes" /> Share
+              </>
+            )}
+          </button>
+        )}
+        {SERVER_FUNCTIONS_ENABLED && (
+          <button
+            type="button"
+            className="segments-toggle-btn segments-toggle-btn--save"
+            disabled={!canSave}
+            onClick={() => {
+              setSavePlanPublic(activePlan?.is_public ?? false);
+              setSavePlanOpen(true);
+            }}
+            title={
+              !user
+                ? "Sign in to save plans"
+                : activePlan
+                  ? "Save as a new plan"
+                  : "Save current plan to your account"
+            }
+          >
+            <i className="fa-regular fa-floppy-disk"></i>
+            {activePlan ? " Save as…" : " Save"}
+          </button>
+        )}
+        <HeaderOverflowMenu items={items} />
+        {SERVER_FUNCTIONS_ENABLED && user && updatePlanError && (
+          <span className="update-plan-error">{updatePlanError}</span>
+        )}
+      </>
+    );
+  }
+
   return (
     <AllErrorsContext.Provider value={allErrors}>
       <FieldErrorContext.Provider value={visibleErrors}>
@@ -4043,7 +4232,10 @@ export default function CourseForm() {
               )}
             </div>
           )}
-          <div className="course-settings-header course-persist-header">
+          <div
+            ref={courseHeaderRef}
+            className={`course-settings-header course-persist-header${compactHeader ? " course-settings-header--compact" : ""}`}
+          >
             <div className="split-header-left">
               <div className="split-header-titlerow">
                 <button
@@ -4144,9 +4336,13 @@ export default function CourseForm() {
               </div>
             </div>
             <div
-              className="course-header-actions"
+              className={`course-header-actions${compactHeader ? " course-header-actions--compact" : ""}${isPhone ? " course-header-actions--phone" : ""}`}
               onClick={(e) => e.stopPropagation()}
             >
+              {compactHeader ? (
+                renderPhoneHeaderActions()
+              ) : (
+              <>
               {/* ── Group 1: Reset, Save as, Update ── */}
               {activeTab === "course" && (
                 <button
@@ -4272,6 +4468,8 @@ export default function CourseForm() {
                     </>
                   )}
                 </button>
+              )}
+              </>
               )}
             </div>
           </div>
@@ -5017,7 +5215,9 @@ export default function CourseForm() {
                         onClick={() => setQuickSetupOpen(true)}
                         title="Lay out segments and splits along the route"
                       >
-                        <i className="fa-solid fa-bolt"></i> Quick Setup
+                        <i className="fa-solid fa-bolt"></i>{" "}
+                        <span className="lbl-long">Quick Setup</span>
+                        <span className="lbl-short">Setup</span>
                       </button>
                       {gpxStartCity && (
                         <button
@@ -5026,7 +5226,9 @@ export default function CourseForm() {
                           onClick={handleAutoName}
                           title="Name all splits and segments using their nearest cities"
                         >
-                          <i className="fa-solid fa-tags"></i> Auto-Name
+                          <i className="fa-solid fa-tags"></i>{" "}
+                          <span className="lbl-long">Auto-Name</span>
+                          <span className="lbl-short">Name</span>
                         </button>
                       )}
                       <AutoNameOutdatedBadge
@@ -5088,7 +5290,7 @@ export default function CourseForm() {
                       onClick={() => setSegPage((p) => Math.max(0, p - 1))}
                       title="Previous page"
                     >
-                      ‹ Prev
+                      ‹<span className="lbl-long"> Prev</span>
                     </button>
                     <span className="seg-page-label">
                       {totalSegPages > 1
@@ -5107,7 +5309,7 @@ export default function CourseForm() {
                       }
                       title="Next page"
                     >
-                      Next ›
+                      <span className="lbl-long">Next </span>›
                     </button>
                     <button
                       type="button"
@@ -5323,7 +5525,10 @@ export default function CourseForm() {
                 {result && (
                   <div className="course-proj-summary">
                     {form.description?.trim() && (
-                      <div className="split-results-notes">
+                      <div
+                        className={`split-results-notes split-results-notes--clampable${descExpanded ? " split-results-notes--open" : ""}`}
+                        onClick={() => setDescExpanded((v) => !v)}
+                      >
                         <div className="split-results-notes-header">
                           <i
                             className="fa-solid fa-note-sticky"
@@ -5339,7 +5544,7 @@ export default function CourseForm() {
                       </div>
                     )}
                     <div className="split-results-panel">
-                      <dl className="split-results-grid">
+                      <dl className="split-results-grid race-summary-grid">
                         <div>
                           <dt title="Course start time">Start</dt>
                           <dd>{fmtInTz(result.start_time, form.timezone)}</dd>
@@ -5371,20 +5576,20 @@ export default function CourseForm() {
                         <div>
                           <dt title="Total elapsed time">Elapsed</dt>
                           <dd
-                            title={formatHours(
+                            title={fmtDur(
                               result.elapsed_time_hours,
                               "full",
                             )}
                           >
-                            {formatHours(result.elapsed_time_hours)}
+                            {fmtDur(result.elapsed_time_hours)}
                           </dd>
                         </div>
-                        <div>
+                        <div className={Math.abs(result.sleep_time_hours) < 1 / 3600 ? "rs-row--redundant" : undefined}>
                           <dt title="Time spent actively riding or moving">
                             Active
                           </dt>
                           <dd
-                            title={formatHours(
+                            title={fmtDur(
                               Math.max(
                                 0,
                                 result.elapsed_time_hours -
@@ -5393,7 +5598,7 @@ export default function CourseForm() {
                               "full",
                             )}
                           >
-                            {formatHours(
+                            {fmtDur(
                               Math.max(
                                 0,
                                 result.elapsed_time_hours -
@@ -5407,54 +5612,54 @@ export default function CourseForm() {
                             Moving
                           </dt>
                           <dd
-                            title={formatHours(
+                            title={fmtDur(
                               result.moving_time_hours,
                               "full",
                             )}
                           >
-                            {formatHours(result.moving_time_hours)}
+                            {fmtDur(result.moving_time_hours)}
                           </dd>
                         </div>
                         <div>
                           <dt title="Time stopped or inactive">Down</dt>
                           <dd
-                            title={formatHours(result.down_time_hours, "full")}
+                            title={fmtDur(result.down_time_hours, "full")}
                           >
-                            {formatHours(result.down_time_hours)}
+                            {fmtDur(result.down_time_hours)}
                           </dd>
                         </div>
-                        <div>
+                        <div className={Math.abs(result.sleep_time_hours) < 1 / 3600 ? "rs-row--redundant" : undefined}>
                           <dt title="Sleep time across the course">Sleep</dt>
                           <dd
-                            title={formatHours(result.sleep_time_hours, "full")}
+                            title={fmtDur(result.sleep_time_hours, "full")}
                           >
-                            {formatHours(result.sleep_time_hours)}
+                            {fmtDur(result.sleep_time_hours)}
                           </dd>
                         </div>
-                        <div>
+                        <div className={Math.abs(result.adjustment_time_hours) < 1 / 3600 ? "rs-row--redundant" : undefined}>
                           <dt title="Time spent on adjustments (rest stops, etc.)">
                             Adj Time
                           </dt>
                           <dd
-                            title={formatHours(
+                            title={fmtDur(
                               result.adjustment_time_hours,
                               "full",
                             )}
                           >
-                            {formatHours(result.adjustment_time_hours)}
+                            {fmtDur(result.adjustment_time_hours)}
                           </dd>
                         </div>
-                        <div>
+                        <div className={Math.abs(result.transit_time_hours) < 1 / 3600 ? "rs-row--redundant" : undefined}>
                           <dt title="Time spent on transit segments">
                             Transit
                           </dt>
                           <dd
-                            title={formatHours(
+                            title={fmtDur(
                               result.transit_time_hours,
                               "full",
                             )}
                           >
-                            {formatHours(result.transit_time_hours)}
+                            {fmtDur(result.transit_time_hours)}
                           </dd>
                         </div>
                         <div>

@@ -270,13 +270,6 @@ export default function CourseCues({
           </table>
         </div>
       )}
-      <p className="course-cues-note">
-        {stats
-          ? `Climbs, unpaved stretches of ${toUnit(minKm).toFixed(1)} ${unit} or more, and every highway stretch`
-          : "Climbs"}{" "}
-        as set in Settings, Race Sheet. ETAs are at the start of each, spreading
-        the split&rsquo;s riding time evenly over its distance.
-      </p>
     </section>
   );
 }

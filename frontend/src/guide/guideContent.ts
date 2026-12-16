@@ -1188,11 +1188,18 @@ The nearby stop search tries to fix missing or broken addresses by reverse geoco
         id: "browser-support",
         title: "Browser & Device Support",
         summary: "Supported screen sizes and input devices.",
-        keywords: "browser device support screen size mobile responsive minimum width touch",
+        keywords: "browser device support screen size mobile phone iphone responsive minimum width touch",
         body: `
-The app needs a modern browser. The minimum supported width is **390 px** (a typical phone in portrait); narrower screens will have layout problems. At phone widths maps, charts and tables are cramped, so use landscape or a larger device. **600 px or wider is strongly recommended.**
+The app needs a modern browser.
 
-It isn't optimised for touch-only use: GPX uploads, map interactions and multi-column forms work best with a keyboard and pointer.
+**Phones:** the phone layout is designed for **iPhone 17 / iPhone 17 Pro in portrait (402 px wide)** and is also checked on iPhone 17 Pro Max (440 px). Narrower screens aren't supported. On a phone:
+
+- The course header always shows **Export**, **Share** and **Save** in the same places; everything else (Reset, Import, Update, Forecast, GPX) is in the **⋯** menu, which lists only what the current tab offers. On any screen, the header also switches to this layout when the course name is too long to fit beside the full row of buttons.
+- Number fields open the iPhone keypad instead of showing ▲/▼ buttons.
+- Splits use the full screen width; a coloured stripe on the left shows they belong to the segment above.
+- The Race Sheet summary and its **More details** use the same two-column list, and hide rows that are zero or repeat another (Sleep, Adj Time, Transit, and Active when there's no sleep). Tap the course description to read all of it.
+
+**Tablets and computers** show the map and form side by side and fit more of each split on screen.
 `,
       },
     ],
