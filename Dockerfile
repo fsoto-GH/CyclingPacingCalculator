@@ -13,6 +13,8 @@ WORKDIR /pacing
 
 # Build frontend
 COPY frontend/package.json frontend/package-lock.json ./frontend/
+# Vendored packages (file: deps) must be present before npm ci
+COPY frontend/vendor/ ./frontend/vendor/
 RUN cd frontend && npm ci
 COPY frontend/ ./frontend/
 
