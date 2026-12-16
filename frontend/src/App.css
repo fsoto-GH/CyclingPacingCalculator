@@ -120,12 +120,14 @@ h1 {
     scrollbar-width: none;
   }
 
+  /* Still pushes Race Sheet right when there's room; when the bar has to
+     scroll (Realtime on), it shrinks to just the divider line. */
   .app-tab-spacer {
-    flex: 0 0 1px;
+    flex: 1 0 1px;
     align-self: center;
     height: 1.25rem;
     margin: 0 0.25rem;
-    background: #2e2e2e;
+    background: linear-gradient(#2e2e2e, #2e2e2e) right / 1px 100% no-repeat;
   }
 
   .app-tab-btn {
@@ -14323,6 +14325,12 @@ button.rs-check-changes:disabled {
 .hdr-overflow-item:focus-visible {
   background: #2a3039;
 }
+
+.hdr-overflow-item--reset { color: #94a3b8; }
+.hdr-overflow-item--reset:hover:not(:disabled) { color: #f87171; }
+.hdr-overflow-item--import { color: #7dd3fc; }
+.hdr-overflow-item--save { color: #a5b4fc; }
+.hdr-overflow-item--forecast { color: #67e8f9; }
 
 .hdr-overflow-item:disabled {
   opacity: 0.45;

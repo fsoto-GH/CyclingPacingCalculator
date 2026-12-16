@@ -3462,8 +3462,9 @@ export default function CourseForm() {
   // too little room: cut short, or its lock and dot pushed to a new line.
   const courseHeaderRef = useRef<HTMLDivElement>(null);
   const [headerCrowded, setHeaderCrowded] = useState(false);
-  // Header width at which the full row fits again (hysteresis, no flicker).
-  const headerFitsAtRef = useRef(0);
+  // Measured when the header went compact: the title row's one-line width
+  // and the full action row's width, to tell when the full row fits again.
+  const headerFullRef = useRef({ natural: 0, actions: 0 });
   const compactHeader = isPhone || headerCrowded;
   // Anything that changes the title or the buttons: try the full row again.
   useLayoutEffect(() => {
@@ -3473,9 +3474,20 @@ export default function CourseForm() {
     const header = courseHeaderRef.current;
     if (!header || isPhone) return;
     const check = () => {
+      const hs = getComputedStyle(header);
       if (headerCrowded) {
-        if (header.clientWidth >= headerFitsAtRef.current)
-          setHeaderCrowded(false);
+        // Room the title row would get in the full layout at this width:
+        // all of it when the actions wrap below (<= 640px), else what the
+        // actions leave. 8px of slack so it doesn't flip back and forth.
+        const content =
+          header.clientWidth -
+          parseFloat(hs.paddingLeft) -
+          parseFloat(hs.paddingRight);
+        const { natural, actions } = headerFullRef.current;
+        const room = window.matchMedia("(max-width: 640px)").matches
+          ? content
+          : content - actions - (parseFloat(hs.columnGap) || 0);
+        if (room >= natural + 8) setHeaderCrowded(false);
         return;
       }
       const row = header.querySelector<HTMLElement>(".split-header-titlerow");
@@ -3499,7 +3511,13 @@ export default function CourseForm() {
         gap * Math.max(0, kids.length - 1);
       const extra = natural - row.clientWidth;
       if (extra > 1) {
-        headerFitsAtRef.current = header.clientWidth + extra + 8;
+        headerFullRef.current = {
+          natural,
+          actions:
+            header
+              .querySelector<HTMLElement>(".course-header-actions")
+              ?.getBoundingClientRect().width ?? 0,
+        };
         setHeaderCrowded(true);
       }
     };
@@ -3515,16 +3533,29 @@ export default function CourseForm() {
     const hasErrors = Object.keys(allErrors).length > 0;
     const canSave =
       SERVER_FUNCTIONS_ENABLED && !!user && activeTab !== "race_sheet";
+    const openSaveDialog = () => {
+      setSavePlanPublic(activePlan?.is_public ?? false);
+      setSavePlanOpen(true);
+    };
+    // Menu: saving first, then file actions, Reset (destructive) last.
     const items: OverflowItem[] = [];
+    if (canSave && activePlan) {
+      items.push({
+        key: "save-as",
+        tone: "save",
+        label: (
+          <>
+            <i className="fa-regular fa-floppy-disk" /> Save as…
+          </>
+        ),
+        onSelect: openSaveDialog,
+      });
+    }
     if (activeTab === "course") {
       items.push(
         {
-          key: "reset",
-          label: <>↺ Reset</>,
-          onSelect: () => setConfirmResetOpen(true),
-        },
-        {
           key: "import",
+          tone: "import",
           label: (
             <>
               <i className="fas fa-download" /> Import
@@ -3532,25 +3563,19 @@ export default function CourseForm() {
           ),
           onSelect: () => fileInputRef.current?.click(),
         },
+        {
+          key: "reset",
+          tone: "reset",
+          label: <>↺ Reset</>,
+          onSelect: () => setConfirmResetOpen(true),
+        },
       );
-    }
-    if (canSave && activePlan) {
-      items.push({
-        key: "update",
-        label: (
-          <>
-            <i className="fa-regular fa-floppy-disk" />
-            {savePlanSaving ? " Saving…" : " Update"}
-          </>
-        ),
-        onSelect: requestUpdatePlan,
-        disabled: savePlanSaving,
-      });
     }
     if (activeTab === "race_sheet" && gpxTrack) {
       if (!hourlyWeather) {
         items.push({
           key: "forecast",
+          tone: "forecast",
           label: (
             <>
               <i className="fa-solid fa-cloud-sun" />{" "}
@@ -3586,6 +3611,37 @@ export default function CourseForm() {
         >
           <i className="fa-solid fa-file-export"></i> Export
         </button>
+        {SERVER_FUNCTIONS_ENABLED &&
+          (activePlan ? (
+            <button
+              type="button"
+              className="segments-toggle-btn segments-toggle-btn--save"
+              disabled={!canSave || savePlanSaving}
+              onClick={requestUpdatePlan}
+              title={
+                !user
+                  ? "Sign in to save plans"
+                  : `Update "${form.name?.trim() || "plan"}"`
+              }
+            >
+              <i className="fa-regular fa-floppy-disk"></i>
+              {savePlanSaving ? " Saving…" : " Update"}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="segments-toggle-btn segments-toggle-btn--save"
+              disabled={!canSave}
+              onClick={openSaveDialog}
+              title={
+                !user
+                  ? "Sign in to save plans"
+                  : "Save current plan to your account"
+              }
+            >
+              <i className="fa-regular fa-floppy-disk"></i> Save
+            </button>
+          ))}
         {SERVER_FUNCTIONS_ENABLED && (
           <button
             type="button"
@@ -3603,27 +3659,6 @@ export default function CourseForm() {
                 <i className="fas fa-share-nodes" /> Share
               </>
             )}
-          </button>
-        )}
-        {SERVER_FUNCTIONS_ENABLED && (
-          <button
-            type="button"
-            className="segments-toggle-btn segments-toggle-btn--save"
-            disabled={!canSave}
-            onClick={() => {
-              setSavePlanPublic(activePlan?.is_public ?? false);
-              setSavePlanOpen(true);
-            }}
-            title={
-              !user
-                ? "Sign in to save plans"
-                : activePlan
-                  ? "Save as a new plan"
-                  : "Save current plan to your account"
-            }
-          >
-            <i className="fa-regular fa-floppy-disk"></i>
-            {activePlan ? " Save as…" : " Save"}
           </button>
         )}
         <HeaderOverflowMenu items={items} />

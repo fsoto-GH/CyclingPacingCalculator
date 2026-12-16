@@ -6,6 +6,8 @@ export interface OverflowItem {
   onSelect: () => void;
   disabled?: boolean;
   title?: string;
+  /** Colour family, matching the desktop button (reset, import, save, forecast). */
+  tone?: string;
 }
 
 /**
@@ -53,7 +55,7 @@ export function HeaderOverflowMenu({ items }: { items: OverflowItem[] }) {
               key={it.key}
               type="button"
               role="menuitem"
-              className="hdr-overflow-item"
+              className={`hdr-overflow-item${it.tone ? ` hdr-overflow-item--${it.tone}` : ""}`}
               disabled={it.disabled}
               title={it.title}
               onClick={() => {
