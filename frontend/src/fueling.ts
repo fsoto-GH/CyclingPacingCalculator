@@ -250,6 +250,100 @@ export function planLeftovers(
   return left;
 }
 
+export interface PackLine {
+  name: string;
+  /** "×9" */
+  count: string;
+  /** "45 g · 0 mg each · 7 planned" */
+  detail: string;
+  /** Splits that pack it, in course order. */
+  splits: string[];
+}
+
+export interface PackList {
+  /** Carried from the start: the pack list proper. */
+  carried: PackLine[];
+  /** Bought on the route, e.g. sodas. */
+  bought: PackLine[];
+}
+
+const amountText = (value: number) => (Math.round(value * 10) / 10).toLocaleString();
+
+/**
+ * Everything the plans use, summed over the course: items carried from the
+ * start (the pack list) and items bought on the route. Gels, chews and salt
+ * count their stock, with how many the plans use; bottles with a mix count
+ * one mix per bottle. Plain water bottles and the vest are left out. Items
+ * match by name and values, so "Gel" with 45 g on two splits is one line.
+ */
+export function packList(
+  plans: { name: string; document: NutritionPlanDocument }[],
+  units: FluidUnits = "ml",
+): PackList {
+  interface Entry { bought: boolean; order: number; name: string; count: number; planned: number; detail: (e: Entry) => string; splits: string[] }
+  const entries = new Map<string, Entry>();
+  const add = (key: string, make: () => Omit<Entry, "count" | "planned" | "splits" | "order">, count: number, planned: number, split: string) => {
+    const entry = entries.get(key) ?? { ...make(), order: entries.size, count: 0, planned: 0, splits: [] };
+    entry.count += count;
+    entry.planned += planned;
+    if (!entry.splits.includes(split)) entry.splits.push(split);
+    entries.set(key, entry);
+  };
+
+  for (const { name: split, document } of plans) {
+    const { config, events } = document;
+    config.bottles.forEach((bottle, index) => {
+      if (!(bottle.carbs > 0) && !(bottle.sodium > 0)) return; // plain water: nothing to pack
+      const bought = bottle.bought === true;
+      const label = bottle.label?.trim() ?? "";
+      const drunk = events.some((event) => event.kind === "sip" && event.bottleNumber === index + 1) ? 1 : 0;
+      const each = `${amountText(bottle.carbs)} g carbs, ${amountText(bottle.sodium)} mg sodium per ${formatFluid(bottle.volumeMl, units)}`;
+      add(
+        `bottle|${label.toLowerCase()}|${bottle.volumeMl}|${bottle.carbs}|${bottle.sodium}|${bought}`,
+        () => ({
+          bought,
+          name: bought ? label || "Bottle" : `${label || "Bottle"} mix`,
+          detail: (e) => [
+            bought ? each : `for ${e.count} ${e.count === 1 ? "bottle" : "bottles"} · ${each}`,
+            e.planned < e.count ? `${e.count - e.planned} not drunk` : "",
+          ].filter(Boolean).join(" · "),
+        }),
+        1,
+        drunk,
+        split,
+      );
+    });
+    for (const item of config.solids) {
+      const bought = item.bought === true;
+      const used = events
+        .filter((event) => event.itemId === item.id)
+        .reduce((sum, event) => sum + event.qty * item.portion, 0);
+      const salt = item.type === "salt";
+      add(
+        `${item.type}|${item.label.trim().toLowerCase()}|${item.carbs}|${item.sodium}|${item.portion}|${bought}`,
+        () => ({
+          bought,
+          name: item.label.trim(),
+          detail: (e) => [
+            salt ? `${amountText(item.sodium)} mg each` : `${amountText(item.carbs)} g · ${amountText(item.sodium)} mg each`,
+            e.planned < e.count - 0.01 ? `${amountText(e.planned)} planned` : "",
+          ].filter(Boolean).join(" · "),
+        }),
+        item.stock,
+        used,
+        split,
+      );
+    }
+  }
+
+  const lines = [...entries.values()].sort((a, b) => a.order - b.order);
+  const line = (e: Entry): PackLine => ({ name: e.name, count: `×${amountText(e.count)}`, detail: e.detail(e), splits: e.splits });
+  return {
+    carried: lines.filter((e) => !e.bought && e.count > 0).map(line),
+    bought: lines.filter((e) => e.bought && e.count > 0).map(line),
+  };
+}
+
 /**
  * A cue sheet short enough for an ultra: one line when each bottle starts
  * (which is also when the one before should be empty), one when the last

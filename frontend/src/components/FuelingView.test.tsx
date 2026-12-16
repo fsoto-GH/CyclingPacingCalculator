@@ -276,6 +276,14 @@ describe("Fueling tab", () => {
     expect(host.querySelector(".fueling-summary")?.textContent).toContain(
       "1 plan needs re-optimizing",
     );
+    // The pack list sums both plans, the stale one included.
+    const pack = host.querySelector(".fueling-pack");
+    expect(pack?.querySelector("summary")?.textContent).toBe("Pack list");
+    const packRows = [...(pack?.querySelectorAll(".fueling-pack-list li") ?? [])].map(
+      (li) => `${li.querySelector(".fueling-pack-count")?.textContent} ${li.querySelector("strong")?.textContent}`,
+    );
+    expect(packRows).toEqual(["×2 Bottle mix", "×6 Gel", "×2 Chew", "×4 Salt tab"]);
+    expect(pack?.textContent).not.toContain("Bought on the route");
 
     const button = [...cards[1].querySelectorAll(".split-body button")].find(
       (b) => b.textContent?.includes("Re-optimize"),

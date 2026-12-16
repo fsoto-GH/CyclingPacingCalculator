@@ -190,6 +190,57 @@ h1 {
   line-height: 1.5;
 }
 
+/* Pack list: what to carry from the start and what to buy on the route. */
+.fueling-pack {
+  margin-top: 0.85rem;
+  border-top: 1px solid #333;
+  padding-top: 0.6rem;
+}
+
+.fueling-pack > summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #d0d0d0;
+}
+
+.fueling-pack-title {
+  margin: 0.6rem 0 0.3rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #9a9a9a;
+}
+
+.fueling-pack-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.fueling-pack-list li {
+  display: grid;
+  grid-template-columns: 3rem 1fr;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.fueling-pack-count {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  font-weight: 600;
+  color: #e0e0e0;
+}
+
+.fueling-pack-splits {
+  display: block;
+  font-size: 0.75rem;
+  color: #8a8a8a;
+}
+
 /* Segments and splits reuse the Course tab's accordion classes
    (.segment-form / .segment-header, .split-form / .split-header). */
 .fueling-toolbar {

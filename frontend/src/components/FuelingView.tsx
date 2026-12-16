@@ -22,6 +22,7 @@ import {
   formatElapsedMin,
   formatFluidTotal,
   fuelingPlanStatus,
+  packList,
   planCues,
   planLeftovers,
   planSchedule,
@@ -207,6 +208,41 @@ function CueList({
           ))}
         </ol>
       )}
+    </details>
+  );
+}
+
+/**
+ * What the rider packs for the whole course (carried from the start) and
+ * buys on the route, from every saved plan.
+ */
+function PackListPanel({ plans }: { plans: { name: string; document: NutritionPlanDocument }[] }) {
+  const units = useContext(FluidUnitsContext);
+  const list = useMemo(() => packList(plans, units), [plans, units]);
+  if (!list.carried.length && !list.bought.length) return null;
+  const group = (title: string, lines: typeof list.carried) =>
+    lines.length > 0 && (
+      <>
+        <h4 className="fueling-pack-title">{title}</h4>
+        <ul className="fueling-pack-list">
+          {lines.map((line) => (
+            <li key={`${title}-${line.name}-${line.detail}`}>
+              <span className="fueling-pack-count">{line.count}</span>
+              <span className="fueling-pack-item">
+                <strong>{line.name}</strong>{" "}
+                <span className="fueling-muted">{line.detail}</span>
+                <span className="fueling-pack-splits">{line.splits.join(", ")}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </>
+    );
+  return (
+    <details className="fueling-pack" open>
+      <summary>Pack list</summary>
+      {group("Carried from the start", list.carried)}
+      {group("Bought on the route", list.bought)}
     </details>
   );
 }
@@ -583,6 +619,20 @@ export default function FuelingView({
     return { eligible, planned, stale, under, totals };
   }, [segments]);
 
+  // Saved plans for the pack list. A split name used in more than one
+  // segment is prefixed with its segment so the list says which.
+  const packPlans = useMemo(() => {
+    const rows = segments.flatMap((seg) => seg.rows.map((row) => ({ seg, row })));
+    const nameCount = new Map<string, number>();
+    for (const { row } of rows) nameCount.set(row.name, (nameCount.get(row.name) ?? 0) + 1);
+    return rows.flatMap(({ seg, row }) => {
+      const document = row.formSplit?.nutrition;
+      if (!document || (row.status.kind !== "current" && row.status.kind !== "stale")) return [];
+      const name = (nameCount.get(row.name) ?? 0) > 1 ? `${seg.title} · ${row.name}` : row.name;
+      return [{ name, document }];
+    });
+  }, [segments]);
+
   if (!result) {
     return (
       <div className="fueling-tab">
@@ -646,7 +696,10 @@ export default function FuelingView({
           </div>
           <div className="fueling-panel-body">
             {summary.planned > 0 ? (
-              <NutrientMeters totals={summary.totals} />
+              <>
+                <NutrientMeters totals={summary.totals} />
+                <PackListPanel plans={packPlans} />
+              </>
             ) : (
               <p className="fueling-muted fueling-summary-hint">
                 Plan each split’s bottles, gels, chews, and salt against hourly
