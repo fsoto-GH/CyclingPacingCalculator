@@ -201,18 +201,23 @@ describe("packList", () => {
     second.config.solids = second.config.solids.map((item) => (item.id === "chew" ? { ...item, bought: true } : item));
     const list = packList([{ name: "Split 1", document: first }, { name: "Split 2", document: second }]);
     expect(list.carried).toEqual([
-      { name: "Bottle mix", count: "×2", detail: "for 2 bottles · 105 g carbs, 1,200 mg sodium per 710 ml", splits: ["Split 1", "Split 2"] },
-      { name: "Gel", count: "×6", detail: "45 g · 0 mg each · 2 planned", splits: ["Split 1", "Split 2"] },
-      { name: "Chew", count: "×1", detail: "60 g · 0 mg each · 0 planned", splits: ["Split 1"] },
-      { name: "Salt tab", count: "×4", detail: "250 mg each", splits: ["Split 1", "Split 2"] },
+      { name: "Bottle mix", count: "×2", detail: "for 2 bottles · 105 g carbs, 1,200 mg sodium per 710 ml", note: "", status: "ok", splits: ["Split 1", "Split 2"] },
+      { name: "Gel", count: "×6", detail: "45 g · 0 mg each", note: "2 planned", status: "ok", splits: ["Split 1", "Split 2"] },
+      { name: "Chew", count: "×1", detail: "60 g · 0 mg each", note: "not used · leave home?", status: "unused", splits: ["Split 1"] },
+      { name: "Salt tab", count: "×4", detail: "250 mg each", note: "", status: "ok", splits: ["Split 1", "Split 2"] },
     ]);
     expect(list.bought).toEqual([
-      { name: "Soda", count: "×1", detail: "65 g carbs, 70 mg sodium per 591 ml · 1 not drunk", splits: ["Split 2"] },
-      { name: "Chew", count: "×1", detail: "60 g · 0 mg each · 0 planned", splits: ["Split 2"] },
+      { name: "Soda", count: "×1", detail: "65 g carbs, 70 mg sodium per 591 ml", note: "not used", status: "unused", splits: ["Split 2"] },
+      { name: "Chew", count: "×1", detail: "60 g · 0 mg each", note: "not used", status: "unused", splits: ["Split 2"] },
     ]);
     expect(packList([{ name: "Split 1", document: first }], "floz").carried[0].detail).toBe(
       "for 1 bottle · 105 g carbs, 1,200 mg sodium per 24 fl oz",
     );
+    // A mix bottle that one split never drinks is flagged, not dimmed.
+    const dry = makeDocument();
+    dry.events = dry.events.filter((event) => event.kind !== "sip");
+    const mix = packList([{ name: "Split 1", document: first }, { name: "Split 2", document: dry }]).carried[0];
+    expect([mix.note, mix.status]).toEqual(["1 not drunk", "undrunk"]);
     expect(packList([])).toEqual({ carried: [], bought: [] });
   });
 });

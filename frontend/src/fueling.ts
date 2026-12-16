@@ -254,8 +254,15 @@ export interface PackLine {
   name: string;
   /** "×9" */
   count: string;
-  /** "45 g · 0 mg each · 7 planned" */
+  /** "45 g · 0 mg each" */
   detail: string;
+  /** "7 planned", "2 not drunk", "not used · leave home?" or "". */
+  note: string;
+  /**
+   * unused: the plans use none of it; undrunk: some bottles of the mix are
+   * never drunk; ok: all of it, or part of a stock of spares.
+   */
+  status: "ok" | "unused" | "undrunk";
   /** Splits that pack it, in course order. */
   splits: string[];
 }
@@ -280,7 +287,7 @@ export function packList(
   plans: { name: string; document: NutritionPlanDocument }[],
   units: FluidUnits = "ml",
 ): PackList {
-  interface Entry { bought: boolean; order: number; name: string; count: number; planned: number; detail: (e: Entry) => string; splits: string[] }
+  interface Entry { bought: boolean; bottle: boolean; order: number; name: string; count: number; planned: number; detail: (e: Entry) => string; splits: string[] }
   const entries = new Map<string, Entry>();
   const add = (key: string, make: () => Omit<Entry, "count" | "planned" | "splits" | "order">, count: number, planned: number, split: string) => {
     const entry = entries.get(key) ?? { ...make(), order: entries.size, count: 0, planned: 0, splits: [] };
@@ -302,11 +309,9 @@ export function packList(
         `bottle|${label.toLowerCase()}|${bottle.volumeMl}|${bottle.carbs}|${bottle.sodium}|${bought}`,
         () => ({
           bought,
+          bottle: true,
           name: bought ? label || "Bottle" : `${label || "Bottle"} mix`,
-          detail: (e) => [
-            bought ? each : `for ${e.count} ${e.count === 1 ? "bottle" : "bottles"} · ${each}`,
-            e.planned < e.count ? `${e.count - e.planned} not drunk` : "",
-          ].filter(Boolean).join(" · "),
+          detail: (e) => (bought ? each : `for ${e.count} ${e.count === 1 ? "bottle" : "bottles"} · ${each}`),
         }),
         1,
         drunk,
@@ -323,11 +328,9 @@ export function packList(
         `${item.type}|${item.label.trim().toLowerCase()}|${item.carbs}|${item.sodium}|${item.portion}|${bought}`,
         () => ({
           bought,
+          bottle: false,
           name: item.label.trim(),
-          detail: (e) => [
-            salt ? `${amountText(item.sodium)} mg each` : `${amountText(item.carbs)} g · ${amountText(item.sodium)} mg each`,
-            e.planned < e.count - 0.01 ? `${amountText(e.planned)} planned` : "",
-          ].filter(Boolean).join(" · "),
+          detail: () => (salt ? `${amountText(item.sodium)} mg each` : `${amountText(item.carbs)} g · ${amountText(item.sodium)} mg each`),
         }),
         item.stock,
         used,
@@ -337,7 +340,18 @@ export function packList(
   }
 
   const lines = [...entries.values()].sort((a, b) => a.order - b.order);
-  const line = (e: Entry): PackLine => ({ name: e.name, count: `×${amountText(e.count)}`, detail: e.detail(e), splits: e.splits });
+  const line = (e: Entry): PackLine => {
+    const unused = e.planned <= 0.01;
+    const short = e.planned < e.count - 0.01;
+    const status = unused ? "unused" : short && e.bottle ? "undrunk" : "ok";
+    const note =
+      status === "unused"
+        ? e.bought ? "not used" : "not used · leave home?"
+        : !short ? ""
+        : e.bottle ? `${amountText(e.count - e.planned)} not drunk`
+        : `${amountText(e.planned)} planned`;
+    return { name: e.name, count: `×${amountText(e.count)}`, detail: e.detail(e), note, status, splits: e.splits };
+  };
   return {
     carried: lines.filter((e) => !e.bought && e.count > 0).map(line),
     bought: lines.filter((e) => e.bought && e.count > 0).map(line),

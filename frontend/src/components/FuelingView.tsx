@@ -226,11 +226,15 @@ function PackListPanel({ plans }: { plans: { name: string; document: NutritionPl
         <h4 className="fueling-pack-title">{title}</h4>
         <ul className="fueling-pack-list">
           {lines.map((line) => (
-            <li key={`${title}-${line.name}-${line.detail}`}>
+            <li
+              key={`${title}-${line.name}-${line.detail}`}
+              className={line.status === "ok" ? undefined : `fueling-pack-${line.status}`}
+            >
               <span className="fueling-pack-count">{line.count}</span>
               <span className="fueling-pack-item">
                 <strong>{line.name}</strong>{" "}
                 <span className="fueling-muted">{line.detail}</span>
+                {line.note && <span className="fueling-pack-note"> · {line.note}</span>}
                 <span className="fueling-pack-splits">{line.splits.join(", ")}</span>
               </span>
             </li>

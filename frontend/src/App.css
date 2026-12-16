@@ -241,6 +241,24 @@ h1 {
   color: #8a8a8a;
 }
 
+.fueling-pack-note {
+  color: #9a9a9a;
+}
+
+/* Packed but never used: dim the row so it reads as "leave home". */
+.fueling-pack-unused {
+  opacity: 0.55;
+}
+
+.fueling-pack-unused .fueling-pack-note {
+  font-style: italic;
+}
+
+/* Some mix bottles never drunk. */
+.fueling-pack-undrunk .fueling-pack-note {
+  color: #e0a84a;
+}
+
 /* Segments and splits reuse the Course tab's accordion classes
    (.segment-form / .segment-header, .split-form / .split-header). */
 .fueling-toolbar {
