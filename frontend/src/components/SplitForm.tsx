@@ -1,4 +1,12 @@
-import { useState, useEffect, useRef, lazy, Suspense, useMemo } from "react";
+import {
+  useState,
+  useEffect,
+  useRef,
+  lazy,
+  Suspense,
+  useMemo,
+  useContext,
+} from "react";
 import tzlookup from "tz-lookup";
 import type {
   SplitForm,
@@ -16,7 +24,11 @@ import {
   findNearestTrackPoint,
   getTrackPointHighlightIndices,
 } from "../calculator/gpxParser";
-import { DEFAULT_INTERMEDIATE_REST_STOP } from "../defaults";
+import {
+  cloneIntermediateRestStop,
+  DEFAULT_INTERMEDIATE_REST_STOP,
+} from "../defaults";
+import { HiddenStopHint } from "./HiddenStopHint";
 import {
   buildDetailedNearDetail,
   checkArrivalVsHoursDetailed,
@@ -30,7 +42,7 @@ import { SteepBadge } from "./GradeTooltip";
 interface EtaInfo {
   status: "open" | "near-open" | "near-close" | "closed";
   statusWord: string; // e.g. "Open", "Near open", "Near close", "Closed"
-  hoursLabel: string; // e.g. "6:00 AM - 10:00 PM" or "24 hours" or "Closed"
+  hoursLabel: string; // e.g. "6:00 AM – 10:00 PM" or "24 hours" or "Closed"
   nearDetail: string | null; // e.g. "5 min before opening" or "10 min after closing"
   arrivalTime: string; // e.g. "1:31 PM EDT"
   timezone?: string;
@@ -38,12 +50,19 @@ interface EtaInfo {
 
 import TimeInput from "./TimeInput";
 import RestStopFormComponent from "./RestStopForm";
+import type { RestStopForm } from "../types";
 import TimezoneSelect from "./TimezoneSelect";
-import { FieldError } from "./FieldError";
+import { FieldError, FieldErrorContext } from "./FieldError";
 import NumberInput from "./NumberInput";
 import ConfirmModal from "./ConfirmModal";
 import MapErrorBoundary from "./MapErrorBoundary";
+import DraftTextarea from "./DraftTextarea";
+import { UnpavedStat } from "./SurfaceRoadPanel";
+import { ClimbStat } from "./ClimbStat";
 const SplitEndpointMap = lazy(() => import("./SplitEndpointMap"));
+
+/** The split's side panel: its own fields, its stops, and map results. */
+export type SplitPanelTab = "split" | "stops" | "results";
 
 interface SplitFormProps {
   segIndex: number;
@@ -72,6 +91,8 @@ interface SplitFormProps {
    * it into view (passed down from a CourseMap popup navigation).
    */
   expandSignal?: number;
+  /** The side-panel tab to open when expandSignal fires (e.g. a stop link). */
+  expandTab?: SplitPanelTab;
   /** Increment to collapse this split (from collapse-all). */
   collapseSignal?: number;
   /** Increment to expand this split without scrolling (from expand-all). */
@@ -100,6 +121,13 @@ interface SplitFormProps {
   etaMarginClose?: number;
   onZoomToSplit?: () => void;
   rwgpsRouteId?: number | null;
+  /**
+   * Moves this split's end to a course km (the next split absorbs it),
+   * setting the rest stop in the same change when restPatch is given.
+   */
+  onMoveEnd?: (newEndKm: number, restPatch?: Partial<RestStopForm>) => void;
+  /** The end can't move to or past this km (the next split's end). */
+  moveEndMaxKm?: number | null;
 }
 
 export default function SplitFormComponent({
@@ -121,6 +149,7 @@ export default function SplitFormComponent({
   cumulativeDist,
   gpxTotalDist,
   expandSignal,
+  expandTab,
   collapseSignal,
   expandAllSignal,
   splitResult,
@@ -142,6 +171,8 @@ export default function SplitFormComponent({
   etaMarginClose = 7,
   onZoomToSplit,
   rwgpsRouteId,
+  onMoveEnd,
+  moveEndMaxKm,
 }: SplitFormProps) {
   const update = (patch: Partial<SplitForm>) =>
     onChange({ ...value, ...patch });
@@ -183,6 +214,11 @@ export default function SplitFormComponent({
   const [jumpHighlight, setJumpHighlight] = useState(false);
   const [showForm, setShowForm] = useState(true);
   const [showMap, setShowMap] = useState(false);
+  const [panelTab, setPanelTab] = useState<SplitPanelTab>("split");
+  // Results on the split map (null: none shown). The list renders into the
+  // Results tab through resultsHost while the form is beside the map.
+  const [resultsCount, setResultsCount] = useState<number | null>(null);
+  const [resultsHost, setResultsHost] = useState<HTMLDivElement | null>(null);
   const prevCollapseSignalRef = useRef(collapseSignal);
   const prevExpandAllSignalRef = useRef(expandAllSignal);
   const jumpHighlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
@@ -197,6 +233,10 @@ export default function SplitFormComponent({
     if (!expandSignal || expandSignal === lastFiredExpandRef.current) return;
     lastFiredExpandRef.current = expandSignal;
     setCollapsed(false);
+    if (expandTab) {
+      setShowForm(true);
+      setPanelTab(expandTab);
+    }
     setJumpHighlight(true);
     if (jumpHighlightTimerRef.current !== null) {
       clearTimeout(jumpHighlightTimerRef.current);
@@ -214,7 +254,7 @@ export default function SplitFormComponent({
     return () => {
       lastFiredExpandRef.current = undefined;
     };
-  }, [expandSignal]);
+  }, [expandSignal]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     return () => {
@@ -238,7 +278,7 @@ export default function SplitFormComponent({
     setCollapsed(false);
   }, [expandAllSignal]);
 
-  const [formColWidth, setFormColWidth] = useState(350);
+  const [formColWidth, setFormColWidth] = useState(380);
   const isDragging = useRef(false);
   const dragStartX = useRef(0);
   const dragStartWidth = useRef(0);
@@ -356,6 +396,20 @@ export default function SplitFormComponent({
   const sLabel = speedLabel(unitSystem);
   const dLabel = distanceLabel(unitSystem);
   const prefix = `seg${segIndex}-split${splitIndex}`;
+
+  // Which tabs hold a shown validation error, so a tab can flag it.
+  const fieldErrors = useContext(FieldErrorContext);
+  const tabErrors = useMemo(() => {
+    let split = false;
+    let stops = false;
+    for (const key of Object.keys(fieldErrors)) {
+      if (!key.startsWith(`${prefix}-`)) continue;
+      if (key.startsWith(`${prefix}-rs`) || key.startsWith(`${prefix}-interm`))
+        stops = true;
+      else split = true;
+    }
+    return { split, stops };
+  }, [fieldErrors, prefix]);
 
   const elevUnit = unitSystem === "imperial" ? "ft" : "m";
   const toElevUnit = (m: number) =>
@@ -498,23 +552,6 @@ export default function SplitFormComponent({
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [intermediateAvailable, intermediateStop.enabled]);
-
-  // Compute the midpoint distance string in the appropriate mode/units
-  const computeIntermediateMidpoint = (): string => {
-    if (mode === "target_distance") {
-      // cumulative midpoint: (startUserDist + endUserDist) / 2
-      const endUser = cumulativeDist ?? 0;
-      const startUser = endUser - (splitDistUser ?? 0);
-      const mid = (startUser + endUser) / 2;
-      return mid.toFixed(2);
-    } else {
-      // relative midpoint: splitDistUser / 2
-      const mid =
-        (splitDistUser ??
-          splitDistKm / (unitSystem === "imperial" ? KM_PER_MI : 1)) / 2;
-      return mid.toFixed(2);
-    }
-  };
 
   // km position along the GPX track for the intermediate stop
   const intermediateKm = useMemo(() => {
@@ -961,14 +998,27 @@ export default function SplitFormComponent({
                         maxGradePct={gpxProfile.maxGradePct}
                       />
                     )}
-                    {gpxProfile.surface !== "unknown" && (
-                      <span
-                        className="split-header-meta-item split-header-meta-item--surface"
-                        title="Dominant surface"
-                      >
-                        {gpxProfile.surface}
-                      </span>
+                    {gpxProfile.surfaceRoad &&
+                    gpxProfile.surfaceRoad.unpavedPct > 0 ? (
+                      <UnpavedStat
+                        stats={gpxProfile.surfaceRoad}
+                        unitSystem={unitSystem}
+                      />
+                    ) : (
+                      gpxProfile.surface !== "unknown" && (
+                        <span
+                          className="split-header-meta-item split-header-meta-item--surface"
+                          title="Dominant surface"
+                        >
+                          {gpxProfile.surface}
+                        </span>
+                      )
                     )}
+                    <ClimbStat
+                      track={gpxTrack}
+                      startKm={gpxProfile.startKm}
+                      endKm={gpxProfile.endKm}
+                    />
                   </>
                 )}
               </div>
@@ -1184,8 +1234,45 @@ export default function SplitFormComponent({
       {!collapsed &&
         (() => {
           // ── Shared form content (distance, overrides, sub-splits, rest stop) ──
-          const formContent = (
-            <div>
+          // ── The side panel: Split, Stops and (with map results) Results ──
+          const resultsTabAvailable =
+            showForm && showMap && mapAvailable && resultsCount !== null;
+          const activeTab: SplitPanelTab =
+            panelTab === "results" && !resultsTabAvailable ? "stops" : panelTab;
+          const stopsSet =
+            (value.rest_stop.enabled ? 1 : 0) +
+            (intermediateAvailable && intermediateStop.enabled ? 1 : 0);
+          const tabButton = (
+            tab: SplitPanelTab,
+            label: string,
+            badge: number | null,
+            hasError: boolean,
+          ) => (
+            <button
+              type="button"
+              role="tab"
+              id={`${prefix}-tab-${tab}`}
+              aria-selected={activeTab === tab}
+              aria-controls={`${prefix}-panel`}
+              className={`split-panel-tab${activeTab === tab ? " split-panel-tab--active" : ""}`}
+              onClick={() => setPanelTab(tab)}
+            >
+              {label}
+              {badge !== null && badge > 0 && (
+                <span className="split-panel-tab-badge">{badge}</span>
+              )}
+              {hasError && (
+                <span
+                  className="split-panel-tab-error"
+                  title="This tab has a field to fix"
+                  aria-label="has errors"
+                />
+              )}
+            </button>
+          );
+
+          const splitFields = (
+            <>
               {/* Row 1: Distance */}
               <div className="field">
                 <label htmlFor={`${prefix}-distance`}>
@@ -1243,6 +1330,7 @@ export default function SplitFormComponent({
                   <TimeInput
                     id={`${prefix}-adj-time`}
                     label="Adj. Time"
+                    help="term-adjustment"
                     value={value.adjustment_time}
                     onChange={(v) => update({ adjustment_time: v })}
                     optional
@@ -1406,14 +1494,43 @@ export default function SplitFormComponent({
                 </div>
               )}
 
+              {/* Notes */}
+              <div className="field split-notes-field">
+                <label htmlFor={`${prefix}-notes`}>Notes</label>
+                <DraftTextarea
+                  id={`${prefix}-notes`}
+                  className="split-notes-textarea"
+                  rows={3}
+                  placeholder="Optional rider notes for this split…"
+                  value={value.notes ?? ""}
+                  onCommit={(notes) => update({ notes })}
+                />
+              </div>
+            </>
+          );
+
+          const stopFields = (
+            <>
               {/* Rest stop */}
               <RestStopFormComponent
                 prefix={`${prefix}-rs`}
+                unitSystem={unitSystem}
                 value={value.rest_stop}
                 onChange={(rs) => update({ rest_stop: rs })}
                 addressLoading={addressLoading}
                 etaInfo={etaInfo}
               />
+
+              {/* A split too short for an intermediate stop can still hold one's
+                  details from before it was shortened. */}
+              {!intermediateAvailable && (
+                <HiddenStopHint
+                  value={intermediateStop}
+                  empty={cloneIntermediateRestStop}
+                  onChange={(v) => update({ intermediate_stop: v })}
+                  note="Intermediate stop details kept (split too short for one)"
+                />
+              )}
 
               {/* Intermediate rest stop — only available when split > 20 mi */}
               {intermediateAvailable && (
@@ -1455,57 +1572,32 @@ export default function SplitFormComponent({
                         id={`${prefix}-interm-enabled`}
                         type="checkbox"
                         checked={intermediateStop.enabled}
-                        onChange={(e) => {
-                          const enabled = e.target.checked;
-                          const nextDistance =
-                            enabled && !intermediateStop.distance.trim()
-                              ? computeIntermediateMidpoint()
-                              : intermediateStop.distance;
-
-                          // Pre-populate the address with the track coordinate
-                          // on first enable so the geocoder/lat-lon path is
-                          // consistent from the start.
-                          let nextAddress = intermediateStop.address;
-                          if (
-                            enabled &&
-                            !intermediateStop.address.trim() &&
-                            gpxTrack
-                          ) {
-                            const d = parseFloat(nextDistance);
-                            if (!isNaN(d)) {
-                              const dKm =
-                                d * (unitSystem === "imperial" ? KM_PER_MI : 1);
-                              const midKm =
-                                mode === "target_distance"
-                                  ? dKm
-                                  : (displayProfile?.startKm ?? 0) + dKm;
-                              const pt = interpolateLatLon(gpxTrack, midKm);
-                              if (pt) {
-                                nextAddress = `${pt.lat.toFixed(6)}, ${pt.lon.toFixed(6)}`;
-                              }
-                            }
-                          }
-
+                        onChange={(e) =>
                           update({
                             intermediate_stop: {
                               ...intermediateStop,
-                              enabled,
-                              distance: nextDistance,
-                              address: nextAddress,
+                              enabled: e.target.checked,
                             },
-                          });
-                        }}
+                          })
+                        }
                       />
                       <span className="toggle-track" />
                       <span className="toggle-thumb" />
                     </label>
                   </div>
 
+                  <HiddenStopHint
+                    value={intermediateStop}
+                    empty={cloneIntermediateRestStop}
+                    onChange={(v) => update({ intermediate_stop: v })}
+                  />
+
                   {intermediateStop.enabled && (
                     <div className="rs-section-body">
                       {/* Rest stop form for the intermediate stop */}
                       <RestStopFormComponent
                         prefix={`${prefix}-interm-rs`}
+                        unitSystem={unitSystem}
                         hideToggle
                         value={{
                           enabled: true,
@@ -1515,6 +1607,7 @@ export default function SplitFormComponent({
                           lat: intermediateStop.lat,
                           lon: intermediateStop.lon,
                           googlePlaceId: intermediateStop.googlePlaceId,
+                          hoursCheckedAt: intermediateStop.hoursCheckedAt,
                           sameHoursEveryDay: intermediateStop.sameHoursEveryDay,
                           allDays: intermediateStop.allDays,
                           perDay: intermediateStop.perDay,
@@ -1537,6 +1630,7 @@ export default function SplitFormComponent({
                               lat: rs.lat,
                               lon: rs.lon,
                               googlePlaceId: rs.googlePlaceId,
+                              hoursCheckedAt: rs.hoursCheckedAt,
                               sameHoursEveryDay: rs.sameHoursEveryDay,
                               allDays: rs.allDays,
                               perDay: rs.perDay,
@@ -1549,17 +1643,43 @@ export default function SplitFormComponent({
                 </div>
               )}
 
-              {/* Notes */}
-              <div className="field split-notes-field">
-                <label htmlFor={`${prefix}-notes`}>Notes</label>
-                <textarea
-                  id={`${prefix}-notes`}
-                  className="split-notes-textarea"
-                  rows={3}
-                  placeholder="Optional rider notes for this split…"
-                  value={value.notes ?? ""}
-                  onChange={(e) => update({ notes: e.target.value })}
-                />
+            </>
+          );
+
+          const formContent = (
+            <div className="split-panel">
+              <div className="split-panel-tabs" role="tablist">
+                {tabButton("split", "Split", null, tabErrors.split)}
+                {tabButton("stops", "Stops", stopsSet, tabErrors.stops)}
+                {resultsTabAvailable &&
+                  tabButton("results", "Results", resultsCount, false)}
+              </div>
+              <div
+                id={`${prefix}-panel`}
+                role="tabpanel"
+                aria-labelledby={`${prefix}-tab-${activeTab}`}
+                className={`split-panel-body split-panel-body--${activeTab}`}
+              >
+                {/* Split and Stops share one grid cell, the hidden one kept
+                    in layout, so the panel is as tall as the taller of the
+                    two and switching tabs never changes its height. */}
+                <div
+                  className={`split-panel-pane split-panel-pane--split${activeTab === "split" ? " split-panel-pane--active" : ""}`}
+                  aria-hidden={activeTab !== "split"}
+                >
+                  {splitFields}
+                </div>
+                <div
+                  className={`split-panel-pane${activeTab === "stops" ? " split-panel-pane--active" : ""}`}
+                  aria-hidden={activeTab !== "stops"}
+                >
+                  {stopFields}
+                </div>
+                {/* Results lie over both and scroll on their own, so a long
+                    list never stretches the panel. */}
+                {activeTab === "results" && (
+                  <div ref={setResultsHost} className="split-panel-results" />
+                )}
               </div>
             </div>
           );
@@ -1577,25 +1697,58 @@ export default function SplitFormComponent({
                   gpxTrack={gpxTrack!}
                   startKm={displayProfile!.startKm}
                   endKm={displayProfile!.endKm}
+                  surfaceRoad={displayProfile!.surfaceRoad ?? null}
+                  etaContext={
+                    splitResult
+                      ? {
+                          startIso: splitResult.start_time,
+                          endIso: splitResult.adjustment_start,
+                          startKm: displayProfile!.startKm,
+                          endKm: displayProfile!.endKm,
+                          tz: splitEndTz ?? courseTz,
+                          marginOpen: etaMarginOpen,
+                          marginClose: etaMarginClose,
+                        }
+                      : null
+                  }
                   endLat={displayProfile!.endLat}
                   endLon={displayProfile!.endLon}
                   endpointDefined={endpointDefined}
                   unitSystem={unitSystem}
                   showPlanningControls={true}
-                  restStop={value.rest_stop}
-                  onSelectStop={(patch) =>
-                    update({ rest_stop: { ...value.rest_stop, ...patch } })
+                  listPlacement={
+                    showForm ? "external" : isNarrow ? "below" : "side"
                   }
+                  listHost={activeTab === "results" ? resultsHost : null}
+                  onResultsChange={(count) => {
+                    setResultsCount(count);
+                    if (count !== null) setPanelTab("results");
+                  }}
+                  onShowList={() => setPanelTab("results")}
+                  restStop={value.rest_stop}
+                  onSelectStop={(patch) => {
+                    update({ rest_stop: { ...value.rest_stop, ...patch } });
+                    setPanelTab("stops");
+                  }}
                   onAddressLoading={setAddressLoading}
-                  intermediateStop={value.intermediate_stop}
-                  intermediateKm={intermediateKm}
-                  onSelectIntermediateStop={(patch) =>
-                    intermediateAvailable
-                      ? update({
-                          intermediate_stop: { ...intermediateStop, ...patch },
-                        })
+                  onMoveEnd={
+                    endpointDefined && onMoveEnd
+                      ? (km, restPatch) => {
+                          onMoveEnd(km, restPatch);
+                          if (restPatch) setPanelTab("stops");
+                        }
                       : undefined
                   }
+                  moveEndMaxKm={moveEndMaxKm}
+                  intermediateStop={value.intermediate_stop}
+                  intermediateKm={intermediateKm}
+                  onSelectIntermediateStop={(patch) => {
+                    if (!intermediateAvailable) return;
+                    update({
+                      intermediate_stop: { ...intermediateStop, ...patch },
+                    });
+                    setPanelTab("stops");
+                  }}
                   onPolylineClick={(absoluteKm, lat, lon) => {
                     let formDist: number;
                     if (mode === "target_distance") {
@@ -1971,34 +2124,40 @@ export default function SplitFormComponent({
                     </div>
                   );
                 }
-                if (showForm && showMap && mapAvailable) {
-                  return (
-                    <div className="split-two-pane">
-                      <div
-                        className="split-form-col"
-                        style={{ width: formColWidth }}
-                      >
-                        {formContent}
-                      </div>
-                      <div
-                        ref={resizeHandleRef}
-                        className="split-resize-handle"
-                        onMouseDown={(e) => {
-                          isDragging.current = true;
-                          dragStartX.current = e.clientX;
-                          dragStartWidth.current = formColWidth;
-                          resizeHandleRef.current?.classList.add("active");
-                          e.preventDefault();
-                        }}
-                      />
-                      <div className="split-map-col">{mapContent}</div>
-                    </div>
-                  );
-                }
+                // Form beside the map, or the map alone: one tree for both, so
+                // turning the form off or on keeps the map (and its search
+                // results) mounted instead of building a new one.
                 if (showMap && mapAvailable) {
                   return (
                     <div className="split-two-pane">
-                      <div className="split-map-col--full">{mapContent}</div>
+                      {showForm && (
+                        <div
+                          className="split-form-col"
+                          style={{ width: formColWidth }}
+                        >
+                          {formContent}
+                        </div>
+                      )}
+                      {showForm && (
+                        <div
+                          ref={resizeHandleRef}
+                          className="split-resize-handle"
+                          onMouseDown={(e) => {
+                            isDragging.current = true;
+                            dragStartX.current = e.clientX;
+                            dragStartWidth.current = formColWidth;
+                            resizeHandleRef.current?.classList.add("active");
+                            e.preventDefault();
+                          }}
+                        />
+                      )}
+                      <div
+                        className={
+                          showForm ? "split-map-col" : "split-map-col--full"
+                        }
+                      >
+                        {mapContent}
+                      </div>
                     </div>
                   );
                 }

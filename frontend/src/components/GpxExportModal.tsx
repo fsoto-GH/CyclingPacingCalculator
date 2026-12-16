@@ -13,6 +13,7 @@ import {
   findNearestTrackPoint,
 } from "../calculator/gpxParser";
 import { distanceLabel, SEGMENT_COLORS } from "../utils";
+import { TitleWithHelp } from "./HelpLink";
 
 /** Build a human-readable hours description from a RestStopForm for GPX export. */
 function buildRestStopDescription(rs: RestStopForm): string {
@@ -358,7 +359,7 @@ export default function GpxExportModal({
   return (
     <dialog ref={dialogRef} className="gpx-export-modal" onClose={onClose}>
       <div className="gpx-export-header">
-        <h2>Export GPX Splits</h2>
+        <TitleWithHelp help="gpx-export"><h2>Export GPX Splits</h2></TitleWithHelp>
         <button
           className="legend-close"
           onClick={onClose}

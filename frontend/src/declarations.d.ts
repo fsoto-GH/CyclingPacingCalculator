@@ -1,3 +1,9 @@
+declare module "fuel-hydration-scheduler/document" {
+  import type { NutritionPlanDocument } from "fuel-hydration-scheduler";
+  export function validatePlanDocument(document: unknown): NutritionPlanDocument;
+  export function isPlanStale(document: unknown, durationMin: number): boolean;
+}
+
 declare module "tz-lookup" {
   function tzlookup(lat: number, lon: number): string;
   export = tzlookup;

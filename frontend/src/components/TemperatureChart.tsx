@@ -237,7 +237,7 @@ function renderSunLines(
         strokeDasharray="3 3"
         yAxisId={yAxisId}
         label={{
-          value: e.type === "sunrise" ? "sun" : "dusk",
+          value: e.type === "sunrise" ? "Sunrise" : "Sunset",
           position: "insideTopLeft",
           fill: e.type === "sunrise" ? "#fbbf24" : "#f97316",
           fontSize: 10,

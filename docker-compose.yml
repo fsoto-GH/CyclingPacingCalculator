@@ -61,7 +61,7 @@ services:
       - PYTHONPATH=/pacing
       - IS_LOCAL=${IS_LOCAL:-true}
       - DATABASE_URL=${DATABASE_URL:-postgresql://pacing:pacing@postgres:5432/pacing}
-      - DATABASE_URL_LOCAL=${DATABASE_URL_LOCAL:-postgresql://pacing:pacing@postgres:5432/pacing}
+      - DATABASE_URL_LOCAL=${DATABASE_URL_DOCKER:-postgresql://pacing:pacing@postgres:5432/pacing}
       - DATABASE_URL_SUPABASE=${DATABASE_URL_SUPABASE:-}
       - SUPABASE_URL=${SUPABASE_URL:-}
       - SUPABASE_JWT_SECRET=${SUPABASE_JWT_SECRET:-change-me-in-production}

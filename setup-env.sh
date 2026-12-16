@@ -77,7 +77,7 @@ echo ""
 echo "Database"
 ask     IS_LOCAL       "  Run against local Postgres container? (true/false)" "true"
 ask     DATABASE_URL   "  DATABASE_URL (direct override, leave blank to use IS_LOCAL logic)" ""
-ask     DATABASE_URL_LOCAL   "  DATABASE_URL_LOCAL" "postgresql://pacing:pacing@localhost:5432/pacing"
+ask     DATABASE_URL_LOCAL   "  DATABASE_URL_LOCAL (API running on host; Docker uses its postgres service)" "postgresql://pacing:pacing@localhost:5432/pacing"
 ask     DATABASE_URL_SUPABASE "  DATABASE_URL_SUPABASE (Supabase connection string, optional)" ""
 echo ""
 

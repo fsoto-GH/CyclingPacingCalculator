@@ -4,11 +4,13 @@
   useCallback,
   useMemo,
   useRef,
+  useLayoutEffect,
   useTransition,
   useDeferredValue,
   lazy,
   Suspense,
 } from "react";
+import { flushSync } from "react-dom";
 import type {
   CourseForm as CourseFormState,
   SegmentForm as SegmentFormState,
@@ -25,7 +27,6 @@ import {
   nowLocalDatetime,
   speedLabel,
   distanceLabel,
-  minutesToHms,
   formatHours,
   formatStartTimeHint,
 } from "../utils";
@@ -35,11 +36,19 @@ import {
   formatRawRatio,
   formatRatioPercent,
 } from "../timeMath";
-import { makeDefaultSplit } from "../defaults";
+import { makeDefaultSegment, makeDefaultSplit } from "../defaults";
 import { serializeCourse } from "../serialization";
 import { createRacePlan, updateRacePlan, getRacePlan } from "../api";
+import {
+  clearHiddenStops,
+  dropTransitIntermediateStops,
+  findHiddenStops,
+  type HiddenStop,
+} from "../calculator/hiddenStops";
+import { HiddenStopsNotice } from "./HiddenStopsNotice";
 import type { RacePlanSummary } from "../api";
 import { processCourse, CalcError } from "../calculator/courseProcessor";
+import { moveSplitEnd } from "../calculator/moveSplitEnd";
 import {
   parseGpx,
   parseGpxWaypoints,
@@ -49,12 +58,17 @@ import {
   interpolateLatLon,
 } from "../calculator/gpxParser";
 import {
+  rwgpsTrackToGpx,
+  type RwgpsTrackPointRaw,
+} from "../calculator/surfaceRoad";
+import {
   computeHourlyCoursePoints,
   fetchHourlyCourseWeather,
   deriveWeatherPairsFromHourly,
   type SplitWeatherPair,
   type SunriseSunsetEntry,
 } from "../calculator/weather";
+import { courseSunEvents } from "../calculator/sun";
 import type { HourlyWeatherPoint } from "../types";
 import { useAppSettings } from "../AppSettingsContext";
 import type { AuthUser } from "../AppSettingsContext";
@@ -69,6 +83,7 @@ import {
 } from "../calculator/geocode";
 import { saveGpx, loadGpx, clearGpx } from "../gpxStore";
 import SegmentFormComponent from "./SegmentForm";
+import type { SplitPanelTab } from "./SplitForm";
 import InsertZone from "./InsertZone";
 import { GradeDistributionBar } from "./GradeTooltip";
 import SplitMetricsChart from "./SplitMetricsChart";
@@ -94,6 +109,11 @@ const FindNearbyModal = lazy(() => import("./FindNearbyModal"));
 const ConfirmModal = lazy(() => import("./ConfirmModal"));
 const ProjectionsView = lazy(() => import("./ProjectionsView"));
 const RealtimeView = lazy(() => import("./RealtimeView"));
+const FuelingView = lazy(() => import("./FuelingView"));
+const FuelingPlannerModal = lazy(() => import("./FuelingPlannerModal"));
+import type { FuelingPlannerTarget } from "./FuelingPlannerModal";
+import type { NutritionPlanDocument } from "fuel-hydration-scheduler";
+import { resolveFluidUnits } from "../nutritionSettings";
 const GpxSearchModal = lazy(() => import("./GpxSearchModal"));
 const GpxExportModal = lazy(() => import("./GpxExportModal"));
 const ExportModal = lazy(() => import("./ExportModal"));
@@ -104,7 +124,35 @@ import TimezoneSelect, { browserTimezone } from "./TimezoneSelect";
 import { FieldErrorContext, FieldError, AllErrorsContext } from "./FieldError";
 import NumberInput from "./NumberInput";
 import { useAuth } from "../auth/useAuth";
-import { getRwgpsToken } from "../rwgpsAuth";
+import { getRwgpsToken, RwgpsError } from "../rwgpsAuth";
+import { useGuideRoute } from "../guide/guideRoute";
+import { FieldLabel, HelpLink } from "./HelpLink";
+import { AutoNameDialog } from "./AutoNameDialog";
+import { QuickSetupDialog, type QuickSetupResult } from "./QuickSetupDialog";
+import {
+  buildQuickSetupSegments,
+  collectRoutePoints,
+  planContents,
+  planEnd,
+} from "../calculator/quickSetup";
+import { AutoNameOutdatedBadge, AutoNameUndoToast } from "./AutoNameNotice";
+import DraftTextarea from "./DraftTextarea";
+import { usePhoneScreen } from "./useExpandedMap";
+import { HeaderOverflowMenu, type OverflowItem } from "./HeaderOverflowMenu";
+import { flushAllDrafts } from "../hooks/pendingDrafts";
+import {
+  applyAutoNames,
+  findOutdatedAutoNames,
+  keepCurrentNames,
+  outdatedSignature,
+  restoreNames,
+  sanitizeLoadedAutoName,
+  snapshotFits,
+  snapshotNames,
+  type AutoNameItem,
+  type AutoNameSnapshot,
+} from "../calculator/autoName";
+import type { AutoNameSettings } from "../types";
 
 function getInitials(name: string): string {
   return name
@@ -216,21 +264,6 @@ function UserAvatar({ user, size = 30 }: { user: AuthUser; size?: number }) {
   );
 }
 
-function makeDefaultSegment(): SegmentFormState {
-  return {
-    name: "",
-    sleep_time: "",
-    include_end_down_time: false,
-    down_time_ratio: "",
-    split_delta: "",
-    moving_speed: "",
-    min_moving_speed: "",
-    splitCount: "1",
-    splits: [makeDefaultSplit()],
-    nullified: false,
-    fixed_elapsed_time: "",
-  };
-}
 
 const STORAGE_KEY = "ultra-cycling-planner-form";
 const ACTIVE_PLAN_KEY = "ultra-cycling-planner-active-plan";
@@ -254,6 +287,15 @@ function stableStringify(val: unknown): string {
       .join(",") +
     "}"
   );
+}
+
+/** The server's message when a plan was refused for size, else null. */
+function planSaveTooLargeMessage(error: unknown): string | null {
+  const resp = (error as { response?: { status?: number; data?: { detail?: unknown } } })
+    ?.response;
+  if (resp?.status !== 413) return null;
+  const detail = resp.data?.detail;
+  return typeof detail === "string" ? detail : "This plan is too large to save.";
 }
 
 function savePlanCleanState(planId: string, form: CourseFormState) {
@@ -441,7 +483,7 @@ function loadSavedForm(): CourseFormState {
         Number.isFinite(routeId) && routeId > 0 ? routeId : null;
     }
 
-    return parsed as CourseFormState;
+    return sanitizeLoadedAutoName(parsed as CourseFormState);
   } catch {
     /* ignore corrupt data */
   }
@@ -461,12 +503,7 @@ function loadActivePlan(): RacePlanSummary | null {
 const KM_PER_MI = 1.60934;
 const RWGPS_BASE = "https://ridewithgps.com";
 
-interface RwgpsTrackPoint {
-  x: number;
-  y: number;
-  e: number;
-  d: number;
-}
+type RwgpsTrackPoint = RwgpsTrackPointRaw;
 
 interface RwgpsCoursePointRaw {
   x: number;
@@ -499,7 +536,7 @@ async function fetchRwgpsRouteById(
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!resp.ok) {
-    throw new Error(`RWGPS error ${resp.status}`);
+    throw new RwgpsError(resp.status, routeId);
   }
   const data = (await resp.json()) as {
     route: {
@@ -513,12 +550,7 @@ async function fetchRwgpsRouteById(
   return {
     id: data.route.id,
     name: data.route.name,
-    track: data.route.track_points.map((p) => ({
-      lat: p.y,
-      lon: p.x,
-      ele: p.e,
-      cumDist: p.d / 1000,
-    })),
+    track: rwgpsTrackToGpx(data.route.track_points),
     pois: (data.route.points_of_interest ?? [])
       .filter((p) => p.lat != null && p.lng != null)
       .map((p) => ({
@@ -675,19 +707,37 @@ function convertCourseUnitValues(
   };
 }
 
+type AppTab = "course" | "fueling" | "race_sheet" | "realtime";
+
+/**
+ * Resolve a `?tab=` value to a tab id. Legacy names are kept as aliases so
+ * old shared links keep working: `planning` → `course`, `projections` →
+ * `race_sheet`. Unknown or missing values fall back to `course`.
+ */
+const TAB_PARAM_ALIASES = new Map<string, AppTab>([
+  ["course", "course"],
+  ["planning", "course"],
+  ["fueling", "fueling"],
+  ["race_sheet", "race_sheet"],
+  ["projections", "race_sheet"],
+  ["realtime", "realtime"],
+]);
+
+function parseTabParam(raw: string | null): AppTab {
+  return (raw && TAB_PARAM_ALIASES.get(raw.toLowerCase())) || "course";
+}
+
 export default function CourseForm() {
   const [form, setForm] = useState<CourseFormState>(loadSavedForm);
   const [result, setResult] = useState<CourseDetail | null>(null);
-  const [activeTab, setActiveTab] = useState<
-    "planning" | "projections" | "realtime"
-  >(() => {
-    const tab = new URLSearchParams(window.location.search).get("tab");
-    return tab === "projections" || tab === "realtime" ? tab : "planning";
-  });
+  const [activeTab, setActiveTab] = useState<AppTab>(() =>
+    parseTabParam(new URLSearchParams(window.location.search).get("tab")),
+  );
   const [, startTabTransition] = useTransition();
   const [apiError, setApiError] = useState<string | null>(null);
   const [touched, setTouched] = useState<Set<string>>(new Set());
-  const [legendOpen, setLegendOpen] = useState(false);
+  // The Guide is open while the URL hash is #guide or #guide/<section>.
+  const guide = useGuideRoute();
   const [examplesOpen, setExamplesOpen] = useState(false);
   const [gpxSearchOpen, setGpxSearchOpen] = useState(false);
   const [showGpxExportModal, setShowGpxExportModal] = useState(false);
@@ -704,13 +754,19 @@ export default function CourseForm() {
   const [savePlanSaving, setSavePlanSaving] = useState(false);
   const [savePlanError, setSavePlanError] = useState<string | null>(null);
   const savePlanDialogRef = useRef<HTMLDialogElement>(null);
+  // Update asks first when hidden stops still hold details, as Save does.
+  const [updateConfirmOpen, setUpdateConfirmOpen] = useState(false);
+  const updateConfirmDialogRef = useRef<HTMLDialogElement>(null);
+  // Hidden stops the rider already chose to keep in this plan: Update asks
+  // again only when that set changes.
+  const [keptHiddenStops, setKeptHiddenStops] = useState<string | null>(null);
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
   const shareDialogRef = useRef<HTMLDialogElement>(null);
   const [navOpen, setNavOpen] = useState(false);
   useEffect(() => {
     const url = new URL(window.location.href);
-    if (activeTab === "planning") url.searchParams.delete("tab");
+    if (activeTab === "course") url.searchParams.delete("tab");
     else url.searchParams.set("tab", activeTab);
     window.history.replaceState({}, "", url.toString());
   }, [activeTab]);
@@ -763,41 +819,54 @@ export default function CourseForm() {
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [realtimePlanId, setRealtimePlanId] = useState<string | null>(null);
-  const [autoNameDialog, setAutoNameDialog] = useState<{
-    open: boolean;
-    namedItems: string[];
-    segmentPrefix: string;
-    splitPrefix: string;
-    includeCityRoute: boolean;
-  }>({
-    open: false,
-    namedItems: [],
-    segmentPrefix: "",
-    splitPrefix: "",
-    includeCityRoute: true,
-  });
-  const autoNameDialogRef = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const el = autoNameDialogRef.current;
-    if (!el) return;
-    if (autoNameDialog.open && !el.open) el.showModal();
-    else if (!autoNameDialog.open && el.open) el.close();
-  }, [autoNameDialog.open]);
+  const [fuelingTarget, setFuelingTarget] =
+    useState<FuelingPlannerTarget | null>(null);
 
-  const [quickSetup, setQuickSetup] = useState<{
-    open: boolean;
-    segments: string;
-    splits: string;
-    distance: string;
-    sleep: string;
-  }>({ open: false, segments: "1", splits: "1", distance: "", sleep: "0" });
-  const quickSetupRef = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const el = quickSetupRef.current;
-    if (!el) return;
-    if (quickSetup.open && !el.open) el.showModal();
-    else if (!quickSetup.open && el.open) el.close();
-  }, [quickSetup.open]);
+  /** Store (or with `undefined`, remove) one split's fueling plan. */
+  const setSplitNutrition = useCallback(
+    (
+      segIdx: number,
+      splitIdx: number,
+      nutrition: NutritionPlanDocument | undefined,
+    ) => {
+      setForm((prev) => ({
+        ...prev,
+        segments: prev.segments.map((seg, i) =>
+          i !== segIdx
+            ? seg
+            : {
+                ...seg,
+                splits: seg.splits.map((split, j) => {
+                  if (j !== splitIdx) return split;
+                  const next = { ...split, nutrition };
+                  if (!nutrition) delete next.nutrition;
+                  return next;
+                }),
+              },
+        ),
+      }));
+    },
+    [],
+  );
+  const [autoNameOpen, setAutoNameOpen] = useState(false);
+  // Names as they were before the last rename, for a short Undo.
+  const [autoNameUndo, setAutoNameUndo] = useState<{
+    snapshot: AutoNameSnapshot;
+    count: number;
+  } | null>(null);
+  // Auto-names whose places or numbering changed since they were given.
+  const [outdatedAutoNames, setOutdatedAutoNames] = useState<AutoNameItem[]>(
+    [],
+  );
+  // The outdated set the rider hid; shown again once it changes.
+  const [autoNameDismissed, setAutoNameDismissed] = useState<string | null>(
+    null,
+  );
+
+  const [quickSetupOpen, setQuickSetupOpen] = useState(false);
+  // A Quick Setup that would replace a plan with content, waiting for a yes.
+  const [quickSetupPending, setQuickSetupPending] =
+    useState<QuickSetupResult | null>(null);
 
   const [gpxMissingWarning, setGpxMissingWarning] = useState<string | null>(
     null,
@@ -850,16 +919,19 @@ export default function CourseForm() {
     segIdx: number;
     splitIdx: number;
     rev: number;
+    /** The split's side-panel tab to open, if not the one it shows. */
+    tab?: SplitPanelTab;
   } | null>(null);
   // Ref so that handleMapMarkerClick always sees the current page size without
   // needing to be recreated when the user changes it.
   const segPageSizeRef = useRef(5);
   const handleMapMarkerClick = useCallback(
-    (segIdx: number, splitIdx: number) => {
+    (segIdx: number, splitIdx: number, tab?: SplitPanelTab) => {
       setMapNavTarget((prev) => ({
         segIdx,
         splitIdx,
         rev: (prev?.rev ?? 0) + 1,
+        tab,
       }));
       // Jump to the page that contains the target segment.
       setSegPage(Math.floor(segIdx / segPageSizeRef.current));
@@ -872,6 +944,50 @@ export default function CourseForm() {
   useEffect(() => {
     if (mapNavTarget) setMapNavTarget(null);
   }, [mapNavTarget]);
+
+  // ── Hidden stops that still hold details ──────────────────────────────────
+  // Listed in the save, share and validation dialogs, each a link to its
+  // split, with one button to clear them all (and a short-lived Undo).
+  const hiddenStops = useMemo(() => findHiddenStops(form), [form]);
+  const [hiddenStopsUndo, setHiddenStopsUndo] =
+    useState<CourseFormState | null>(null);
+  // Undo restores the whole plan, so it only lasts while the dialog is open.
+  useEffect(() => {
+    if (
+      !savePlanOpen &&
+      !shareModalOpen &&
+      !validationDialogOpen &&
+      !updateConfirmOpen
+    )
+      setHiddenStopsUndo(null);
+  }, [savePlanOpen, shareModalOpen, validationDialogOpen, updateConfirmOpen]);
+  const hiddenStopsKey = (planId: string) =>
+    `${planId}|${hiddenStops
+      .map((h) => `${h.segIdx}.${h.splitIdx}.${h.kind}.${h.stopName}`)
+      .join("|")}`;
+  const goToHiddenStop = (h: HiddenStop) => {
+    setSavePlanOpen(false);
+    setShareModalOpen(false);
+    setValidationDialogOpen(false);
+    setUpdateConfirmOpen(false);
+    setActiveTab("course");
+    handleMapMarkerClick(h.segIdx, h.splitIdx, "stops");
+  };
+  const hiddenStopsNotice = (
+    <HiddenStopsNotice
+      stops={hiddenStops}
+      canUndo={hiddenStopsUndo !== null}
+      onGoTo={goToHiddenStop}
+      onRemoveAll={() => {
+        setHiddenStopsUndo(form);
+        setForm(clearHiddenStops(form));
+      }}
+      onUndo={() => {
+        if (hiddenStopsUndo) setForm(hiddenStopsUndo);
+        setHiddenStopsUndo(null);
+      }}
+    />
+  );
 
   // ── Auto-geocode rest stop addresses that are missing coordinates ──────────
   // Build a stable key from the subset of splits that need geocoding.  When
@@ -1008,6 +1124,14 @@ export default function CourseForm() {
     else if (!validationDialogOpen && el.open) el.close();
   }, [validationDialogOpen]);
 
+  // Update-plan confirmation
+  useEffect(() => {
+    const el = updateConfirmDialogRef.current;
+    if (!el) return;
+    if (updateConfirmOpen && !el.open) el.showModal();
+    else if (!updateConfirmOpen && el.open) el.close();
+  }, [updateConfirmOpen]);
+
   // Save-plan dialog
   useEffect(() => {
     const el = savePlanDialogRef.current;
@@ -1024,41 +1148,64 @@ export default function CourseForm() {
     else if (!shareModalOpen && el.open) el.close();
   }, [shareModalOpen]);
 
+  /**
+   * The plan as it will be saved: transit segments can't have an
+   * intermediate stop, so any left over (older plans) is dropped, in the
+   * form too so the saved plan and the form agree.
+   */
+  function formForSaving(): CourseFormState {
+    const cleaned = dropTransitIntermediateStops(form);
+    if (cleaned !== form) setForm(cleaned);
+    return cleaned;
+  }
+
   async function handleSavePlan() {
     const planName = form.name?.trim() || "Untitled";
     setSavePlanSaving(true);
     setSavePlanError(null);
+    const toSave = formForSaving();
     try {
       const created = await createRacePlan(
         planName,
         savePlanPublic,
         form.description?.trim() || null,
-        form,
+        toSave,
       );
       setActivePlan(created);
-      savePlanCleanState(created.id, form);
+      savePlanCleanState(created.id, toSave);
       setRacePlanSavedVersion((v) => v + 1);
       setSavePlanPublic(false);
       setSavePlanOpen(false);
-    } catch {
-      setSavePlanError("Failed to save plan.");
+    } catch (error) {
+      setSavePlanError(planSaveTooLargeMessage(error) ?? "Failed to save plan.");
     } finally {
       setSavePlanSaving(false);
     }
+  }
+
+  /** Update, after asking once about hidden stops that still hold details. */
+  function requestUpdatePlan() {
+    if (!activePlan) return;
+    if (hiddenStops.length > 0 && keptHiddenStops !== hiddenStopsKey(activePlan.id)) {
+      setUpdateConfirmOpen(true);
+      return;
+    }
+    void handleUpdatePlan();
   }
 
   async function handleUpdatePlan() {
     if (!activePlan) return;
     setSavePlanSaving(true);
     setUpdatePlanError(null);
+    const toSave = formForSaving();
     try {
       const updated = await updateRacePlan(activePlan.id, {
         name: form.name?.trim() || "Untitled",
         description: form.description?.trim() || null,
-        payload: form,
+        payload: toSave,
       });
       setActivePlan(updated);
-      savePlanCleanState(updated.id, form);
+      savePlanCleanState(updated.id, toSave);
       setRacePlanSavedVersion((v) => v + 1);
     } catch (error) {
       const status = (error as { response?: { status?: number } })?.response
@@ -1075,7 +1222,10 @@ export default function CourseForm() {
           "You don't have permission to update this plan. Are you signed in as the right account?",
         );
       } else {
-        setUpdatePlanError("Failed to update plan — try again.");
+        setUpdatePlanError(
+          planSaveTooLargeMessage(error) ??
+            "Failed to update plan — try again.",
+        );
       }
     } finally {
       setSavePlanSaving(false);
@@ -1146,13 +1296,23 @@ export default function CourseForm() {
     // Run once on mount only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const { user, userSettings, enableRealtimeView } = useAppSettings();
+  const { user, userSettings, updateUserSettings, enableRealtimeView } =
+    useAppSettings();
   const { login, logout } = useAuth();
+  const isPhone = usePhoneScreen();
+  const [descExpanded, setDescExpanded] = useState(false);
+  /** Race Sheet totals: on a phone, drop the seconds once there are minutes. */
+  const fmtDur = (h: number, mode?: "full") =>
+    mode === "full"
+      ? formatHours(h, mode)
+      : isPhone && Math.abs(h) >= 1 / 60
+      ? formatHours(h).replace(/ \d+s$/, "")
+      : formatHours(h);
   const { setSelectedTypes, setRadiusM } = React.useContext(AmenityContext);
 
   useEffect(() => {
     if (!enableRealtimeView && activeTab === "realtime") {
-      setActiveTab("planning");
+      setActiveTab("course");
     }
   }, [enableRealtimeView, activeTab]);
 
@@ -1183,6 +1343,29 @@ export default function CourseForm() {
     return () => clearTimeout(timer);
   }, [form]);
 
+  // Save at once when the page is hidden or closed: phones often kill a
+  // background tab without warning, and neither the 500 ms write above nor a
+  // DraftTextarea's pause would have run yet. flushSync applies pending text
+  // to the form (and so to formPersistRef) before the write.
+  useEffect(() => {
+    const saveNow = () => {
+      flushSync(() => flushAllDrafts());
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify(stripIntermediateStopDistance(formPersistRef.current)),
+      );
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") saveNow();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", saveNow);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", saveNow);
+    };
+  }, []);
+
   // Persist active plan reference to localStorage so "Update" works across reloads
   useEffect(() => {
     if (activePlan) {
@@ -1205,14 +1388,9 @@ export default function CourseForm() {
 
   const handleConvertUnitSystem = useCallback(() => {
     if (!pendingUnitSystem) return;
-    const factor = unitConversionFactor(form.unitSystem, pendingUnitSystem);
     setForm((prev) => convertCourseUnitValues(prev, pendingUnitSystem));
-    setQuickSetup((prev) => ({
-      ...prev,
-      distance: convertNumericString(prev.distance, factor),
-    }));
     setPendingUnitSystem(null);
-  }, [form.unitSystem, pendingUnitSystem]);
+  }, [pendingUnitSystem]);
 
   const handleKeepUnitSystemValues = useCallback(() => {
     if (!pendingUnitSystem) return;
@@ -1239,7 +1417,6 @@ export default function CourseForm() {
     setGpxMissingWarning(null);
     setGpxProfiles(null);
     setHourlyWeather(null);
-    setSunriseSunset([]);
     setCityLabels([]);
     setCityFetching([]);
     setGpxStartCity(null);
@@ -1258,121 +1435,108 @@ export default function CourseForm() {
     setConfirmResetOpen(false);
   }, []);
 
-  const applyAutoName = useCallback(
-    (
-      overwriteAll: boolean,
-      segmentPrefix: string,
-      splitPrefix: string,
-      includeCityRoute: boolean,
-    ) => {
-      const cityPart = (label: string, idx: number) =>
-        (label.split(",")[idx] ?? "").trim();
-
-      function applyTemplate(
-        template: string,
-        segIdx: number,
-        splitIdx: number | undefined,
-        toks: {
-          fromCity: string;
-          toCity: string;
-          fromState: string;
-          toState: string;
-        },
-      ): string {
-        return template
-          .replace(/\{segment_num\}/g, String(segIdx + 1))
-          .replace(
-            /\{split_num\}/g,
-            splitIdx !== undefined ? String(splitIdx + 1) : "",
-          )
-          .replace(/\{from_city\}/g, toks.fromCity)
-          .replace(/\{to_city\}/g, toks.toCity)
-          .replace(/\{from_state\}/g, toks.fromState)
-          .replace(/\{to_state\}/g, toks.toState);
-      }
-
-      setForm((prev) => {
-        const newSegs = prev.segments.map((seg, si) => {
-          const newSplits = seg.splits.map((split, sj) => {
-            if (!overwriteAll && split.name?.trim()) return split;
-            const endCity = cityLabels[si]?.[sj];
-            if (!endCity) return split;
-            const startCity =
-              si === 0 && sj === 0
-                ? gpxStartCity
-                : sj > 0
-                  ? cityLabels[si]?.[sj - 1]
-                  : cityLabels[si - 1]?.[
-                      prev.segments[si - 1].splits.length - 1
-                    ];
-            if (!startCity) return split;
-            const toks = {
-              fromCity: cityPart(startCity, 0),
-              toCity: cityPart(endCity, 0),
-              fromState: cityPart(startCity, 1),
-              toState: cityPart(endCity, 1),
-            };
-            const cityRoute = includeCityRoute
-              ? `${toks.fromCity} → ${toks.toCity}`
-              : null;
-            const prefix = applyTemplate(splitPrefix, si, sj, toks).trimEnd();
-            const name = [prefix, cityRoute].filter(Boolean).join(" ");
-            return { ...split, name };
-          });
-
-          const segStartCity =
-            si === 0
-              ? gpxStartCity
-              : cityLabels[si - 1]?.[prev.segments[si - 1].splits.length - 1];
-          const segEndCity = cityLabels[si]?.[seg.splits.length - 1];
-          const canNameSeg = segStartCity && segEndCity;
-          let segName: Record<string, string> = {};
-          if (canNameSeg && (overwriteAll || !seg.name?.trim())) {
-            const segToks = {
-              fromCity: cityPart(segStartCity!, 0),
-              toCity: cityPart(segEndCity!, 0),
-              fromState: cityPart(segStartCity!, 1),
-              toState: cityPart(segEndCity!, 1),
-            };
-            const cityRoute = includeCityRoute
-              ? `${segToks.fromCity} → ${segToks.toCity}`
-              : null;
-            const prefix = applyTemplate(
-              segmentPrefix,
-              si,
-              undefined,
-              segToks,
-            ).trimEnd();
-            segName = { name: [prefix, cityRoute].filter(Boolean).join(" ") };
-          }
-          return { ...seg, splits: newSplits, ...segName };
-        });
-        return { ...prev, segments: newSegs };
-      });
-    },
-    [cityLabels, gpxStartCity],
+  // Every place label the course uses now: its start, then each split end.
+  const autoNameLabelsInUse = useCallback(
+    (): (string | null)[] => [
+      gpxStartCity,
+      ...form.segments.flatMap((seg, si) =>
+        seg.splits.map((_, sj) => cityLabels[si]?.[sj] ?? null),
+      ),
+    ],
+    [form.segments, cityLabels, gpxStartCity],
   );
 
-  const handleAutoName = useCallback(() => {
-    // Collect already-named segments and splits.
-    const namedItems: string[] = [];
-    form.segments.forEach((seg, si) => {
-      if (seg.name?.trim())
-        namedItems.push(`Segment ${si + 1}: "${seg.name.trim()}"`);
-      seg.splits.forEach((split, sj) => {
-        if (split.name?.trim())
-          namedItems.push(
-            `Segment ${si + 1} / Split ${sj + 1}: "${split.name.trim()}"`,
-          );
+  const commitAutoNames = useCallback(
+    (
+      items: AutoNameItem[],
+      selectedIds: Set<string>,
+      settings: AutoNameSettings,
+    ) => {
+      setAutoNameUndo({ snapshot: snapshotNames(form), count: selectedIds.size });
+      setForm(
+        applyAutoNames(form, items, selectedIds, settings, autoNameLabelsInUse()),
+      );
+      setOutdatedAutoNames([]);
+      setAutoNameOpen(false);
+    },
+    [form, autoNameLabelsInUse],
+  );
+
+  const handleAutoName = useCallback(() => setAutoNameOpen(true), []);
+
+  // ── Quick Setup ──
+  const quickSetupCurrentEnd = useMemo(() => planEnd(form), [form]);
+  // Snapping waypoints to the track is only worth doing while the dialog is open.
+  const quickSetupRoutePoints = useMemo(
+    () =>
+      quickSetupOpen
+        ? collectRoutePoints(
+            gpxTrack,
+            {
+              coursePoints: rwgpsCoursePoints,
+              waypoints: gpxWaypoints,
+              pois: rwgpsPois,
+            },
+            form.unitSystem,
+          )
+        : [],
+    [quickSetupOpen, gpxTrack, rwgpsCoursePoints, gpxWaypoints, rwgpsPois, form.unitSystem],
+  );
+
+  const applyQuickSetup = useCallback(
+    (result: QuickSetupResult) => {
+      setForm((prev) => {
+        const built = buildQuickSetupSegments(result.segments, {
+          mode: prev.mode,
+          startAt: result.startAt,
+          sleep: result.sleep,
+          skipLastSleep: result.skipLastSleep,
+          transitMinutes: result.transitMinutes,
+        });
+        const segments =
+          result.action === "append" ? [...prev.segments, ...built] : built;
+        return { ...prev, segmentCount: String(segments.length), segments };
       });
-    });
-    // Always open the dialog so user can configure prefixes
-    setAutoNameDialog((d) => ({ ...d, open: true, namedItems }));
-  }, [form.segments]);
+      setQuickSetupOpen(false);
+      updateUserSettings({ quickSetup: result.prefs }).catch((error) =>
+        console.warn("[user_settings] Quick Setup choices not synced:", error),
+      );
+      if (result.openAutoName) setAutoNameOpen(true);
+    },
+    [updateUserSettings],
+  );
+
+  const handleQuickSetupBuild = useCallback(
+    (result: QuickSetupResult) => {
+      if (result.action === "replace" && planContents(form).hasDistances)
+        setQuickSetupPending(result);
+      else applyQuickSetup(result);
+    },
+    [form, applyQuickSetup],
+  );
+
+  const quickSetupReplaceMessage = useMemo(() => {
+    if (!quickSetupPending) return "";
+    const c = planContents(form);
+    const n = (k: number, word: string) => `${k} ${word}${k === 1 ? "" : "s"}`;
+    const lost = [
+      c.names > 0 ? n(c.names, "name") : null,
+      c.stops > 0 ? n(c.stops, "stop") : null,
+    ].filter(Boolean);
+    return (
+      `This replaces ${n(c.segments, "segment")} and ${n(c.splits, "split")}` +
+      (lost.length ? `, with their ${lost.join(" and ")}` : "") +
+      ", and any pace or time you set on them. To keep them, go back and choose “Add after current plan”."
+    );
+  }, [quickSetupPending, form]);
 
   const handleLoadExample = useCallback(
     (example: CourseFormState, gpxUrl?: string) => {
-      setForm(stripIntermediateStopDistance(example));
+      // Plans and files come from outside: make their Auto-Name fields safe.
+      setForm(stripIntermediateStopDistance(sanitizeLoadedAutoName(example)));
+      setAutoNameUndo(null);
+      setAutoNameDismissed(null);
+      setOutdatedAutoNames([]);
       setResult(null);
       setApiError(null);
       setTouched(new Set());
@@ -1969,18 +2133,39 @@ export default function CourseForm() {
     null,
   );
 
+  // How far each split's end can move: short of the next split's end (in
+  // course order, across segments). Null for the last split.
+  const moveEndMaxKms = useMemo<(number | null)[][] | null>(() => {
+    if (!gpxProfiles) return null;
+    const ends = gpxProfiles.flat().map((p) => p.endKm);
+    let k = 0;
+    return gpxProfiles.map((seg) => seg.map(() => ends[++k] ?? null));
+  }, [gpxProfiles]);
+
   // ── Weather forecast state (lives here so it survives tab changes) ──
   const [hourlyWeather, setHourlyWeather] = useState<
     HourlyWeatherPoint[] | null
   >(null);
-  const [sunriseSunset, setSunriseSunset] = useState<SunriseSunsetEntry[]>([]);
   const [weatherLoading, setWeatherLoading] = useState(false);
 
   // Clear stale weather whenever the result or GPX profiles change.
   useEffect(() => {
     setHourlyWeather(null);
-    setSunriseSunset([]);
   }, [result, gpxProfiles]);
+
+  // Sunrise and sunset where the rider is when they happen. Worked out on the
+  // device from the plan and route, so no forecast is needed.
+  const sunriseSunset = useMemo<SunriseSunsetEntry[]>(() => {
+    if (!gpxProfiles || !result || !gpxTrack) return [];
+    return courseSunEvents(
+      computeHourlyCoursePoints(
+        result,
+        gpxProfiles,
+        gpxTrack,
+        interpolateLatLon,
+      ).map((p) => ({ ms: Date.parse(p.timeIso), lat: p.lat, lon: p.lon })),
+    );
+  }, [result, gpxProfiles, gpxTrack]);
 
   // Derive the per-split SplitWeatherPair[][] from hourly data (no re-fetch).
   const splitWeather = useMemo<(SplitWeatherPair | null)[][] | null>(() => {
@@ -2224,13 +2409,11 @@ export default function CourseForm() {
     if (coords.length === 0) return;
 
     setWeatherLoading(true);
-    fetchHourlyCourseWeather(coords, (partial, ss) => {
+    fetchHourlyCourseWeather(coords, (partial) => {
       setHourlyWeather(partial);
-      setSunriseSunset(ss);
     })
-      .then(({ points, sunriseSunset: ss }) => {
+      .then(({ points }) => {
         setHourlyWeather(points.length > 0 ? points : null);
-        setSunriseSunset(ss);
         setWeatherLoading(false);
       })
       .catch(() => {
@@ -2607,6 +2790,34 @@ export default function CourseForm() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gpxTrack, splitBoundariesKm]);
 
+  // Auto-names to offer again: checked once place lookups are done and the
+  // plan has been still for a moment, so a half-made edit (labels not yet
+  // re-aligned after a split is added) never raises the prompt.
+  const cityLookupBusy = cityFetching.some((row) => row?.some(Boolean));
+  useEffect(() => {
+    if (!form.autoName || !gpxStartCity || cityLookupBusy) {
+      setOutdatedAutoNames([]);
+      return;
+    }
+    const t = setTimeout(() => {
+      setOutdatedAutoNames(
+        findOutdatedAutoNames({ form, cityLabels, startCity: gpxStartCity }),
+      );
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [form, cityLabels, gpxStartCity, cityLookupBusy]);
+  const showAutoNamePrompt =
+    outdatedAutoNames.length > 0 &&
+    !autoNameOpen &&
+    outdatedSignature(outdatedAutoNames) !== autoNameDismissed;
+  const autoNameUndoAvailable =
+    autoNameUndo !== null && snapshotFits(form, autoNameUndo.snapshot);
+  const clearAutoNameUndo = useCallback(() => setAutoNameUndo(null), []);
+  const currentOutdatedAutoNames = () =>
+    gpxStartCity
+      ? findOutdatedAutoNames({ form, cityLabels, startCity: gpxStartCity })
+      : [];
+
   // ”€”€ Handlers ”€”€
   const splitHasDistanceValue = (distanceRaw: string): boolean => {
     const trimmed = distanceRaw.trim();
@@ -2661,6 +2872,40 @@ export default function CourseForm() {
       const next = [...prev.segments];
       next[i] = seg;
       return { ...prev, segments: next };
+    });
+  };
+
+  // A split map's "Move split end here": the next split absorbs the change,
+  // so later split ends stay put. startKm comes from the split's profile.
+  // With restPatch ("Stop here") the split's rest stop is set in the same
+  // update, so neither change overwrites the other.
+  const moveSplitEndTo = (
+    segIdx: number,
+    splitIdx: number,
+    newEndKm: number,
+    restPatch?: Partial<RestStopFormType>,
+  ) => {
+    const startKm = gpxProfiles?.[segIdx]?.[splitIdx]?.startKm;
+    if (startKm == null) return;
+    setForm((prev) => {
+      const segments = moveSplitEnd(
+        prev.segments,
+        segIdx,
+        splitIdx,
+        newEndKm,
+        startKm,
+        prev.mode,
+        prev.unitSystem,
+      );
+      if (!segments) return prev;
+      if (restPatch) {
+        const split = segments[segIdx].splits[splitIdx];
+        segments[segIdx].splits[splitIdx] = {
+          ...split,
+          rest_stop: { ...split.rest_stop, ...restPatch },
+        };
+      }
+      return { ...prev, segments };
     });
   };
 
@@ -3163,6 +3408,17 @@ export default function CourseForm() {
     }
   }, []);
 
+  // What the calculation actually reads. Text-only fields (notes,
+  // description, names) leave this unchanged, so typing in them doesn't
+  // re-run the course and re-render every result view.
+  const calcKey = useMemo(() => {
+    try {
+      return JSON.stringify(serializeCourse(form, gpxProfiles));
+    } catch (err) {
+      return `error:${String(err)}`;
+    }
+  }, [form, gpxProfiles]);
+
   // -- Auto-calculate whenever the form becomes valid --
   useEffect(() => {
     if (Object.keys(allErrors).length > 0) return;
@@ -3196,10 +3452,222 @@ export default function CourseForm() {
       cancelled = true;
       clearTimeout(timer);
     };
-    // Keep dependencies narrow intentionally; include gpxProfiles so timezone
-    // endpoint data can trigger recalculation once GPX profiling completes.
+    // Keyed on calcKey, not form: it covers every input the calculation
+    // reads, including GPX profiles once profiling completes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allErrors, form, gpxProfiles]);
+  }, [allErrors, calcKey]);
+
+  // The header switches to the compact action row (Export / Share / Save /
+  // ⋯) on a phone, and on any width where the full row leaves the title
+  // too little room: cut short, or its lock and dot pushed to a new line.
+  const courseHeaderRef = useRef<HTMLDivElement>(null);
+  const [headerCrowded, setHeaderCrowded] = useState(false);
+  // Measured when the header went compact: the title row's one-line width
+  // and the full action row's width, to tell when the full row fits again.
+  const headerFullRef = useRef({ natural: 0, actions: 0 });
+  const compactHeader = isPhone || headerCrowded;
+  // Anything that changes the title or the buttons: try the full row again.
+  useLayoutEffect(() => {
+    setHeaderCrowded(false);
+  }, [activeTab, form.name, activePlan, isPlanDirty, user]);
+  useLayoutEffect(() => {
+    const header = courseHeaderRef.current;
+    if (!header || isPhone) return;
+    const check = () => {
+      const hs = getComputedStyle(header);
+      if (headerCrowded) {
+        // Room the title row would get in the full layout at this width:
+        // all of it when the actions wrap below (<= 640px), else what the
+        // actions leave. 8px of slack so it doesn't flip back and forth.
+        const content =
+          header.clientWidth -
+          parseFloat(hs.paddingLeft) -
+          parseFloat(hs.paddingRight);
+        const { natural, actions } = headerFullRef.current;
+        const room = window.matchMedia("(max-width: 640px)").matches
+          ? content
+          : content - actions - (parseFloat(hs.columnGap) || 0);
+        if (room >= natural + 8) setHeaderCrowded(false);
+        return;
+      }
+      const row = header.querySelector<HTMLElement>(".split-header-titlerow");
+      if (!row) return;
+      const kids = Array.from(row.children) as HTMLElement[];
+      const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+      // Each item's one-line width; the title's measured with wrapping and
+      // clipping lifted for a moment, since it may be wrapped or cut short.
+      const natural =
+        kids.reduce((w, k) => {
+          if (!k.classList.contains("split-header-title"))
+            return w + k.getBoundingClientRect().width;
+          const { whiteSpace, maxWidth } = k.style;
+          k.style.whiteSpace = "nowrap";
+          k.style.maxWidth = "none";
+          const tw = k.scrollWidth;
+          k.style.whiteSpace = whiteSpace;
+          k.style.maxWidth = maxWidth;
+          return w + tw;
+        }, 0) +
+        gap * Math.max(0, kids.length - 1);
+      const extra = natural - row.clientWidth;
+      if (extra > 1) {
+        headerFullRef.current = {
+          natural,
+          actions:
+            header
+              .querySelector<HTMLElement>(".course-header-actions")
+              ?.getBoundingClientRect().width ?? 0,
+        };
+        setHeaderCrowded(true);
+      }
+    };
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(header);
+    return () => ro.disconnect();
+  }, [isPhone, headerCrowded, activeTab, form.name, activePlan, isPlanDirty]);
+
+  /** Compact header: Export / Share / Save in fixed slots on every tab, the
+   *  rest in a "⋯" menu listing only what this tab offers. */
+  function renderPhoneHeaderActions() {
+    const hasErrors = Object.keys(allErrors).length > 0;
+    const canSave =
+      SERVER_FUNCTIONS_ENABLED && !!user && activeTab !== "race_sheet";
+    const openSaveDialog = () => {
+      setSavePlanPublic(activePlan?.is_public ?? false);
+      setSavePlanOpen(true);
+    };
+    // Menu: saving first, then file actions, Reset (destructive) last.
+    const items: OverflowItem[] = [];
+    if (canSave && activePlan) {
+      items.push({
+        key: "save-as",
+        tone: "save",
+        label: (
+          <>
+            <i className="fa-regular fa-floppy-disk" /> Save as…
+          </>
+        ),
+        onSelect: openSaveDialog,
+      });
+    }
+    if (activeTab === "course") {
+      items.push(
+        {
+          key: "import",
+          tone: "import",
+          label: (
+            <>
+              <i className="fas fa-download" /> Import
+            </>
+          ),
+          onSelect: () => fileInputRef.current?.click(),
+        },
+        {
+          key: "reset",
+          tone: "reset",
+          label: <>↺ Reset</>,
+          onSelect: () => setConfirmResetOpen(true),
+        },
+      );
+    }
+    if (activeTab === "race_sheet" && gpxTrack) {
+      if (!hourlyWeather) {
+        items.push({
+          key: "forecast",
+          tone: "forecast",
+          label: (
+            <>
+              <i className="fa-solid fa-cloud-sun" />{" "}
+              {weatherLoading ? "Loading forecast…" : "Forecast"}
+            </>
+          ),
+          onSelect: handleFetchWeather,
+          disabled: !weatherAvailable || weatherLoading,
+        });
+      }
+      items.push({
+        key: "gpx",
+        label: (
+          <>
+            <i className="fa-solid fa-download" /> GPX
+          </>
+        ),
+        onSelect: () => setShowGpxExportModal(true),
+      });
+    }
+    return (
+      <>
+        <button
+          type="button"
+          className="segments-toggle-btn segments-toggle-btn--export"
+          onClick={() => setShowExportModal(true)}
+          disabled={hasErrors}
+          title={
+            hasErrors
+              ? "Fix validation errors before exporting"
+              : "Export course configuration or cue sheet"
+          }
+        >
+          <i className="fa-solid fa-file-export"></i> Export
+        </button>
+        {SERVER_FUNCTIONS_ENABLED &&
+          (activePlan ? (
+            <button
+              type="button"
+              className="segments-toggle-btn segments-toggle-btn--save"
+              disabled={!canSave || savePlanSaving}
+              onClick={requestUpdatePlan}
+              title={
+                !user
+                  ? "Sign in to save plans"
+                  : `Update "${form.name?.trim() || "plan"}"`
+              }
+            >
+              <i className="fa-regular fa-floppy-disk"></i>
+              {savePlanSaving ? " Saving…" : " Update"}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="segments-toggle-btn segments-toggle-btn--save"
+              disabled={!canSave}
+              onClick={openSaveDialog}
+              title={
+                !user
+                  ? "Sign in to save plans"
+                  : "Save current plan to your account"
+              }
+            >
+              <i className="fa-regular fa-floppy-disk"></i> Save
+            </button>
+          ))}
+        {SERVER_FUNCTIONS_ENABLED && (
+          <button
+            type="button"
+            className="segments-toggle-btn segments-toggle-btn--share"
+            onClick={handleShare}
+            disabled={!activePlan}
+            title={activePlan ? "Share this plan" : "Save the plan to share it"}
+          >
+            {shareCopied ? (
+              <>
+                <i className="fas fa-check" /> Copied!
+              </>
+            ) : (
+              <>
+                <i className="fas fa-share-nodes" /> Share
+              </>
+            )}
+          </button>
+        )}
+        <HeaderOverflowMenu items={items} />
+        {SERVER_FUNCTIONS_ENABLED && user && updatePlanError && (
+          <span className="update-plan-error">{updatePlanError}</span>
+        )}
+      </>
+    );
+  }
 
   return (
     <AllErrorsContext.Provider value={allErrors}>
@@ -3222,7 +3690,7 @@ export default function CourseForm() {
             <button
               type="button"
               className="nav-btn nav-btn--guide"
-              onClick={() => setLegendOpen(true)}
+              onClick={() => guide.openGuide()}
               title="Open the guide"
             >
               <svg
@@ -3388,29 +3856,31 @@ export default function CourseForm() {
           </div>
 
           {/* Desktop user area */}
-          {SERVER_FUNCTIONS_ENABLED && (
-            <div className="nav-user">
-              {user ? (
-                <>
-                  <UserAvatar user={user} size={30} />
-                  <span className="nav-user-name">{user.name}</span>
-                  <button
-                    type="button"
-                    className="nav-btn nav-settings-btn"
-                    onClick={() => setSettingsOpen(true)}
-                    title="Settings"
-                    aria-label="Settings"
-                  >
-                    <i className="fa-solid fa-gear" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className="signout-btn nav-btn"
-                    onClick={logout}
-                  >
-                    Sign out
-                  </button>
-                </>
+          <div className="nav-user">
+            {SERVER_FUNCTIONS_ENABLED && user && (
+              <>
+                <UserAvatar user={user} size={30} />
+                <span className="nav-user-name">{user.name}</span>
+              </>
+            )}
+            <button
+              type="button"
+              className="nav-btn nav-settings-btn"
+              onClick={() => setSettingsOpen(true)}
+              title="Settings"
+              aria-label="Settings"
+            >
+              <i className="fa-solid fa-gear" aria-hidden="true" />
+            </button>
+            {SERVER_FUNCTIONS_ENABLED &&
+              (user ? (
+                <button
+                  type="button"
+                  className="signout-btn nav-btn"
+                  onClick={logout}
+                >
+                  Sign out
+                </button>
               ) : (
                 <button
                   type="button"
@@ -3419,9 +3889,8 @@ export default function CourseForm() {
                 >
                   Log in with Google
                 </button>
-              )}
-            </div>
-          )}
+              ))}
+          </div>
 
           {/* Mobile: avatar + hamburger */}
           {SERVER_FUNCTIONS_ENABLED && user && (
@@ -3455,7 +3924,7 @@ export default function CourseForm() {
               type="button"
               className="nav-btn nav-btn--guide"
               onClick={() => {
-                setLegendOpen(true);
+                guide.openGuide();
                 setNavOpen(false);
               }}
             >
@@ -3611,39 +4080,37 @@ export default function CourseForm() {
                 Search Routes
               </button>
             )}
-            {SERVER_FUNCTIONS_ENABLED && <div className="mobile-divider" />}
-            {SERVER_FUNCTIONS_ENABLED && (
-              <div className="mobile-user">
+            <div className="mobile-divider" />
+            <div className="mobile-user">
+              {SERVER_FUNCTIONS_ENABLED && user && (
                 <div className="mobile-user-info">
-                  {user && <UserAvatar user={user} size={30} />}
-                  {user && (
-                    <span className="mobile-user-name">{user.name}</span>
-                  )}
+                  <UserAvatar user={user} size={30} />
+                  <span className="mobile-user-name">{user.name}</span>
                 </div>
-                {user ? (
-                  <>
-                    <button
-                      type="button"
-                      className="nav-btn"
-                      onClick={() => {
-                        setSettingsOpen(true);
-                        setNavOpen(false);
-                      }}
-                    >
-                      <i className="fa-solid fa-gear" aria-hidden="true" />
-                      Settings
-                    </button>
-                    <button
-                      type="button"
-                      className="signout-btn nav-btn"
-                      onClick={() => {
-                        logout();
-                        setNavOpen(false);
-                      }}
-                    >
-                      Sign out
-                    </button>
-                  </>
+              )}
+              <button
+                type="button"
+                className="nav-btn"
+                onClick={() => {
+                  setSettingsOpen(true);
+                  setNavOpen(false);
+                }}
+              >
+                <i className="fa-solid fa-gear" aria-hidden="true" />
+                Settings
+              </button>
+              {SERVER_FUNCTIONS_ENABLED &&
+                (user ? (
+                  <button
+                    type="button"
+                    className="signout-btn nav-btn"
+                    onClick={() => {
+                      logout();
+                      setNavOpen(false);
+                    }}
+                  >
+                    Sign out
+                  </button>
                 ) : (
                   <button
                     type="button"
@@ -3655,9 +4122,8 @@ export default function CourseForm() {
                   >
                     Log in with Google
                   </button>
-                )}
-              </div>
-            )}
+                ))}
+            </div>
           </div>
         )}
 
@@ -3801,7 +4267,10 @@ export default function CourseForm() {
               )}
             </div>
           )}
-          <div className="course-settings-header course-persist-header">
+          <div
+            ref={courseHeaderRef}
+            className={`course-settings-header course-persist-header${compactHeader ? " course-settings-header--compact" : ""}`}
+          >
             <div className="split-header-left">
               <div className="split-header-titlerow">
                 <button
@@ -3838,7 +4307,7 @@ export default function CourseForm() {
                     }
                   />
                 </button>
-                {activeTab === "planning" && isEditingCourseName ? (
+                {activeTab === "course" && isEditingCourseName ? (
                   <input
                     ref={courseNameInputRef}
                     className="split-header-name-input"
@@ -3858,15 +4327,15 @@ export default function CourseForm() {
                 ) : (
                   <span
                     className={
-                      activeTab === "planning"
+                      activeTab === "course"
                         ? "split-header-title split-header-title--editable"
                         : "split-header-title"
                     }
                     title={
-                      activeTab === "planning" ? "Click to rename" : undefined
+                      activeTab === "course" ? "Click to rename" : undefined
                     }
                     onClick={(e) => {
-                      if (activeTab !== "planning") return;
+                      if (activeTab !== "course") return;
                       e.stopPropagation();
                       setIsEditingCourseName(true);
                       setTimeout(() => courseNameInputRef.current?.focus(), 0);
@@ -3902,11 +4371,15 @@ export default function CourseForm() {
               </div>
             </div>
             <div
-              className="course-header-actions"
+              className={`course-header-actions${compactHeader ? " course-header-actions--compact" : ""}${isPhone ? " course-header-actions--phone" : ""}`}
               onClick={(e) => e.stopPropagation()}
             >
+              {compactHeader ? (
+                renderPhoneHeaderActions()
+              ) : (
+              <>
               {/* ── Group 1: Reset, Save as, Update ── */}
-              {activeTab === "planning" && (
+              {activeTab === "course" && (
                 <button
                   className="segments-toggle-btn segments-toggle-btn--reset"
                   type="button"
@@ -3917,7 +4390,7 @@ export default function CourseForm() {
                 </button>
               )}
               {/* ── Group 2: Import & Export ── */}
-              {activeTab === "planning" && (
+              {activeTab === "course" && (
                 <button
                   type="button"
                   className="segments-toggle-btn segments-toggle-btn--import"
@@ -3927,7 +4400,7 @@ export default function CourseForm() {
                   <i className="fas fa-download"></i> Import
                 </button>
               )}
-              {activeTab === "projections" && !hourlyWeather && gpxTrack && (
+              {activeTab === "race_sheet" && !hourlyWeather && gpxTrack && (
                 <button
                   type="button"
                   className={`segments-toggle-btn segments-toggle-btn--forecast${weatherLoading ? " segments-toggle-btn--loading" : ""}`}
@@ -3948,7 +4421,7 @@ export default function CourseForm() {
                   )}
                 </button>
               )}
-              {activeTab === "projections" && gpxTrack && (
+              {activeTab === "race_sheet" && gpxTrack && (
                 <button
                   type="button"
                   className="segments-toggle-btn"
@@ -3973,7 +4446,7 @@ export default function CourseForm() {
               </button>
               {SERVER_FUNCTIONS_ENABLED &&
                 user &&
-                activeTab !== "projections" && (
+                activeTab !== "race_sheet" && (
                   <button
                     type="button"
                     className="segments-toggle-btn segments-toggle-btn--save"
@@ -3994,11 +4467,11 @@ export default function CourseForm() {
               {SERVER_FUNCTIONS_ENABLED &&
                 user &&
                 activePlan &&
-                activeTab !== "projections" && (
+                activeTab !== "race_sheet" && (
                   <button
                     type="button"
                     className="segments-toggle-btn segments-toggle-btn--save"
-                    onClick={handleUpdatePlan}
+                    onClick={requestUpdatePlan}
                     disabled={savePlanSaving}
                     title={`Update "${form.name?.trim() || "plan"}"`}
                   >
@@ -4030,6 +4503,8 @@ export default function CourseForm() {
                     </>
                   )}
                 </button>
+              )}
+              </>
               )}
             </div>
           </div>
@@ -4079,6 +4554,49 @@ export default function CourseForm() {
               {savePlanError && (
                 <p className="field-error-msg">{savePlanError}</p>
               )}
+              {hiddenStopsNotice}
+            </div>
+          </dialog>
+
+          {/* Update confirmation: hidden stops that still hold details */}
+          <dialog
+            ref={updateConfirmDialogRef}
+            className="legend-modal confirm-modal update-confirm-modal"
+            onClose={() => setUpdateConfirmOpen(false)}
+          >
+            <div className="legend-header">
+              <h2>Update plan</h2>
+              <button
+                className="legend-close"
+                onClick={() => setUpdateConfirmOpen(false)}
+                aria-label="Close"
+              >
+                <i className="fas fa-times" />
+              </button>
+            </div>
+            <div className="legend-body">
+              {updateConfirmOpen && hiddenStopsNotice}
+              <div className="confirm-modal__actions">
+                <button
+                  type="button"
+                  className="ghost-btn"
+                  onClick={() => setUpdateConfirmOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="ghost-btn confirm-modal__confirm-btn"
+                  onClick={() => {
+                    if (activePlan && hiddenStops.length > 0)
+                      setKeptHiddenStops(hiddenStopsKey(activePlan.id));
+                    setUpdateConfirmOpen(false);
+                    void handleUpdatePlan();
+                  }}
+                >
+                  {hiddenStops.length > 0 ? "Update, keep details" : "Update"}
+                </button>
+              </div>
             </div>
           </dialog>
 
@@ -4142,6 +4660,7 @@ export default function CourseForm() {
                   </button>
                 )}
               </div>
+              {hiddenStopsNotice}
             </div>
           </dialog>
 
@@ -4211,6 +4730,7 @@ export default function CourseForm() {
                         )}
                       </>
                     )}
+                    {hiddenStopsNotice}
                   </div>
                 </>
               );
@@ -4220,25 +4740,39 @@ export default function CourseForm() {
             <button
               role="tab"
               type="button"
-              className={`app-tab-btn${activeTab === "planning" ? " active" : ""}`}
-              onClick={() => startTabTransition(() => setActiveTab("planning"))}
+              aria-selected={activeTab === "course"}
+              className={`app-tab-btn${activeTab === "course" ? " active" : ""}`}
+              onClick={() => startTabTransition(() => setActiveTab("course"))}
             >
-              <i className="fas fa-pencil-alt" /> Planning
+              <i className="fas fa-pencil-alt" /> Course
             </button>
             <button
               role="tab"
               type="button"
-              className={`app-tab-btn${activeTab === "projections" ? " active" : ""}`}
+              aria-selected={activeTab === "fueling"}
+              className={`app-tab-btn${activeTab === "fueling" ? " active" : ""}`}
+              onClick={() => startTabTransition(() => setActiveTab("fueling"))}
+            >
+              <i className="fas fa-utensils" /> Fueling
+            </button>
+            {/* Spacer: editable tabs (inputs) left, read-only views (outputs) right */}
+            <span className="app-tab-spacer" aria-hidden="true" />
+            <button
+              role="tab"
+              type="button"
+              aria-selected={activeTab === "race_sheet"}
+              className={`app-tab-btn${activeTab === "race_sheet" ? " active" : ""}`}
               onClick={() =>
-                startTabTransition(() => setActiveTab("projections"))
+                startTabTransition(() => setActiveTab("race_sheet"))
               }
             >
-              <i className="fas fa-chart-line" /> Projections
+              <i className="fas fa-file-alt" /> Race Sheet
             </button>
             {enableRealtimeView && (
               <button
                 role="tab"
                 type="button"
+                aria-selected={activeTab === "realtime"}
                 className={`app-tab-btn${activeTab === "realtime" ? " active" : ""}`}
                 onClick={() =>
                   startTabTransition(() => setActiveTab("realtime"))
@@ -4252,8 +4786,10 @@ export default function CourseForm() {
           <div className="course-form" onBlur={handleBlur}>
             <Suspense fallback={null}>
               <LegendModal
-                open={legendOpen}
-                onClose={() => setLegendOpen(false)}
+                open={guide.open}
+                section={guide.section}
+                onNavigate={guide.navigate}
+                onClose={guide.close}
               />
               <ExampleModal
                 open={examplesOpen}
@@ -4382,7 +4918,7 @@ export default function CourseForm() {
             </Suspense>
             <div
               className={
-                activeTab !== "planning" ? "tab-panel--hidden" : undefined
+                activeTab !== "course" ? "tab-panel--hidden" : undefined
               }
             >
               {/* Course Settings Card */}
@@ -4419,7 +4955,10 @@ export default function CourseForm() {
 
                   <div className="toggle-row--inline">
                     <div className="toggle-row-label-group">
-                      <span id="mode-label">Distance Mode</span>
+                      <span className="field-label-row">
+                        <span id="mode-label">Distance Mode</span>
+                        <HelpLink section="term-mode" />
+                      </span>
                       <span className="hint">
                         {form.mode === "distance"
                           ? "Distance values define the length of each split."
@@ -4453,29 +4992,25 @@ export default function CourseForm() {
                   {/* Course-level inputs */}
                   <div className="field course-description-field">
                     <label htmlFor="course-description">Description</label>
-                    <textarea
+                    <DraftTextarea
                       id="course-description"
                       className="course-description-textarea"
                       value={form.description ?? ""}
-                      onChange={(e) =>
-                        update({
-                          description: e.target.value.slice(0, 400),
-                        })
+                      onCommit={(text) =>
+                        update({ description: text.slice(0, 400) })
                       }
                       placeholder="Optional notes about this course…"
                       rows={3}
                       maxLength={400}
+                      countClassName="course-description-charcount"
                     />
-                    <span className="course-description-charcount">
-                      {(form.description ?? "").length}/400
-                    </span>
                   </div>
 
                   <div className="fields-grid">
                     <div className="field">
-                      <label htmlFor="course-init-speed">
+                      <FieldLabel htmlFor="course-init-speed" help="term-speed">
                         Speed ({sLabel}) *
-                      </label>
+                      </FieldLabel>
                       <NumberInput
                         id="course-init-speed"
                         step="any"
@@ -4488,9 +5023,12 @@ export default function CourseForm() {
                     </div>
 
                     <div className="field">
-                      <label htmlFor="course-min-speed">
+                      <FieldLabel
+                        htmlFor="course-min-speed"
+                        help="term-min-speed"
+                      >
                         Min Speed ({sLabel}) *
-                      </label>
+                      </FieldLabel>
                       <NumberInput
                         id="course-min-speed"
                         step="1"
@@ -4503,7 +5041,12 @@ export default function CourseForm() {
                     </div>
 
                     <div className="field">
-                      <label htmlFor="course-dtr">Down Time Ratio *</label>
+                      <FieldLabel
+                        htmlFor="course-dtr"
+                        help="term-down-time-ratio"
+                      >
+                        Down Time Ratio *
+                      </FieldLabel>
                       <NumberInput
                         id="course-dtr"
                         step="0.05"
@@ -4517,12 +5060,13 @@ export default function CourseForm() {
                     </div>
 
                     <div className="field">
-                      <label
+                      <FieldLabel
                         htmlFor="course-split-delta"
+                        help="term-speed-delta"
                         title="Per-split speed change: positive builds, negative fades."
                       >
                         Speed ∆ ({sLabel}) *
-                      </label>
+                      </FieldLabel>
                       <NumberInput
                         id="course-split-delta"
                         step="0.05"
@@ -4534,7 +5078,12 @@ export default function CourseForm() {
                     </div>
 
                     <div className="field span-two-columns">
-                      <label htmlFor="course-start-time">Start Time *</label>
+                      <FieldLabel
+                        htmlFor="course-start-time"
+                        help="start-time-timezone"
+                      >
+                        Start Time *
+                      </FieldLabel>
                       <input
                         id="course-start-time"
                         type="datetime-local"
@@ -4698,12 +5247,12 @@ export default function CourseForm() {
                       <button
                         type="button"
                         className="segments-toggle-btn"
-                        onClick={() =>
-                          setQuickSetup((q) => ({ ...q, open: true }))
-                        }
-                        title="Quickly build or append segments with uniform split distances"
+                        onClick={() => setQuickSetupOpen(true)}
+                        title="Lay out segments and splits along the route"
                       >
-                        <i className="fa-solid fa-bolt"></i> Quick Setup
+                        <i className="fa-solid fa-bolt"></i>{" "}
+                        <span className="lbl-long">Quick Setup</span>
+                        <span className="lbl-short">Setup</span>
                       </button>
                       {gpxStartCity && (
                         <button
@@ -4712,11 +5261,52 @@ export default function CourseForm() {
                           onClick={handleAutoName}
                           title="Name all splits and segments using their nearest cities"
                         >
-                          <i className="fa-solid fa-tags"></i> Auto-Name
+                          <i className="fa-solid fa-tags"></i>{" "}
+                          <span className="lbl-long">Auto-Name</span>
+                          <span className="lbl-short">Name</span>
                         </button>
                       )}
+                      <AutoNameOutdatedBadge
+                        outdated={showAutoNamePrompt ? outdatedAutoNames : []}
+                        onRename={() => {
+                          // Work out the list again: the plan may have
+                          // changed since the last check.
+                          const items = currentOutdatedAutoNames();
+                          if (form.autoName && items.length)
+                            commitAutoNames(
+                              items,
+                              new Set(items.map((it) => it.id)),
+                              form.autoName,
+                            );
+                        }}
+                        onReview={() => setAutoNameOpen(true)}
+                        onKeep={() => {
+                          setForm((prev) =>
+                            keepCurrentNames(prev, currentOutdatedAutoNames()),
+                          );
+                          setOutdatedAutoNames([]);
+                        }}
+                        onDismiss={() =>
+                          setAutoNameDismissed(
+                            outdatedSignature(outdatedAutoNames),
+                          )
+                        }
+                      />
                     </div>
                   </div>
+                  <AutoNameUndoToast
+                    renamedCount={
+                      autoNameUndoAvailable ? autoNameUndo!.count : null
+                    }
+                    onUndo={() => {
+                      if (autoNameUndo)
+                        setForm((prev) =>
+                          restoreNames(prev, autoNameUndo.snapshot),
+                        );
+                      setAutoNameUndo(null);
+                    }}
+                    onUndoExpired={clearAutoNameUndo}
+                  />
                   {/* Pagination controls — always present so page-size preference persists */}
                   <div className="seg-pagination">
                     <button
@@ -4735,7 +5325,7 @@ export default function CourseForm() {
                       onClick={() => setSegPage((p) => Math.max(0, p - 1))}
                       title="Previous page"
                     >
-                      ‹ Prev
+                      ‹<span className="lbl-long"> Prev</span>
                     </button>
                     <span className="seg-page-label">
                       {totalSegPages > 1
@@ -4754,7 +5344,7 @@ export default function CourseForm() {
                       }
                       title="Next page"
                     >
-                      Next ›
+                      <span className="lbl-long">Next </span>›
                     </button>
                     <button
                       type="button"
@@ -4817,6 +5407,10 @@ export default function CourseForm() {
                             onInsertSplitAfter={(splitIdx) =>
                               insertSplitAfter(i, splitIdx)
                             }
+                            onMoveSplitEnd={(splitIdx, km, restPatch) =>
+                              moveSplitEndTo(i, splitIdx, km, restPatch)
+                            }
+                            moveEndMaxKms={moveEndMaxKms?.[i]}
                             canDeleteSegment={form.segments.length > 1}
                             onDeleteSegment={() => deleteSegment(i)}
                             prevSegNullified={
@@ -4862,6 +5456,11 @@ export default function CourseForm() {
                                 ? mapNavTarget.splitIdx
                                 : -1
                             }
+                            expandTab={
+                              mapNavTarget?.segIdx === i
+                                ? mapNavTarget.tab
+                                : undefined
+                            }
                             collapseSignal={collapseAllSignal || undefined}
                             expandAllSignal={expandAllSignal || undefined}
                             splitResults={
@@ -4899,12 +5498,72 @@ export default function CourseForm() {
                 </div>
               </div>
             </div>
-            {activeTab === "projections" && (
+            {activeTab === "fueling" && (
+              <Suspense fallback={<div className="map-loading">Loading…</div>}>
+                <FuelingView
+                  result={result}
+                  form={form}
+                  fluidUnits={resolveFluidUnits(
+                    userSettings.nutrition.fluidUnits,
+                    form.unitSystem,
+                  )}
+                  onEditPlan={setFuelingTarget}
+                  onRemovePlan={(segIdx, splitIdx) =>
+                    setSplitNutrition(segIdx, splitIdx, undefined)
+                  }
+                />
+              </Suspense>
+            )}
+            {fuelingTarget && (
+              <Suspense fallback={null}>
+                <FuelingPlannerModal
+                  key={`${fuelingTarget.segIdx}:${fuelingTarget.splitIdx}`}
+                  target={fuelingTarget}
+                  settings={userSettings.nutrition}
+                  sweatTests={userSettings.sweatTests}
+                  units={resolveFluidUnits(
+                    userSettings.nutrition.fluidUnits,
+                    form.unitSystem,
+                  )}
+                  savedItems={userSettings.fuelSavedItems ?? []}
+                  onUnitsChange={(units) => {
+                    // Flipping the switch makes it the rider's own choice,
+                    // kept across courses until reset in Settings.
+                    updateUserSettings({
+                      nutrition: {
+                        ...userSettings.nutrition,
+                        fluidUnits: units,
+                      },
+                    }).catch((error) =>
+                      console.warn("[user_settings] units not synced:", error),
+                    );
+                  }}
+                  onSavedItemsChange={(items) => {
+                    updateUserSettings({ fuelSavedItems: items }).catch(
+                      (error) =>
+                        console.warn(
+                          "[user_settings] saved items not synced:",
+                          error,
+                        ),
+                    );
+                  }}
+                  onSave={(target, document) => {
+                    setSplitNutrition(target.segIdx, target.splitIdx, document);
+                    setFuelingTarget(null);
+                  }}
+                  onClose={() => setFuelingTarget(null)}
+                />
+              </Suspense>
+            )}
+            {activeTab === "race_sheet" && (
               <div className="projections-tab">
                 {result && (
                   <div className="course-proj-summary">
                     {form.description?.trim() && (
-                      <div className="split-results-notes">
+                      <div
+                        className={`split-results-notes split-results-notes--clampable${descExpanded ? " split-results-notes--open" : ""}`}
+                        onClick={() => setDescExpanded((v) => !v)}
+                      >
                         <div className="split-results-notes-header">
                           <i
                             className="fa-solid fa-note-sticky"
@@ -4920,7 +5579,7 @@ export default function CourseForm() {
                       </div>
                     )}
                     <div className="split-results-panel">
-                      <dl className="split-results-grid">
+                      <dl className="split-results-grid race-summary-grid">
                         <div>
                           <dt title="Course start time">Start</dt>
                           <dd>{fmtInTz(result.start_time, form.timezone)}</dd>
@@ -4952,20 +5611,20 @@ export default function CourseForm() {
                         <div>
                           <dt title="Total elapsed time">Elapsed</dt>
                           <dd
-                            title={formatHours(
+                            title={fmtDur(
                               result.elapsed_time_hours,
                               "full",
                             )}
                           >
-                            {formatHours(result.elapsed_time_hours)}
+                            {fmtDur(result.elapsed_time_hours)}
                           </dd>
                         </div>
-                        <div>
+                        <div className={Math.abs(result.sleep_time_hours) < 1 / 3600 ? "rs-row--redundant" : undefined}>
                           <dt title="Time spent actively riding or moving">
                             Active
                           </dt>
                           <dd
-                            title={formatHours(
+                            title={fmtDur(
                               Math.max(
                                 0,
                                 result.elapsed_time_hours -
@@ -4974,7 +5633,7 @@ export default function CourseForm() {
                               "full",
                             )}
                           >
-                            {formatHours(
+                            {fmtDur(
                               Math.max(
                                 0,
                                 result.elapsed_time_hours -
@@ -4988,54 +5647,54 @@ export default function CourseForm() {
                             Moving
                           </dt>
                           <dd
-                            title={formatHours(
+                            title={fmtDur(
                               result.moving_time_hours,
                               "full",
                             )}
                           >
-                            {formatHours(result.moving_time_hours)}
+                            {fmtDur(result.moving_time_hours)}
                           </dd>
                         </div>
                         <div>
                           <dt title="Time stopped or inactive">Down</dt>
                           <dd
-                            title={formatHours(result.down_time_hours, "full")}
+                            title={fmtDur(result.down_time_hours, "full")}
                           >
-                            {formatHours(result.down_time_hours)}
+                            {fmtDur(result.down_time_hours)}
                           </dd>
                         </div>
-                        <div>
+                        <div className={Math.abs(result.sleep_time_hours) < 1 / 3600 ? "rs-row--redundant" : undefined}>
                           <dt title="Sleep time across the course">Sleep</dt>
                           <dd
-                            title={formatHours(result.sleep_time_hours, "full")}
+                            title={fmtDur(result.sleep_time_hours, "full")}
                           >
-                            {formatHours(result.sleep_time_hours)}
+                            {fmtDur(result.sleep_time_hours)}
                           </dd>
                         </div>
-                        <div>
+                        <div className={Math.abs(result.adjustment_time_hours) < 1 / 3600 ? "rs-row--redundant" : undefined}>
                           <dt title="Time spent on adjustments (rest stops, etc.)">
                             Adj Time
                           </dt>
                           <dd
-                            title={formatHours(
+                            title={fmtDur(
                               result.adjustment_time_hours,
                               "full",
                             )}
                           >
-                            {formatHours(result.adjustment_time_hours)}
+                            {fmtDur(result.adjustment_time_hours)}
                           </dd>
                         </div>
-                        <div>
+                        <div className={Math.abs(result.transit_time_hours) < 1 / 3600 ? "rs-row--redundant" : undefined}>
                           <dt title="Time spent on transit segments">
                             Transit
                           </dt>
                           <dd
-                            title={formatHours(
+                            title={fmtDur(
                               result.transit_time_hours,
                               "full",
                             )}
                           >
-                            {formatHours(result.transit_time_hours)}
+                            {fmtDur(result.transit_time_hours)}
                           </dd>
                         </div>
                         <div>
@@ -5508,386 +6167,41 @@ export default function CourseForm() {
             )}
           </div>
 
-          {/* Quick-setup dialog */}
-          <dialog
-            ref={quickSetupRef}
-            className="legend-modal"
-            onClose={() => setQuickSetup((q) => ({ ...q, open: false }))}
-          >
-            <div className="legend-header">
-              <h2>Quick Setup</h2>
-              <button
-                className="legend-close"
-                onClick={() => setQuickSetup((q) => ({ ...q, open: false }))}
-                aria-label="Close"
-              >
-                ✕
-              </button>
-            </div>
-            <div className="legend-body">
-              <p style={{ marginTop: 0, marginBottom: "1rem" }}>
-                Create segments with uniform splits. In{" "}
-                <strong>Split Distance</strong> mode each split gets the
-                distance value directly; in <strong>Target Distance</strong>{" "}
-                mode the values are rolled up into cumulative course markers.
-              </p>
-              <div className="fields-grid qs-fields-grid">
-                <div className="field">
-                  <label htmlFor="qs-segments"># Segments</label>
-                  <NumberInput
-                    id="qs-segments"
-                    min="1"
-                    step="1"
-                    value={quickSetup.segments}
-                    onChange={(v) =>
-                      setQuickSetup((q) => ({ ...q, segments: v }))
-                    }
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="qs-splits"># Splits / Segment</label>
-                  <NumberInput
-                    id="qs-splits"
-                    min="1"
-                    step="1"
-                    value={quickSetup.splits}
-                    onChange={(v) =>
-                      setQuickSetup((q) => ({ ...q, splits: v }))
-                    }
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="qs-distance">
-                    Distance / Split ({distanceLabel(form.unitSystem)})
-                  </label>
-                  <NumberInput
-                    id="qs-distance"
-                    min="0"
-                    step="any"
-                    value={quickSetup.distance}
-                    onChange={(v) =>
-                      setQuickSetup((q) => ({ ...q, distance: v }))
-                    }
-                    placeholder="e.g. 50"
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="qs-sleep">Sleep / Segment (min)</label>
-                  <NumberInput
-                    id="qs-sleep"
-                    min="0"
-                    step="any"
-                    value={quickSetup.sleep}
-                    onChange={(v) => setQuickSetup((q) => ({ ...q, sleep: v }))}
-                  />
-                  {minutesToHms(quickSetup.sleep) && (
-                    <span className="time-aside">
-                      {minutesToHms(quickSetup.sleep)}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-            <div className="legend-footer">
-              {form.segments.length > 0 &&
-                (() => {
-                  const nSeg = parseInt(quickSetup.segments, 10);
-                  const nSpl = parseInt(quickSetup.splits, 10);
-                  const dist = parseFloat(quickSetup.distance);
-                  const sleepVal =
-                    quickSetup.sleep.trim() === "" ? "0" : quickSetup.sleep;
-                  const valid =
-                    !isNaN(nSeg) &&
-                    nSeg > 0 &&
-                    !isNaN(nSpl) &&
-                    nSpl > 0 &&
-                    !isNaN(dist) &&
-                    dist > 0;
-                  return (
-                    <button
-                      type="button"
-                      className="action-btn action-btn-export"
-                      disabled={!valid}
-                      title={
-                        valid ? undefined : "Fill in all fields to continue"
-                      }
-                      onClick={() => {
-                        setForm((prev) => {
-                          const isTarget = prev.mode === "target_distance";
-                          const lastSeg =
-                            prev.segments[prev.segments.length - 1];
-                          const lastSplit =
-                            lastSeg?.splits[lastSeg.splits.length - 1];
-                          const lastDist = parseFloat(
-                            lastSplit?.distance ?? "0",
-                          );
-                          const startOffset =
-                            isTarget && !isNaN(lastDist) ? lastDist : 0;
-                          const newSegs: SegmentFormState[] = Array.from(
-                            { length: nSeg },
-                            (_, si) => ({
-                              ...makeDefaultSegment(),
-                              sleep_time: sleepVal,
-                              splits: Array.from({ length: nSpl }, (_, sj) => ({
-                                ...makeDefaultSplit(),
-                                distance: isTarget
-                                  ? String(
-                                      startOffset + (si * nSpl + sj + 1) * dist,
-                                    )
-                                  : String(dist),
-                              })),
-                              splitCount: String(nSpl),
-                            }),
-                          );
-                          return {
-                            ...prev,
-                            segmentCount: String(prev.segments.length + nSeg),
-                            segments: [...prev.segments, ...newSegs],
-                          };
-                        });
-                        setQuickSetup((q) => ({ ...q, open: false }));
-                      }}
-                    >
-                      Append Segments
-                    </button>
-                  );
-                })()}
-              {(() => {
-                const nSeg = parseInt(quickSetup.segments, 10);
-                const nSpl = parseInt(quickSetup.splits, 10);
-                const dist = parseFloat(quickSetup.distance);
-                const sleepVal =
-                  quickSetup.sleep.trim() === "" ? "0" : quickSetup.sleep;
-                const valid =
-                  !isNaN(nSeg) &&
-                  nSeg > 0 &&
-                  !isNaN(nSpl) &&
-                  nSpl > 0 &&
-                  !isNaN(dist) &&
-                  dist > 0;
-                return (
-                  <button
-                    type="button"
-                    className="action-btn action-btn-export"
-                    disabled={!valid}
-                    title={valid ? undefined : "Fill in all fields to continue"}
-                    onClick={() => {
-                      setForm((prev) => {
-                        const isTarget = prev.mode === "target_distance";
-                        const newSegs: SegmentFormState[] = Array.from(
-                          { length: nSeg },
-                          (_, si) => ({
-                            ...makeDefaultSegment(),
-                            sleep_time: sleepVal,
-                            splits: Array.from({ length: nSpl }, (_, sj) => ({
-                              ...makeDefaultSplit(),
-                              distance: isTarget
-                                ? String((si * nSpl + sj + 1) * dist)
-                                : String(dist),
-                            })),
-                            splitCount: String(nSpl),
-                          }),
-                        );
-                        return {
-                          ...prev,
-                          segmentCount: String(nSeg),
-                          segments: newSegs,
-                        };
-                      });
-                      setQuickSetup((q) => ({ ...q, open: false }));
-                    }}
-                  >
-                    Build Segments
-                  </button>
-                );
-              })()}
-            </div>
-          </dialog>
+          <QuickSetupDialog
+            open={quickSetupOpen}
+            unitSystem={form.unitSystem}
+            gpxTotal={gpxTotalDistUser}
+            currentEnd={quickSetupCurrentEnd}
+            currentSegments={form.segments.length}
+            routePoints={quickSetupRoutePoints}
+            prefs={userSettings.quickSetup}
+            onCancel={() => setQuickSetupOpen(false)}
+            onBuild={handleQuickSetupBuild}
+          />
+          <Suspense fallback={null}>
+            <ConfirmModal
+              open={quickSetupPending !== null}
+              title="Replace the plan?"
+              message={quickSetupReplaceMessage}
+              confirmLabel="Replace"
+              cancelLabel="Go back"
+              onConfirm={() => {
+                if (quickSetupPending) applyQuickSetup(quickSetupPending);
+                setQuickSetupPending(null);
+              }}
+              onCancel={() => setQuickSetupPending(null)}
+            />
+          </Suspense>
 
-          {/* Auto-name dialog */}
-          <dialog
-            ref={autoNameDialogRef}
-            className="legend-modal"
-            onClose={() => setAutoNameDialog((d) => ({ ...d, open: false }))}
-          >
-            <div className="legend-header">
-              <h2>Auto-Name by Cities</h2>
-              <button
-                className="legend-close"
-                onClick={() =>
-                  setAutoNameDialog((d) => ({ ...d, open: false }))
-                }
-                aria-label="Close"
-              >
-                ✕
-              </button>
-            </div>
-            <div className="legend-body">
-              {/* Prefix template inputs */}
-              <div className="auto-name-prefix-section">
-                <p
-                  style={{
-                    marginTop: 0,
-                    marginBottom: "0.6rem",
-                    fontSize: "0.85rem",
-                    color: "#aaa",
-                  }}
-                >
-                  Optionally add a prefix to each name. Available tokens:{" "}
-                  <code className="autoname-token">{"{segment_num}"}</code>{" "}
-                  <code className="autoname-token">{"{split_num}"}</code>{" "}
-                  <code className="autoname-token">{"{from_city}"}</code>{" "}
-                  <code className="autoname-token">{"{to_city}"}</code>{" "}
-                  <code className="autoname-token">{"{from_state}"}</code>{" "}
-                  <code className="autoname-token">{"{to_state}"}</code>
-                </p>
-                <div className="auto-name-prefix-rows">
-                  <div className="auto-name-prefix-row">
-                    <label htmlFor="an-seg-prefix">Segment prefix</label>
-                    <input
-                      id="an-seg-prefix"
-                      type="text"
-                      className="auto-name-prefix-input"
-                      value={autoNameDialog.segmentPrefix}
-                      onChange={(e) =>
-                        setAutoNameDialog((d) => ({
-                          ...d,
-                          segmentPrefix: e.target.value,
-                        }))
-                      }
-                      placeholder={`e.g. Day {segment_num}:`}
-                    />
-                    {autoNameDialog.segmentPrefix.trim() && (
-                      <span className="auto-name-prefix-preview">
-                        →{" "}
-                        <em>
-                          {autoNameDialog.segmentPrefix
-                            .replace(/\{segment_num\}/g, "1")
-                            .replace(/\{from_city\}/g, "Chicago")
-                            .replace(/\{to_city\}/g, "Milwaukee")
-                            .replace(/\{from_state\}/g, "IL")
-                            .replace(/\{to_state\}/g, "WI")
-                            .trimEnd()}
-                          {autoNameDialog.includeCityRoute &&
-                            " Chicago → Milwaukee"}
-                        </em>
-                      </span>
-                    )}
-                  </div>
-                  <div className="auto-name-prefix-row">
-                    <label htmlFor="an-spl-prefix">Split prefix</label>
-                    <input
-                      id="an-spl-prefix"
-                      type="text"
-                      className="auto-name-prefix-input"
-                      value={autoNameDialog.splitPrefix}
-                      onChange={(e) =>
-                        setAutoNameDialog((d) => ({
-                          ...d,
-                          splitPrefix: e.target.value,
-                        }))
-                      }
-                      placeholder={`e.g. D{segment_num}.S{split_num}`}
-                    />
-                    {autoNameDialog.splitPrefix.trim() && (
-                      <span className="auto-name-prefix-preview">
-                        →{" "}
-                        <em>
-                          {autoNameDialog.splitPrefix
-                            .replace(/\{segment_num\}/g, "1")
-                            .replace(/\{split_num\}/g, "1")
-                            .replace(/\{from_city\}/g, "Chicago")
-                            .replace(/\{to_city\}/g, "Milwaukee")
-                            .replace(/\{from_state\}/g, "IL")
-                            .replace(/\{to_state\}/g, "WI")
-                            .trimEnd()}
-                          {autoNameDialog.includeCityRoute &&
-                            " Chicago → Milwaukee"}
-                        </em>
-                      </span>
-                    )}
-                  </div>
-                </div>
-                {/* City route toggle */}
-                <label className="auto-name-city-toggle">
-                  <input
-                    type="checkbox"
-                    checked={autoNameDialog.includeCityRoute}
-                    onChange={(e) =>
-                      setAutoNameDialog((d) => ({
-                        ...d,
-                        includeCityRoute: e.target.checked,
-                      }))
-                    }
-                  />
-                  <span>Append "City A → City B" route</span>
-                </label>
-              </div>
-
-              {/* Existing-names warning (only when items present) */}
-              {autoNameDialog.namedItems.length > 0 && (
-                <>
-                  <p
-                    style={{
-                      margin: "0.75rem 0 0.4rem",
-                      fontSize: "0.85rem",
-                      color: "#aaa",
-                    }}
-                  >
-                    The following segments and splits already have names:
-                  </p>
-                  <ul style={{ paddingLeft: "1.25rem", margin: "0 0 0.5rem" }}>
-                    {autoNameDialog.namedItems.map((item) => (
-                      <li
-                        key={item}
-                        style={{ marginBottom: "0.25rem", fontSize: "0.82rem" }}
-                      >
-                        {item}
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </div>
-            <div className="legend-footer">
-              {autoNameDialog.namedItems.length > 0 && (
-                <button
-                  type="button"
-                  className="action-btn action-btn-export"
-                  onClick={() => {
-                    const { segmentPrefix, splitPrefix, includeCityRoute } =
-                      autoNameDialog;
-                    setAutoNameDialog((d) => ({ ...d, open: false }));
-                    applyAutoName(
-                      false,
-                      segmentPrefix,
-                      splitPrefix,
-                      includeCityRoute,
-                    );
-                  }}
-                >
-                  Rename Unnamed Only
-                </button>
-              )}
-              <button
-                type="button"
-                className="action-btn action-btn-export"
-                onClick={() => {
-                  const { segmentPrefix, splitPrefix, includeCityRoute } =
-                    autoNameDialog;
-                  setAutoNameDialog((d) => ({ ...d, open: false }));
-                  applyAutoName(
-                    true,
-                    segmentPrefix,
-                    splitPrefix,
-                    includeCityRoute,
-                  );
-                }}
-              >
-                {autoNameDialog.namedItems.length > 0 ? "Rename All" : "Apply"}
-              </button>
-            </div>
-          </dialog>
+          <AutoNameDialog
+            open={autoNameOpen}
+            form={form}
+            cityLabels={cityLabels}
+            startCity={gpxStartCity}
+            labelsLoading={cityLookupBusy}
+            onCancel={() => setAutoNameOpen(false)}
+            onApply={commitAutoNames}
+          />
         </div>
       </FieldErrorContext.Provider>
     </AllErrorsContext.Provider>

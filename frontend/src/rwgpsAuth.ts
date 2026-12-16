@@ -26,6 +26,50 @@ const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)
   ?.trim()
   .replace(/\/+$/, "");
 
+// ── Error messages ────────────────────────────────────────────────────────────
+
+/**
+ * Turn an RWGPS HTTP status into a message a non-technical user can act on.
+ * Pass `routeId` when fetching a route so the message can name it.
+ */
+export function rwgpsErrorMessage(status: number, routeId?: number): string {
+  const what = routeId != null ? `Route ${routeId}` : "That item";
+  switch (status) {
+    case 401:
+      return "Your Ride with GPS connection has expired. Please reconnect and try again.";
+    case 403:
+      return `${what} is private or you don't have access to it. Check its privacy settings on Ride with GPS.`;
+    case 404:
+      return routeId != null
+        ? `${what} wasn't found on Ride with GPS. Check that this is a route ID, not a collection or ride ID.`
+        : `${what} wasn't found on Ride with GPS.`;
+    case 429:
+      return "Ride with GPS is limiting requests right now. Wait a moment and try again.";
+    default:
+      return status >= 500
+        ? "Ride with GPS is having trouble right now. Please try again in a few minutes."
+        : `Couldn't load from Ride with GPS (error ${status}).`;
+  }
+}
+
+/** A failed RWGPS request; carries the status and, for routes, the route ID. */
+export class RwgpsError extends Error {
+  readonly status: number;
+  readonly routeId?: number;
+
+  constructor(status: number, routeId?: number) {
+    super(rwgpsErrorMessage(status, routeId));
+    this.name = "RwgpsError";
+    this.status = status;
+    this.routeId = routeId;
+  }
+}
+
+/** Public page for a route on ridewithgps.com. */
+export function rwgpsRouteUrl(routeId: number): string {
+  return `https://ridewithgps.com/routes/${routeId}`;
+}
+
 // ── Storage helpers ───────────────────────────────────────────────────────────
 
 export function getRwgpsToken(): string | null {

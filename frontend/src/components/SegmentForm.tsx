@@ -35,16 +35,22 @@ import {
   hoursLabelForEntry,
 } from "../timeMath";
 import { getTrackPointHighlightIndices } from "../calculator/gpxParser";
-import { makeDefaultSplit } from "../defaults";
+import { cloneIntermediateRestStop, makeDefaultSplit } from "../defaults";
+import { hasTransitDroppableIntermediate } from "../calculator/hiddenStops";
 import TimeInput from "./TimeInput";
 import { SteepBadge } from "./GradeTooltip";
-import SplitFormComponent from "./SplitForm";
+import SplitFormComponent, { type SplitPanelTab } from "./SplitForm";
 import RestStopFormComponent from "./RestStopForm";
+import type { RestStopForm } from "../types";
 import { FieldError } from "./FieldError";
 import NumberInput from "./NumberInput";
 import ConfirmModal from "./ConfirmModal";
 import InsertZone from "./InsertZone";
 import MapErrorBoundary from "./MapErrorBoundary";
+import TransitLegLayout, { type TransitListProps } from "./TransitLegLayout";
+import { UnpavedStat } from "./SurfaceRoadPanel";
+import { ClimbStat } from "./ClimbStat";
+import { computeSurfaceRoadStats } from "../calculator/surfaceRoad";
 
 interface SegmentFormProps {
   segIndex: number;
@@ -75,6 +81,8 @@ interface SegmentFormProps {
   expandSignal?: number;
   /** Which split index should be expanded when expandSignal fires (-1 = none) */
   expandSplitIdx?: number;
+  /** The tab that split opens on (e.g. Stops, from a hidden-stop link). */
+  expandTab?: SplitPanelTab;
   /** Increment to collapse this segment and all its splits. */
   collapseSignal?: number;
   /** Increment to expand this segment and all its splits without scrolling. */
@@ -93,6 +101,14 @@ interface SegmentFormProps {
   canDeleteSegment?: boolean;
   onDeleteSegment?: () => void;
   onInsertSplitAfter?: (splitIdx: number) => void;
+  /** A split map moved its split's end to this course km. */
+  onMoveSplitEnd?: (
+    splitIdx: number,
+    newEndKm: number,
+    restPatch?: Partial<RestStopForm>,
+  ) => void;
+  /** Per split: how far its end can move (the next split's end km). */
+  moveEndMaxKms?: (number | null)[];
   /** Whether the immediately preceding segment is in transit (nullified) mode */
   prevSegNullified?: boolean;
   /** Whether the immediately following segment is in transit (nullified) mode */
@@ -130,6 +146,7 @@ export default function SegmentFormComponent({
   segmentStartDist,
   segmentStartCity,
   expandSignal,
+  expandTab,
   expandSplitIdx = -1,
   collapseSignal,
   expandAllSignal,
@@ -142,6 +159,8 @@ export default function SegmentFormComponent({
   canDeleteSegment,
   onDeleteSegment,
   onInsertSplitAfter,
+  onMoveSplitEnd,
+  moveEndMaxKms,
   prevSegNullified = false,
   nextSegNullified = false,
   etaMarginOpen = 15,
@@ -174,6 +193,22 @@ export default function SegmentFormComponent({
   const [confirmDeleteSegmentOpen, setConfirmDeleteSegmentOpen] =
     useState(false);
   const [confirmTransitOpen, setConfirmTransitOpen] = useState(false);
+  // A transit segment keeps only its first split, and no intermediate stop.
+  const firstInterm = value.splits[0]?.intermediate_stop;
+  const intermToDrop = hasTransitDroppableIntermediate(firstInterm);
+  const firstIntermName =
+    firstInterm?.name.trim() || firstInterm?.address.trim() || "";
+  const makeTransit = () =>
+    update({
+      nullified: true,
+      splitCount: "1",
+      splits: value.splits
+        .slice(0, 1)
+        .map((sp) => ({
+          ...sp,
+          intermediate_stop: cloneIntermediateRestStop(),
+        })),
+    });
   const [confirmReduceSplitsOpen, setConfirmReduceSplitsOpen] = useState(false);
   const [pendingSplitCountRaw, setPendingSplitCountRaw] = useState<
     string | null
@@ -184,6 +219,9 @@ export default function SegmentFormComponent({
   ] = useState(0);
   const [targetSplitIdx, setTargetSplitIdx] = useState<number>(-1);
   const [targetSplitSignal, setTargetSplitSignal] = useState(0);
+  const [targetSplitTab, setTargetSplitTab] = useState<
+    SplitPanelTab | undefined
+  >(undefined);
   const [transitJumpPulse, setTransitJumpPulse] = useState(false);
   const transitPulseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null,
@@ -240,6 +278,7 @@ export default function SegmentFormComponent({
     }
     if (expandSplitIdx >= 0) {
       setTargetSplitIdx(expandSplitIdx);
+      setTargetSplitTab(expandTab);
       setTargetSplitSignal((s) => s + 1);
     }
     // Scroll after the DOM has expanded
@@ -398,6 +437,16 @@ export default function SegmentFormComponent({
     if (!indices) return null;
     return `https://ridewithgps.com/routes/${rwgpsRouteId}?highlight=${indices[0]}-${indices[1]}`;
   }, [gpxTrack, rwgpsRouteId, validProfiles]);
+  // Surface over the whole segment, so a stretch across a split end counts once.
+  const segStartKm = validProfiles[0]?.startKm;
+  const segEndKm = validProfiles[validProfiles.length - 1]?.endKm;
+  const segSurfaceRoad = useMemo(
+    () =>
+      gpxTrack && segStartKm != null && segEndKm != null
+        ? computeSurfaceRoadStats(gpxTrack, segStartKm, segEndKm)
+        : null,
+    [gpxTrack, segStartKm, segEndKm],
+  );
   const aggGpx =
     validProfiles.length > 0
       ? (() => {
@@ -661,6 +710,10 @@ export default function SegmentFormComponent({
                   maxGradePct={aggGpx.maxGradePct}
                 />
               )}
+              {segSurfaceRoad && segSurfaceRoad.unpavedPct > 0 && (
+                <UnpavedStat stats={segSurfaceRoad} unitSystem={unitSystem} />
+              )}
+              <ClimbStat track={gpxTrack} startKm={segStartKm} endKm={segEndKm} />
             </div>
           )}
         </div>
@@ -748,20 +801,10 @@ export default function SegmentFormComponent({
                   type="checkbox"
                   checked={!!value.nullified}
                   onChange={() => {
-                    if (!value.nullified && value.splits.length > 1) {
+                    if (value.nullified) update({ nullified: false });
+                    else if (value.splits.length > 1 || intermToDrop)
                       setConfirmTransitOpen(true);
-                    } else {
-                      const on = !value.nullified;
-                      update({
-                        nullified: on,
-                        ...(on
-                          ? {
-                              splitCount: "1",
-                              splits: value.splits.slice(0, 1),
-                            }
-                          : {}),
-                      });
-                    }
+                    else makeTransit();
                   }}
                 />
                 <span className="toggle-track" />
@@ -819,12 +862,13 @@ export default function SegmentFormComponent({
           {value.nullified ? (
             (() => {
               const transitSplit = value.splits[0] ?? makeDefaultSplit();
-              return (
+              const transitFields = (
                 <>
                   <div className="fields-grid">
                     <TimeInput
                       id={`${prefix}-transit-time`}
                       label="Transit Time"
+                      help="term-transit"
                       value={value.fixed_elapsed_time ?? ""}
                       onChange={(v) => update({ fixed_elapsed_time: v })}
                     />
@@ -849,20 +893,12 @@ export default function SegmentFormComponent({
                     <TimeInput
                       id={`${prefix}-sleep-time`}
                       label="Sleep Time"
+                      help="term-sleep"
                       value={value.sleep_time}
                       onChange={(v) => update({ sleep_time: v })}
                     />
                     <FieldError fieldId={`${prefix}-sleep-time`} />
                   </div>
-
-                  <RestStopFormComponent
-                    prefix={`${prefix}-transit-rs`}
-                    value={transitSplit.rest_stop}
-                    etaInfo={transitEtaInfo}
-                    onChange={(rs) =>
-                      update({ splits: [{ ...transitSplit, rest_stop: rs }] })
-                    }
-                  />
 
                   <div className="field split-notes-field">
                     <label htmlFor={`${prefix}-transit-notes`}>Notes</label>
@@ -879,10 +915,11 @@ export default function SegmentFormComponent({
                       }
                     />
                   </div>
-
-                  {gpxTrack &&
-                    validProfiles.length > 0 &&
-                    (() => {
+                </>
+              );
+              const renderTransitMap =
+                gpxTrack && validProfiles.length > 0
+                  ? (list: TransitListProps) => {
                       const firstProfile = validProfiles[0];
                       const lastProfile =
                         validProfiles[validProfiles.length - 1];
@@ -898,13 +935,33 @@ export default function SegmentFormComponent({
                             fallbackText="Transit map unavailable"
                           >
                             <TransitSegmentMap
+                              {...list}
                               gpxTrack={gpxTrack}
                               startKm={firstProfile.startKm}
                               endKm={lastProfile.endKm}
                               unitSystem={unitSystem}
                               segmentColor={segColor}
+                              etaTimes={
+                                splitResults?.[0]
+                                  ? {
+                                      startIso: splitResults[0].start_time,
+                                      endIso: splitResults[0].end_time,
+                                      startTz:
+                                        splitResults[0].start_timezone ||
+                                        courseTz,
+                                      endTz:
+                                        splitResults[0].end_timezone ||
+                                        (transitSplit.differentTimezone &&
+                                        transitSplit.timezone
+                                          ? transitSplit.timezone
+                                          : courseTz),
+                                      marginOpen: etaMarginOpen,
+                                      marginClose: etaMarginClose,
+                                    }
+                                  : null
+                              }
                               restStop={transitSplit.rest_stop}
-                              onSelectStop={(patch) =>
+                              onSelectStop={(patch) => {
                                 update({
                                   splits: [
                                     {
@@ -915,14 +972,33 @@ export default function SegmentFormComponent({
                                       },
                                     },
                                   ],
-                                })
-                              }
+                                });
+                                list.onStopPicked();
+                              }}
                             />
                           </MapErrorBoundary>
                         </Suspense>
                       );
-                    })()}
-                </>
+                    }
+                  : null;
+              return (
+                <TransitLegLayout
+                  prefix={prefix}
+                  transitFields={transitFields}
+                  stopFields={
+                    <RestStopFormComponent
+                      prefix={`${prefix}-transit-rs`}
+                      unitSystem={unitSystem}
+                      value={transitSplit.rest_stop}
+                      etaInfo={transitEtaInfo}
+                      onChange={(rs) =>
+                        update({ splits: [{ ...transitSplit, rest_stop: rs }] })
+                      }
+                    />
+                  }
+                  stopSet={transitSplit.rest_stop.enabled ? 1 : 0}
+                  renderMap={renderTransitMap}
+                />
               );
             })()
           ) : (
@@ -931,6 +1007,7 @@ export default function SegmentFormComponent({
                 <TimeInput
                   id={`${prefix}-sleep-time`}
                   label="Sleep Time"
+                  help="term-sleep"
                   value={value.sleep_time}
                   onChange={(v) => update({ sleep_time: v })}
                 />
@@ -1086,6 +1163,9 @@ export default function SegmentFormComponent({
                       expandSignal={
                         targetSplitIdx === j ? targetSplitSignal : undefined
                       }
+                      expandTab={
+                        targetSplitIdx === j ? targetSplitTab : undefined
+                      }
                       collapseSignal={splitCollapseSignal || undefined}
                       expandAllSignal={undefined}
                       splitResult={splitResults?.[j] ?? null}
@@ -1121,6 +1201,13 @@ export default function SegmentFormComponent({
                         onZoomToSplit ? () => onZoomToSplit(j) : undefined
                       }
                       rwgpsRouteId={rwgpsRouteId}
+                      onMoveEnd={
+                        onMoveSplitEnd
+                          ? (km, restPatch) =>
+                              onMoveSplitEnd(j, km, restPatch)
+                          : undefined
+                      }
+                      moveEndMaxKm={moveEndMaxKms?.[j] ?? null}
                     />
                   );
                   if (isLastSplit) return [splitEl];
@@ -1141,17 +1228,21 @@ export default function SegmentFormComponent({
       <ConfirmModal
         open={confirmTransitOpen}
         title="Set as Transit Segment"
-        message={`Switch "${headerTitle}" to a transit segment? This will collapse all ${value.splits.length} splits into one and remove their individual settings.`}
+        message={`Switch "${headerTitle}" to a transit segment?${
+          value.splits.length > 1
+            ? ` This will collapse all ${value.splits.length} splits into one and remove their individual settings.`
+            : ""
+        }${
+          intermToDrop
+            ? ` Its intermediate stop${firstIntermName ? ` (${firstIntermName})` : ""} will be removed: a transit segment can't have one.`
+            : ""
+        }`}
         confirmLabel="Enable Transit"
         cancelLabel="Cancel"
         onCancel={() => setConfirmTransitOpen(false)}
         onConfirm={() => {
           setConfirmTransitOpen(false);
-          update({
-            nullified: true,
-            splitCount: "1",
-            splits: value.splits.slice(0, 1),
-          });
+          makeTransit();
         }}
       />
       <ConfirmModal

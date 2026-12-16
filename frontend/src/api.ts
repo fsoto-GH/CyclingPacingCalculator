@@ -129,7 +129,12 @@ export interface NearbyAmenityResult {
   hours?: Array<{ mode: string; opens: string; closes: string }> | null;
   raw_hours?: string | null;
   place_id?: string | null;
+  /** "google" or "osm", for attribution. */
+  source?: "google" | "osm" | null;
 }
+
+/** Response header naming stop types the backend couldn't search. */
+const UNAVAILABLE_HEADER = "x-stop-search-unavailable";
 
 export async function getNearbyStops(
   lat: number,
@@ -137,7 +142,7 @@ export async function getNearbyStops(
   radiusM: number,
   amenityFilter?: string[],
   signal?: AbortSignal,
-): Promise<NearbyAmenityResult[]> {
+): Promise<{ results: NearbyAmenityResult[]; unavailable: string[] }> {
   const params: Record<string, string | number> = {
     lat,
     lon,
@@ -150,23 +155,84 @@ export async function getNearbyStops(
     "/v1/cycling/nearby_stops",
     { params, signal, headers: await authHeader() },
   );
-  return resp.data;
+  const header = resp.headers?.[UNAVAILABLE_HEADER];
+  const unavailable =
+    typeof header === "string" ? header.split(",").filter(Boolean) : [];
+  return { results: resp.data, unavailable };
 }
 
+/** One page of a Google text search, and the token for the next one. */
+export interface PlacesPage {
+  results: NearbyAmenityResult[];
+  nextPageToken: string | null;
+}
+
+/** Response header with the token for a text search's next page. */
+const NEXT_PAGE_HEADER = "x-next-page-token";
+
+function placesPage(resp: {
+  data: NearbyAmenityResult[];
+  headers?: Record<string, unknown>;
+}): PlacesPage {
+  const token = resp.headers?.[NEXT_PAGE_HEADER];
+  return {
+    results: resp.data,
+    nextPageToken: typeof token === "string" && token ? token : null,
+  };
+}
+
+/**
+ * Google text search around a point. Pass a page's nextPageToken, with the
+ * same search, for the next page (20 a page, 60 in all).
+ */
 export async function searchPlacesText(
   query: string,
   lat: number,
   lon: number,
   radiusM: number,
   signal?: AbortSignal,
-): Promise<NearbyAmenityResult[]> {
+  pageToken?: string,
+): Promise<PlacesPage> {
   const resp = await axios.get<NearbyAmenityResult[]>(
     "/v1/cycling/places_text_search",
     {
-      params: { query, lat, lon, radius_m: radiusM },
+      params: {
+        query,
+        lat,
+        lon,
+        radius_m: radiusM,
+        ...(pageToken ? { page_token: pageToken } : {}),
+      },
       signal,
       headers: await authHeader(),
     },
+  );
+  return placesPage(resp);
+}
+
+/** Google's current details for a saved stop (see stopPlaceDiff). */
+export interface PlaceDetailsResult {
+  /** "not_found" when Google no longer knows the place ID. */
+  status: "found" | "not_found";
+  /** Google can give a place a new ID; this is the one to keep. */
+  place_id: string | null;
+  name: string | null;
+  address: string | null;
+  lat: number | null;
+  lon: number | null;
+  hours: Array<{ mode: string; opens: string; closes: string }> | null;
+  raw_hours: string | null;
+  /** OPERATIONAL, CLOSED_TEMPORARILY or CLOSED_PERMANENTLY. */
+  business_status: string | null;
+}
+
+export async function fetchPlaceDetails(
+  placeId: string,
+  signal?: AbortSignal,
+): Promise<PlaceDetailsResult> {
+  const resp = await axios.get<PlaceDetailsResult>(
+    "/v1/cycling/place_details",
+    { params: { place_id: placeId }, signal, headers: await authHeader() },
   );
   return resp.data;
 }
@@ -177,20 +243,22 @@ export async function searchAlongRoute(
   signal?: AbortSignal,
   originLat?: number,
   originLon?: number,
-): Promise<NearbyAmenityResult[]> {
+  pageToken?: string,
+): Promise<PlacesPage> {
   const body: Record<string, unknown> = {
     query,
     encoded_polyline: encodedPolyline,
     ...(originLat !== undefined && originLon !== undefined
       ? { origin_lat: originLat, origin_lon: originLon }
       : {}),
+    ...(pageToken ? { page_token: pageToken } : {}),
   };
   const resp = await axios.post<NearbyAmenityResult[]>(
     "/v1/cycling/places_search_along_route",
     body,
     { signal, headers: await authHeader() },
   );
-  return resp.data;
+  return placesPage(resp);
 }
 
 // ── Geocoding (backend, authenticated) ───────────────────────────────────────

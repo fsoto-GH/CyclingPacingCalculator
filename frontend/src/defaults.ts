@@ -1,4 +1,5 @@
 import type {
+  SegmentForm,
   SplitForm,
   RestStopForm,
   IntermediateRestStopForm,
@@ -24,7 +25,7 @@ export const DEFAULT_REST_STOP: RestStopForm = {
   ],
 };
 
-function cloneRestStop(): RestStopForm {
+export function cloneRestStop(): RestStopForm {
   return {
     ...DEFAULT_REST_STOP,
     allDays: { ...DEFAULT_REST_STOP.allDays },
@@ -53,7 +54,7 @@ export const DEFAULT_INTERMEDIATE_REST_STOP: IntermediateRestStopForm = {
   ],
 };
 
-function cloneIntermediateRestStop(): IntermediateRestStopForm {
+export function cloneIntermediateRestStop(): IntermediateRestStopForm {
   return {
     ...DEFAULT_INTERMEDIATE_REST_STOP,
     allDays: { ...DEFAULT_INTERMEDIATE_REST_STOP.allDays },
@@ -87,5 +88,21 @@ export function makeDefaultSplit(): SplitForm {
     ...DEFAULT_SPLIT,
     rest_stop: cloneRestStop(),
     intermediate_stop: cloneIntermediateRestStop(),
+  };
+}
+
+export function makeDefaultSegment(): SegmentForm {
+  return {
+    name: "",
+    sleep_time: "",
+    include_end_down_time: false,
+    down_time_ratio: "",
+    split_delta: "",
+    moving_speed: "",
+    min_moving_speed: "",
+    splitCount: "1",
+    splits: [makeDefaultSplit()],
+    nullified: false,
+    fixed_elapsed_time: "",
   };
 }

@@ -51,7 +51,12 @@
 
 /* Wrapper for content below the sticky nav (added by CourseForm) */
 .page-content {
-  max-width: 1440px;
+  /* Fill the column rather than shrink to fit: with auto margins in the
+     flex layout, a long unbreakable line would otherwise widen the page
+     past a phone's screen. */
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(1440px + 3rem);
   margin: 0 auto;
   padding: 1.25rem 1.5rem 1.5rem;
   font-family: var(--font-body);
@@ -102,6 +107,503 @@ h1 {
 
 .app-tab-btn:hover {
   color: #ccc;
+}
+
+/* Pushes read-only view tabs (Race Sheet, Realtime) to the right */
+.app-tab-spacer {
+  flex: 1 1 auto;
+}
+
+@media (max-width: 560px) {
+  .app-tab-bar {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  /* Still pushes Race Sheet right when there's room; when the bar has to
+     scroll (Realtime on), it shrinks to just the divider line. */
+  .app-tab-spacer {
+    flex: 1 0 1px;
+    align-self: center;
+    height: 1.25rem;
+    margin: 0 0.25rem;
+    background: linear-gradient(#2e2e2e, #2e2e2e) right / 1px 100% no-repeat;
+  }
+
+  .app-tab-btn {
+    padding: 0.5rem 0.75rem;
+    white-space: nowrap;
+  }
+}
+
+/* ── Fueling tab ── */
+.fueling-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem 1.25rem;
+  background: #1e1e1e;
+}
+
+.fueling-muted {
+  color: #888;
+  font-size: 0.8rem;
+}
+
+/* Panels mirror the Race Sheet's segment cards; split cards mirror the
+   Course tab's split cards. */
+.fueling-panel {
+  border: 1px solid #2e2e2e;
+  border-radius: 6px;
+  background: #1e1e1e;
+  overflow: hidden;
+}
+
+.fueling-panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.55rem 1rem;
+  background: #212121;
+}
+
+.fueling-panel-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.fueling-panel-title {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #d0d0d0;
+}
+
+.fueling-panel-body {
+  padding: 0.75rem 1rem 1rem;
+}
+
+.fueling-summary-hint {
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* Pack list: what to carry from the start and what to buy on the route. */
+.fueling-pack {
+  margin-top: 0.85rem;
+  border-top: 1px solid #333;
+  padding-top: 0.6rem;
+}
+
+.fueling-pack > summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #d0d0d0;
+}
+
+.fueling-pack-title {
+  margin: 0.6rem 0 0.3rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #9a9a9a;
+}
+
+.fueling-pack-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.fueling-pack-list li {
+  display: grid;
+  grid-template-columns: 3rem 1fr;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.fueling-pack-count {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  font-weight: 600;
+  color: #e0e0e0;
+}
+
+.fueling-pack-splits {
+  display: block;
+  font-size: 0.75rem;
+  color: #8a8a8a;
+}
+
+.fueling-pack-note {
+  color: #9a9a9a;
+}
+
+/* Packed but never used: dim the row so it reads as "leave home". */
+.fueling-pack-unused {
+  opacity: 0.55;
+}
+
+.fueling-pack-unused .fueling-pack-note {
+  font-style: italic;
+}
+
+/* Some mix bottles never drunk. */
+.fueling-pack-undrunk .fueling-pack-note {
+  color: #e0a84a;
+}
+
+/* Segments and splits reuse the Course tab's accordion classes
+   (.segment-form / .segment-header, .split-form / .split-header). */
+.fueling-toolbar {
+  margin-top: 0;
+}
+
+.fueling-segment .split-header-title {
+  color: #ccc;
+}
+
+.fueling-split-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.75rem;
+}
+
+.fueling-header-ratios {
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+
+.fueling-header-ratios .fueling-under {
+  color: #fbbf24;
+}
+
+.fueling-split--stale {
+  border-color: #78560f;
+}
+
+.fueling-split--invalid {
+  border-color: #7f1d1d;
+}
+
+.fueling-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.fueling-chip {
+  border-radius: 4px;
+  padding: 0.2rem 0.5rem;
+  background: #2a2a2a;
+  color: #9a9a9a;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.fueling-chip--error {
+  background: #2a1515;
+  border: 1px solid #7f1d1d;
+  color: #fca5a5;
+}
+
+.fueling-chip--time {
+  background: #1e3a5f;
+  color: #bfdbfe;
+}
+
+.fueling-chip--ok {
+  background: #14321f;
+  color: #86efac;
+}
+
+.fueling-chip--warn {
+  background: #2a2210;
+  border: 1px solid #78560f;
+  color: #fbbf24;
+}
+
+.fueling-split-note {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #b5b5b5;
+}
+
+.fueling-split-note--warn {
+  color: #fbbf24;
+}
+
+.fueling-split-note--error {
+  color: #fca5a5;
+}
+
+.fueling-meters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.fueling-meters--dimmed {
+  opacity: 0.55;
+}
+
+.fueling-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.78rem;
+}
+
+.fueling-meter-head {
+  display: flex;
+  justify-content: space-between;
+  color: #b5b5b5;
+}
+
+.fueling-ok {
+  color: #4ade80;
+}
+
+.fueling-under {
+  color: #fbbf24;
+}
+
+.fueling-meter-track {
+  height: 8px;
+  background: #2a2a2a;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.fueling-meter-fill {
+  height: 100%;
+  background: #4ade80;
+}
+
+.fueling-meter-fill--under {
+  background: #fbbf24;
+}
+
+.fueling-meter-detail {
+  color: #9a9a9a;
+}
+
+.fueling-cues summary {
+  cursor: pointer;
+  color: #93c5fd;
+  font-size: 0.82rem;
+}
+
+.fueling-cue-list {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.82rem;
+}
+
+.fueling-cue-list li {
+  display: grid;
+  grid-template-columns: 3.25rem 4.75rem 1fr;
+  gap: 0.5rem;
+  padding: 0.25rem 0.5rem;
+  background: #1f1f1f;
+  border-radius: 4px;
+}
+
+.fueling-cue-time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.fueling-cue-clock {
+  color: #9a9a9a;
+  font-variant-numeric: tabular-nums;
+}
+
+.fueling-cue-modes {
+  display: inline-flex;
+  margin-top: 0.5rem;
+  border: 1px solid #3a3a3a;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.fueling-cue-mode {
+  padding: 0.2rem 0.65rem;
+  border: none;
+  background: transparent;
+  color: #9a9a9a;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.fueling-cue-mode + .fueling-cue-mode {
+  border-left: 1px solid #3a3a3a;
+}
+
+.fueling-cue-mode--active {
+  background: #1e3a5f;
+  color: #dbeafe;
+}
+
+.fueling-split-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.fueling-split-actions .ghost-btn i {
+  margin-right: 0.35rem;
+}
+
+@media (max-width: 560px) {
+  .fueling-meters {
+    grid-template-columns: 1fr;
+    gap: 0.6rem;
+  }
+}
+
+/* Planner modal. The planner renders in a shadow root; its --fhs-* theme
+   tokens (see the fuel-hydration-scheduler README) map it onto this page's
+   palette, fonts, and radius. */
+.legend-modal.fueling-planner-modal {
+  max-width: 1200px;
+  width: 96vw;
+  height: 92vh;
+  max-height: 92vh;
+}
+
+.fueling-planner-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.fueling-planner-sub {
+  color: #9a9a9a;
+  font-size: 0.8rem;
+}
+
+.legend-body.fueling-planner-body {
+  padding: 0;
+}
+
+.fueling-planner-host {
+  --fhs-font: var(--font-body);
+  --fhs-font-display: var(--font-display);
+  --fhs-font-display-weight: 600;
+  --fhs-font-mono: var(--font-body);
+  --fhs-text-scale: 1.2;
+  --fhs-radius: 4px;
+
+  --fhs-bg: #1e1e1e;
+  --fhs-surface: #1a1a1a;
+  --fhs-surface-raised: #1f1f1f;
+  --fhs-surface-sunken: #161616;
+  --fhs-input-bg: #222222;
+  --fhs-input-border: #3a3a3a;
+
+  --fhs-ink: #ffffff;
+  --fhs-text: #b5b5b5;
+  --fhs-muted: #9a9a9a;
+  --fhs-faint: #888888;
+  --fhs-line: #2e2e2e;
+  --fhs-line-soft: #2a2a2a;
+
+  --fhs-accent: #4361ee;
+  --fhs-accent-hover: #3a56d4;
+  --fhs-accent-soft: rgba(96, 165, 250, 0.1);
+  --fhs-accent-border: #3a3a3a;
+  --fhs-on-accent: #ffffff;
+  --fhs-link: #60a5fa;
+  --fhs-focus: #4361ee;
+  --fhs-focus-ring: rgba(67, 97, 238, 0.25);
+  --fhs-highlight-bg: #1c2230;
+  --fhs-highlight-border: #2c3a55;
+
+  --fhs-warn: #fbbf24;
+  --fhs-warn-text: #fbbf24;
+  --fhs-warn-bg: #2a2210;
+  --fhs-warn-border: #78560f;
+  --fhs-success-text: #86efac;
+  --fhs-success-bg: #14321f;
+  --fhs-success-border: #4ade80;
+
+  --fhs-carbs: #60a5fa;
+  --fhs-sodium: #c084fc;
+  --fhs-fluid: #2dd4bf;
+  --fhs-water: #2dd4bf;
+  --fhs-chart-target: #6b6b6b;
+  --fhs-chart-grid: #2a2a2a;
+  --fhs-bottle-1: #1e40af;
+  --fhs-bottle-2: #2563eb;
+  --fhs-bottle-3: #3b82f6;
+  --fhs-bottle-empty: #2e2e2e;
+  --fhs-lane-text: #ffffff;
+  --fhs-gel: #c2410c;
+  --fhs-gel-soft: rgba(251, 146, 60, 0.15);
+  --fhs-chew: #4d7c0f;
+  --fhs-chew-soft: rgba(132, 204, 22, 0.15);
+  --fhs-bottle-soft: rgba(96, 165, 250, 0.15);
+  --fhs-water-soft: rgba(45, 212, 191, 0.15);
+}
+
+.fueling-planner-loading,
+.fueling-planner-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  color: #b5b5b5;
+}
+
+.fueling-planner-error {
+  margin: 1rem 1.25rem 0;
+  background: #2a1515;
+  border: 1px solid #7f1d1d;
+  border-radius: 4px;
+  color: #fca5a5;
+}
+
+.fueling-planner-error p {
+  margin: 0;
+}
+
+.fueling-planner-footer {
+  align-items: center;
+}
+
+.fueling-planner-hint {
+  flex: 1 1 auto;
+  color: #9a9a9a;
+  font-size: 0.82rem;
+}
+
+.fueling-tab-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 3rem 1rem;
+  color: #888;
+}
+
+.fueling-tab-empty i {
+  font-size: 1.5rem;
 }
 
 .app-tab-btn.active {
@@ -2150,42 +2652,6 @@ h4 {
     width: 100%;
   }
 
-  .projections-view .proj-segment-header-grid,
-  .projections-view .proj-split-header-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.2rem;
-  }
-
-  .projections-view .proj-segment-header-title,
-  .projections-view .proj-segment-header-topright,
-  .projections-view .proj-segment-header-metrics,
-  .projections-view .proj-segment-header-timing,
-  .projections-view .proj-segment-header-location,
-  .projections-view .proj-segment-header-startend,
-  .projections-view .proj-split-header-main,
-  .projections-view .proj-split-header-topright,
-  .projections-view .proj-split-header-startend,
-  .projections-view .proj-split-header-status {
-    grid-column: 1;
-    grid-row: auto;
-    justify-self: start;
-    text-align: left;
-    min-width: 0;
-  }
-
-  .projections-view .proj-segment-header-topright,
-  .projections-view .proj-split-header-topright,
-  .projections-view .proj-split-header-status {
-    align-items: flex-start;
-    justify-content: flex-start;
-  }
-
-  .projections-view .proj-segment-header-title .proj-header-title,
-  .projections-view .proj-split-header-main .proj-header-title {
-    display: block;
-    width: 100%;
-    min-width: 0;
-  }
 }
 
 .projections-view .proj-segment-header-grid {
@@ -2198,7 +2664,6 @@ h4 {
 }
 
 .projections-view .proj-segment-header-title {
-  grid-column: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -2238,12 +2703,9 @@ h4 {
 }
 
 .projections-view .proj-segment-header-topright {
-  grid-column: 2;
-  justify-self: end;
 }
 
 .projections-view .proj-segment-header-metrics {
-  grid-column: 1;
   min-width: 0;
   display: flex;
   flex-wrap: wrap;
@@ -2252,31 +2714,19 @@ h4 {
 }
 
 .projections-view .proj-segment-header-location {
-  grid-column: 2;
-  grid-row: 3;
-  justify-self: end;
   text-align: right;
 }
 
 .projections-view .proj-segment-header-timing {
-  grid-column: 2;
-  grid-row: 2;
-  justify-self: end;
   text-align: right;
 }
 
 .projections-view .proj-segment-header-startend {
-  grid-column: 1;
-  grid-row: 3;
-  justify-self: start;
   min-width: 0;
 }
 
 .projections-view .proj-segment-header-weather {
-  grid-column: 2;
-  grid-row: 4;
   min-width: 0;
-  justify-self: end;
   text-align: right;
 }
 
@@ -2335,8 +2785,6 @@ h4 {
 }
 
 .projections-view .proj-split-header-main {
-  grid-column: 1;
-  grid-row: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -2344,9 +2792,6 @@ h4 {
 }
 
 .projections-view .proj-split-header-topright {
-  grid-column: 2;
-  grid-row: 1;
-  justify-self: end;
   text-align: right;
   display: flex;
   flex-direction: column;
@@ -2355,16 +2800,10 @@ h4 {
 }
 
 .projections-view .proj-split-header-startend {
-  grid-column: 1;
-  grid-row: 2;
-  justify-self: start;
   min-width: 0;
 }
 
 .projections-view .proj-split-header-status {
-  grid-column: 2;
-  grid-row: 2;
-  justify-self: end;
   text-align: right;
   display: flex;
   flex-wrap: wrap;
@@ -2374,75 +2813,133 @@ h4 {
 }
 
 .projections-view .proj-split-header-hilow {
-  grid-column: 2;
-  grid-row: 3;
+  text-align: right;
+}
+
+/* ── Race Sheet segment and split headers ──
+   Both use one grid of named areas. A wide header pairs each line on the left
+   with one on the right; a narrow one stacks the same lines in the same
+   reading order, so nothing changes place between sizes. The switch follows
+   the header's own width, since split cards sit inside segment cards. */
+.projections-view .proj-segment-header,
+.projections-view .proj-split-header {
+  container: proj-head / inline-size;
+  flex-wrap: nowrap;
+}
+
+.projections-view .proj-segment-header-grid,
+.projections-view .proj-split-header-grid {
+  /* The right column takes at most half, so a long stop name wraps there
+     instead of squeezing the left column. */
+  grid-template-columns: minmax(0, 1fr) fit-content(50%);
+  grid-template-areas:
+    "title dist"
+    "meta timing"
+    "dates status"
+    ". weather";
+}
+
+/* The split header's two groups put their lines straight into the grid. */
+.projections-view .proj-split-header-main,
+.projections-view .proj-split-header-topright {
+  display: contents;
+}
+
+.projections-view .proj-segment-header-title,
+.projections-view .proj-split-header-main > .proj-header-titlerow {
+  grid-area: title;
+  min-width: 0;
+}
+
+.projections-view .proj-segment-header-topright,
+.projections-view .proj-split-header-topright > .proj-header-dist-row {
+  grid-area: dist;
+  justify-self: end;
+}
+
+.projections-view .proj-segment-header-metrics,
+.projections-view .proj-split-header-main > .proj-header-meta {
+  grid-area: meta;
+}
+
+.projections-view .proj-segment-header-timing,
+.projections-view .proj-split-header-topright > .proj-header-city {
+  grid-area: timing;
   justify-self: end;
   text-align: right;
 }
 
-@media (max-width: 599px) {
+.projections-view .proj-segment-header-startend,
+.projections-view .proj-split-header-startend {
+  grid-area: dates;
+}
 
+.projections-view .proj-segment-header-location,
+.projections-view .proj-split-header-status {
+  grid-area: status;
+  justify-self: end;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.2rem 0.15rem;
+}
+
+.projections-view .proj-segment-header-weather,
+.projections-view .proj-split-header-hilow {
+  grid-area: weather;
+  justify-self: end;
+}
+
+.projections-view .proj-title-link {
+  text-align: left;
+}
+
+@container proj-head (max-width: 720px) {
   .projections-view .proj-segment-header-grid,
   .projections-view .proj-split-header-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.2rem;
+    grid-template-areas:
+      "title dist"
+      "meta meta"
+      "timing timing"
+      "dates dates"
+      "status status"
+      "weather weather";
+    row-gap: 0.2rem;
   }
 
-  .projections-view .proj-segment-header-title,
-  .projections-view .proj-segment-header-topright,
-  .projections-view .proj-segment-header-metrics,
   .projections-view .proj-segment-header-timing,
+  .projections-view .proj-split-header-topright > .proj-header-city,
   .projections-view .proj-segment-header-location,
-  .projections-view .proj-segment-header-startend,
-  .projections-view .proj-split-header-main,
-  .projections-view .proj-split-header-topright,
-  .projections-view .proj-split-header-startend,
   .projections-view .proj-split-header-status,
-  .projections-view .proj-segment-header-weather {
-    grid-column: 1;
-    grid-row: auto;
+  .projections-view .proj-segment-header-weather,
+  .projections-view .proj-split-header-hilow {
     justify-self: start;
-    text-align: left;
-    min-width: 0;
-  }
-
-  .projections-view .proj-segment-header-topright,
-  .projections-view .proj-split-header-topright,
-  .projections-view .proj-split-header-status {
-    width: 100%;
-    align-items: flex-start;
     justify-content: flex-start;
+    text-align: left;
+    white-space: normal;
   }
 
-  .projections-view .proj-segment-header-timing,
   .projections-view .proj-segment-header-location,
-  .projections-view .proj-segment-header-startend,
-  .projections-view .proj-split-header-startend,
   .projections-view .proj-split-header-status {
-    width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    justify-self: stretch;
+  }
+
+  /* Lines wrap between values, never inside one ("14.35 mph", a date). */
+  .projections-view .proj-city-start,
+  .projections-view .proj-city-end,
+  .projections-view .proj-city-duration,
+  .projections-view .proj-city-pace {
     white-space: nowrap;
   }
 
-  .projections-view .proj-segment-header-title,
-  .projections-view .proj-split-header-main {
-    overflow: hidden;
+  /* Long titles wrap instead of being cut short beside the distance. */
+  .projections-view .proj-title-link .proj-title-link-text {
+    white-space: normal;
   }
 
-  .projections-view .proj-segment-header-title .proj-header-title,
-  .projections-view .proj-split-header-main .proj-header-title {
-    display: block;
-    width: 100%;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .projections-view .proj-segment-header-timing .proj-header-dist,
-  .projections-view .proj-split-header-topright .proj-header-dist {
-    font-size: 0.8rem;
+  .projections-view .proj-title-link {
+    align-items: first baseline;
   }
 }
 
@@ -2463,12 +2960,6 @@ h4 {
     flex: 0 0 100%;
   }
 
-  .projections-view .proj-segment-header-grid,
-  .projections-view .proj-split-header-grid {
-    width: calc(100% - 1.5rem);
-    min-width: 0;
-  }
-
   .planning-split-header-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.2rem;
@@ -2480,6 +2971,130 @@ h4 {
     grid-column: 1;
     justify-self: start;
     width: 100%;
+  }
+}
+
+/* ── Course and Fueling segment and split headers ──
+   The same scheme as the Race Sheet: one grid of named areas, the left and
+   right groups laying their lines straight into it. A wide card pairs
+   title | mileage and stats | stop or city; a narrow one keeps the mileage
+   beside the title and stacks the rest in the same order. The switch follows
+   the card's own width, since split cards sit inside segment cards. */
+.segment-form,
+.split-form {
+  container: course-card / inline-size;
+}
+
+.segment-header:has(> .split-header-left) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) fit-content(50%);
+  grid-template-areas:
+    "chev title dist"
+    ". meta city";
+  gap: 0.15rem 0.75rem;
+}
+
+.segment-header > .collapse-icon {
+  grid-area: chev;
+}
+
+.split-header:has(> .planning-split-header-grid) {
+  flex-wrap: nowrap;
+}
+
+.split-header > .planning-split-header-grid {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) fit-content(50%);
+  grid-template-areas:
+    "title dist"
+    "meta city";
+}
+
+.segment-header > .split-header-left,
+.segment-header > .split-header-right,
+.planning-split-header-grid > .split-header-left,
+.planning-split-header-grid > .split-header-right {
+  display: contents;
+}
+
+.segment-header > .split-header-left > .split-header-titlerow,
+.planning-split-header-grid > .split-header-left > .split-header-title-row {
+  grid-area: title;
+  min-width: 0;
+}
+
+.segment-header > .split-header-left > .split-header-meta,
+.planning-split-header-grid > .split-header-left > .split-header-meta {
+  grid-area: meta;
+  width: auto;
+}
+
+.segment-header > .split-header-right > .split-header-dist-row,
+.planning-split-header-grid > .split-header-right > .split-header-dist-row {
+  grid-area: dist;
+  justify-self: end;
+  justify-content: flex-end;
+  width: auto;
+}
+
+.segment-header > .split-header-right > .split-header-city,
+.planning-split-header-grid > .split-header-right > .split-header-city {
+  grid-area: city;
+  justify-self: end;
+  width: auto;
+  text-align: right;
+  white-space: normal;
+}
+
+@container course-card (max-width: 560px) {
+  .segment-header:has(> .split-header-left) {
+    grid-template-areas:
+      "chev title dist"
+      ". meta meta"
+      ". city city";
+  }
+
+  .split-header > .planning-split-header-grid {
+    grid-template-areas:
+      "title dist"
+      "meta meta"
+      "city city";
+    row-gap: 0.2rem;
+  }
+
+  .segment-header > .split-header-right > .split-header-city,
+  .planning-split-header-grid > .split-header-right > .split-header-city {
+    justify-self: start;
+    text-align: left;
+  }
+
+  /* Long titles wrap instead of being cut short beside the mileage. */
+  .segment-header .split-header-titlerow,
+  .planning-split-header-grid .split-header-title-row,
+  .segment-header .split-header-title,
+  .planning-split-header-grid .split-header-title {
+    white-space: normal;
+  }
+}
+
+/* Cards nest three deep on a phone, so each level gives back some padding. */
+@media (max-width: 599px) {
+  .course-form .segment-body {
+    padding: 10px 8px;
+  }
+
+  .course-form .splits-container {
+    padding-left: 6px;
+  }
+
+  .split-form > .split-header {
+    padding: 0.5rem 0.6rem;
+  }
+
+  .segment-form > .segment-header {
+    padding: 0.6rem 0.6rem;
   }
 }
 
@@ -2642,6 +3257,36 @@ h4 {
 
 .split-header-meta-item--surface {
   color: #94a3b8;
+}
+
+/* Unpaved share from RideWithGPS surface codes; colour by share */
+.split-header-meta-item--unpaved-low {
+  color: #94a3b8;
+}
+
+.split-header-meta-item--unpaved-mixed {
+  color: #f3c98b;
+}
+
+.split-header-meta-item--light-day {
+  color: #fcd34d;
+}
+
+.split-header-meta-item--light-dawn,
+.split-header-meta-item--light-dusk {
+  color: #d8b4fe;
+}
+
+.split-header-meta-item--light-dark {
+  color: #a5b4fc;
+}
+
+.split-header-meta-item--climbs {
+  color: #e2e8f0;
+}
+
+.split-header-meta-item--unpaved-high {
+  color: #fb923c;
 }
 
 /* slate  — surface */
@@ -2975,6 +3620,13 @@ h4 {
 
 .rs-section-body {
   padding: 0.6rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+/* A RestStopForm inside another stop's section: fields only, no second box. */
+.rs-embedded-body {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
@@ -5382,12 +6034,6 @@ dialog {
   margin: 0;
 }
 
-.legend-guide-expand-btns {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
 .legend-guide-btn {
   background: none;
   border: 1px solid #3a3a3a;
@@ -5444,103 +6090,1013 @@ dialog {
   flex-wrap: wrap;
 }
 
-/* ── Auto-name prefix section ── */
-.auto-name-prefix-section {
-  padding-bottom: 0.5rem;
+/* ── Quick Setup dialog ── */
+.legend-modal.qs-modal {
+  max-width: 900px;
+  width: 94vw;
+  max-height: 90vh;
 }
 
-/* ── Quick Setup modal grid ── */
-.qs-fields-grid {
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.75rem;
-}
-
-@media (max-width: 599px) {
-  .qs-fields-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-@media (max-width: 440px) {
-  .qs-fields-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.auto-name-prefix-rows {
+.qs-body {
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
+  padding: 0;
 }
 
-.auto-name-prefix-row {
+.qs-section {
+  padding: 0.9rem 1.25rem;
+  border-bottom: 1px solid #333;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.qs-section:last-child {
+  border-bottom: 0;
+}
+
+.qs-grid {
   display: grid;
-  grid-template-columns: 7rem 1fr;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 0.85rem 0.5rem;
   align-items: center;
-  gap: 0.5rem;
 }
 
-.auto-name-prefix-row label {
+.qs-label {
   font-size: 0.8rem;
   color: #94a3b8;
   font-weight: 600;
-  white-space: nowrap;
 }
 
-.auto-name-prefix-input {
+.qs-label--sub {
+  font-weight: 500;
+}
+
+.qs-label--top {
+  align-self: start;
+  padding-top: 0.6rem;
+}
+
+.qs-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  font-size: 0.85rem;
+}
+
+.qs-row--tight {
+  gap: 0.4rem;
+  flex-wrap: nowrap;
+}
+
+/* Same look as the segment form's number fields (.field input), which the
+   stepper column is drawn to match. */
+.qs-body .number-input-wrapper input[type="number"] {
+  width: 100%;
   height: 30px;
-  background: #222222;
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-left: 0.5rem;
   border: 1px solid #3a3a3a;
   border-radius: 4px;
-  color: #ffffff;
   font-size: 0.85rem;
-  padding: 0 0.5rem;
-  outline: none;
-  transition: border-color 0.15s;
-  width: 100%;
-  min-width: 0;
   box-sizing: border-box;
+  background: #222222;
+  color: #ffffff;
 }
 
-.auto-name-prefix-input:focus {
+.qs-body .number-input-wrapper input[type="number"]:focus {
+  outline: none;
   border-color: #4361ee;
   box-shadow: 0 0 0 2px rgba(67, 97, 238, 0.25);
 }
 
-.auto-name-prefix-preview {
-  grid-column: 2;
-  font-size: 0.76rem;
-  color: #6b8aff;
-  margin-top: -0.1rem;
+.qs-body .number-input-wrapper input[type="number"]::placeholder {
+  color: #777777;
 }
 
-/* City route toggle inside auto-name modal */
-.auto-name-city-toggle {
+.qs-row .number-input-wrapper {
+  width: 7rem;
+  flex: none;
+}
+
+.qs-pills {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.qs-pill {
+  height: 32px;
+  padding: 0 0.8rem;
+  border-radius: 8px;
+  border: 1px solid #3a3a3a;
+  background: transparent;
+  color: #d6d8db;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.qs-pill:hover {
+  border-color: #6ee7b7;
+}
+
+.qs-pill--on {
+  border-color: #6ee7b7;
+  background: #1b4332;
+  color: #b7f5d8;
+}
+
+.qs-chip {
+  font-size: 0.75rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: #1b4332;
+  color: #b7f5d8;
+}
+
+.qs-chip--typed {
+  background: rgba(245, 166, 35, 0.18);
+  color: #f5c46b;
+}
+
+.qs-link {
+  background: none;
+  border: 0;
+  padding: 0.2rem 0.3rem;
+  color: #6ee7b7;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.qs-link:hover {
+  text-decoration: underline;
+}
+
+.qs-points {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  max-height: 9.5rem;
+  overflow-y: auto;
+  align-items: center;
+}
+
+.qs-point {
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  margin-top: 0.65rem;
+  min-height: 32px;
+  padding: 0 0.65rem;
+  border-radius: 8px;
+  border: 1px solid #3a3a3a;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.qs-point--on {
+  border-color: #6ee7b7;
+  background: #1b4332;
+}
+
+.qs-point--out {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.qs-point-name {
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qs-leftover {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.qs-leftover-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.qs-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  text-align: left;
+  padding: 0.6rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid #3a3a3a;
+  background: #1f2226;
+  color: #e5e7eb;
+  cursor: pointer;
+}
+
+.qs-card:hover {
+  border-color: #6ee7b7;
+}
+
+.qs-card--on {
+  border-color: #6ee7b7;
+  background: #1b4332;
+}
+
+.qs-card-title {
   font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.qs-check {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.82rem;
+  color: #d6d8db;
+  cursor: pointer;
+}
+
+.qs-check--footer {
+  margin-right: auto;
+}
+
+.qs-fit {
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.qs-fit--ok {
+  color: #4ade80;
+}
+
+.qs-fit--short {
+  color: #facc15;
+}
+
+.qs-fit--over {
+  color: #f87171;
+}
+
+.qs-bar {
+  display: flex;
+  height: 36px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid #3a3a3a;
+  background: #24272c;
+}
+
+.qs-bar-existing {
+  flex-basis: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 0.72rem;
+  color: #8b9097;
+  border-right: 3px solid #121212;
+  background: repeating-linear-gradient(135deg, #25282d 0 6px, #2c3036 6px 12px);
+}
+
+.qs-bar-seg {
+  flex-basis: 0;
+  display: flex;
+  min-width: 4px;
+  border-right: 3px solid #121212;
+}
+
+.qs-bar-seg:last-child {
+  border-right: 0;
+}
+
+.qs-bar-seg--transit {
+  background: repeating-linear-gradient(90deg, rgba(245, 166, 35, 0.55) 0 4px, transparent 4px 8px);
+}
+
+.qs-bar-split {
+  flex-basis: 0;
+  min-width: 2px;
+  opacity: 0.6;
+  border-right: 2px solid #1e1e1e;
+}
+
+.qs-bar-split:last-child {
+  border-right: 0;
+}
+
+.qs-bar-split--odd {
+  opacity: 1;
+  background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.35) 0 3px, transparent 3px 7px);
+}
+
+.qs-bar-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: -0.35rem;
+}
+
+.qs-table-wrap {
+  overflow-x: auto;
+  border: 1px solid #333;
+  border-radius: 8px;
+}
+
+.qs-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.qs-table th {
+  text-align: left;
+  font-weight: 600;
+  font-size: 0.75rem;
   color: #94a3b8;
+  background: #24272c;
+  padding: 0.45rem 0.7rem;
+  white-space: nowrap;
+}
+
+.qs-table td {
+  padding: 0.45rem 0.7rem;
+  border-top: 1px solid #333;
+  vertical-align: middle;
+}
+
+.qs-table .qs-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.qs-table .number-input-wrapper {
+  width: 5.5rem;
+}
+
+.qs-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 0.45rem;
+}
+
+.qs-runs {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.qs-run {
+  padding: 0.1rem 0.45rem;
+  border-radius: 6px;
+  background: #2a2d33;
+  font-variant-numeric: tabular-nums;
+}
+
+.qs-run--odd {
+  background: rgba(245, 166, 35, 0.18);
+  color: #f5c46b;
+}
+
+.qs-error {
+  margin: 0;
+  color: #f87171;
+  font-size: 0.85rem;
+}
+
+.qs-warn {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid rgba(245, 166, 35, 0.45);
+  border-radius: 8px;
+  background: rgba(245, 166, 35, 0.07);
+  color: #f5d3a8;
+  font-size: 0.82rem;
+}
+
+@media (max-width: 640px) {
+  .qs-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .qs-label--top {
+    padding-top: 0;
+  }
+  .qs-leftover-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ── Auto-Name dialog ── */
+.legend-modal.an-modal {
+  max-width: 900px;
+  width: 94vw;
+  max-height: 90vh;
+}
+
+.an-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+}
+
+.an-section {
+  padding: 0.85rem 1.25rem;
+  border-bottom: 1px solid #333;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.an-section--preview {
+  border-bottom: 0;
+}
+
+.an-section-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.an-section-head h3 {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.an-muted {
+  color: #9aa0a6;
+  font-size: 0.78rem;
+}
+
+.an-push {
+  margin-left: auto;
+}
+
+.an-row-label {
+  width: 5.5rem;
+  flex: none;
+  font-size: 0.8rem;
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+.an-presets {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.an-preset {
+  height: 30px;
+  padding: 0 0.75rem;
+  border-radius: 15px;
+  border: 1px solid #3a3a3a;
+  background: transparent;
+  color: #d6d8db;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.an-preset:hover {
+  border-color: #6ee7b7;
+}
+
+.an-preset--active {
+  border-color: #6ee7b7;
+  background: #1b4332;
+  color: #b7f5d8;
+}
+
+.an-templates {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: 0.5rem 0.4rem;
+  align-items: center;
+}
+
+.an-templates label {
+  font-size: 0.8rem;
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+.an-templates .an-transit-label {
+  color: #f5a623;
+}
+
+.an-template {
+  height: 34px;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  background: #222;
+  border: 1px solid #3a3a3a;
+  border-radius: 4px;
+  color: #fff;
+  padding: 0 0.6rem;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.85rem;
+  outline: none;
+}
+
+.an-template:focus {
+  border-color: #4361ee;
+  box-shadow: 0 0 0 2px rgba(67, 97, 238, 0.25);
+}
+
+.an-template--transit {
+  border-color: rgba(245, 166, 35, 0.45);
+  background: rgba(245, 166, 35, 0.06);
+}
+
+.an-tokens {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  padding-left: 5.9rem;
+}
+
+.an-tokens-hint {
+  font-size: 0.75rem;
+  color: #9aa0a6;
+  margin-right: 0.2rem;
+}
+
+.an-token {
+  background: rgba(67, 97, 238, 0.15);
+  border: 1px solid rgba(67, 97, 238, 0.35);
+  border-radius: 4px;
+  padding: 0.15rem 0.4rem;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.74rem;
+  color: #93c5fd;
+  cursor: pointer;
+}
+
+.an-token:hover {
+  background: rgba(67, 97, 238, 0.3);
+}
+
+.an-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem 1rem;
+  padding-left: 5.9rem;
+}
+
+.an-option {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.82rem;
+  color: #cbd5e1;
   cursor: pointer;
   user-select: none;
 }
 
-.auto-name-city-toggle input[type="checkbox"] {
-  accent-color: #4361ee;
-  width: 14px;
-  height: 14px;
+.an-option input,
+.an-table input[type="checkbox"] {
+  accent-color: #4ade80;
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+  flex: none;
+}
+
+.an-option--small {
+  font-size: 0.78rem;
+}
+
+.an-places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.an-place {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  height: 30px;
+  padding: 0 0.35rem 0 0.15rem;
+  border: 1px solid #3a3a3a;
+  border-radius: 6px;
+  background: #222;
+  max-width: 100%;
+}
+
+.an-place--flag {
+  border-color: rgba(245, 166, 35, 0.5);
+  background: rgba(245, 166, 35, 0.08);
+}
+
+.an-place input {
+  min-width: 0;
+  max-width: 14rem;
+  height: 26px;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  font-size: 0.82rem;
+  padding: 0 0.35rem;
+  border-radius: 4px;
+  text-overflow: ellipsis;
+}
+
+.an-place input:focus {
+  outline: 2px solid #4361ee;
+}
+
+.an-place-uses {
+  color: #9aa0a6;
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+.an-link-btn {
+  background: none;
+  border: 0;
+  color: #93c5fd;
+  font-size: 0.8rem;
+  cursor: pointer;
+  padding: 0.2rem 0.3rem;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.an-table-wrap {
+  border: 1px solid #333;
+  border-radius: 6px;
+  max-height: 46vh;
+  overflow: auto;
+}
+
+.an-table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  font-size: 0.82rem;
+}
+
+.an-table th,
+.an-table td {
+  padding: 0.35rem 0.5rem;
+  border-bottom: 1px solid #2c2c2c;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.an-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #262626;
+  color: #9aa0a6;
+  font-weight: 500;
+  font-size: 0.75rem;
+}
+
+.an-table tbody tr:last-child td,
+.an-table tbody tr:last-child th {
+  border-bottom: 0;
+}
+
+.an-table tbody th {
+  font-weight: 400;
+  color: #9aa0a6;
+  padding-left: 1.1rem;
+}
+
+.an-table .an-row-seg {
+  background: #232629;
+}
+
+.an-table .an-row-seg th {
+  font-weight: 600;
+  color: #e5e7eb;
+  padding-left: 0.5rem;
+}
+
+.an-table .an-row-transit th {
+  color: #f5a623;
+}
+
+.an-table .an-row-seg.an-row-transit {
+  background: rgba(245, 166, 35, 0.07);
+}
+
+.an-col-check {
+  width: 34px;
+}
+
+.an-table th.an-col-item {
+  width: 22%;
+}
+
+.an-col-dist {
+  width: 64px;
+  text-align: right !important;
+  color: #9aa0a6;
+  font-variant-numeric: tabular-nums;
+}
+
+.an-name--old {
+  color: #8b9096;
+  text-decoration: line-through;
+  text-decoration-color: #555;
+}
+
+.an-name--new {
+  color: #86efac;
+  font-weight: 500;
+}
+
+.an-name--none {
+  color: #8b9096;
+  font-style: italic;
+}
+
+.an-badge {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0 0.35rem;
+  border-radius: 3px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  background: #334155;
+  color: #cbd5e1;
+  text-decoration: none;
+  vertical-align: 1px;
+}
+
+.an-badge--transit {
+  background: rgba(245, 166, 35, 0.18);
+  color: #f5c46b;
+}
+
+.an-footer {
+  align-items: center;
+}
+
+.an-footer .an-muted {
+  margin-right: auto;
+}
+
+.an-btn-ghost {
+  background: none;
+  border: 1px solid #3a3a3a;
+  color: #e5e7eb;
+  font-size: 0.82rem;
+}
+
+.an-btn-ghost:hover {
+  background: #2a2a2a;
+}
+
+@media (max-width: 640px) {
+  .an-tokens,
+  .an-options {
+    padding-left: 0;
+  }
+  .an-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .an-templates {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .an-row-label {
+    width: 100%;
+  }
+}
+
+/* ── Auto-Name: out-of-date count and floating Undo ── */
+
+/* The count beside the Auto-Name button, and the panel it opens. */
+.an-outdated {
+  position: relative;
+  display: inline-flex;
+}
+
+/* Sized by .segments-toggle-btn, like the toolbar's other buttons. */
+.segments-toggle-btn.an-outdated-btn {
+  border-color: rgba(245, 166, 35, 0.55);
+  background: rgba(245, 166, 35, 0.12);
+  color: #f6d2a8;
+  animation: an-outdated-in 600ms ease-out;
+}
+
+.segments-toggle-btn.an-outdated-btn:hover,
+.segments-toggle-btn.an-outdated-btn--open {
+  border-color: #f5a623;
+  background: rgba(245, 166, 35, 0.24);
+  color: #ffe8c7;
+}
+
+.an-outdated-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(245, 166, 35, 0.45);
+}
+
+/* A short pulse when the count first shows. */
+@keyframes an-outdated-in {
+  0% {
+    box-shadow: 0 0 0 0 rgba(245, 166, 35, 0.6);
+  }
+  100% {
+    box-shadow: 0 0 0 8px rgba(245, 166, 35, 0);
+  }
+}
+
+.an-outdated-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  width: min(440px, 92vw);
+  padding: 0.75rem 0.9rem;
+  border: 1px solid rgba(245, 166, 35, 0.45);
+  border-radius: 8px;
+  background: #241f18;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  text-align: left;
+}
+
+/* The Undo message floating at the bottom of the screen. */
+.an-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: calc(100vw - 2rem);
+  padding: 0.55rem 0.6rem 0.65rem 0.9rem;
+  overflow: hidden;
+  border: 1px solid #2d6a4f;
+  border-radius: 8px;
+  background: #1b2a23;
+  color: #e8f5ee;
+  /* Rendered into <body>, outside .app-container's font. */
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  transform: translateX(-50%);
+  animation: an-toast-in 220ms ease-out;
+}
+
+.an-toast-icon {
+  color: #52b788;
+}
+
+.an-toast .undo-timer {
+  height: 3px;
+  background: #52b788;
+}
+
+@keyframes an-toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 16px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+/* Out of time: it slides back down and fades. */
+.an-toast--leaving {
+  animation: an-toast-out 260ms ease-in forwards;
+  pointer-events: none;
+}
+
+@keyframes an-toast-out {
+  from {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, 16px);
+  }
+}
+
+.an-undo-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid #2d6a4f;
+  border-radius: 4px;
+  background: rgba(45, 106, 79, 0.25);
+  color: #b7e4c7;
+  font-size: 0.8rem;
   cursor: pointer;
 }
 
-.autoname-token {
-  background: rgba(67, 97, 238, 0.15);
-  border: 1px solid rgba(67, 97, 238, 0.35);
-  border-radius: 3px;
-  padding: 0.05em 0.3em;
-  font-family: monospace;
-  font-size: 0.82em;
-  color: #93c5fd;
+.an-undo-btn:hover {
+  background: rgba(45, 106, 79, 0.5);
+  color: #ffffff;
+}
+
+.an-undo-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(82, 183, 136, 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .an-outdated-btn,
+  .an-toast {
+    animation: none;
+  }
+  .an-toast--leaving {
+    animation-duration: 1ms;
+  }
+}
+
+.an-notice-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.an-notice-head strong {
+  color: #f6d2a8;
+}
+
+.an-notice-close {
+  margin-left: auto;
+  background: none;
+  border: 0;
+  color: #c9b39a;
+  cursor: pointer;
+  font-size: 0.9rem;
+  padding: 0.1rem 0.3rem;
+}
+
+.an-notice-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.an-notice-list li {
+  display: flex;
+  gap: 0.45rem;
+  align-items: baseline;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.an-notice-item {
+  color: #c9b39a;
+  min-width: 5.5rem;
+}
+
+.an-notice-old {
+  color: #c9ccd1;
+  overflow-wrap: anywhere;
+}
+
+.an-notice-new {
+  color: #86efac;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.an-notice-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  flex-wrap: wrap;
 }
 
 /* Find-nearby modal: wider on desktop to fit 3-column checkbox grid */
@@ -5575,6 +7131,11 @@ dialog {
   display: flex;
   justify-content: flex-end;
   gap: 0.75rem;
+}
+
+/* Update's hidden-stops check: the list sits clear of the buttons. */
+.update-confirm-modal .hidden-stops-notice {
+  margin: 0 0 1.25rem;
 }
 
 .confirm-modal__confirm-btn {
@@ -5655,96 +7216,27 @@ dialog {
   font-size: 0.9rem;
 }
 
-/* ── Legend category (top-level collapsible — matches segment-form style) ── */
-.legend-category {
-  border: 1px solid #2e2e2e;
-  border-radius: 6px;
-  margin-bottom: 0.5rem;
-  overflow: hidden;
-  background: #1e1e1e;
-}
-
-.legend-category-toggle {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  width: 100%;
-  background: #252525;
-  border: none;
-  color: #cccccc;
-  font-size: 0.88rem;
-  font-weight: 600;
-  padding: 0.6rem 1rem;
-  cursor: pointer;
-  text-align: left;
-}
-
-.legend-category-toggle:hover {
-  background: #2a2a2a;
-  color: #e2e8f0;
-}
-
-.legend-category-chevron {
-  font-size: 0.6rem;
-  color: #4361ee;
-  flex-shrink: 0;
-}
-
-.legend-category-body {
-  padding: 0.25rem 0 0.25rem;
-  display: flex;
-  flex-direction: column;
-}
-
-/* ── Legend section (collapsible sub-item — matches split-header style) ── */
-.legend-section {
-  border-bottom: 1px solid #2e2e2e;
-}
-
-.legend-section:last-child {
-  border-bottom: none;
-}
-
-.legend-section-toggle {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  width: 100%;
-  background: #252525;
-  border: none;
-  color: #cccccc;
-  font-size: 0.85rem;
-  font-weight: 600;
-  padding: 0.5rem 0.75rem;
-  cursor: pointer;
-  text-align: left;
-}
-
-.legend-section-toggle:hover {
-  background: #2a2a2a;
-  color: #e2e8f0;
-}
-
-.legend-section-chevron {
-  font-size: 0.55rem;
-  color: #4361ee;
-  flex-shrink: 0;
-}
-
 .legend-section-body {
-  padding: 0.5rem 1rem 0.75rem 1.75rem;
-  background: #1e1e1e;
+  color: #cccccc;
 }
 
 .legend-section-body p {
-  margin: 0.2rem 0;
+  margin: 0.45rem 0;
   color: #cccccc;
 }
 
 .legend-section-body ul {
-  margin: 0.2rem 0 0;
+  margin: 0.45rem 0;
   padding-left: 1.25rem;
   color: #cccccc;
+}
+
+.legend-section-body > :first-child {
+  margin-top: 0;
+}
+
+.legend-section-body > :last-child {
+  margin-bottom: 0;
 }
 
 .legend-section-body li {
@@ -5798,6 +7290,477 @@ dialog {
   margin: 0;
 }
 
+/* ── Guide (content from src/guide/guideContent.ts) ── */
+.legend-modal.guide-modal {
+  width: min(760px, 96vw);
+  max-width: none;
+  /* A fixed height, so expanding, collapsing or searching never resizes
+     the dialog; the reserved scrollbar gutter keeps text from shifting. */
+  height: min(780px, 88vh);
+  max-height: none;
+}
+
+.guide-modal .legend-body {
+  scrollbar-gutter: stable;
+}
+
+/* Sidebar of topics beside a reading pane; on phones the sidebar is a drawer. */
+.guide-layout {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+}
+
+.guide-nav {
+  flex: 0 0 230px;
+  overflow-y: auto;
+  padding: 0.6rem 0.45rem 1rem;
+  border-right: 1px solid #2a2a2a;
+  background: #1a1a1a;
+}
+
+.guide-nav ul {
+  list-style: none;
+  margin: 0 0 0.3rem;
+  padding: 0 0 0 1.55rem;
+}
+
+.guide-nav-home,
+.guide-nav-category-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: #cccccc;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.guide-nav-home {
+  margin-bottom: 0.25rem;
+}
+
+.guide-nav-home i {
+  width: 1.1rem;
+  text-align: center;
+  color: #6b7280;
+}
+
+.guide-nav-chevron {
+  width: 0.6rem;
+  font-size: 0.6rem;
+  color: #6b7280;
+  transition: transform 0.15s;
+}
+
+.guide-nav-chevron.open {
+  transform: rotate(90deg);
+}
+
+.guide-nav-section {
+  display: block;
+  width: 100%;
+  padding: 0.28rem 0.6rem;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: #9ca3af;
+  font: inherit;
+  font-size: 0.82rem;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.guide-nav-home:hover,
+.guide-nav-category-btn:hover,
+.guide-nav-section:hover {
+  background: #252525;
+  color: #ffffff;
+}
+
+.guide-nav-home[aria-current="page"],
+.guide-nav-section[aria-current="page"] {
+  background: #232c3a;
+  color: #ffffff;
+  box-shadow: inset 3px 0 0 #60a5fa;
+}
+
+.guide-nav button:focus-visible,
+.guide-pane button:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: -2px;
+}
+
+.guide-topics-btn,
+.guide-nav-scrim {
+  display: none;
+}
+
+.legend-body.guide-pane {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 1rem 1.5rem 1.5rem;
+}
+
+.guide-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0 0 0.35rem;
+  font-size: 0.76rem;
+  color: #8b95a5;
+}
+
+.guide-breadcrumb button {
+  border: none;
+  background: none;
+  padding: 0;
+  color: #60a5fa;
+  font: inherit;
+  cursor: pointer;
+}
+
+.guide-breadcrumb button:hover {
+  text-decoration: underline;
+}
+
+.guide-breadcrumb .guide-back-results {
+  margin-left: auto;
+}
+
+.guide-article-title {
+  margin: 0;
+  font-size: 1.25rem;
+  color: #ffffff;
+}
+
+.guide-article-summary {
+  margin: 0.2rem 0 0.9rem;
+  color: #8b95a5;
+  font-size: 0.85rem;
+}
+
+.guide-pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid #2a2a2a;
+}
+
+.guide-pager-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  max-width: 48%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #2e2e2e;
+  border-radius: 6px;
+  background: #222222;
+  color: #e2e8f0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.guide-pager-btn--next {
+  margin-left: auto;
+  text-align: right;
+  align-items: flex-end;
+}
+
+.guide-pager-btn:hover {
+  border-color: #60a5fa;
+}
+
+.guide-pager-label {
+  font-size: 0.72rem;
+  color: #8b95a5;
+}
+
+.guide-pager-title {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.guide-result-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.guide-result {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  width: 100%;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid #2e2e2e;
+  border-radius: 6px;
+  background: #222222;
+  color: #cccccc;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.guide-result:hover {
+  border-color: #60a5fa;
+  background: #252525;
+}
+
+.guide-result-path {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.72rem;
+  color: #8b95a5;
+}
+
+.guide-result-title {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.guide-result-snippet {
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: #aab2bf;
+}
+
+.guide-pane mark {
+  background: #5b4a1a;
+  color: #fde68a;
+  border-radius: 2px;
+}
+
+::highlight(guide-search) {
+  background-color: #5b4a1a;
+  color: #fde68a;
+}
+
+.guide-home-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 0.6rem;
+}
+
+.guide-home-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid #2e2e2e;
+  border-radius: 8px;
+  background: #222222;
+  color: #cccccc;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.guide-home-card:hover {
+  border-color: #60a5fa;
+  background: #252525;
+}
+
+.guide-home-card-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.guide-home-card-topics {
+  font-size: 0.76rem;
+  line-height: 1.4;
+  color: #8b95a5;
+}
+
+@media (max-width: 700px) {
+  .legend-modal.guide-modal {
+    height: 92vh;
+  }
+
+  .guide-topics-btn {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 0.35rem;
+    width: auto;
+    font-size: 0.8rem;
+    padding: 0.3rem 0.6rem;
+  }
+
+  .guide-modal .legend-header-left {
+    justify-content: flex-start;
+    gap: 0.7rem;
+  }
+
+  .guide-nav {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 3;
+    width: min(280px, 85%);
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform 0.2s, visibility 0.2s;
+  }
+
+  .guide-layout--topics .guide-nav {
+    transform: none;
+    visibility: visible;
+  }
+
+  .guide-nav-scrim {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    border: none;
+    background: rgba(0, 0, 0, 0.5);
+  }
+
+  .legend-body.guide-pane {
+    padding: 0.85rem 1rem 1.25rem;
+  }
+}
+
+/* Collapsed bodies stay in the DOM; keep them hidden despite display rules. */
+.guide-article[hidden],
+.guide-nav ul[hidden] {
+  display: none;
+}
+
+.guide-md-link {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+  padding: 0.28rem 0.55rem;
+}
+
+.guide-search-status {
+  margin: 0 0 0.6rem;
+  color: #94a3b8;
+  font-size: 0.82rem;
+}
+
+.guide-category-icon {
+  width: 1.1rem;
+  text-align: center;
+  color: #60a5fa;
+  font-size: 0.85rem;
+}
+
+.guide-requires {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.1rem 0 0.5rem !important;
+}
+
+.guide-requires-chip {
+  font-size: 0.7rem;
+  color: #fbbf24;
+  border: 1px solid #5b4a1a;
+  background: #2a2412;
+  border-radius: 999px;
+  padding: 0.05rem 0.55rem;
+}
+
+.legend-section-body h4 {
+  margin: 0.9rem 0 0.3rem;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #60a5fa;
+}
+
+.legend-section-body h4:first-child {
+  margin-top: 0.2rem;
+}
+
+.legend-section-body ol {
+  margin: 0.45rem 0;
+  padding-left: 1.4rem;
+  color: #cccccc;
+}
+
+.legend-section-body li > ul,
+.legend-section-body li > ol {
+  margin-top: 0.15rem;
+}
+
+.legend-section-body code,
+.legend-section-body kbd {
+  font-size: 0.8rem;
+  background: #2a2a2a;
+  border: 1px solid #3a3a3a;
+  border-radius: 3px;
+  padding: 0 0.25rem;
+}
+
+.legend-section-body .legend-code {
+  background: #161616;
+  border: 1px solid #2e2e2e;
+  border-radius: 4px;
+  padding: 0.6rem 0.75rem;
+  overflow-x: auto;
+  font-size: 0.76rem;
+  line-height: 1.5;
+  margin: 0.4rem 0;
+}
+
+.legend-section-body .legend-code code {
+  background: none;
+  border: none;
+  padding: 0;
+}
+
+.legend-table-wrap {
+  overflow-x: auto;
+  margin: 0.4rem 0;
+}
+
+.legend-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.8rem;
+  color: #cccccc;
+}
+
+.legend-table th,
+.legend-table td {
+  border: 1px solid #2e2e2e;
+  padding: 0.3rem 0.5rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.legend-table th {
+  background: #252525;
+  color: #e2e8f0;
+  font-weight: 600;
+}
+
 @media (max-width: 440px) {
   .legend-header {
     padding: 0.6rem 0.9rem;
@@ -5817,8 +7780,8 @@ dialog {
     flex: 1 1 auto;
   }
 
-  .legend-guide-btn {
-    flex: 1 1 auto;
+  .legend-header-right .legend-guide-btn {
+    flex: 0 0 auto;
     text-align: center;
   }
 }
@@ -6088,6 +8051,43 @@ dialog {
   color: #f87171;
 }
 
+/* Hours not checked in a while: the badge's color still says open/closed;
+   a dashed border and a clock say "don't fully trust this". */
+.eta-badge--unverified {
+  outline: 1px dashed currentColor;
+  outline-offset: -1px;
+}
+
+.eta-badge-stale-icon {
+  margin-left: 0.3em;
+  font-size: 0.85em;
+  opacity: 0.85;
+}
+
+.proj-stale-hours-chip {
+  display: inline-block;
+  margin-right: 0.2rem;
+  padding: 0.1rem 0.5rem;
+  border: 1px dashed #6b7280;
+  border-radius: 4px;
+  color: #b6bec9;
+  font-size: 0.75rem;
+  font-weight: 600;
+  vertical-align: middle;
+  white-space: nowrap;
+  cursor: help;
+}
+
+@media print {
+  .eta-badge--unverified {
+    outline: none;
+  }
+  .eta-badge-stale-icon,
+  .proj-stale-hours-chip {
+    display: none;
+  }
+}
+
 /* ── Stacked layout: Results row above Form/Map pane ── */
 .split-stacked-layout {
   display: flex;
@@ -6197,6 +8197,7 @@ dialog {
 
 /* ── Stops section (Rest Stop + Intermediate Stop bundled) ── */
 .split-results-stops {
+  container-type: inline-size;
   margin-top: 0.75rem;
   background: #141414;
   border: 1px solid #2a2a2a;
@@ -6241,6 +8242,25 @@ dialog {
 
 .split-results-stop-row:last-child {
   border-bottom: none;
+}
+
+/* In a narrow card the hours go under the stop, lined up with its name. */
+@container (max-width: 460px) {
+  .split-results-stop-row {
+    flex-wrap: wrap;
+  }
+
+  .split-results-stop-body {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .split-results-stop-row > .split-results-stop-hours {
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    padding-left: calc(28px + 0.6rem);
+    white-space: normal;
+  }
 }
 
 .split-results-stop-icon {
@@ -6318,6 +8338,25 @@ dialog {
 .split-results-rs-address {
   color: #64748b;
   font-size: 0.76rem;
+}
+
+/* Hours not confirmed lately; app only, not printed */
+.split-results-rs-checked {
+  margin-top: 0.15rem;
+  color: #fbbf24;
+  font-size: 0.72rem;
+  cursor: help;
+}
+
+/* A recent check: there for reassurance, not a warning. */
+.split-results-rs-checked--recent {
+  color: #8b95a3;
+}
+
+@media print {
+  .split-results-rs-checked {
+    display: none;
+  }
 }
 
 .split-results-rs-notes {
@@ -7157,13 +9196,52 @@ dialog {
 .split-two-pane {
   display: flex;
   overflow: hidden;
-  height: 650px;
+  /* At least 650px, taller when the form needs it (the map grows along). */
+  min-height: 650px;
+}
+
+/* The Race Sheet's split map has no form beside it: on a phone the map has
+   its own fixed height, so the pane drops the 650px floor. Cards nest three
+   deep there, so each level gives back some of its padding. */
+@media (max-width: 599px) {
+  .projections-view .split-two-pane {
+    min-height: 0;
+  }
+
+  .projections-view .split-map-col--full {
+    height: auto;
+    min-height: 0;
+    padding: 0;
+  }
+
+  .projections-view .proj-segment-header {
+    padding: 0.55rem 0.6rem;
+  }
+
+  .projections-view .proj-segment-body {
+    padding: 10px 8px;
+  }
+
+  .projections-view .proj-split-header {
+    padding: 0.4rem 0.6rem;
+  }
+
+  .projections-view .splits-container {
+    padding-left: 6px;
+  }
 }
 
 /* Narrow desktop or mobile override: stack vertically */
 .split-two-pane--stacked {
   flex-direction: column;
   height: auto;
+  /* Stacked, the map has its own height; no floor to leave a gap under it. */
+  min-height: 0;
+}
+
+/* Transit leg panel: two fields a row fits the side column. */
+.transit-leg .split-panel-pane--split .fields-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .split-form-col {
@@ -7171,9 +9249,8 @@ dialog {
   overflow-y: auto;
   padding: 0.5rem 0.75rem;
   border-right: 2px solid #2e2e2e;
-  /* height:100% resolves to the parent's fixed 450px in side-by-side mode so
-     overflow-y:auto has a definite boundary to scroll against. */
-  height: 100%;
+  /* No set height: the column stretches to the pane, which grows to fit the
+     form (see .split-two-pane), so the form rarely needs to scroll. */
   box-sizing: border-box;
   /* Enables @container queries on children (pill-group, hours-range, etc.) */
   container-type: inline-size;
@@ -7248,7 +9325,8 @@ dialog {
 /* In the stacked layout the two-pane height is auto (indefinite), so
    child height:100% chains collapse to 0. Give the canvas an explicit
    pixel height so Leaflet always has something to measure. */
-.split-two-pane--stacked .split-map-col .split-endpoint-map-canvas {
+.split-two-pane--stacked .split-map-col .split-endpoint-map-canvas,
+.split-two-pane--stacked .split-map-col .transit-segment-map-canvas {
   height: 270px;
   flex: none;
 }
@@ -7290,6 +9368,44 @@ dialog {
   aspect-ratio: unset;
   min-height: 0;
   height: 100%;
+}
+
+/* The canvas and (when docked beside it) the result list. */
+.split-map-col .split-map-body,
+.split-map-col--full .split-map-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.split-map-body--side {
+  flex-direction: row !important;
+}
+
+.split-map-body--side .split-endpoint-map-canvas {
+  min-width: 0;
+}
+
+/* Docked beside the map: full height, its own scroll. */
+.split-map-amenity-list--side {
+  width: 340px;
+  flex: none;
+  margin-top: 0 !important;
+  max-height: none !important;
+  border-radius: 0 !important;
+  border-left: none !important;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+/* In the split form's Results tab: the panel scrolls, not the list. */
+.split-map-amenity-list--external {
+  margin-top: 0 !important;
+  max-height: none !important;
+  border: none !important;
+  border-radius: 0 !important;
 }
 
 .split-map-col .transit-segment-map,
@@ -7372,7 +9488,8 @@ dialog {
      renders blank. Fix by giving the canvas an explicit pixel height that doesn't
      depend on percentage resolution. */
   .split-map-col .split-endpoint-map-canvas,
-  .split-map-col--full .split-endpoint-map-canvas {
+  .split-map-col--full .split-endpoint-map-canvas,
+  .split-map-col .transit-segment-map-canvas {
     height: 280px;
     flex: none;
   }
@@ -7737,9 +9854,8 @@ a.split-map-popup-name-link {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 180px;
-  display: inline-block;
-  vertical-align: bottom;
+  max-width: 260px;
+  margin: -2px 0 4px 18px;
 }
 
 .split-map-popup-hours {
@@ -7770,7 +9886,8 @@ a.split-map-popup-name-link {
 .popup-hours-day {
   color: #aaaaaa;
   font-weight: 600;
-  width: 2.4em;
+  width: 1%;
+  padding-right: 0.6em !important;
   white-space: nowrap;
 }
 
@@ -7843,10 +9960,58 @@ a.split-map-popup-name-link {
 
 .split-map-popup-btn-row .split-map-popup-btn {
   margin-top: 0;
+  white-space: nowrap;
+}
+
+/* The Route Point popup's buttons, one per line so it stays narrow. */
+.split-map-popup-btn-row--stack {
+  flex-direction: column;
 }
 
 .split-map-popup-btn--grow {
   flex: 1 1 auto;
+}
+
+/* "Stop here" (move the split end + rest stop) and its quieter
+   "Move end only" link. */
+.split-map-popup-move-end {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.split-map-popup-btn--primary {
+  margin-top: 0;
+  background: #1b4332;
+  border-color: #6ee7b7;
+  color: #ffffff;
+  white-space: normal;
+  text-align: center;
+}
+
+.split-map-popup-btn--primary:hover {
+  background: #2d6a4f;
+}
+
+.split-map-popup-link-btn {
+  margin-top: 4px;
+  padding: 2px 4px;
+  background: none;
+  border: none;
+  color: #9ca3af;
+  font-size: 0.72rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.split-map-popup-link-btn:hover {
+  color: #e5e7eb;
+}
+
+.place-card .split-map-popup-link-btn {
+  min-height: 32px;
+  font-size: 0.85rem;
 }
 
 .split-map-popup-btn--icon {
@@ -7857,6 +10022,9 @@ a.split-map-popup-name-link {
 }
 
 .split-map-popup-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
   margin-top: 4px;
   font-size: 0.72rem;
   color: #666666;
@@ -8029,10 +10197,11 @@ path.polyline-clickable {
   gap: 4px;
 }
 
+/* Neutral: whether it's open when the rider arrives is the ETA chip's job. */
 .split-map-amenity-hours {
   font-size: 0.72rem;
-  color: #4ade80;
-  font-weight: 600;
+  color: #cbd5e1;
+  font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -8486,7 +10655,7 @@ path.polyline-clickable {
   border-color: #666666;
 }
 
-.split-map-amenity-action-btn--close:hover {
+.split-map-amenity-action-btn--clear:hover {
   color: #f87171;
   border-color: #f87171;
 }
@@ -9464,12 +11633,14 @@ path.polyline-clickable {
   gap: 0.4rem;
 }
 
-.race-plan-delete-btn {
+.race-plan-delete-btn,
+.fueling-remove-btn {
   color: #f87171;
   border-color: #7f1d1d;
 }
 
-.race-plan-delete-btn:hover {
+.race-plan-delete-btn:hover,
+.fueling-remove-btn:hover {
   background: #450a0a;
   border-color: #f87171;
   color: #fff;
@@ -9487,6 +11658,9 @@ path.polyline-clickable {
 /* -- Course description field --------------------------------------------- */
 .course-description-field {
   margin-bottom: 0.75rem;
+  /* Contain the floated char count; otherwise the fields grid below shrinks
+     to sit beside it and its inputs stop short of the right edge. */
+  display: flow-root;
 }
 
 .course-description-textarea {
@@ -9524,9 +11698,14 @@ path.polyline-clickable {
 
 /* ── Race Plans modal specific ────────────────────────────────────────────── */
 
-/* Fixed body height to prevent layout jump while loading / paginating */
+.race-plan-modal {
+  box-sizing: border-box;
+  height: min(40rem, 85vh);
+}
+
 .race-plan-modal .race-plan-modal-body {
-  min-height: 14rem;
+  min-height: 0;
+  flex: 1 1 0;
 }
 
 /* Search form in modal header */
@@ -9701,32 +11880,122 @@ path.polyline-clickable {
 }
 
 /* ── UserSettingsModal ────────────────────────────────────────────────────── */
-.user-settings-modal {
-  min-width: min(480px, 96vw);
-  max-width: min(560px, 96vw);
+.legend-modal.user-settings-modal {
+  width: min(760px, 96vw);
+  max-width: none;
+  /* A fixed height, so switching tabs never resizes the dialog. */
+  height: min(640px, 88vh);
+  max-height: none;
+}
+
+.settings-layout {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.settings-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 0 0 168px;
+  padding: 0.75rem 0.5rem;
+  border-right: 1px solid #2a2a2a;
+  background: #1a1a1a;
+  overflow-y: auto;
+}
+
+.settings-tab {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: #aaaaaa;
+  font: inherit;
+  font-size: 0.88rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.settings-tab i {
+  width: 1.1rem;
+  text-align: center;
+  color: #6b7280;
+}
+
+.settings-tab:hover {
+  background: #252525;
+  color: #ffffff;
+}
+
+.settings-tab--active,
+.settings-tab--active:hover {
+  background: #232c3a;
+  color: #ffffff;
+  box-shadow: inset 3px 0 0 #60a5fa;
+}
+
+.settings-tab--active i {
+  color: #60a5fa;
+}
+
+.settings-tab:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: -2px;
 }
 
 .legend-body.user-settings-body {
-  padding: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 1rem 1.25rem 1.5rem;
 }
 
-/* Accordion rows inside the settings modal get more breathing room */
-.user-settings-body .section-action-row {
-  font-size: 0.88rem;
-  padding: 0.7rem 1.25rem;
-  border-bottom: 1px solid #2a2a2a;
-  color: #ccc;
-  margin: 0;
+.settings-panel-title {
+  margin: 0 0 0.25rem;
+  font-size: 1.05rem;
 }
 
-.user-settings-body .section-action-row:hover {
-  color: #fff;
-  background: #252525;
-}
+@media (max-width: 600px) {
+  .legend-modal.user-settings-modal {
+    height: 92vh;
+  }
 
-.user-settings-section {
-  padding: 0.75rem 1.25rem 0.9rem;
-  border-bottom: 1px solid #2a2a2a;
+  .settings-layout {
+    flex-direction: column;
+  }
+
+  .settings-tabs {
+    flex: 0 0 auto;
+    flex-direction: row;
+    gap: 0.25rem;
+    padding: 0.4rem 0.5rem;
+    border-right: none;
+    border-bottom: 1px solid #2a2a2a;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .settings-tab {
+    flex: 1 0 auto;
+    width: auto;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.45rem 0.6rem;
+    white-space: nowrap;
+  }
+
+  .settings-tab--active,
+  .settings-tab--active:hover {
+    box-shadow: inset 0 -3px 0 #60a5fa;
+  }
+
+  .legend-body.user-settings-body {
+    padding: 0.85rem 1rem 1.25rem;
+  }
 }
 
 .user-settings-hint {
@@ -9736,8 +12005,37 @@ path.polyline-clickable {
   line-height: 1.4;
 }
 
+.user-settings-hint.user-settings-storage-note {
+  margin: 0 0 1rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid #2a2a2a;
+  border-radius: 6px;
+  background: #222222;
+}
+
 .user-settings-hint-warn {
   color: #f59e0b;
+}
+
+.nutrition-settings-group {
+  margin-top: 1rem;
+}
+
+.nutrition-settings-heading {
+  margin: 0 0 0.25rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.nutrition-settings-group > .nutrition-setting-description {
+  margin: 0 0 0.5rem;
+}
+
+.nutrition-setting-description {
+  margin: 0.25rem 0 0;
+  color: #9ca3af;
+  font-size: 0.75rem;
+  line-height: 1.35;
 }
 
 .intermediate-stop-asterisk {
@@ -9778,4 +12076,2514 @@ path.polyline-clickable {
 
 .projections-view .proj-split-header-status .intermediate-stop-asterisk {
   margin-inline: 0;
+}
+/* ── Sweat log ─────────────────────────────────────────────────────────── */
+
+.sweat-log-modal {
+  max-width: 720px;
+}
+
+.legend-body.sweat-log-body {
+  padding: 0.9rem 1.25rem 1.1rem;
+  overflow-y: auto;
+}
+
+.sweat-log-summary {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.sweat-log-warning {
+  margin: 0 0 0.5rem;
+  padding: 0.45rem 0.6rem;
+  border-left: 3px solid #fbbf24;
+  background: #2a2210;
+  color: #fde68a;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.sweat-chart {
+  position: relative;
+  margin: 0.5rem 0 0.75rem;
+}
+
+.sweat-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.sweat-chart-grid { stroke: #2a2a2a; stroke-width: 1; }
+.sweat-chart-tick { fill: #9ca3af; font-size: 11px; }
+.sweat-chart-axis { fill: #9ca3af; font-size: 11px; }
+.sweat-chart-band { fill: rgba(45, 212, 191, 0.14); }
+.sweat-chart-line { stroke: #2dd4bf; stroke-width: 2; stroke-linecap: round; }
+.sweat-chart-hold { stroke: #2dd4bf; stroke-width: 2; stroke-dasharray: 4 4; opacity: 0.6; }
+.sweat-chart-plan { stroke: #9ca3af; stroke-width: 1; stroke-dasharray: 3 3; }
+.sweat-chart-plan-dot { fill: #ffffff; stroke: #1e1e1e; stroke-width: 2; }
+.sweat-chart-dot { fill: #2dd4bf; stroke: #1e1e1e; stroke-width: 2; }
+.sweat-chart-dot--out { stroke: #9ca3af; stroke-width: 1.5; }
+.sweat-chart-hit { fill: transparent; cursor: default; }
+
+.sweat-chart-tip {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 12px));
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid #3a3a3a;
+  border-radius: 4px;
+  background: #111111;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.sweat-chart-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-top: 0.25rem;
+  color: #9ca3af;
+  font-size: 0.75rem;
+}
+
+.sweat-chart-key span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.sweat-chart-key i { display: inline-block; }
+.sweat-key-dot { width: 9px; height: 9px; border-radius: 50%; background: #2dd4bf; }
+.sweat-key-dot--out { background: transparent; border: 1.5px solid #9ca3af; }
+.sweat-key-line { width: 16px; height: 2px; background: #2dd4bf; }
+.sweat-key-hold { width: 16px; border-top: 2px dashed #2dd4bf; opacity: 0.6; }
+.sweat-key-plan { width: 0; height: 12px; border-left: 1px dashed #9ca3af; }
+
+.sweat-log-table-wrap {
+  overflow-x: auto;
+  margin-bottom: 0.75rem;
+}
+
+.sweat-log-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.sweat-log-table th,
+.sweat-log-table td {
+  padding: 0.35rem 0.5rem;
+  border-bottom: 1px solid #2a2a2a;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.sweat-log-table th {
+  color: #9ca3af;
+  font-weight: 600;
+  font-size: 0.75rem;
+}
+
+.sweat-log-row--out td { color: #888888; }
+
+@media (max-width: 520px) {
+  .sweat-log-table th,
+  .sweat-log-table td { padding: 0.35rem 0.3rem; }
+  .sweat-col-time { display: none; }
+}
+
+.sweat-log-actions { text-align: right; }
+
+.sweat-text-btn {
+  border: none;
+  background: none;
+  padding: 0.15rem 0.35rem;
+  color: #60a5fa;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sweat-text-btn:hover { text-decoration: underline; }
+.sweat-text-btn--danger { color: #f87171; }
+
+.sweat-log-form {
+  margin-top: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #2a2a2a;
+}
+
+.sweat-log-form .field input[type="date"] {
+  width: 100%;
+  height: 30px;
+  padding: 0 0.5rem;
+  border: 1px solid #3a3a3a;
+  border-radius: 4px;
+  background: #222222;
+  color: #ffffff;
+  font-size: 0.85rem;
+}
+
+.sweat-log-preview {
+  margin: 0.25rem 0 0.75rem;
+  color: #2dd4bf;
+  font-size: 0.85rem;
+}
+
+.sweat-log-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.sweat-log-summary-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin: 0 0 0.75rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #2a2a2a;
+  border-radius: 6px;
+  background: #222222;
+}
+
+.sweat-log-summary-row p {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+/* ── Help links: a "?" that opens the Guide at a section ── */
+.help-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 1rem;
+  height: 1rem;
+  border: 1px solid #4b5563;
+  border-radius: 50%;
+  color: #9ca3af;
+  font-size: 0.65rem;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+
+.help-link:hover {
+  border-color: #60a5fa;
+  background: #1e293b;
+  color: #ffffff;
+}
+
+.help-link:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 2px;
+}
+
+/* Touch screens get a bigger target than the drawn circle. */
+@media (pointer: coarse) {
+  .help-link {
+    position: relative;
+  }
+
+  .help-link::after {
+    content: "";
+    position: absolute;
+    inset: -0.6rem;
+  }
+}
+
+.field-label-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 0.15rem;
+}
+
+.field .field-label-row label {
+  margin-bottom: 0;
+}
+
+.title-with-help {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.title-with-help > h2,
+.title-with-help > h3 {
+  min-width: 0;
+}
+
+/* ── Nearby search: grouped stop types, out-of-radius results, credits ───── */
+.stop-type-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.stop-type-group {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.stop-type-group-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0;
+  margin-bottom: 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.stop-type-group-toggle {
+  background: none;
+  border: 0;
+  padding: 0.15rem 0.35rem;
+  font: inherit;
+  font-size: 0.72rem;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--nav-accent, #3b8cf0);
+  cursor: pointer;
+}
+
+.stop-type-group-toggle:hover {
+  text-decoration: underline;
+}
+
+.stop-type-group:disabled .stop-type-group-toggle {
+  color: #6b7280;
+  cursor: default;
+  text-decoration: none;
+}
+
+.stop-type-note {
+  margin: 0.35rem 0 0;
+  font-size: 0.72rem;
+  color: #8a9099;
+}
+
+.split-map-amenity-divider {
+  padding: 0.4rem 0.6rem;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: #c4c9d0;
+  background: rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid #282828;
+}
+
+.split-map-amenity-divider strong {
+  color: #f0f2f5;
+}
+
+.split-map-amenity-row--outside .split-map-amenity-info {
+  opacity: 0.65;
+}
+
+.split-amenity-pin--outside {
+  opacity: 0.5;
+  border-style: dashed;
+}
+
+.split-map-amenity-credit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.68rem;
+  color: #8a9099;
+  border-top: 1px solid #282828;
+}
+
+.split-map-amenity-credit a {
+  color: inherit;
+}
+
+/* ── Stop search bar on the split map ─────────────────────────────────────── */
+.nsb-anchor {
+  position: absolute;
+  top: 10px;
+  left: 54px;
+  right: 144px;
+  z-index: 1001;
+  display: flex;
+  pointer-events: none;
+}
+
+.nsb-anchor--narrow:has(.nsb) {
+  left: 8px;
+  right: 8px;
+  top: 8px;
+}
+
+/* On a narrow map the collapsed pill sits at the bottom, clear of the zoom
+   buttons and map controls, so it has room to say what the search is. */
+.nsb-anchor--narrow:has(.nsb-pill) {
+  top: auto;
+  bottom: 34px;
+  left: 8px;
+  right: 8px;
+}
+
+.nsb,
+.nsb-pill {
+  pointer-events: auto;
+}
+
+.nsb {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  background: rgba(24, 24, 24, 0.96);
+  border: 1px solid #3a3a3a;
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+  color: #e5e5e5;
+  font-size: 0.82rem;
+}
+
+.nsb-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.nsb-anchor--narrow .nsb-row:first-child {
+  flex-wrap: wrap;
+}
+
+.nsb-anchor--narrow .nsb-text,
+.nsb-anchor--narrow .nsb-types-btn {
+  order: 5;
+  flex-basis: 100%;
+}
+
+.nsb-row--where {
+  flex-wrap: wrap;
+  color: #9a9a9a;
+  font-size: 0.75rem;
+}
+
+.nsb-seg {
+  display: flex;
+  flex-shrink: 0;
+  border: 1px solid #3a3a3a;
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.nsb-seg button {
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: #b5b5b5;
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.nsb-seg--small button {
+  height: 26px;
+  font-size: 0.75rem;
+}
+
+.nsb-seg button[aria-pressed="true"] {
+  background: #1c2820;
+  color: #6ee7b7;
+  font-weight: 600;
+}
+
+.nsb-seg button:disabled {
+  color: #5a5a5a;
+  cursor: not-allowed;
+}
+
+.nsb-seg button:hover:not(:disabled):not([aria-pressed="true"]) {
+  background: #252525;
+}
+
+.nsb-text,
+.nsb-types-btn,
+.nsb-radius-btn {
+  height: 30px;
+  box-sizing: border-box;
+  border: 1px solid #3a3a3a;
+  border-radius: 5px;
+  background: #111111;
+  color: #e5e5e5;
+  font: inherit;
+}
+
+.nsb-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+}
+
+.nsb-text:focus-within {
+  border-color: #6ee7b7;
+}
+
+/* Asks the rider to type, e.g. after Along from here. */
+.nsb-text--glow {
+  animation: nsb-text-glow 0.8s ease-in-out 2;
+}
+
+@keyframes nsb-text-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(110, 231, 183, 0);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(110, 231, 183, 0.45);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nsb-text--glow {
+    animation: none;
+    box-shadow: 0 0 0 3px rgba(110, 231, 183, 0.45);
+  }
+}
+
+.nsb-text > .fa-magnifying-glass {
+  color: #777777;
+  font-size: 0.75rem;
+}
+
+.nsb-text input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+  outline: none;
+}
+
+.nsb-clear {
+  border: 0;
+  background: transparent;
+  color: #888888;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+.nsb-types-btn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 8px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.nsb-types-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A pill, like the radius choices it opens: no dropdown caret. */
+.nsb-radius-btn {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 11px;
+  border-radius: 15px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.nsb-radius-btn .fa-circle-dot {
+  font-size: 0.7rem;
+  color: #6ee7b7;
+}
+
+.nsb-types-btn .fa-chevron-down {
+  font-size: 0.6rem;
+  color: #888888;
+}
+
+.nsb-types-btn[aria-expanded="true"],
+.nsb-radius-btn[aria-expanded="true"] {
+  border-color: #6ee7b7;
+}
+
+.nsb-search-btn {
+  flex-shrink: 0;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid #2d6a4f;
+  border-radius: 5px;
+  background: #2d6a4f;
+  color: #ecfdf5;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.nsb-search-btn:hover:not(:disabled) {
+  background: #357a5c;
+}
+
+.nsb-search-btn:disabled {
+  background: transparent;
+  border-color: #3a3a3a;
+  color: #666666;
+  cursor: not-allowed;
+}
+
+.nsb-collapse {
+  flex-shrink: 0;
+  width: 26px;
+  height: 30px;
+  border: 0;
+  background: transparent;
+  color: #888888;
+  cursor: pointer;
+}
+
+.nsb-anchor--narrow .nsb-collapse {
+  margin-left: auto;
+}
+
+.nsb-where {
+  color: #b5b5b5;
+}
+
+.nsb-hint {
+  color: #8a8a8a;
+}
+
+.nsb-panel {
+  border-top: 1px solid #2e2e2e;
+  padding-top: 8px;
+}
+
+.nsb-panel--types {
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.nsb-panel-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+
+.nsb-done-btn {
+  height: 28px;
+  padding: 0 14px;
+  border: 1px solid #2d6a4f;
+  border-radius: 5px;
+  background: transparent;
+  color: #6ee7b7;
+  font: inherit;
+  cursor: pointer;
+}
+
+.nsb-panel--radius {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.nsb-radius-option {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid #3a3a3a;
+  border-radius: 14px;
+  background: transparent;
+  color: #cfcfcf;
+  font: inherit;
+  cursor: pointer;
+}
+
+.nsb-radius-option:hover,
+.nsb-radius-option:focus-visible {
+  border-color: #f5a623;
+  background: rgba(245, 166, 35, 0.12);
+}
+
+.nsb-radius-option[aria-pressed="true"] {
+  border-color: #6ee7b7;
+  color: #6ee7b7;
+  font-weight: 600;
+}
+
+.nsb-radius-note {
+  font-size: 0.68rem;
+  color: #8a8a8a;
+}
+
+.nsb-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid #3a3a3a;
+  border-radius: 15px;
+  background: rgba(24, 24, 24, 0.94);
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.5);
+  color: #e5e5e5;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.nsb-pill:hover {
+  border-color: #6ee7b7;
+}
+
+.nsb-pill .fa-magnifying-glass {
+  color: #6ee7b7;
+}
+
+.nsb-pill .fa-chevron-down {
+  font-size: 0.6rem;
+  color: #888888;
+}
+
+.nsb-pill-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Docked bar (desktop and tablet): a strip across the top of the map pane.
+   The map starts below it, and opening the bar pushes the map down. */
+.map-canvas--docked-bar {
+  display: flex;
+  flex-direction: column;
+}
+
+.map-canvas--docked-bar > .leaflet-container {
+  flex: 1 1 0;
+  height: auto !important;
+  min-height: 0;
+}
+
+.map-canvas--docked-bar > .nsb-anchor--docked {
+  order: -1;
+}
+
+/* Where the map has a fixed height (the stacked layout), the docked bar adds
+   to it instead of taking from it. */
+.split-two-pane--stacked .split-map-col:has(.map-canvas--docked-bar) {
+  height: auto;
+}
+
+.split-two-pane--stacked .split-map-col .map-canvas--docked-bar {
+  height: calc(270px + var(--nsb-dock-h, 0px));
+}
+
+/* Controls on the map sit below the strip (its height comes from the bar). */
+.map-canvas--docked-bar > .split-map-controls-stack {
+  top: calc(var(--nsb-dock-h, 0px) + 10px);
+}
+
+.map-canvas--docked-bar > .split-map-pick-banner--top {
+  top: calc(var(--nsb-dock-h, 0px) + 8px);
+}
+
+.nsb-anchor--docked {
+  position: static;
+  flex: none;
+  display: block;
+  min-width: 0;
+  pointer-events: auto;
+  /* The pane sets the bar's width; the bar's contents never widen the pane. */
+  contain: inline-size;
+}
+
+.nsb-anchor--docked .nsb {
+  padding: 8px 10px;
+  border: 0;
+  border-bottom: 1px solid #333333;
+  border-radius: 0;
+  background: #1e1e1e;
+  box-shadow: none;
+}
+
+.nsb-dock-rest {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-bottom: 1px solid #333333;
+  background: #1e1e1e;
+  color: #e5e5e5;
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nsb-dock-rest-field {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid #3a3a3a;
+  border-radius: 6px;
+  background: #141414;
+}
+
+.nsb-dock-rest:hover .nsb-dock-rest-field,
+.nsb-dock-rest:focus-visible .nsb-dock-rest-field {
+  border-color: #6ee7b7;
+}
+
+.nsb-dock-rest .fa-magnifying-glass {
+  color: #6ee7b7;
+}
+
+.nsb-dock-rest > .fa-chevron-down {
+  flex: none;
+  width: 26px;
+  font-size: 0.7rem;
+  color: #888888;
+  text-align: center;
+}
+
+.split-map-amenity-heading {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* "Show more results" at the end of a text search's list. */
+.split-map-amenity-more {
+  display: flex;
+  justify-content: center;
+  padding: 0.5rem;
+  border-top: 1px solid #282828;
+}
+
+.split-map-amenity-more--failed {
+  font-size: 0.75rem;
+  color: #fca5a5;
+}
+
+/* "Within" filter under the search summary. */
+.split-map-amenity-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  color: #9a9a9a;
+}
+
+.split-map-amenity-filter select {
+  background: #1e1e1e;
+  color: #e5e5e5;
+  border: 1px solid #3a3a3a;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  padding: 0.1rem 0.25rem;
+}
+
+.split-map-amenity-filter--on select {
+  border-color: #4ade80;
+  color: #4ade80;
+}
+
+.split-map-amenity-context {
+  font-size: 0.75rem;
+  color: #b5b5b5;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nsb-seg-caret {
+  margin-left: 6px;
+  font-size: 0.55rem;
+  color: #888888;
+}
+
+.nsb-panel--anchor {
+  display: flex;
+  flex-direction: column;
+  max-width: 300px;
+}
+
+.nsb-panel-title {
+  padding: 2px 8px 6px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #8a8a8a;
+}
+
+.nsb-anchor-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #e5e5e5;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nsb-anchor-option:hover:not(:disabled) {
+  background: #252525;
+}
+
+.nsb-anchor-option[aria-pressed="true"] {
+  background: #1c2820;
+  color: #6ee7b7;
+  font-weight: 600;
+}
+
+.nsb-anchor-option:disabled {
+  color: #666666;
+  cursor: not-allowed;
+}
+
+.nsb-anchor-detail {
+  color: #8a8a8a;
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 140px;
+}
+
+.nsb-anchor-pick {
+  justify-content: flex-start;
+  gap: 8px;
+  margin-top: 4px;
+  border-top: 1px solid #2e2e2e;
+  border-radius: 0 0 5px 5px;
+  color: #6ee7b7;
+  font-weight: 600;
+}
+
+.split-endpoint-map-canvas--picking .leaflet-container,
+.split-endpoint-map-canvas--picking .leaflet-interactive {
+  cursor: crosshair;
+}
+
+.split-map-pick-banner {
+  position: absolute;
+  left: 50%;
+  width: max-content;
+  bottom: 34px;
+  transform: translateX(-50%);
+  z-index: 1002;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 16px);
+  padding: 6px 8px 6px 12px;
+  background: rgba(24, 24, 24, 0.96);
+  border: 1px solid #6ee7b7;
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+  color: #e5e5e5;
+  font-size: 0.8rem;
+}
+
+.split-map-pick-banner--top {
+  top: 8px;
+  bottom: auto;
+  left: 8px;
+  right: 8px;
+  transform: none;
+  width: auto;
+  max-width: none;
+}
+
+.split-map-pick-banner span {
+  flex: 1;
+}
+
+.split-map-pick-banner .fa-crosshairs {
+  color: #6ee7b7;
+}
+
+.split-map-pick-banner button {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid #3a3a3a;
+  border-radius: 5px;
+  background: transparent;
+  color: #e5e5e5;
+  font: inherit;
+  cursor: pointer;
+}
+
+.nsb-row--recent {
+  font-size: 0.75rem;
+  color: #8a8a8a;
+}
+
+.nsb-recent-chips {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.nsb-recent-chip {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 200px;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid #3a3a3a;
+  border-radius: 12px;
+  background: transparent;
+  color: #cfcfcf;
+  font: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.nsb-recent-chip:hover:not(:disabled) {
+  border-color: #6ee7b7;
+  color: #e5e5e5;
+}
+
+.nsb-recent-chip .fa-layer-group {
+  font-size: 0.65rem;
+  color: #888888;
+}
+
+.nsb-recent-clear {
+  flex-shrink: 0;
+  border: 0;
+  background: transparent;
+  color: #888888;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.nsb-save-btn {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border: 1px solid #3a3a3a;
+  border-radius: 5px;
+  background: transparent;
+  color: #b5b5b5;
+  cursor: pointer;
+}
+
+.nsb-save-btn[aria-pressed="true"] {
+  color: #fbbf24;
+  border-color: #6b5517;
+}
+
+.nsb-save-btn:hover:not(:disabled) {
+  border-color: #fbbf24;
+}
+
+.nsb-save-btn:disabled {
+  color: #555555;
+  cursor: not-allowed;
+}
+
+.nsb-chip-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.nsb-chip-group + .nsb-chip-group {
+  margin-left: 8px;
+}
+
+.nsb-saved-chip {
+  display: flex;
+  flex-shrink: 0;
+  border: 1px solid #3a3a3a;
+  border-radius: 12px;
+  background: #222222;
+}
+
+.nsb-saved-chip .nsb-recent-chip {
+  border: 0;
+  padding-right: 4px;
+}
+
+.nsb-saved-chip .fa-star {
+  font-size: 0.65rem;
+  color: #fbbf24;
+}
+
+.nsb-saved-remove {
+  border: 0;
+  background: transparent;
+  color: #777777;
+  font-size: 0.7rem;
+  padding: 0 8px 0 2px;
+  cursor: pointer;
+}
+
+.nsb-saved-remove:hover {
+  color: #fca5a5;
+}
+
+/* ── Check a saved stop against Google ── */
+/* "Open in Google Maps" and "Check for changes": one row, same size. */
+.rs-place-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.3rem;
+}
+
+.rs-place-actions:empty {
+  display: none;
+}
+
+.rs-place-actions .rs-open-in-google {
+  margin: 0;
+  height: 1.6rem;
+  box-sizing: border-box;
+}
+
+button.rs-check-changes {
+  font-family: inherit;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+button.rs-check-changes:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.place-changes {
+  max-width: 460px;
+}
+
+.place-changes__body p {
+  margin: 0 0 0.75rem;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: #cbd5e1;
+}
+
+.place-changes__warn {
+  padding: 0.5rem 0.65rem;
+  border: 1px solid rgba(245, 166, 35, 0.4);
+  border-radius: 6px;
+  background: rgba(245, 166, 35, 0.1);
+  color: #fcd34d !important;
+}
+
+.place-changes__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.place-changes__row {
+  display: grid;
+  grid-template-columns: auto 4.5rem 1fr;
+  gap: 0.5rem;
+  align-items: start;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.place-changes__row input {
+  margin-top: 0.15rem;
+}
+
+.place-changes__field {
+  font-weight: 600;
+  font-size: 0.85rem;
+  color: #e2e8f0;
+}
+
+.place-changes__vals {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.8rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.place-changes__saved {
+  color: #94a3b8;
+}
+
+.place-changes__saved s {
+  text-decoration-color: rgba(148, 163, 184, 0.6);
+}
+
+.place-changes__now {
+  color: #86efac;
+}
+
+.place-changes .legend-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+/* ── Hidden stops that still hold details ── */
+.rs-hidden-hint {
+  margin: 0.35rem 0 0.15rem;
+  font-size: 0.75rem;
+  color: #94a3b8;
+}
+
+/* Inside a stop's box: line up with the header row's text, clear of the border. */
+.rs-section > .rs-hidden-hint {
+  margin: 0;
+  padding: 0.4rem 0.75rem 0.5rem;
+  border-top: 1px solid #2e2e2e;
+}
+
+.rs-hidden-hint__name {
+  color: #cbd5e1;
+}
+
+.rs-hidden-hint__btn {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: #60a5fa;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.rs-hidden-hint__btn:hover {
+  color: #93c5fd;
+}
+
+/* Undo notes: message on the left, the undo button at the right edge. */
+.rs-hidden-hint--undo,
+.hidden-stops-notice--undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.rs-hidden-hint--undo {
+  position: relative;
+  padding-bottom: 5px;
+}
+
+.rs-section > .rs-hidden-hint--undo {
+  padding-bottom: 0.5rem;
+}
+
+.rs-hidden-hint--undo .undo-timer {
+  background: #60a5fa;
+}
+
+/* Out of time: the note fades away. */
+.rs-hidden-hint--leaving {
+  animation: undo-fade-out 250ms ease-in forwards;
+  pointer-events: none;
+}
+
+@keyframes undo-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Undo time left: a thin bar along the bottom that drains to the left and
+   stops while the note is paused. Set its colour per note. */
+.undo-timer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: currentColor;
+  transform-origin: left center;
+  animation: undo-drain linear forwards;
+}
+
+.undo-paused .undo-timer {
+  animation-play-state: paused;
+}
+
+@keyframes undo-drain {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .undo-timer {
+    display: none;
+  }
+  .rs-hidden-hint--leaving {
+    animation-duration: 1ms;
+  }
+}
+
+/* Small undo-arrow button for short-lived Undo notes. */
+.undo-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  vertical-align: middle;
+  border: 1px solid #334155;
+  border-radius: 4px;
+  background: rgba(96, 165, 250, 0.1);
+  color: #60a5fa;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.undo-icon-btn:hover {
+  background: rgba(96, 165, 250, 0.22);
+  color: #93c5fd;
+}
+
+.undo-icon-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.45);
+}
+
+.hidden-stops-notice {
+  margin-top: 0.9rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  background: rgba(148, 163, 184, 0.06);
+  font-size: 0.82rem;
+  color: #cbd5e1;
+}
+
+.hidden-stops-notice__title {
+  margin: 0 0 0.4rem;
+  font-weight: 600;
+}
+
+.hidden-stops-notice__list {
+  margin: 0 0 0.55rem;
+  padding-left: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.hidden-stops-notice__link {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: #60a5fa;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.hidden-stops-notice__link:hover {
+  color: #93c5fd;
+}
+
+.hidden-stops-notice__name {
+  color: #94a3b8;
+}
+
+/* ── Split side panel: Split / Stops / Results tabs ── */
+.split-panel-tabs {
+  display: flex;
+  gap: 0.15rem;
+  margin: -0.5rem -0.75rem 0.5rem;
+  padding: 0 0.5rem;
+  background: #222222;
+  border-bottom: 1px solid #2e2e2e;
+}
+
+.split-panel-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 2.4rem;
+  padding: 0 0.75rem;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: #9ca3af;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.split-panel-tab:hover {
+  color: #e5e7eb;
+}
+
+.split-panel-tab--active {
+  color: #f3f4f6;
+  border-bottom-color: #4ade80;
+}
+
+.split-panel-tab-badge {
+  min-width: 1.1rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: #333333;
+  color: #e5e7eb;
+  font-size: 0.7rem;
+  line-height: 1.1rem;
+  text-align: center;
+}
+
+.split-panel-tab-error {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: #f87171;
+}
+
+/* Beside the map the column scrolls: keep the tabs at its top. */
+.split-form-col .split-panel-tabs {
+  position: sticky;
+  top: -0.5rem;
+  z-index: 3;
+}
+
+/* The panel fills its column; the panes share one grid cell. */
+.split-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.split-panel-body {
+  position: relative;
+  flex: 1;
+  display: grid;
+}
+
+.split-panel-pane {
+  grid-area: 1 / 1;
+  min-width: 0;
+  visibility: hidden;
+}
+
+.split-panel-pane--active {
+  visibility: visible;
+}
+
+/* Notes take whatever height the Split pane has left. */
+.split-panel-pane--split {
+  display: flex;
+  flex-direction: column;
+}
+
+.split-panel-pane--split .split-notes-field {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.split-panel-pane--split .split-notes-textarea {
+  flex: 1;
+  resize: none;
+}
+
+/* Results lie over the panes, edge to edge like the tabs, and scroll. */
+.split-panel-results {
+  position: absolute;
+  inset: 0 -0.75rem -0.5rem;
+  overflow-y: auto;
+  background: #222222;
+}
+
+/* Docked beside the map, the list's header stays in view as rows scroll. */
+.split-map-amenity-list--side .split-map-amenity-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.split-map-amenity-header-actions .split-map-amenity-action-btn {
+  white-space: nowrap;
+}
+
+/* ── Compact result row: name · type, then distance · hours ── */
+.split-map-amenity-cat {
+  font-weight: 400;
+  font-size: 0.75rem;
+  color: #888888;
+}
+
+/* Distance and hours share a line, wrapping when the hours are long. */
+.split-map-amenity-line2 {
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: #888888;
+}
+
+.split-map-amenity-line2 .split-map-amenity-meta,
+.split-map-amenity-line2 .split-map-amenity-hours,
+.split-map-amenity-line2 .split-map-amenity-no-hours {
+  display: inline;
+  white-space: normal;
+  overflow: visible;
+}
+
+.split-map-amenity-line2 .split-map-amenity-no-hours i {
+  margin-right: 2px;
+}
+
+.stop-use {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.stop-use__menu {
+  position: fixed;
+  z-index: 1200;
+  min-width: 11rem;
+  padding: 0.25rem 0;
+  background: #232323;
+  border: 1px solid #3a3a3a;
+  border-radius: 6px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+}
+
+.stop-use__item {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  padding: 0.45rem 0.75rem;
+  background: none;
+  border: none;
+  color: #e5e7eb;
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.stop-use__item:hover,
+.stop-use__item:focus-visible {
+  background: #2f3a4a;
+}
+
+/* ── Expanded map (full screen overlay; also the Fullscreen API element) ── */
+.map-expanded {
+  position: fixed !important;
+  inset: 0;
+  /* Above the sticky app header (10001). */
+  z-index: 10010;
+  margin: 0 !important;
+  /* The page keeps a scrollbar gutter (index.css); cover it too. */
+  width: 100vw !important;
+  height: 100dvh !important;
+  display: flex;
+  flex-direction: column;
+  background: #111;
+}
+
+.map-expanded .split-map-body {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.map-expanded .split-endpoint-map-canvas,
+.map-expanded .transit-segment-map-canvas {
+  flex: 1 !important;
+  height: auto !important;
+  min-height: 0;
+  aspect-ratio: unset;
+  border: none;
+  border-radius: 0;
+}
+
+/* Expanded on a wide screen the list docks beside the map at full height. */
+.map-expanded .split-map-amenity-list--side {
+  max-height: none !important;
+}
+
+/* ── Phone bottom sheet over the expanded map ── */
+.stop-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1000;
+  height: 45%;
+  display: flex;
+  flex-direction: column;
+  background: #181818;
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.35);
+  padding-bottom: env(safe-area-inset-bottom);
+  transition: height 0.2s ease;
+}
+
+.stop-sheet--tall {
+  height: 85%;
+}
+
+/* A place card is as tall as its content (up to most of the map). */
+.stop-sheet--card {
+  height: auto;
+  max-height: 85%;
+}
+
+.stop-sheet-handle {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  padding: 8px 0 6px;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.stop-sheet-handle span {
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background: #4a4a4a;
+}
+
+.stop-sheet-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.split-map-amenity-list--sheet {
+  margin-top: 0 !important;
+  max-height: none !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+
+/* Bigger tap targets in the sheet. */
+.split-map-amenity-list--sheet .split-map-amenity-row {
+  padding: 0.6rem 0.85rem;
+}
+
+.split-map-amenity-list--sheet .stop-use > button {
+  min-height: 36px;
+}
+
+/* With results in the sheet, its header carries the search; drop the pill. */
+.map-expanded:has(.stop-sheet, .stop-sheet-peek) .nsb-anchor:has(.nsb-pill) {
+  display: none;
+}
+
+/* Hidden sheet: a strip naming the results; tap to reopen. */
+.stop-sheet-peek {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: #181818;
+  color: #e8e8e8;
+  border: 1px solid #2e2e2e;
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+
+.stop-sheet-peek-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  background: none;
+  border: none;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.stop-sheet-peek-search {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #262626;
+  color: #6ee7b7;
+  border: 1px solid #3a3a3a;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.stop-sheet-peek-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.stop-sheet-peek-count {
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.stop-sheet-peek-summary {
+  font-size: 0.8rem;
+  color: #a3a3a3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Sheet rows: the name area opens the place card. */
+.split-map-amenity-info--open {
+  cursor: pointer;
+}
+
+.split-map-amenity-info--open:focus-visible {
+  outline: 2px solid #6ee7b7;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* The row whose pin is open on the map (or on the place card). */
+.split-map-amenity-row:has(.split-map-amenity-info--open:hover) {
+  background: #1f1f1f;
+}
+
+/* Blue, not green: selected says "this one is on the map", not "good". */
+.split-map-amenity-row--selected,
+.split-map-amenity-row--selected:has(.split-map-amenity-info--open:hover) {
+  background: rgba(96, 165, 250, 0.1);
+  box-shadow: inset 3px 0 0 #60a5fa;
+}
+
+/* The result's ETA and open status, under its distance and hours. */
+.split-map-amenity-line3 {
+  display: block;
+  margin-top: 0.2rem;
+}
+
+.eta-badge.result-eta {
+  margin-right: 0;
+  padding: 0.05rem 0.4rem;
+  font-size: 0.68rem;
+  white-space: normal;
+}
+
+.eta-unknown {
+  background: #2a2f36;
+  color: #9aa4b2;
+}
+
+.result-eta-extra {
+  font-weight: 400;
+  opacity: 0.85;
+}
+
+.split-map-popup-eta {
+  margin: 0.15rem 0 0.35rem;
+}
+
+/* Within and Sort, side by side under the heading. */
+.split-map-amenity-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+
+/* ── Place card (phone sheet) ── */
+.place-card {
+  padding: 0 14px 14px;
+}
+
+.place-card-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid #2e2e2e;
+}
+
+.place-card-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 4px;
+  background: none;
+  border: none;
+  color: #6ee7b7;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.place-card-step {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.place-card-pos {
+  font-size: 0.85rem;
+  color: #a3a3a3;
+  margin-right: 4px;
+}
+
+.place-card-step button {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #262626;
+  color: #e8e8e8;
+  border: 1px solid #3a3a3a;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+/* The popup content, sized for a finger rather than a map popup. */
+.place-card .split-map-popup {
+  font-size: 0.95rem;
+}
+
+.place-card .split-map-popup-title strong {
+  font-size: 1.15rem;
+}
+
+.place-card .split-map-popup-btn {
+  min-height: 40px;
+  font-size: 0.95rem;
+}
+
+.place-card-gmaps {
+  display: inline-block;
+  margin-top: 10px;
+  font-size: 0.9rem;
+  color: #7dd3a8;
+}
+
+/* ── Surface & roads section under the split map ──
+   Shown for RideWithGPS routes. The pane's 650px floor grows by the
+   section's height so the map keeps its size and the form column extends. */
+.split-two-pane:has(.surface-panel) {
+  min-height: 790px;
+}
+
+.split-two-pane--stacked .split-map-col:has(.surface-panel) {
+  height: auto;
+}
+
+/* The Race Sheet's phone layout has no pane floor (see .projections-view
+   .split-two-pane above); the section must not bring one back. */
+@media (max-width: 599px) {
+  .projections-view .split-two-pane:has(.surface-panel) {
+    min-height: 0;
+  }
+}
+
+.surface-panel {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.6rem 0.75rem 0.7rem;
+  border-top: 1px solid #2e2e2e;
+  background: #181c21;
+  font-size: 0.78rem;
+  color: #c4cad3;
+}
+
+.surface-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.surface-panel-title {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #8a9099;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.surface-panel-mode {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.surface-panel-mode-label {
+  color: #8a9099;
+}
+
+.surface-panel-mode-btn {
+  font: inherit;
+  font-weight: 600;
+  padding: 0.15rem 0.55rem;
+  border: 1px solid #343b45;
+  border-radius: 4px;
+  background: #12161b;
+  color: #a9b0ba;
+  cursor: pointer;
+}
+
+.surface-panel-mode-btn:hover {
+  color: #f0f2f5;
+  border-color: #4a5260;
+}
+
+.surface-panel-mode-btn--active {
+  background: #3b8cf0;
+  border-color: #3b8cf0;
+  color: #ffffff;
+}
+
+.surface-panel-grid {
+  display: grid;
+  grid-template-columns: 3.4rem minmax(0, 1fr);
+  column-gap: 0.5rem;
+  row-gap: 0.3rem;
+  align-items: center;
+}
+
+.surface-panel-rowlabel {
+  font-size: 0.7rem;
+  color: #8a9099;
+  text-align: right;
+}
+
+.surface-panel-strip {
+  display: block;
+  width: 100%;
+  height: 12px;
+  border-radius: 2px;
+  background: #2a3038;
+}
+
+.surface-panel-axis {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.68rem;
+  color: #8a9099;
+}
+
+.surface-panel-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.9rem;
+  font-size: 0.72rem;
+}
+
+.surface-panel-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.surface-panel-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+
+.surface-panel-summary {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.surface-panel-summary strong {
+  color: #f0f2f5;
+}
+
+/* ── Course cues (Race Sheet split) ── */
+.course-cues {
+  margin-top: 0.75rem;
+  padding: 0.6rem 0.75rem 0.7rem;
+  border: 1px solid #2e2e2e;
+  border-radius: 6px;
+  background: #181c21;
+  font-size: 0.8rem;
+  color: #c4cad3;
+}
+
+.course-cues-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.4rem;
+}
+
+.course-cues-title {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #8a9099;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.course-cues-filters {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.course-cues-chip {
+  font: inherit;
+  font-size: 0.75rem;
+  min-height: 28px;
+  padding: 0 0.6rem;
+  border-radius: 999px;
+  border: 1px solid #3a3f46;
+  background: #22262c;
+  color: #8a9099;
+  cursor: pointer;
+}
+
+.course-cues-chip[aria-pressed="true"] {
+  background: #2b3340;
+  border-color: rgba(96, 165, 250, 0.5);
+  color: #e5e7eb;
+}
+
+.course-cues-chip:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 2px;
+}
+
+.course-cues-count {
+  color: #8a9099;
+  font-variant-numeric: tabular-nums;
+}
+
+.course-cues-scroll {
+  overflow-x: auto;
+}
+
+.course-cues-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.course-cues-table th {
+  text-align: left;
+  font-weight: 600;
+  color: #8a9099;
+  padding: 0.3rem 0.5rem;
+  border-bottom: 1px solid #2e2e2e;
+  white-space: nowrap;
+}
+
+.course-cues-table td {
+  padding: 0.3rem 0.5rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  white-space: nowrap;
+}
+
+.course-cues-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.course-cues-type--gravel {
+  color: #e8892a;
+}
+
+.course-cues-type--unpaved {
+  color: #f3c98b;
+}
+
+.course-cues-type--highway {
+  color: #ff8a96;
+}
+
+.course-cues-light--dark {
+  color: #a5b4fc;
+}
+
+.course-cues-light--dawn,
+.course-cues-light--dusk {
+  color: #f5c46a;
+}
+
+.course-cues-empty {
+  margin: 0.4rem 0 0;
+  color: #8a9099;
+  font-size: 0.75rem;
+}
+
+.course-cues-type--climb-4 {
+  color: #facc15;
+}
+
+.course-cues-type--climb-3 {
+  color: #fb923c;
+}
+
+.course-cues-type--climb-2 {
+  color: #f87171;
+}
+
+.course-cues-type--climb-1,
+.course-cues-type--climb-HC {
+  color: #e879f9;
+}
+
+.course-cues-type--climb-steep {
+  color: #cbd5e1;
+}
+
+/* Settings → Race Sheet: a checkbox inside a .field label row */
+.field label.usm-check {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+}
+
+.field label.usm-check input {
+  width: auto;
+  margin: 0;
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   Phone layout — designed for iPhone 17 / 17 Pro portrait (402 px), also
+   checked at Pro Max (440 px). Kept in one block, after everything else,
+   so it wins over the older breakpoints without !important.
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* Stacked split (a card under 700px wide, any screen): the map canvas has a
+   fixed height, so the side-by-side pane's 650/790px floor only left an empty
+   gap between the map and Surface & roads. */
+.split-two-pane--stacked,
+.split-two-pane--stacked:has(.surface-panel) {
+  min-height: 0;
+}
+
+.split-two-pane--stacked .split-map-col:has(.surface-panel) {
+  height: auto;
+  min-height: 0;
+}
+
+.split-two-pane--stacked .split-map-body {
+  flex: none;
+}
+
+/* Short/long label pairs: long everywhere but on a phone. */
+.lbl-short {
+  display: none;
+}
+
+/* Compact course header (phone, or a title too long for the full row):
+   the title may wrap instead of being cut short, and the four slots sit
+   on the right. */
+.course-settings-header--compact > .split-header-left {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.course-settings-header--compact .split-header-titlerow {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+
+.course-settings-header--compact .split-header-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.course-header-actions--compact {
+  flex-wrap: nowrap;
+}
+
+/* "⋯" header menu (compact header). */
+.hdr-overflow {
+  position: relative;
+}
+
+.hdr-overflow-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 50;
+  min-width: 11rem;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  background: #1c1f24;
+  border: 1px solid #343b45;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+.hdr-overflow-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 40px;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #e2e8f0;
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hdr-overflow-item:hover:not(:disabled),
+.hdr-overflow-item:focus-visible {
+  background: #2a3039;
+}
+
+.hdr-overflow-item--reset { color: #94a3b8; }
+.hdr-overflow-item--reset:hover:not(:disabled) { color: #f87171; }
+.hdr-overflow-item--import { color: #7dd3fc; }
+.hdr-overflow-item--save { color: #a5b4fc; }
+.hdr-overflow-item--forecast { color: #67e8f9; }
+
+.hdr-overflow-item:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+@media (max-width: 599px) {
+  /* ── 0. Give the width back ── */
+  .app-container {
+    padding: 0.5rem;
+  }
+
+  .projections-tab {
+    padding: 0.5rem;
+  }
+
+  .course-form .segment-body,
+  .course-settings-card > .segment-body {
+    padding: 8px;
+  }
+
+  .course-settings-card > .course-settings-header,
+  .segment-form > .segment-header,
+  .split-form > .split-header {
+    padding: 0.5rem 8px;
+  }
+
+  .split-body,
+  .rs-section-body {
+    padding: 0.5rem 8px;
+  }
+
+  /* Text under 16px makes iPhone Safari zoom in on focus. */
+  .field input,
+  .field select,
+  .field textarea,
+  .course-description-field textarea,
+  .tz-input {
+    font-size: 16px;
+  }
+
+  .field input[type="number"],
+  .field input[type="text"],
+  .field input[type="datetime-local"],
+  .field select,
+  .tz-input {
+    height: 36px;
+  }
+
+  /* ── 1. Header actions: Export / Share / Save / ⋯, same on every tab ── */
+  .course-header-actions--phone {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) 40px;
+    gap: 6px;
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .course-header-actions--phone > .segments-toggle-btn,
+  .course-header-actions--phone .hdr-overflow-btn {
+    width: 100%;
+    min-height: 32px;
+    justify-content: center;
+    font-size: 0.78rem;
+  }
+
+  .course-header-actions--phone > .update-plan-error {
+    grid-column: 1 / -1;
+  }
+
+  /* ── 2. Course inputs: two columns that fill their cells ── */
+  .fields-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem 0.6rem;
+  }
+
+  .fields-grid .span-two-columns {
+    grid-column: 1 / -1;
+  }
+
+  /* The ▲/▼ steppers are too small to tap; the keypad does the job. */
+  .number-input-steppers {
+    display: none;
+  }
+
+  /* Units / Distance Mode: one tidy row each, hint in the ? popover. */
+  .toggle-row--inline {
+    flex-wrap: nowrap;
+    padding: 0.4rem 0.6rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .toggle-row--inline .toggle-row-label-group {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .toggle-row--inline .toggle-row-label-group .hint {
+    display: none;
+  }
+
+  .toggle-row--inline .toggle-group {
+    width: 11rem;
+    flex: none;
+  }
+
+  /* ── 3. Toolbar: four equal buttons on one row; pagination on one row ── */
+  .lbl-long {
+    display: none;
+  }
+
+  .lbl-short {
+    display: inline;
+  }
+
+  .segments-toolbar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .segments-toolbar-left,
+  .segments-toolbar-right {
+    display: contents;
+  }
+
+  .segments-toolbar .segments-toggle-btn:not(.an-outdated-btn) {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 32px;
+    justify-content: center;
+  }
+
+  .seg-pagination {
+    flex-wrap: nowrap;
+  }
+
+  .seg-pagination .seg-page-btn {
+    min-width: 36px;
+    min-height: 32px;
+  }
+
+  .seg-page-label {
+    text-align: center;
+  }
+
+  /* ── 4. Splits: full width, a coloured stripe instead of an indent ── */
+  .course-form .splits-container {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .splits-container > .split-form {
+    border-left: 3px solid rgba(67, 97, 238, 0.55);
+  }
+
+  .split-view-bar,
+  .segment-view-bar {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+
+  .split-layout-btn {
+    line-height: 26px;
+    font-size: 12px;
+  }
+
+  /* Rest stop cards lose their box: a divider is enough at this width. */
+  .rs-section {
+    border: 0;
+    border-top: 1px solid #2e2e2e;
+    border-radius: 0;
+    background: none;
+    margin-top: 0.4rem;
+  }
+
+  .rs-toggle-row {
+    padding: 0.45rem 0;
+    background: none;
+  }
+
+  .rs-section-body {
+    padding: 0.4rem 0 0.6rem;
+  }
+
+  .split-map-col--full:has(.surface-panel) {
+    height: auto;
+    min-height: 0;
+  }
+
+  /* ── 6. Surface & roads: full-width mode control, nothing cut off ── */
+  .surface-panel-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.4rem;
+  }
+
+  .surface-panel-mode {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .surface-panel-mode-label {
+    display: none;
+  }
+
+  .surface-panel-mode-btn {
+    min-height: 30px;
+    padding: 0 0.25rem;
+  }
+
+  /* ── 7. Race Sheet: tile summary ── */
+  .split-results-notes--clampable {
+    cursor: pointer;
+  }
+
+  .split-results-notes--clampable:not(.split-results-notes--open)
+    .split-results-notes-body {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .split-results-notes--clampable .split-results-notes-header::after {
+    content: "▸";
+    color: #64748b;
+  }
+
+  .split-results-notes--open .split-results-notes-header::after {
+    content: "▾";
+  }
+
+  .course-proj-summary > .split-results-panel {
+    padding: 0.5rem 0;
+  }
+
+  /* Rows that are zero or repeat another (Sleep 0, Active = Elapsed…). */
+  .race-summary-grid > .rs-row--redundant {
+    display: none;
+  }
+
+  /* Every result grid (course summary, its More details, segments,
+     splits): the same two-column label-over-value list. */
+  .split-results-grid,
+  .projections-view .proj-split-results-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem 0.75rem;
+  }
+
+  .split-results-grid dd,
+  .projections-view .proj-split-results-grid dd {
+    font-variant-numeric: tabular-nums;
+  }
 }

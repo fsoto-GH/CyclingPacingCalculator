@@ -38,7 +38,7 @@ export function dayIndexInTimezone(iso: string, tz: string): number {
 export function hoursLabelForEntry(entry: DayHoursEntry): string {
   if (entry.mode === "24h") return "24 hours";
   if (entry.mode === "closed") return "Closed";
-  return `${formatTime24To12h(entry.opens)} - ${formatTime24To12h(entry.closes)}`;
+  return `${formatTime24To12h(entry.opens)} – ${formatTime24To12h(entry.closes)}`;
 }
 
 export function formatIsoInTzShort(iso: string, tz: string): string {

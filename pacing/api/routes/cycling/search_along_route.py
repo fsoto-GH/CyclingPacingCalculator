@@ -11,16 +11,19 @@ import logging
 from typing import Optional
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel, Field
 
 from pacing.api.auth.deps import CurrentUser, get_google_places_user
 from pacing.api.config import settings
 from pacing.api.routes.cycling.nearby_stops import (
+    GOOGLE_LABEL_CANDIDATES,
+    GOOGLE_PAGED_FIELDS,
+    NEXT_PAGE_HEADER,
     NearbyAmenity,
-    _haversine_m,  # noqa: F401 (imported for potential future distance calc)
     _parse_google_hours,
 )
+from pacing.api.routes.cycling.stop_categories import label_google_place
 
 router = APIRouter(prefix="/v1/cycling", tags=["cycling"])
 logger = logging.getLogger(__name__)
@@ -31,6 +34,8 @@ class SearchAlongRouteRequest(BaseModel):
     encoded_polyline: str = Field(..., min_length=1, max_length=32_000)
     origin_lat: Optional[float] = Field(None, ge=-90, le=90)
     origin_lon: Optional[float] = Field(None, ge=-180, le=180)
+    # The X-Next-Page-Token of the previous reply; the rest must match it.
+    page_token: Optional[str] = Field(None, min_length=1, max_length=2000)
 
 
 async def _query_google_places_along_route(
@@ -38,34 +43,20 @@ async def _query_google_places_along_route(
     encoded_polyline: str,
     origin_lat: Optional[float] = None,
     origin_lon: Optional[float] = None,
-) -> list[NearbyAmenity]:
+    page_token: Optional[str] = None,
+) -> tuple[list[NearbyAmenity], Optional[str]]:
     """
     Call Google Places Text Search (New) API with searchAlongRouteParameters.
-    A single API call returns places biased to the supplied encoded polyline.
+    One call returns a page of places biased to the supplied encoded
+    polyline, and the token for the next page if there is one.
     https://developers.google.com/maps/documentation/places/web-service/search-along-route
     """
-    GOOGLE_TO_OSM: dict[str, str] = {
-        "gas_station": "fuel",
-        "supermarket": "supermarket",
-        "convenience_store": "convenience",
-        "pharmacy": "pharmacy",
-        "restaurant": "restaurant",
-        "food_court": "food_court",
-        "cafe": "cafe",
-        "meal_takeaway": "fast_food",
-        "meal_delivery": "fast_food",
-        "ice_cream_shop": "ice_cream",
-    }
 
     url = "https://places.googleapis.com/v1/places:searchText"
     headers = {
         "Content-Type": "application/json",
         "X-Goog-Api-Key": settings.google_api_key or "",
-        "X-Goog-FieldMask": (
-            "places.id,places.displayName,places.primaryTypeDisplayName,"
-            "places.location,places.formattedAddress,"
-            "places.regularOpeningHours,places.types"
-        ),
+        "X-Goog-FieldMask": GOOGLE_PAGED_FIELDS,
     }
     body: dict = {
         "textQuery": query,
@@ -74,7 +65,10 @@ async def _query_google_places_along_route(
                 "encodedPolyline": encoded_polyline,
             }
         },
+        "pageSize": 20,
     }
+    if page_token:
+        body["pageToken"] = page_token
     if origin_lat is not None and origin_lon is not None:
         logger.debug(
             "Using origin for searchAlongRouteParameters: %s, %s",
@@ -106,9 +100,8 @@ async def _query_google_places_along_route(
         p_lon = loc.get("longitude", 0.0)
         name = (place.get("displayName") or {}).get("text", "")
         address = place.get("formattedAddress", "")
-        g_types: list[str] = place.get("types", [])
-        amenity = next(
-            (GOOGLE_TO_OSM[t] for t in g_types if t in GOOGLE_TO_OSM), ""
+        amenity = label_google_place(
+            place.get("primaryType"), place.get("types", []), GOOGLE_LABEL_CANDIDATES
         )
         place_id_str: str = place.get("id", "")
         fake_id = abs(hash(place_id_str)) % (10**9)
@@ -131,14 +124,16 @@ async def _query_google_places_along_route(
                 hours=hours,
                 raw_hours=raw_hours,
                 place_id=place_id_str or None,
+                source="google",
             )
         )
-    return results
+    return results, data.get("nextPageToken") or None
 
 
 @router.post("/places_search_along_route", response_model=list[NearbyAmenity])
 async def places_search_along_route(
     body: SearchAlongRouteRequest,
+    response: Response,
     current_user: CurrentUser = Depends(get_google_places_user),
 ):
     """
@@ -146,7 +141,9 @@ async def places_search_along_route(
 
     Pass a Google Encoded Polyline representing the split route in the
     ``encoded_polyline`` field.  Results are biased to be near the route with
-    minimal detour from origin to destination.  Google returns up to 20 results.
+    minimal detour from origin to destination.  Google returns up to 20 results
+    a page (60 in all); the X-Next-Page-Token header, sent back as
+    ``page_token`` with the same search, gets the next page.
 
     Requires ``enable_google_places = True`` on the caller's account.
     """
@@ -156,14 +153,18 @@ async def places_search_along_route(
             detail="Google Places is not configured on this server.",
         )
     try:
-        return await _query_google_places_along_route(
+        results, next_token = await _query_google_places_along_route(
             body.query,
             body.encoded_polyline,
             origin_lat=body.origin_lat,
             origin_lon=body.origin_lon,
+            page_token=body.page_token,
         )
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail=f"Places search along route failed: {exc}",
         )
+    if next_token:
+        response.headers[NEXT_PAGE_HEADER] = next_token
+    return results

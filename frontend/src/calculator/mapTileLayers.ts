@@ -30,6 +30,9 @@ export const MAP_TILE_LAYERS = {
     attribution:
       "Map data: &copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors | Map style: &copy; <a href='https://carto.com/attributions'>CARTO</a>",
     maxZoom: 19,
+    // Carto serves raster tiles only up to zoom 18 ("Forbidden" past it);
+    // Leaflet enlarges the zoom-18 tiles beyond that.
+    maxNativeZoom: 18,
   },
   cartoPositron: {
     label: "Carto Positron",
@@ -37,6 +40,9 @@ export const MAP_TILE_LAYERS = {
     attribution:
       "Map data: &copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors | Map style: &copy; <a href='https://carto.com/attributions'>CARTO</a>",
     maxZoom: 19,
+    // Carto serves raster tiles only up to zoom 18 ("Forbidden" past it);
+    // Leaflet enlarges the zoom-18 tiles beyond that.
+    maxNativeZoom: 18,
   },
   googleRoadmap: {
     label: "Google Maps",
@@ -65,6 +71,20 @@ export const MAP_TILE_LAYERS = {
 } as const;
 
 export type MapTileLayerKey = keyof typeof MAP_TILE_LAYERS;
+
+/**
+ * Zoom props for a layer's <TileLayer>: how far the map may zoom, and the
+ * last zoom the provider has tiles for (beyond it, tiles are enlarged).
+ */
+export function tileZoomProps(key: MapTileLayerKey): {
+  maxZoom: number;
+  maxNativeZoom?: number;
+} {
+  const layer = MAP_TILE_LAYERS[key];
+  return "maxNativeZoom" in layer
+    ? { maxZoom: layer.maxZoom, maxNativeZoom: layer.maxNativeZoom }
+    : { maxZoom: layer.maxZoom };
+}
 
 export const GOOGLE_TILE_LAYER_KEYS = new Set<MapTileLayerKey>([
   "googleRoadmap",

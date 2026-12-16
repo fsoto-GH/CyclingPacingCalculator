@@ -1,8 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import type { RestStopForm, DayHoursEntry } from "../types";
+import type { RestStopForm, DayHoursEntry, UnitSystem } from "../types";
 import { FieldError } from "./FieldError";
 import DayHoursInput from "./DayHoursInput";
 import { parseHighPrecisionCoordinateAddress } from "../calculator/geocode";
+import { TitleWithHelp } from "./HelpLink";
+import CheckPlaceChanges from "./CheckPlaceChanges";
+import { HiddenStopHint } from "./HiddenStopHint";
+import { cloneRestStop } from "../defaults";
+import {
+  formatHoursCompact,
+  stopWeek,
+} from "../calculator/stopResultFormat";
 
 interface EtaInfo {
   status: "open" | "near-open" | "near-close" | "closed";
@@ -21,49 +29,11 @@ interface RestStopFormProps {
   etaInfo?: EtaInfo | null;
   /** When true, hides the enable/disable toggle row (for embedded use). */
   hideToggle?: boolean;
+  /** Units for distances in "Check for changes". */
+  unitSystem?: UnitSystem;
 }
 
 const DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
-function fmtCompact(time: string): string {
-  if (!time) return "";
-  const [h, m] = time.split(":").map(Number);
-  const ampm = h < 12 ? "a" : "p";
-  const h12 = h % 12 === 0 ? 12 : h % 12;
-  return m === 0
-    ? `${h12}${ampm}`
-    : `${h12}:${String(m).padStart(2, "0")}${ampm}`;
-}
-
-function entryCompactLabel(entry: DayHoursEntry): string {
-  if (entry.mode === "24h") return "24h";
-  if (entry.mode === "closed") return "Closed";
-  return `${fmtCompact(entry.opens)}-${fmtCompact(entry.closes)}`;
-}
-
-function hoursDetailSummary(rs: RestStopForm): string {
-  if (rs.sameHoursEveryDay) {
-    return `Daily: ${entryCompactLabel(rs.allDays)}`;
-  }
-  const groups: { start: number; end: number; label: string }[] = [];
-  rs.perDay.forEach((entry, i) => {
-    const label = entryCompactLabel(entry);
-    if (groups.length > 0 && groups[groups.length - 1].label === label) {
-      groups[groups.length - 1].end = i;
-    } else {
-      groups.push({ start: i, end: i, label });
-    }
-  });
-  return groups
-    .map(({ start, end, label }) => {
-      const dayStr =
-        start === end
-          ? DAY_LABELS[start]
-          : `${DAY_LABELS[start]}-${DAY_LABELS[end]}`;
-      return `${dayStr}: ${label}`;
-    })
-    .join(" · ");
-}
 
 export default function RestStopFormComponent({
   prefix,
@@ -72,6 +42,7 @@ export default function RestStopFormComponent({
   addressLoading,
   etaInfo,
   hideToggle = false,
+  unitSystem = "imperial",
 }: RestStopFormProps) {
   const update = (patch: Partial<RestStopForm>) =>
     onChange({ ...value, ...patch });
@@ -115,6 +86,7 @@ export default function RestStopFormComponent({
       sameHoursEveryDay: draftSame,
       allDays: draftAllDays,
       perDay: draftPerDay,
+      hoursCheckedAt: new Date().toISOString(),
     });
     setModalOpen(false);
   };
@@ -125,8 +97,10 @@ export default function RestStopFormComponent({
     setDraftPerDay(next);
   };
 
+  // Embedded (hideToggle): the host draws the section box and header, so
+  // this renders just the fields, without a second box inside the first.
   return (
-    <div className="rs-section">
+    <div className={hideToggle ? "rs-embedded" : "rs-section"}>
       {/* Header row with toggle — omitted when embedded (hideToggle) */}
       {!hideToggle && (
         <div className={`rs-toggle-row${value.enabled ? " open" : ""}`}>
@@ -147,8 +121,12 @@ export default function RestStopFormComponent({
         </div>
       )}
 
+      {!hideToggle && (
+        <HiddenStopHint value={value} empty={cloneRestStop} onChange={onChange} />
+      )}
+
       {(hideToggle || value.enabled) && (
-        <div className="rs-section-body">
+        <div className={hideToggle ? "rs-embedded-body" : "rs-section-body"}>
           {/* Name + Alt URL on same row */}
           <div className="fields-grid fields-grid--2col">
             <div className="field">
@@ -220,36 +198,44 @@ export default function RestStopFormComponent({
               className={addressLoading ? "input-address-loading" : undefined}
             />
             <FieldError fieldId={`${prefix}-address`} />
-            {value.address.trim() && (
-              <a
-                className="rs-open-in-google"
-                href={
-                  value.googlePlaceId
-                    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(value.name)}&query_place_id=${value.googlePlaceId}`
-                    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(value.address.trim())}`
-                }
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  width="12"
-                  height="12"
-                  fill="currentColor"
-                  aria-hidden="true"
+            {/* Place links on one row, the same size */}
+            <div className="rs-place-actions">
+              {value.address.trim() && (
+                <a
+                  className="rs-open-in-google"
+                  href={
+                    value.googlePlaceId
+                      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(value.name)}&query_place_id=${value.googlePlaceId}`
+                      : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(value.address.trim())}`
+                  }
+                  target="_blank"
+                  rel="noopener noreferrer"
                 >
-                  <path d="M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z" />
-                </svg>
-                Open in Google Maps
-              </a>
-            )}
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="12"
+                    height="12"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  >
+                    <path d="M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z" />
+                  </svg>
+                  Open in Google Maps
+                </a>
+              )}
+              <CheckPlaceChanges
+                stop={value}
+                unitSystem={unitSystem}
+                onApply={update}
+              />
+            </div>
           </div>
 
           {/* Hours — summary + edit icon */}
           <div className="rs-hours-row">
             <span className="rs-hours-row-label">Hours</span>
             <span className="rs-hours-detail-summary">
-              {hoursDetailSummary(value)}
+              {formatHoursCompact(stopWeek(value))}
             </span>
             <button
               type="button"
@@ -287,7 +273,7 @@ export default function RestStopFormComponent({
       {/* Hours modal */}
       <dialog ref={dialogRef} className="rs-hours-modal" onClose={cancelModal}>
         <div className="legend-header">
-          <h2>Rest Stop Hours</h2>
+          <TitleWithHelp help="rest-stops"><h2>Rest Stop Hours</h2></TitleWithHelp>
           <button
             type="button"
             className="legend-close"

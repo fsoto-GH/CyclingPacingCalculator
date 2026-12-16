@@ -44,6 +44,9 @@ export default function NumberInput({
   return (
     <div className="number-input-wrapper">
       <input
+        // iPhone keypad: the decimal pad has no minus key, so only fields
+        // that can't go negative get it.
+        inputMode={numMin >= 0 ? "decimal" : undefined}
         {...rest}
         id={id}
         type="number"

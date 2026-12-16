@@ -6,13 +6,17 @@ Race Plan CRUD routes:
   PUT    /v1/cycling/race_plan/{id}   → update a plan (owner only)
   DELETE /v1/cycling/race_plan/{id}   → delete a plan (owner only)
 """
+import json
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from pacing.api.auth.deps import CurrentUser, get_current_user, get_optional_user
+from pacing.api.config import settings
 from pacing.api.database import get_db
 from pacing.api.models.race_plan import RacePlan
 
@@ -45,6 +49,55 @@ def _get_plan_or_404(plan_id: str, db: Session) -> RacePlan:
             detail="Race plan not found",
         )
     return plan
+
+
+def _too_large() -> HTTPException:
+    limit_mb = settings.race_plan_max_payload_bytes / 1_000_000
+    return HTTPException(
+        status_code=413,  # Content Too Large
+        detail=f"Race plan is too large to save (limit {limit_mb:g} MB).",
+    )
+
+
+class RacePlanBodyLimit:
+    """ASGI middleware: refuse a race plan save whose body says it is too
+    large, before the body is read.
+
+    Name, description and JSON framing add a little to the payload, so the
+    body may run to 10% over the payload limit. A body sent without a
+    Content-Length is caught by `_check_payload_size` once parsed. Add it
+    inside CORSMiddleware so the 413 still carries CORS headers.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if (
+            scope["type"] == "http"
+            and scope["method"] in ("POST", "PUT")
+            and scope["path"].startswith(router.prefix)
+        ):
+            limit = settings.race_plan_max_payload_bytes * 1.1
+            for name, value in scope["headers"]:
+                if name == b"content-length" and value.isdigit() and int(value) > limit:
+                    exc = _too_large()
+                    response = JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+                    await response(scope, receive, send)
+                    return
+        await self.app(scope, receive, send)
+
+
+def payload_size(payload: Any) -> int:
+    """The payload's size as compact UTF-8 JSON, as it is stored."""
+    return len(
+        json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    )
+
+
+def _check_payload_size(payload: Any) -> None:
+    if payload_size(payload) > settings.race_plan_max_payload_bytes:
+        raise _too_large()
 
 
 def _assert_owner(plan: RacePlan, user: CurrentUser) -> None:
@@ -93,6 +146,7 @@ def create_race_plan(
     current_user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    _check_payload_size(body.payload)
     plan = RacePlan(
         user_id=current_user.id,
         name=body.name,
@@ -129,6 +183,8 @@ def update_race_plan(
     current_user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    if body.payload is not None:
+        _check_payload_size(body.payload)
     plan = _get_plan_or_404(plan_id, db)
     _assert_owner(plan, current_user)
     if body.name is not None:

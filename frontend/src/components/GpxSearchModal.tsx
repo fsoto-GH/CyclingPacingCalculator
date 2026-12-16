@@ -1,6 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { GpxTrackPoint, GpxWaypoint, UnitSystem } from "../types";
-import { getRwgpsToken, clearRwgpsAuth, startRwgpsOAuth } from "../rwgpsAuth";
+import {
+  getRwgpsToken,
+  clearRwgpsAuth,
+  startRwgpsOAuth,
+  RwgpsError,
+  rwgpsRouteUrl,
+} from "../rwgpsAuth";
+import {
+  rwgpsTrackToGpx,
+  type RwgpsTrackPointRaw,
+} from "../calculator/surfaceRoad";
+import { TitleWithHelp } from "./HelpLink";
 
 const RWGPS_BASE = "https://ridewithgps.com";
 const PAGE_SIZE = 20;
@@ -30,12 +41,7 @@ interface RwgpsCollection {
   isPinned?: boolean;
 }
 
-interface RwgpsTrackPoint {
-  x: number; // lon
-  y: number; // lat
-  e: number; // elevation m
-  d: number; // cumulative dist m
-}
+type RwgpsTrackPoint = RwgpsTrackPointRaw;
 
 interface RwgpsCoursePointRaw {
   x: number;
@@ -97,11 +103,15 @@ function toAbsoluteUrl(url: string): string {
   }
 }
 
-async function fetchJson(token: string, url: string): Promise<unknown> {
+async function fetchJson(
+  token: string,
+  url: string,
+  routeId?: number,
+): Promise<unknown> {
   const resp = await fetch(toAbsoluteUrl(url), {
     headers: { Authorization: `Bearer ${token}` },
   });
-  if (!resp.ok) throw new Error(`RWGPS error ${resp.status}`);
+  if (!resp.ok) throw new RwgpsError(resp.status, routeId);
   return await resp.json();
 }
 
@@ -181,6 +191,7 @@ async function fetchRouteDetail(
   const data = (await fetchJson(
     token,
     `${RWGPS_BASE}/api/v1/routes/${id}.json`,
+    id,
   )) as { route: RwgpsRouteDetail };
   return data.route;
 }
@@ -208,6 +219,40 @@ function mapRwgpsWaypoints(detail: RwgpsRouteDetail): {
       symbol: "food" as const,
     }));
   return { pois, coursePoints };
+}
+
+function routeLoadError(e: unknown, id: number): string | RwgpsError {
+  if (e instanceof RwgpsError) return e;
+  return e instanceof Error && e.message
+    ? e.message
+    : `Failed to load route ${id}.`;
+}
+
+function RwgpsErrorMessage({ error }: { error: string | RwgpsError }) {
+  if (typeof error === "string") {
+    return <p className="field-error-msg">{error}</p>;
+  }
+  const showLink =
+    error.routeId != null && (error.status === 403 || error.status === 404);
+  return (
+    <p className="field-error-msg">
+      {error.message}
+      {showLink && (
+        <>
+          {" "}
+          Open{" "}
+          <a
+            href={rwgpsRouteUrl(error.routeId!)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            ridewithgps.com/routes/{error.routeId}
+          </a>{" "}
+          to see what that number points to.
+        </>
+      )}
+    </p>
+  );
 }
 
 export default function GpxSearchModal({
@@ -239,7 +284,8 @@ export default function GpxSearchModal({
 
   const [loading, setLoading] = useState(false);
   const [loadingId, setLoadingId] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // A string, or an RwgpsError so the message can link to the route.
+  const [error, setError] = useState<string | RwgpsError | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
   const [rwgpsToken, setRwgpsToken] = useState<string | null>(() =>
@@ -327,9 +373,7 @@ export default function GpxSearchModal({
       })
       .catch((e: unknown) => {
         setRouteIdPreview(null);
-        setError(
-          (e as Error).message ?? `Failed to load route ${initialRouteId}.`,
-        );
+        setError(routeLoadError(e, initialRouteId));
       })
       .finally(() => {
         setLoadingId(null);
@@ -404,17 +448,12 @@ export default function GpxSearchModal({
         routeIdPreview && routeIdPreview.id === id
           ? routeIdPreview
           : await fetchRouteDetail(rwgpsToken, id);
-      const track: GpxTrackPoint[] = detail.track_points.map((p) => ({
-        lat: p.y,
-        lon: p.x,
-        ele: p.e,
-        cumDist: p.d / 1000,
-      }));
+      const track: GpxTrackPoint[] = rwgpsTrackToGpx(detail.track_points);
       const { pois, coursePoints } = mapRwgpsWaypoints(detail);
       onSelect(track, detail.name, detail.id, pois, coursePoints);
       onClose();
     } catch (e: unknown) {
-      setError((e as Error).message ?? `Failed to load route ${id}.`);
+      setError(routeLoadError(e, id));
     } finally {
       setLoadingId(null);
     }
@@ -436,7 +475,7 @@ export default function GpxSearchModal({
       setRouteIdPreview(detail);
     } catch (e: unknown) {
       setRouteIdPreview(null);
-      setError((e as Error).message ?? `Failed to load route ${id}.`);
+      setError(routeLoadError(e, id));
     } finally {
       setLoadingId(null);
     }
@@ -464,7 +503,7 @@ export default function GpxSearchModal({
     <dialog ref={dialogRef} className="legend-modal" onClose={onClose}>
       <div className="legend-header">
         <div>
-          <h2>Find a route</h2>
+          <TitleWithHelp help="ridewithgps"><h2>Find a route</h2></TitleWithHelp>
           <p className="gpx-subtitle">Ride with GPS</p>
         </div>
         <button className="legend-close" onClick={onClose} aria-label="Close">
@@ -542,7 +581,7 @@ export default function GpxSearchModal({
               </button>
             </div>
 
-            {error && <p className="field-error-msg">{error}</p>}
+            {error && <RwgpsErrorMessage error={error} />}
 
             {mode === "route-id" ? (
               <div className="gpx-route-id-panel">

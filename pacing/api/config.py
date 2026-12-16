@@ -73,6 +73,10 @@ class Settings(BaseSettings):
     # Optional Redis URL used for geocoding cache/cooldown state.
     redis_url: Optional[str] = None
 
+    # Largest race plan payload accepted, as compact UTF-8 JSON. Plans are a
+    # few hundred KB at most, fueling plans included.
+    race_plan_max_payload_bytes: int = 2_000_000
+
     # RideWithGPS API key for route search and GPX import.
     ridewithgps_api_key: Optional[str] = None
 

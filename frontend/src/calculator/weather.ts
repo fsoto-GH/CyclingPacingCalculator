@@ -128,6 +128,8 @@ const ARCHIVE_HOURLY_PARAMS =
   "windspeed_10m,winddirection_10m,windgusts_10m,relativehumidity_2m,cloudcover,is_day";
 
 // ── Sunrise / sunset ──
+// Worked out on the device from the rider's position (calculator/sun.ts),
+// not fetched: the forecast asks only for hourly values.
 
 export interface SunriseSunsetEntry {
   type: "sunrise" | "sunset";
@@ -339,19 +341,6 @@ function findNearestSlot(
   }
   // Accept only if within ±2 hours.
   return bestDiff <= 2 * 3_600_000 ? best : null;
-}
-
-// ── Sunrise/sunset ────────────────────────────────────────────────────────────
-
-/**
- * Extracts sunrise/sunset events from a weather cache.
- * Currently returns an empty array; sunrise/sunset are not cached separately.
- */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export function extractSunriseSunset(
-  _cache: WeatherCache,
-): SunriseSunsetEntry[] {
-  return [];
 }
 
 // ── Main fetch entry point ────────────────────────────────────────────────────
@@ -670,15 +659,11 @@ export function computeHourlyCoursePoints(
  */
 export async function fetchHourlyCourseWeather(
   points: HourlyCourseCoord[],
-  onProgress?: (
-    partial: import("../types").HourlyWeatherPoint[],
-    ss: SunriseSunsetEntry[],
-  ) => void,
+  onProgress?: (partial: import("../types").HourlyWeatherPoint[]) => void,
 ): Promise<{
   points: import("../types").HourlyWeatherPoint[];
-  sunriseSunset: SunriseSunsetEntry[];
 }> {
-  if (points.length === 0) return { points: [], sunriseSunset: [] };
+  if (points.length === 0) return { points: [] };
 
   function mapResults(
     results: (SplitWeather | null)[],
@@ -691,20 +676,19 @@ export async function fetchHourlyCourseWeather(
     return out;
   }
 
-  const { results, cache } = await fetchSplitWeather(
+  const { results } = await fetchSplitWeather(
     points.map((p) => ({ lat: p.lat, lon: p.lon, endTimeIso: p.timeIso })),
     false,
     onProgress
-      ? (partialResults, partialCache) => {
+      ? (partialResults) => {
           const partial = mapResults(partialResults);
-          if (partial.length > 0)
-            onProgress(partial, extractSunriseSunset(partialCache));
+          if (partial.length > 0) onProgress(partial);
         }
       : undefined,
   );
 
   const out = mapResults(results);
-  return { points: out, sunriseSunset: extractSunriseSunset(cache) };
+  return { points: out };
 }
 
 /**

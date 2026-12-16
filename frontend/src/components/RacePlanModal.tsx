@@ -7,6 +7,7 @@ import {
 } from "../api";
 import type { RacePlanSummary } from "../api";
 import type { CourseForm as CourseFormState } from "../types";
+import { TitleWithHelp } from "./HelpLink";
 
 const PER_PAGE = 10;
 
@@ -142,7 +143,7 @@ export default function RacePlanModal({
       onClose={onClose}
     >
       <div className="legend-header">
-        <h2>My Race Plans</h2>
+        <TitleWithHelp help="saved-plans"><h2>My Race Plans</h2></TitleWithHelp>
         <div className="legend-header-actions">
           <form className="race-plan-search-form" onSubmit={handleSearchSubmit}>
             <input
