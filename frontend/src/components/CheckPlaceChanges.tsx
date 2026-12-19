@@ -98,15 +98,22 @@ function PlaceChangesDialog({
     ref.current?.close();
     onClose();
   };
-  // A completed check confirms the hours, changed or not.
   const quiet: Partial<RestStopForm> =
-    result === "error" || result.gone
-      ? {}
-      : { ...result.quiet, hoursCheckedAt: new Date().toISOString() };
+    result === "error" || result.gone ? {} : result.quiet;
   const apply = () => {
-    const patch = changes
-      .filter((c) => picked.has(c.key))
-      .reduce<Partial<RestStopForm>>((p, c) => ({ ...p, ...c.patch }), { ...quiet });
+    const accepted = changes.filter((c) => picked.has(c.key));
+    const patch = accepted.reduce<Partial<RestStopForm>>(
+      (p, c) => ({ ...p, ...c.patch }),
+      { ...quiet },
+    );
+    // The hours count as checked only when Google's match the saved ones or
+    // the rider took Google's. A lookup without hours, or an hours change
+    // left unticked, leaves them unconfirmed (and Race Sheet still warns).
+    const hoursConfirmed =
+      result !== "error" &&
+      !result.gone &&
+      (result.hoursConfirmed || accepted.some((c) => c.key === "hours"));
+    if (hoursConfirmed) patch.hoursCheckedAt = new Date().toISOString();
     if (Object.keys(patch).length > 0) onApply(patch);
     close();
   };

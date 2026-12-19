@@ -27,7 +27,7 @@ function place(over: Partial<PlaceDetailsResult> = {}): PlaceDetailsResult {
 describe("diffStopWithPlace", () => {
   it("finds nothing when Google agrees, with same-hours-every-day expanded to a week", () => {
     const d = diffStopWithPlace(stop(), place(), "imperial");
-    expect(d).toEqual({ gone: false, closedNotice: null, changes: [], quiet: {} });
+    expect(d).toEqual({ gone: false, closedNotice: null, changes: [], quiet: {}, hoursConfirmed: true });
   });
 
   it("ignores case and spacing in names and addresses, and tiny moves", () => {
@@ -50,8 +50,16 @@ describe("diffStopWithPlace", () => {
     expect(d.changes[2].patch).toMatchObject({ sameHoursEveryDay: false });
   });
 
-  it("keeps saved hours when Google has none", () => {
-    expect(diffStopWithPlace(stop(), place({ hours: null }), "metric").changes).toEqual([]);
+  it("keeps saved hours when Google has none, without confirming them", () => {
+    const d = diffStopWithPlace(stop(), place({ hours: null }), "metric");
+    expect(d.changes).toEqual([]);
+    expect(d.hoursConfirmed).toBe(false);
+  });
+
+  it("doesn't confirm saved hours that differ from Google's", () => {
+    const sat = hrs("08:00", "18:00");
+    const d = diffStopWithPlace(stop(), place({ hours: [daily, daily, daily, daily, daily, sat, daily] }), "metric");
+    expect(d.hoursConfirmed).toBe(false);
   });
 
   it("keeps Google's new place ID quietly, moving the Alt URL only if it was Google's link", () => {

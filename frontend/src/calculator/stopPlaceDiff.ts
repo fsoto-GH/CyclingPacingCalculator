@@ -29,6 +29,10 @@ export interface StopPlaceDiff {
   changes: StopChange[];
   /** Fields to save alongside any change, e.g. Google's new place ID. */
   quiet: Partial<RestStopForm>;
+  /** Google returned a full week of hours matching the saved ones. Without
+   *  hours from Google the saved ones are unconfirmed; when they differ,
+   *  they're confirmed only if the rider accepts the hours change. */
+  hoursConfirmed: boolean;
 }
 
 function distanceM(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -56,9 +60,10 @@ export function diffStopWithPlace(
   unitSystem: UnitSystem,
 ): StopPlaceDiff {
   if (place.status === "not_found") {
-    return { gone: true, closedNotice: null, changes: [], quiet: {} };
+    return { gone: true, closedNotice: null, changes: [], quiet: {}, hoursConfirmed: false };
   }
   const changes: StopChange[] = [];
+  let hoursConfirmed = false;
 
   if (place.name && norm(place.name) !== norm(stop.name)) {
     changes.push({
@@ -98,7 +103,8 @@ export function diffStopWithPlace(
   if (place.hours && place.hours.length === 7) {
     const now = place.hours as WeekHours;
     const saved = stopWeek(stop);
-    if (saved.some((d, i) => !sameDay(d, now[i]))) {
+    hoursConfirmed = saved.every((d, i) => sameDay(d, now[i]));
+    if (!hoursConfirmed) {
       changes.push({
         key: "hours",
         label: "Hours",
@@ -126,5 +132,5 @@ export function diffStopWithPlace(
         ? "Google lists this place as temporarily closed."
         : null;
 
-  return { gone: false, closedNotice, changes, quiet };
+  return { gone: false, closedNotice, changes, quiet, hoursConfirmed };
 }
