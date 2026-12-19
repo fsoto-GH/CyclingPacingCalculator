@@ -28,8 +28,14 @@ export default function DraftTextarea({
   ...rest
 }: Props) {
   const [draft, setDraft] = useState(value);
-  // The last value sent up. A new `value` prop equal to it is our own echo;
-  // anything else (plan load, undo) replaces the draft.
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingRef = useRef<string | null>(null);
+
+  // The last value sent up. A new `value` prop equal to it is our own echo,
+  // and typing done since is kept; anything else (plan load, undo) replaces
+  // the draft and drops the pending edit, which belongs to the old value.
+  // Dropped here rather than in an effect, so no timeout, blur or page-save
+  // flush in between can commit it into the new value.
   const [lastSent, setLastSent] = useState(value);
   const [seenValue, setSeenValue] = useState(value);
   if (value !== seenValue) {
@@ -37,11 +43,13 @@ export default function DraftTextarea({
     if (value !== lastSent) {
       setDraft(value);
       setLastSent(value);
+      pendingRef.current = null;
+      if (timerRef.current !== null) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
     }
   }
-
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingRef = useRef<string | null>(null);
   const onCommitRef = useRef(onCommit);
   useEffect(() => {
     onCommitRef.current = onCommit;
