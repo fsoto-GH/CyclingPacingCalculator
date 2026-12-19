@@ -326,6 +326,11 @@ h1 {
   color: #86efac;
 }
 
+.fueling-header-plan-btn {
+  padding: 0.2rem 0.5rem;
+  font-size: 0.75rem;
+}
+
 .fueling-chip--warn {
   background: #2a2210;
   border: 1px solid #78560f;
@@ -10410,6 +10415,14 @@ path.polyline-clickable {
   color: #4361ee;
 }
 
+/* Fixed width so the title doesn't shift when the chevron turns from
+   right (narrow glyph) to down (wide glyph). */
+.collapse-icon-sm {
+  display: inline-block;
+  width: 1em;
+  text-align: center;
+}
+
 .course-map-collapsible .course-map-outer {
   margin-top: 0;
 }
@@ -12437,6 +12450,15 @@ path.polyline-clickable {
   right: 8px;
 }
 
+/* Six or more map controls (stop zooms, wind, list) reach the pill on the
+   270px stacked map: stop the pill short of the control column instead.
+   (8px inset + 28px button + 8px gap.) */
+.split-endpoint-map:not(.map-expanded)
+  .split-endpoint-map-canvas:has(> .split-map-controls-stack > :nth-child(6))
+  > .nsb-anchor--narrow:has(.nsb-pill) {
+  right: 44px;
+}
+
 .nsb,
 .nsb-pill {
   pointer-events: auto;
@@ -14254,7 +14276,9 @@ button.rs-check-changes:disabled {
   min-height: 0;
 }
 
-.split-two-pane--stacked .split-map-body {
+/* Not when expanded: there the body must flex to fill the overlay, or the
+   canvas collapses to 0 and only Surface & roads shows. */
+.split-two-pane--stacked .split-endpoint-map:not(.map-expanded) .split-map-body {
   flex: none;
 }
 
