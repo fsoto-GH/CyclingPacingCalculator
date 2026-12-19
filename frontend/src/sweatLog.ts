@@ -43,6 +43,9 @@ export function sweatRateLph(test: Pick<SweatTest, "durationMin" | "weightBefore
 const finite = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 const optionalNumber = (value: unknown, min = 0, max = Infinity): number | null =>
   finite(value) && value >= min && value <= max ? value : null;
+/** Left blank, or a number in range: the same ranges normalizeSweatTests keeps. */
+const optionalOk = (value: unknown, min = 0, max = Infinity): boolean =>
+  value == null || optionalNumber(value, min, max) != null;
 
 /** Why a test can't be logged, or null when it can. */
 export function sweatTestProblem(test: SweatTest): string | null {
@@ -53,6 +56,13 @@ export function sweatTestProblem(test: SweatTest): string | null {
     return "Enter your weight before and after.";
   }
   if (!finite(test.fluidInMl) || test.fluidInMl < 0) return "Enter the fluid you drank (0 if none).";
+  // Optional, but checked here too: the form's min/max aren't enforced on
+  // save, and a value normalizeSweatTests would drop on reload must not be
+  // accepted now (negative urine would raise the sweat rate until then).
+  if (!optionalOk(test.urineMl)) return "Urine must be 0 or more, or left blank.";
+  if (!optionalOk(test.sweatSodiumMgL)) return "Sweat sodium must be 0 or more, or left blank.";
+  if (!optionalOk(test.humidityPct, 0, 100)) return "Humidity must be 0–100%, or left blank.";
+  if (!optionalOk(test.avgPowerW)) return "Average power must be 0 or more, or left blank.";
   if (sweatRateLph(test) == null) return "These numbers give a negative sweat loss. Check the weights, fluid and urine.";
   return null;
 }

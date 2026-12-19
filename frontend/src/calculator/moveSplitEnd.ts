@@ -20,7 +20,9 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /**
  * The segments with split (segIdx, splitIdx) ending at newEndKm, or null
- * when the move would leave this split or the next one with no length.
+ * when the move would leave this split or the next one with no length, or
+ * would reach or pass the next split's intermediate stop (the stop would
+ * then fall before its split's start, which the form rejects).
  *
  * In "distance" mode a split stores its own length, so the next split's
  * length changes by the opposite amount, and its intermediate stop (stored
@@ -54,12 +56,16 @@ export function moveSplitEnd<P extends SplitLike, S extends SegmentLike<P>>(
       }
   const nextSplit = next ? segments[next.seg].splits[next.split] : null;
   const nextDist = nextSplit ? parseFloat(nextSplit.distance) : NaN;
+  const nextStop = nextSplit?.intermediate_stop;
+  const nextStopDist = nextStop?.enabled ? parseFloat(nextStop.distance) : NaN;
 
   let thisDist: number;
   let nextPatch: Partial<SplitLike> | null = null;
   if (mode === "target_distance") {
     thisDist = round2(toUser(newEndKm));
     if (Number.isFinite(nextDist) && nextDist <= thisDist) return null;
+    // Stop distances here are course marks too.
+    if (Number.isFinite(nextStopDist) && nextStopDist <= thisDist) return null;
   } else {
     const oldLen = parseFloat(split.distance);
     if (!Number.isFinite(oldLen)) return null;
@@ -70,13 +76,11 @@ export function moveSplitEnd<P extends SplitLike, S extends SegmentLike<P>>(
       const nextLen = round2(nextDist - delta);
       if (nextLen <= 0) return null;
       nextPatch = { distance: String(nextLen) };
-      const stop = nextSplit.intermediate_stop;
-      const stopDist = stop ? parseFloat(stop.distance) : NaN;
-      if (stop?.enabled && Number.isFinite(stopDist))
-        nextPatch.intermediate_stop = {
-          ...stop,
-          distance: Math.max(0, stopDist - delta).toFixed(3),
-        };
+      if (nextStop && Number.isFinite(nextStopDist)) {
+        const stopDist = (nextStopDist - delta).toFixed(3);
+        if (!(parseFloat(stopDist) > 0)) return null;
+        nextPatch.intermediate_stop = { ...nextStop, distance: stopDist };
+      }
     }
   }
 

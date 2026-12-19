@@ -39,6 +39,22 @@ describe("moveSplitEnd, distance mode", () => {
     expect(moveSplitEnd(segs, 0, 1, 40, 50, "distance", "metric")).toBeNull();
   });
 
+  it("refuses a move that reaches or passes the next split's stop", () => {
+    // Split 0 runs km 0 → 50; split 1's stop is 1 km in, at km 51.
+    const s = [{ splits: [split("50"), split("40", "1")] }];
+    expect(moveSplitEnd(s, 0, 0, 52, 0, "distance", "metric")).toBeNull();
+    expect(moveSplitEnd(s, 0, 0, 51, 0, "distance", "metric")).toBeNull();
+    const out = moveSplitEnd(s, 0, 0, 50.5, 0, "distance", "metric")!;
+    expect(out[0].splits[1].intermediate_stop.distance).toBe("0.500");
+  });
+
+  it("ignores a disabled stop on the next split", () => {
+    const s = [{ splits: [split("50"), { distance: "40", intermediate_stop: { enabled: false, distance: "1" } }] }];
+    const out = moveSplitEnd(s, 0, 0, 52, 0, "distance", "metric")!;
+    expect(out[0].splits[1].distance).toBe("38");
+    expect(out[0].splits[1].intermediate_stop.distance).toBe("1");
+  });
+
   it("changes only this split when it is the last", () => {
     const out = moveSplitEnd(segs, 1, 0, 125, 90, "distance", "metric")!;
     expect(out[1].splits[0].distance).toBe("35");
@@ -52,6 +68,14 @@ describe("moveSplitEnd, target distance mode", () => {
     const out = moveSplitEnd(segs, 0, 1, 92.5, 50, "target_distance", "metric")!;
     expect(out[0].splits[1].distance).toBe("92.5");
     expect(out[1].splits[0]).toBe(segs[1].splits[0]);
+  });
+
+  it("refuses an end at or past the next split's stop", () => {
+    // Split 1 (km 50 → 90) has its stop at the km 51 mark.
+    const s = [{ splits: [split("50", "20"), split("90", "51")] }];
+    expect(moveSplitEnd(s, 0, 0, 52, 0, "target_distance", "metric")).toBeNull();
+    expect(moveSplitEnd(s, 0, 0, 51, 0, "target_distance", "metric")).toBeNull();
+    expect(moveSplitEnd(s, 0, 0, 50.5, 0, "target_distance", "metric")![0].splits[0].distance).toBe("50.5");
   });
 
   it("refuses an end at or past the next split's end", () => {

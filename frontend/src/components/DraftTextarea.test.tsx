@@ -101,6 +101,36 @@ describe("DraftTextarea", () => {
     expect(box().value).toBe("loaded plan");
   });
 
+  it("keeps typing done before its own echo pending", () => {
+    let value = "";
+    const onCommit = vi.fn((v: string) => {
+      value = v;
+    });
+    const draw = () => act(() => root.render(<DraftTextarea value={value} onCommit={onCommit} />));
+    draw();
+    type("mine");
+    act(() => vi.advanceTimersByTime(400));
+    type("mine and more");
+    draw(); // echo of "mine"
+    act(() => vi.advanceTimersByTime(400));
+    expect(onCommit).toHaveBeenLastCalledWith("mine and more");
+  });
+
+  it.each([
+    ["the pause elapses", () => act(() => vi.advanceTimersByTime(400))],
+    ["the box loses focus", () => act(() => box().dispatchEvent(new FocusEvent("focusout", { bubbles: true })))],
+    ["the page flushes all drafts", () => act(() => flushAllDrafts())],
+    ["the field unmounts", () => act(() => root.render(<></>))],
+  ])("drops a pending edit when an outside value arrives, then %s", (_, after) => {
+    const onCommit = vi.fn();
+    const draw = (value: string) => act(() => root.render(<DraftTextarea value={value} onCommit={onCommit} />));
+    draw("old plan");
+    type("old plan, edited");
+    draw("loaded plan"); // a plan loads before the pause elapses
+    after();
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
   it("shows a counter when asked", () => {
     act(() =>
       root.render(

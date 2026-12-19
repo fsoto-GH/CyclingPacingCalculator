@@ -80,4 +80,36 @@ describe("user settings synchronization", () => {
       act(() => root.unmount());
     }
   });
+
+  it("ignores a settings fetch that completes after an account switch", async () => {
+    Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", { value: true, configurable: true });
+    saveSettingsToStorage(normalizeUserSettings({ etaMarginOpen: 30, updatedAt: "2026-07-01T00:00:00.000Z" }));
+    // The first account's fetch is held back until after the switch.
+    let resolveFirst: (raw: Record<string, unknown>) => void = () => {};
+    api.fetchUserSettings
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveFirst = resolve; }))
+      .mockResolvedValueOnce({ etaMarginOpen: 50, updatedAt: "2026-08-01T00:00:00.000Z" });
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    let current: AppSettingsContextValue | undefined;
+    function Consumer() {
+      current = useAppSettings();
+      return null;
+    }
+    try {
+      await act(async () => root.render(<AppSettingsProvider><Consumer /></AppSettingsProvider>));
+      expect(current?.user?.id).toBe("user");
+      await act(async () => current?.setUser({ id: "other", email: "", name: "", avatar_url: null }));
+      expect(current?.userSettings.etaMarginOpen).toBe(50);
+      expect(localStorage.getItem("user_settings_account")).toBe("other");
+
+      // An older account copy: acted on, the device copy would win and upload.
+      await act(async () => resolveFirst({ etaMarginOpen: 10, updatedAt: "2026-06-01T00:00:00.000Z" }));
+      expect(api.putUserSettings).not.toHaveBeenCalled();
+      expect(current?.userSettings.etaMarginOpen).toBe(50);
+      expect(localStorage.getItem("user_settings_account")).toBe("other");
+    } finally {
+      act(() => root.unmount());
+    }
+  });
 });

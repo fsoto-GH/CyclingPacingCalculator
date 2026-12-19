@@ -165,8 +165,9 @@ def _osm_element_to_amenity(
     if not name:
         return None
     center = el.get("center") or {}
-    el_lat = el.get("lat") or center.get("lat")
-    el_lon = el.get("lon") or center.get("lon")
+    # Centre only for a missing coordinate: 0 (equator, prime meridian) is a real one.
+    el_lat = el.get("lat") if el.get("lat") is not None else center.get("lat")
+    el_lon = el.get("lon") if el.get("lon") is not None else center.get("lon")
     if el_lat is None or el_lon is None:
         return None
     dist = _haversine_m(lat, lon, el_lat, el_lon)

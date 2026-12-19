@@ -31,6 +31,20 @@ describe("sweat rate of a test", () => {
     expect(sweatRateLph({ durationMin: 60, weightBeforeKg: 70, weightAfterKg: 71, fluidInMl: 0 })).toBeNull();
   });
 
+  it("rejects optional measurements that are negative, not numbers or out of range", () => {
+    const ok = test("a", 20, 1);
+    expect(sweatTestProblem({ ...ok, urineMl: -500 })).toMatch(/Urine/);
+    expect(sweatTestProblem({ ...ok, urineMl: NaN })).toMatch(/Urine/);
+    expect(sweatTestProblem({ ...ok, sweatSodiumMgL: -10 })).toMatch(/sodium/);
+    expect(sweatTestProblem({ ...ok, humidityPct: 120 })).toMatch(/Humidity/);
+    expect(sweatTestProblem({ ...ok, avgPowerW: -1 })).toMatch(/power/);
+    // Blank or zero is fine, and an accepted test survives a reload unchanged.
+    const full = { ...ok, urineMl: 0, sweatSodiumMgL: 900, humidityPct: 0, avgPowerW: 180 };
+    expect(sweatTestProblem({ ...ok, urineMl: null, sweatSodiumMgL: undefined })).toBeNull();
+    expect(sweatTestProblem(full)).toBeNull();
+    expect(normalizeSweatTests([full])?.[0]).toMatchObject({ urineMl: 0, sweatSodiumMgL: 900, humidityPct: 0, avgPowerW: 180 });
+  });
+
   it("names what is missing and keeps only valid stored tests", () => {
     expect(sweatTestProblem(test("a", 20, 1))).toBeNull();
     expect(sweatTestProblem({ ...test("a", 20, 1), durationMin: 10 })).toMatch(/20 minutes/);

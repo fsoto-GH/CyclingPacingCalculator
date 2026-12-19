@@ -111,6 +111,15 @@ def test_unnamed_water_gets_a_readable_name_and_way_centres_are_used():
     assert result.id == sc.osm_result_id("way", 7) != 7
 
 
+@pytest.mark.parametrize("lat, lon", [(0.0, 2.0), (1.0, 0.0), (0.0, 0.0)])
+def test_nodes_on_the_equator_or_prime_meridian_are_kept(lat, lon):
+    el = {"type": "node", "id": 3, "lat": lat, "lon": lon,
+          "tags": {"amenity": "drinking_water"}}
+    result = ns._osm_element_to_amenity(el, lat, lon, cats("drinking_water"))
+    assert result is not None
+    assert (result.lat, result.lon) == (lat, lon)
+
+
 def test_named_stop_types_still_need_a_name():
     el = {"type": "node", "id": 1, "lat": 1.0, "lon": 2.0, "tags": {"amenity": "fuel"}}
     assert ns._osm_element_to_amenity(el, 1.0, 2.0, cats("fuel")) is None
@@ -357,6 +366,8 @@ def test_text_search_returns_the_next_page_token_in_a_header(monkeypatch):
         return {"places": [_place("a")], "nextPageToken": "tok1"}
 
     monkeypatch.setattr(ns, "_google_post", fake_post)
+    # The endpoint checks for a key before searching (503 without one).
+    monkeypatch.setattr(ns.settings, "google_api_key", "test-key")
     client = _details_client()
     params = {"query": "cafe", "lat": 1, "lon": 2, "radius_m": 800}
 
