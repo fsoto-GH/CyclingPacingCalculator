@@ -441,7 +441,16 @@ function FuelingSplit({
                 </span>
               )}
               {status.kind === "none" && (
-                <span className="fueling-chip">No plan</span>
+                <button
+                  type="button"
+                  className="ghost-btn fueling-header-plan-btn"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onEdit();
+                  }}
+                >
+                  <i className="fas fa-plus" aria-hidden="true" /> Plan
+                </button>
               )}
             </div>
             {flags && (
@@ -508,14 +517,8 @@ function FuelingSplit({
           )}
 
           <div className="fueling-split-actions">
-            {status.kind !== "unplannable" && status.kind !== "invalid" && (
+            {(status.kind === "current" || status.kind === "stale") && (
               <button type="button" className="ghost-btn" onClick={onEdit}>
-                {status.kind === "none" && (
-                  <>
-                    <i className="fas fa-plus" aria-hidden="true" /> Plan
-                    fueling
-                  </>
-                )}
                 {status.kind === "current" && (
                   <>
                     <i className="fas fa-pencil-alt" aria-hidden="true" /> Edit
@@ -724,15 +727,15 @@ export default function FuelingView({
               onClick={() => setCollapseAllSignal((n) => n + 1)}
               title="Collapse all segments and their splits"
             >
-              <i className="fa-solid fa-caret-right"></i> Collapse
+              <i className="fa-solid fa-angles-up"></i> Collapse
             </button>
             <button
               type="button"
               className="segments-toggle-btn"
               onClick={() => setExpandAllSignal((n) => n + 1)}
-              title="Expand all segments"
+              title="Expand all segments (splits stay collapsed)"
             >
-              <i className="fa-solid fa-caret-down"></i> Expand
+              <i className="fa-solid fa-angles-down"></i> Expand
             </button>
           </div>
         </div>

@@ -5233,14 +5233,14 @@ export default function CourseForm() {
                         onClick={() => setCollapseAllSignal((s) => s + 1)}
                         title="Collapse all segments and their splits"
                       >
-                        <i className="fa-solid fa-caret-right"></i> Collapse
+                        <i className="fa-solid fa-angles-up"></i> Collapse
                       </button>
                       <button
                         className="segments-toggle-btn"
                         onClick={() => setExpandAllSignal((s) => s + 1)}
-                        title="Expand all segments"
+                        title="Expand all segments (splits stay collapsed)"
                       >
-                        <i className="fa-solid fa-caret-down"></i> Expand
+                        <i className="fa-solid fa-angles-down"></i> Expand
                       </button>
                     </div>
                     <div className="segments-toolbar-right">
@@ -6046,14 +6046,14 @@ export default function CourseForm() {
                       onClick={() => setCollapseAllSignal((s) => s + 1)}
                       title="Collapse all segments and their splits"
                     >
-                      <i className="fa-solid fa-caret-right"></i> Collapse
+                      <i className="fa-solid fa-angles-up"></i> Collapse
                     </button>
                     <button
                       className="segments-toggle-btn"
                       onClick={() => setExpandAllSignal((s) => s + 1)}
-                      title="Expand all segments"
+                      title="Expand all segments (splits stay collapsed)"
                     >
-                      <i className="fa-solid fa-caret-down"></i> Expand
+                      <i className="fa-solid fa-angles-down"></i> Expand
                     </button>
                   </div>
                 </div>
