@@ -12,6 +12,7 @@ import {
   formatArrivalTimeWithTz,
   hoursLabelForEntry,
 } from "../timeMath";
+import tzlookup from "tz-lookup";
 import type { NearbyAmenity } from "./nearbyStops";
 
 export type ResultEtaStatus = "open" | "near-open" | "near-close" | "closed";
@@ -25,7 +26,8 @@ export interface ResultEtaContext {
   /** The split's course range (km). */
   startKm: number;
   endKm: number;
-  /** Time zone for the times and hours. */
+  /** Fallback time zone, for a result whose own can't be found from its
+   *  coordinates (e.g. at sea). Usually the split end's. */
   tz: string;
   marginOpen: number;
   marginClose: number;
@@ -52,8 +54,23 @@ const STATUS_WORDS: Record<ResultEtaStatus, string> = {
   closed: "Closed",
 };
 
+/** The place's own time zone: its hours are local to it, and a split can
+ *  cross a zone boundary, so the split end's zone can be wrong for it. */
+function resultTz(
+  a: Partial<Pick<NearbyAmenity, "lat" | "lon">>,
+  fallback: string,
+): string {
+  if (a.lat == null || a.lon == null) return fallback;
+  try {
+    return tzlookup(a.lat, a.lon);
+  } catch {
+    return fallback;
+  }
+}
+
 export function resultEta(
-  a: Pick<NearbyAmenity, "hours" | "onCourse" | "routeKm">,
+  a: Pick<NearbyAmenity, "hours" | "onCourse" | "routeKm"> &
+    Partial<Pick<NearbyAmenity, "lat" | "lon">>,
   ctx: ResultEtaContext,
 ): ResultEta | null {
   const startMs = Date.parse(ctx.startIso);
@@ -69,15 +86,16 @@ export function resultEta(
     ms = startMs + Math.max(0, km - ctx.startKm) * msPerKm;
   }
   const iso = new Date(ms).toISOString();
-  const time = formatArrivalTimeWithTz(iso, ctx.tz);
+  const tz = resultTz(a, ctx.tz);
+  const time = formatArrivalTimeWithTz(iso, tz);
 
   if (!a.hours)
     return { iso, time, status: null, statusWord: null, hoursLabel: null, nearDetail: null };
-  const entry = a.hours[dayIndexInTimezone(iso, ctx.tz)];
+  const entry = a.hours[dayIndexInTimezone(iso, tz)];
   const status = checkArrivalVsHoursDetailed(
     iso,
     entry,
-    ctx.tz,
+    tz,
     ctx.marginOpen,
     ctx.marginClose,
   );
@@ -89,7 +107,7 @@ export function resultEta(
     hoursLabel: hoursLabelForEntry(entry),
     nearDetail:
       status === "near-open" || status === "near-close"
-        ? buildDetailedNearDetail(status, iso, entry, ctx.tz)
+        ? buildDetailedNearDetail(status, iso, entry, tz)
         : null,
   };
 }
