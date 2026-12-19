@@ -35,11 +35,16 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
   // When a rider signs in, reconcile this device's settings with their
   // account's: the newer copy wins (see settingsOnSignIn), and a device copy
   // that wins is uploaded. Either way the result is cached locally.
+  // A fetch that completes after sign-out or an account switch is ignored:
+  // putUserSettings authenticates at call time, so acting on it would cache
+  // one account's settings and upload them as another's.
   useEffect(() => {
     if (!SERVER_FUNCTIONS_ENABLED || !user) return;
     const userId = user.id;
+    let obsolete = false;
     fetchUserSettings()
       .then((raw) => {
+        if (obsolete) return;
         const { settings, upload } = settingsOnSignIn(
           latestSettings.current,
           raw as StoredUserSettings,
@@ -56,7 +61,13 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
           );
         }
       })
-      .catch((err) => console.warn("[user_settings] fetch failed:", err));
+      .catch((err) => {
+        if (!obsolete) console.warn("[user_settings] fetch failed:", err);
+      });
+    // Runs when the user signs out, switches account, or the provider unmounts.
+    return () => {
+      obsolete = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
