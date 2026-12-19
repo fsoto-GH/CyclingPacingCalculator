@@ -12450,6 +12450,15 @@ path.polyline-clickable {
   right: 8px;
 }
 
+/* Six or more map controls (stop zooms, wind, list) reach the pill on the
+   270px stacked map: stop the pill short of the control column instead.
+   (8px inset + 28px button + 8px gap.) */
+.split-endpoint-map:not(.map-expanded)
+  .split-endpoint-map-canvas:has(> .split-map-controls-stack > :nth-child(6))
+  > .nsb-anchor--narrow:has(.nsb-pill) {
+  right: 44px;
+}
+
 .nsb,
 .nsb-pill {
   pointer-events: auto;
