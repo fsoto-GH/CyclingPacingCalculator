@@ -15,13 +15,12 @@ export function timeToMinutes(hhmm: string): number {
   return h * 60 + m;
 }
 
+/** "13:30" → "1:30 PM". "24:00" (closing at the end of the day) is midnight: "12:00 AM". */
 export function formatTime24To12h(time24: string): string {
   const [hStr, mStr] = time24.split(":");
-  let h = parseInt(hStr, 10);
-  const ampm = h >= 12 ? "PM" : "AM";
-  if (h === 0) h = 12;
-  else if (h > 12) h -= 12;
-  return `${h}:${mStr} ${ampm}`;
+  const h24 = parseInt(hStr, 10) % 24;
+  const ampm = h24 >= 12 ? "PM" : "AM";
+  return `${h24 % 12 || 12}:${mStr} ${ampm}`;
 }
 
 export function dayNameInTimezone(iso: string, tz: string): string {

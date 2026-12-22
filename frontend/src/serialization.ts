@@ -13,14 +13,13 @@ import type {
 import { tzLocalStringToUtcIso } from "./utils";
 import { minutesToSeconds, parseOptionalFloat } from "./utils";
 
-/** Convert HH:MM (24h) to 12h "hh:mm AM/PM" string. */
-function to12h(time24: string): string {
+/** "13:30" → "01:30 PM". "24:00" (closing at the end of the day) is midnight: "12:00 AM". */
+export function to12h(time24: string): string {
   const [hStr, mStr] = time24.split(":");
-  let h = parseInt(hStr, 10);
-  const ampm = h >= 12 ? "PM" : "AM";
-  if (h === 0) h = 12;
-  else if (h > 12) h -= 12;
-  return `${h.toString().padStart(2, "0")}:${mStr} ${ampm}`;
+  const h24 = parseInt(hStr, 10) % 24;
+  const ampm = h24 >= 12 ? "PM" : "AM";
+  const h12 = h24 % 12 || 12;
+  return `${h12.toString().padStart(2, "0")}:${mStr} ${ampm}`;
 }
 
 /** Serialize a DayHoursEntry to the API's string format. */
