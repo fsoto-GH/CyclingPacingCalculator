@@ -18,7 +18,9 @@ export type Message = Anthropic.Beta.BetaMessage;
 type ContentBlock = Anthropic.Beta.BetaContentBlock;
 type ToolUseBlock = Anthropic.Beta.BetaToolUseBlock;
 type ToolResultBlockParam = Anthropic.Beta.BetaToolResultBlockParam;
-export type StreamParams = Parameters<Anthropic["beta"]["messages"]["stream"]>[0];
+export type StreamParams = Parameters<
+  Anthropic["beta"]["messages"]["stream"]
+>[0];
 
 export const MODEL = "claude-opus-5-5";
 export const MAX_TOKENS = 16000;
@@ -32,7 +34,9 @@ export type SendFn = (
 ) => Promise<Message>;
 
 export const defaultSend: SendFn = (params, options) =>
-  getClient().beta.messages.stream(params, { signal: options.signal }).finalMessage();
+  getClient()
+    .beta.messages.stream(params, { signal: options.signal })
+    .finalMessage();
 
 export interface TurnHandlers {
   /** The get_plan result (plan context + settings). */
@@ -90,29 +94,54 @@ export function textOf(content: ContentBlock[]): string {
 const json = (x: unknown) => JSON.stringify(x);
 
 function errorResult(id: string, message: string): ToolResultBlockParam {
-  return { type: "tool_result", tool_use_id: id, is_error: true, content: message };
+  return {
+    type: "tool_result",
+    tool_use_id: id,
+    is_error: true,
+    content: message,
+  };
 }
 
-async function runTool(call: ToolUseBlock, h: TurnHandlers): Promise<ToolResultBlockParam> {
+async function runTool(
+  call: ToolUseBlock,
+  h: TurnHandlers,
+): Promise<ToolResultBlockParam> {
   try {
     switch (call.name) {
       case "get_plan":
         h.onStatus?.("Reading the plan…");
-        return { type: "tool_result", tool_use_id: call.id, content: json(h.getPlan()) };
+        return {
+          type: "tool_result",
+          tool_use_id: call.id,
+          content: json(h.getPlan()),
+        };
       case "read_guide": {
-        const ids = (call.input as { section_ids?: unknown } | null)?.section_ids;
+        const ids = (call.input as { section_ids?: unknown } | null)
+          ?.section_ids;
         if (!Array.isArray(ids)) {
-          return errorResult(call.id, "`section_ids` must be an array of Guide section ids.");
+          return errorResult(
+            call.id,
+            "`section_ids` must be an array of Guide section ids.",
+          );
         }
         h.onStatus?.("Reading the Guide…");
-        return { type: "tool_result", tool_use_id: call.id, content: json(readGuide(ids)) };
+        return {
+          type: "tool_result",
+          tool_use_id: call.id,
+          content: json(readGuide(ids)),
+        };
       }
       case "propose_edits": {
         const parsed = parseProposeEditsInput(call.input);
-        if (!parsed.ok) return errorResult(call.id, `Invalid input: ${parsed.error}`);
+        if (!parsed.ok)
+          return errorResult(call.id, `Invalid input: ${parsed.error}`);
         h.onStatus?.("Waiting for you to apply or discard…");
         const out = await h.onProposal(parsed.input);
-        return { type: "tool_result", tool_use_id: call.id, content: json(out) };
+        return {
+          type: "tool_result",
+          tool_use_id: call.id,
+          content: json(out),
+        };
       }
       default:
         return errorResult(
@@ -121,7 +150,10 @@ async function runTool(call: ToolUseBlock, h: TurnHandlers): Promise<ToolResultB
         );
     }
   } catch (err) {
-    return errorResult(call.id, `Tool failed: ${err instanceof Error ? err.message : String(err)}`);
+    return errorResult(
+      call.id,
+      `Tool failed: ${err instanceof Error ? err.message : String(err)}`,
+    );
   }
 }
 
@@ -160,7 +192,9 @@ export async function runTurn(
     }
 
     history.push({ role: "assistant", content: msg.content });
-    const calls = msg.content.filter((b): b is ToolUseBlock => b.type === "tool_use");
+    const calls = msg.content.filter(
+      (b): b is ToolUseBlock => b.type === "tool_use",
+    );
 
     if (msg.stop_reason !== "tool_use" || calls.length === 0) {
       // end_turn, max_tokens, pause_turn (no server tools here) and the rest
@@ -169,11 +203,15 @@ export async function runTurn(
       if (calls.length > 0) {
         history.push({
           role: "user",
-          content: calls.map((c) => errorResult(c.id, "Not run: the reply was cut off.")),
+          content: calls.map((c) =>
+            errorResult(c.id, "Not run: the reply was cut off."),
+          ),
         });
       }
       const note =
-        msg.stop_reason === "max_tokens" ? "\n\n(The reply was cut off: it hit the length limit.)" : "";
+        msg.stop_reason === "max_tokens"
+          ? "\n\n(The reply was cut off: it hit the length limit.)"
+          : "";
       return { text: text + note, stopReason: msg.stop_reason ?? "end_turn" };
     }
 
