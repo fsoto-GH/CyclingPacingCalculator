@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   GUIDE_CATEGORIES,
   GUIDE_INTRO,
@@ -115,16 +115,38 @@ export default function LegendModal({ open, onClose, section, onNavigate }: Lege
   const navRef = useRef<HTMLElement>(null);
   const [query, setQuery] = useState("");
   /** The open section's id, or null for the Guide's home page. */
-  const [current, setCurrent] = useState<string | null>(null);
+  const [current, setCurrent] = useState<string | null>(section ?? null);
+  /** The `section` prop last applied to `current` (see below). */
+  const [appliedSection, setAppliedSection] = useState(section);
   /** While true, the reading pane lists search results instead of a section. */
   const [showResults, setShowResults] = useState(false);
   /** Terms to highlight in the open section: those of the search it was opened from. */
   const [marked, setMarked] = useState<string[]>([]);
-  const [openCategories, setOpenCategories] = useState<Set<string>>(new Set());
+  const [openCategories, setOpenCategories] = useState<Set<string>>(() => {
+    const category = section ? BY_ID.get(section)?.category.id : undefined;
+    return new Set(category ? [category] : []);
+  });
   const [topicsOpen, setTopicsOpen] = useState(false);
   const [article, setArticle] = useState<HTMLElement | null>(null);
 
-  useEffect(() => {
+  // Follow the section the URL names (the Guide button, a link, or the
+  // browser's Back and Forward). This runs while rendering, not in an effect,
+  // so the Guide opens straight on that section instead of drawing the old
+  // page first and then jumping. Closing clears the URL's section; that is
+  // ignored while closed, so the Guide reopens where it was left.
+  if (section !== undefined && section !== appliedSection && (open || section !== null)) {
+    setAppliedSection(section);
+    setCurrent(section);
+    setShowResults(false);
+    const category = section ? BY_ID.get(section)?.category.id : undefined;
+    if (category && !openCategories.has(category)) {
+      setOpenCategories(new Set(openCategories).add(category));
+    }
+  }
+
+  // Layout effects run before the browser paints, so the dialog appears
+  // with the right page and the sidebar already scrolled to it.
+  useLayoutEffect(() => {
     const el = dialogRef.current;
     if (!el) return;
     if (open && !el.open) {
@@ -140,24 +162,17 @@ export default function LegendModal({ open, onClose, section, onNavigate }: Lege
   const searching = showResults && terms.length > 0;
   const entry = current ? BY_ID.get(current) : undefined;
 
-  // Each new page starts at its top, and the sidebar keeps the open section in view.
-  useEffect(() => {
+  // Each new page starts at its top, and the sidebar keeps the open section
+  // in view, also on reopening (a hidden dialog loses its scroll positions).
+  useLayoutEffect(() => {
+    if (!open) return;
     paneRef.current?.scrollTo?.({ top: 0 });
     navRef.current
       ?.querySelector<HTMLElement>('[aria-current="page"]')
       ?.scrollIntoView?.({ block: "nearest" });
-  }, [current, searching]);
+  }, [open, current, searching]);
 
   useTextHighlight(searching ? null : article, marked);
-
-  // Follow the section the URL names (a link, or the browser's Back and Forward).
-  useEffect(() => {
-    if (section === undefined) return;
-    setCurrent(section);
-    setShowResults(false);
-    const category = section ? BY_ID.get(section)?.category.id : undefined;
-    if (category) setOpenCategories((prev) => (prev.has(category) ? prev : new Set(prev).add(category)));
-  }, [section]);
 
   function openSection(id: string | null, highlightTerms: string[] = []) {
     onNavigate?.(id);
