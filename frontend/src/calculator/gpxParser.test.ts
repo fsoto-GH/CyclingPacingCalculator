@@ -53,6 +53,35 @@ describe("computeSplitProfile grade extremes", () => {
     expect(profile.maxGradePct).toBeLessThan(10);
     expect(profile.minGradePct).toBeGreaterThan(-1);
   });
+
+  it("ignores a spike on the split's first point", () => {
+    const track = makeTrack([
+      [0.0, 180],
+      [0.05, 100],
+      [0.1, 100],
+      [0.15, 100],
+      [0.2, 100],
+    ]);
+
+    const profile = computeSplitProfile(track, 0, 0.2, "unknown");
+
+    expect(profile.maxGradePct).toBeLessThan(5);
+    expect(profile.minGradePct).toBeGreaterThan(-5);
+  });
+
+  it("keeps a short steep wall at its full grade", () => {
+    // Flat, then 200 m at 20% sampled every 10 m, then flat again.
+    const points: Array<[number, number]> = [];
+    for (let m = 0; m <= 800; m += 10) {
+      const ele = 100 + Math.min(Math.max(m - 300, 0), 200) * 0.2;
+      points.push([m / 1000, ele]);
+    }
+
+    const profile = computeSplitProfile(makeTrack(points), 0, 0.8, "unknown");
+
+    expect(profile.maxGradePct).toBeGreaterThan(19);
+    expect(profile.maxGradePct).toBeLessThan(21);
+  });
 });
 
 describe("parseGpx", () => {
