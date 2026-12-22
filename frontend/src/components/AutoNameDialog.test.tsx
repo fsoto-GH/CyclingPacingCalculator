@@ -47,7 +47,10 @@ const form = {
 
 const labels = [["Milwaukee, WI", "Doyle Township, MI"], ["Mackinaw City, MI"], ["Chicago, IL"]];
 
-function render(onApply = vi.fn()) {
+function render(
+  onApply = vi.fn(),
+  lookups: { missingPlaces?: number; labelsLoading?: boolean; onRetryLookups?: () => void } = {},
+) {
   act(() =>
     root.render(
       <AutoNameDialog
@@ -55,7 +58,9 @@ function render(onApply = vi.fn()) {
         form={form}
         cityLabels={labels}
         startCity="Chicago, IL"
-        labelsLoading={false}
+        labelsLoading={lookups.labelsLoading ?? false}
+        missingPlaces={lookups.missingPlaces ?? 0}
+        onRetryLookups={lookups.onRetryLookups ?? (() => {})}
         onCancel={() => {}}
         onApply={onApply}
       />,
@@ -101,5 +106,23 @@ describe("AutoNameDialog", () => {
     const all = [...host.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Show all"))!;
     act(() => all.click());
     expect(places()).toBe(4);
+  });
+
+  it("tries missing places again on open and offers Look up again", () => {
+    const retry = vi.fn();
+    render(vi.fn(), { missingPlaces: 2, onRetryLookups: retry });
+    expect(retry).toHaveBeenCalledTimes(1);
+    const footer = host.querySelector(".an-footer")!;
+    expect(footer.textContent).toContain("2 places couldn't be found.");
+    const again = [...footer.querySelectorAll("button")].find((b) => b.textContent === "Look up again")!;
+    act(() => again.click());
+    expect(retry).toHaveBeenCalledTimes(2);
+  });
+
+  it("doesn't retry while places are still being looked up", () => {
+    const retry = vi.fn();
+    render(vi.fn(), { missingPlaces: 2, labelsLoading: true, onRetryLookups: retry });
+    expect(retry).not.toHaveBeenCalled();
+    expect(host.querySelector(".an-footer")!.textContent).toContain("still being looked up");
   });
 });
