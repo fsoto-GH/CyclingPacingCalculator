@@ -37,6 +37,7 @@ export interface UserFlagsResponse {
   enable_google_maps: boolean;
   enable_google_geocoding: boolean;
   enable_realtime_view: boolean;
+  enable_ai_assistant: boolean;
 }
 
 export interface SyncUserResponse {

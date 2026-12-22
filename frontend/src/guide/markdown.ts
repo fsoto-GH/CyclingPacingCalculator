@@ -9,6 +9,12 @@
  * Blocks:  #### heading · paragraphs · "- " lists (2-space nesting) ·
  *          "1. " ordered lists · ``` fenced code ``` · | pipe | tables |
  * Inline:  **bold** · *italic* · `code` · [text](url)
+ *
+ * The Guide is written in the forms above. The AI assistant's replies are
+ * rendered with the same parser, so it also accepts the common variants a
+ * model writes: "#" to "######" headings (all shown alike), "* " and "+ "
+ * bullets, "1)" numbers, items separated by blank lines (one list, numbered
+ * from its first item), and one level of parentheses inside a link's URL.
  *          {{icon fa-solid fa-clock}}      Font Awesome icon (dropped in plain Markdown)
  *          {{color #16a34a Green}}         coloured text (plain text in Markdown)
  *          {{kbd Ctrl+P}}                  key cap (`Ctrl+P` in Markdown)
@@ -27,7 +33,7 @@ export type Inline =
   | { kind: "kbd"; text: string };
 
 const INLINE_PATTERN =
-  /\{\{(icon|color|kbd) ([^}]+)\}\}|`([^`]+)`|\*\*(.+?)\*\*|\*([^*\s][^*]*?)\*|\[([^\]]+)\]\(([^)\s]+)\)/g;
+  /\{\{(icon|color|kbd) ([^}]+)\}\}|`([^`]+)`|\*\*(.+?)\*\*|\*([^*\s][^*]*?)\*|\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g;
 
 export function parseInline(source: string): Inline[] {
   const out: Inline[] = [];
@@ -68,11 +74,21 @@ export interface ListItem {
 export type Block =
   | { kind: "heading"; text: string }
   | { kind: "paragraph"; text: string }
-  | { kind: "list"; ordered: boolean; items: ListItem[] }
+  /** `start` is set only for an ordered list that doesn't begin at 1. */
+  | { kind: "list"; ordered: boolean; start?: number; items: ListItem[] }
   | { kind: "code"; text: string }
   | { kind: "table"; header: string[]; rows: string[][] };
 
-const LIST_ITEM = /^( *)(- |\d+\. )(.*)$/;
+const LIST_ITEM = /^( *)([-*+] |\d{1,9}[.)] )(.*)$/;
+const ORDERED_MARKER = /^\d/;
+const HEADING = /^#{1,6} /;
+
+const indentOf = (line: string) => line.length - line.trimStart().length;
+
+function nextNonBlank(lines: string[], i: number): number {
+  while (i < lines.length && lines[i].trim() === "") i++;
+  return i;
+}
 
 function splitRow(line: string): string[] {
   return line
@@ -89,12 +105,29 @@ function parseList(
   start: number,
   indent: number,
 ): { block: Block; next: number } {
-  const ordered = /^\d+\. /.test(lines[start].trimStart());
+  const first = LIST_ITEM.exec(lines[start]);
+  const ordered = ORDERED_MARKER.test(first?.[2] ?? "");
+  const startNumber = ordered ? parseInt(first?.[2] ?? "1", 10) : 1;
   const items: ListItem[] = [];
   let i = start;
   while (i < lines.length) {
     const line = lines[i];
-    if (line.trim() === "") break;
+    if (line.trim() === "") {
+      // A blank line ends the list unless more of it follows: another item
+      // of this list (or a deeper one), or an indented continuation line.
+      const j = nextNonBlank(lines, i);
+      if (j >= lines.length) break;
+      const next = LIST_ITEM.exec(lines[j]);
+      if (next) {
+        const nextIndent = next[1].length;
+        if (nextIndent < indent) break;
+        if (nextIndent === indent && ORDERED_MARKER.test(next[2]) !== ordered) break;
+      } else if (!items.length || indentOf(lines[j]) <= indent || lines[j].trim().startsWith("```")) {
+        break;
+      }
+      i = j;
+      continue;
+    }
     const m = LIST_ITEM.exec(line);
     if (m) {
       const itemIndent = m[1].length;
@@ -105,18 +138,22 @@ function parseList(
         i = nested.next;
         continue;
       }
-      if (/^\d+\. $/.test(m[2]) !== ordered) break;
+      if (ORDERED_MARKER.test(m[2]) !== ordered) break;
       items.push({ text: m[3], children: [] });
       i++;
       continue;
     }
     // Continuation line of the current item.
     const current = items[items.length - 1];
-    if (!current || line.length - line.trimStart().length < indent) break;
+    if (!current || indentOf(line) < indent) break;
     current.text += " " + line.trim();
     i++;
   }
-  return { block: { kind: "list", ordered, items }, next: i };
+  const block: Block =
+    ordered && startNumber !== 1
+      ? { kind: "list", ordered, start: startNumber, items }
+      : { kind: "list", ordered, items };
+  return { block, next: i };
 }
 
 export function parseBlocks(source: string): Block[] {
@@ -137,8 +174,9 @@ export function parseBlocks(source: string): Block[] {
       }
       i++; // closing fence
       blocks.push({ kind: "code", text: body.join("\n") });
-    } else if (trimmed.startsWith("#### ")) {
-      blocks.push({ kind: "heading", text: trimmed.slice(5) });
+    } else if (HEADING.test(trimmed)) {
+      // Every level renders alike; closing #s ("## Title ##") are dropped.
+      blocks.push({ kind: "heading", text: trimmed.replace(/^#+ +/, "").replace(/ +#+$/, "") });
       i++;
     } else if (LIST_ITEM.test(line)) {
       const { block, next } = parseList(lines, i, line.length - line.trimStart().length);
@@ -164,7 +202,7 @@ export function parseBlocks(source: string): Block[] {
         lines[i].trim() !== "" &&
         !LIST_ITEM.test(lines[i]) &&
         !lines[i].trim().startsWith("```") &&
-        !lines[i].trim().startsWith("#### ")
+        !HEADING.test(lines[i].trim())
       ) {
         text.push(lines[i].trim());
         i++;
@@ -228,7 +266,7 @@ export function toStandardMarkdown(source: string, headingLevel = 4): string {
   // Nested lists are indented to the parent item's text, as CommonMark requires.
   const renderList = (block: Extract<Block, { kind: "list" }>, indent: string): string[] =>
     block.items.flatMap((item, n) => {
-      const marker = block.ordered ? `${n + 1}. ` : "- ";
+      const marker = block.ordered ? `${(block.start ?? 1) + n}. ` : "- ";
       return [
         `${indent}${marker}${md(item.text)}`,
         ...item.children.flatMap((child) =>

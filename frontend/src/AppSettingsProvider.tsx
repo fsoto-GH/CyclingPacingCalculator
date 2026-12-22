@@ -23,6 +23,7 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
   const [enableGooglePlaces, setEnableGooglePlaces] = useState(false);
   const [enableGoogleGeocoding, setEnableGoogleGeocoding] = useState(false);
   const [enableRealtimeView, setEnableRealtimeView] = useState(false);
+  const [enableAiAssistant, setEnableAiAssistant] = useState(false);
   const [userSettings, setUserSettingsState] = useState<UserSettings>(
     loadSettingsFromStorage,
   );
@@ -120,6 +121,7 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
             setEnableGooglePlaces(res.flags.enable_google_places);
             setEnableGoogleGeocoding(res.flags.enable_google_geocoding);
             setEnableRealtimeView(Boolean(res.flags.enable_realtime_view));
+            setEnableAiAssistant(Boolean(res.flags.enable_ai_assistant));
           })
           .catch(() => {});
       }
@@ -150,6 +152,7 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
           setEnableGooglePlaces(false);
           setEnableGoogleGeocoding(false);
           setEnableRealtimeView(false);
+          setEnableAiAssistant(false);
         }
 
         // Upsert the user in our local DB on every fresh sign-in.
@@ -160,6 +163,7 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
               setEnableGooglePlaces(res.flags.enable_google_places);
               setEnableGoogleGeocoding(res.flags.enable_google_geocoding);
               setEnableRealtimeView(Boolean(res.flags.enable_realtime_view));
+              setEnableAiAssistant(Boolean(res.flags.enable_ai_assistant));
             })
             .catch((err) => console.error("[auth] sync failed:", err));
         }
@@ -188,6 +192,7 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
         enableGooglePlaces,
         enableGoogleGeocoding,
         enableRealtimeView,
+        enableAiAssistant,
         userSettings,
         updateUserSettings,
       }}

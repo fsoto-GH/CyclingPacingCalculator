@@ -113,3 +113,50 @@ describe("user settings synchronization", () => {
     }
   });
 });
+
+describe("feature flags from the auth sync", () => {
+  afterEach(() => {
+    localStorage.clear();
+    delete (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT;
+    vi.clearAllMocks();
+  });
+
+  async function flagsAfterSync(flags: Record<string, boolean>) {
+    Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", { value: true, configurable: true });
+    api.syncUser.mockResolvedValueOnce({ flags });
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    let current: AppSettingsContextValue | undefined;
+    function Consumer() {
+      current = useAppSettings();
+      return null;
+    }
+    try {
+      await act(async () => root.render(<AppSettingsProvider><Consumer /></AppSettingsProvider>));
+      expect(api.syncUser).toHaveBeenCalledWith("token");
+      return current;
+    } finally {
+      act(() => root.unmount());
+    }
+  }
+
+  const GOOGLE_OFF = { enable_google_maps: false, enable_google_places: false, enable_google_geocoding: false };
+
+  it("turns the AI assistant and realtime view on when the account has them", async () => {
+    const current = await flagsAfterSync({ ...GOOGLE_OFF, enable_realtime_view: true, enable_ai_assistant: true });
+    expect(current?.enableAiAssistant).toBe(true);
+    expect(current?.enableRealtimeView).toBe(true);
+  });
+
+  it("keeps the AI assistant off when the flag is false", async () => {
+    const current = await flagsAfterSync({ ...GOOGLE_OFF, enable_realtime_view: true, enable_ai_assistant: false });
+    expect(current?.enableAiAssistant).toBe(false);
+    expect(current?.enableRealtimeView).toBe(true);
+  });
+
+  it("keeps the AI assistant off when the sync response has no such flag", async () => {
+    const current = await flagsAfterSync(GOOGLE_OFF);
+    expect(current?.enableAiAssistant).toBe(false);
+    expect(current?.enableRealtimeView).toBe(false);
+  });
+});

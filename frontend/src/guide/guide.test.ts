@@ -67,6 +67,87 @@ describe("guide markdown dialect", () => {
     );
   });
 
+  describe("variants a model writes (AI assistant replies)", () => {
+    const item = (text: string) => ({ text, children: [] });
+
+    it("keeps a numbered list with blank lines between items as one list", () => {
+      expect(parseBlocks("1. One\n\n2. Two\n\n\n3. Three")).toEqual([
+        { kind: "list", ordered: true, items: [item("One"), item("Two"), item("Three")] },
+      ]);
+    });
+
+    it("numbers a list that a paragraph interrupts from its first item", () => {
+      const blocks = parseBlocks("1. One\n\nA note.\n\n2. Two");
+      expect(blocks).toEqual([
+        { kind: "list", ordered: true, items: [item("One")] },
+        { kind: "paragraph", text: "A note." },
+        { kind: "list", ordered: true, start: 2, items: [item("Two")] },
+      ]);
+      expect(toStandardMarkdown("1. One\n\nA note.\n\n2. Two")).toBe("1. One\n\nA note.\n\n2. Two");
+    });
+
+    it("joins an indented line after a blank line to the item above", () => {
+      expect(parseBlocks("1. One\n\n   more about one\n2. Two")).toEqual([
+        { kind: "list", ordered: true, items: [item("One more about one"), item("Two")] },
+      ]);
+    });
+
+    it("keeps nested items across blank lines", () => {
+      expect(parseBlocks("- A\n\n  - a1\n\n  - a2\n\n- B")).toEqual([
+        {
+          kind: "list",
+          ordered: false,
+          items: [
+            { text: "A", children: [{ kind: "list", ordered: false, items: [item("a1"), item("a2")] }] },
+            item("B"),
+          ],
+        },
+      ]);
+    });
+
+    it("ends the list at a blank line followed by other text or another kind of list", () => {
+      expect(parseBlocks("- A\n\nAfter.\n\n- B\n\n1. C")).toEqual([
+        { kind: "list", ordered: false, items: [item("A")] },
+        { kind: "paragraph", text: "After." },
+        { kind: "list", ordered: false, items: [item("B")] },
+        { kind: "list", ordered: true, items: [item("C")] },
+      ]);
+    });
+
+    it("accepts * and + bullets and 1) numbers", () => {
+      expect(parseBlocks("* A\n+ B")).toEqual([
+        { kind: "list", ordered: false, items: [item("A"), item("B")] },
+      ]);
+      expect(parseBlocks("1) A\n2) B")).toEqual([
+        { kind: "list", ordered: true, items: [item("A"), item("B")] },
+      ]);
+      // Bold at the start of a line is not a bullet.
+      expect(parseBlocks("**Bold** start")).toEqual([{ kind: "paragraph", text: "**Bold** start" }]);
+    });
+
+    it("reads # to ###### headings alike and drops closing #s", () => {
+      expect(parseBlocks("# One\n## Two ##\ntext\n###### Six")).toEqual([
+        { kind: "heading", text: "One" },
+        { kind: "heading", text: "Two" },
+        { kind: "paragraph", text: "text" },
+        { kind: "heading", text: "Six" },
+      ]);
+      // "#guide/…" and "#7" are not headings.
+      expect(parseBlocks("#7 on the list")).toEqual([{ kind: "paragraph", text: "#7 on the list" }]);
+    });
+
+    it("allows one level of parentheses in a link's URL", () => {
+      expect(parseInline("[Wiki](https://en.wikipedia.org/wiki/Brevet_(cycling)) after")).toEqual([
+        {
+          kind: "link",
+          href: "https://en.wikipedia.org/wiki/Brevet_(cycling)",
+          children: [{ kind: "text", text: "Wiki" }],
+        },
+        { kind: "text", text: " after" },
+      ]);
+    });
+  });
+
   it("drops icons and colours from standard Markdown", () => {
     expect(toStandardMarkdown("**Go** ({{icon fas fa-arrow-down}}) {{color #a855f7 purple}} {{kbd Ctrl+P}}")).toBe(
       "**Go** purple `Ctrl+P`",

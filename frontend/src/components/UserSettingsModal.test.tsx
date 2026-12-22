@@ -38,6 +38,7 @@ describe("nutrition settings modal", () => {
       enableGooglePlaces: false,
       enableGoogleGeocoding: false,
       enableRealtimeView: false,
+      enableAiAssistant: false,
       userSettings: USER_SETTINGS_DEFAULTS,
       updateUserSettings: update,
     };

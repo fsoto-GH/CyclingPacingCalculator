@@ -14257,6 +14257,490 @@ button.rs-check-changes:disabled {
   margin: 0;
 }
 
+/* ── AI planning assistant: a chat button at the bottom right and its panel.
+   ≥ 1200px the panel docks beside the page, which narrows to make room;
+   600–1199px it floats above the button; phones get a full-screen sheet
+   (phone block at the end). ── */
+:root {
+  --assistant-w: 380px;
+}
+
+.assistant-launcher {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 1090;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: #4361ee;
+  color: #ffffff;
+  font-size: 1.15rem;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+  transition: background 0.15s;
+}
+
+.assistant-launcher:hover {
+  background: #3a56d4;
+}
+
+.assistant-launcher:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 2px;
+}
+
+.assistant-launcher--open {
+  background: #252525;
+  color: #cccccc;
+  border: 1px solid #3a3a3a;
+}
+
+.assistant-launcher--open:hover {
+  background: #2e2e2e;
+  color: #ffffff;
+}
+
+/* New reply while minimized. */
+.assistant-launcher-dot {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 2px solid #181818;
+  border-radius: 50%;
+  background: #f87171;
+}
+
+.assistant-panel {
+  position: fixed;
+  right: 1.25rem;
+  bottom: calc(1.25rem + 48px + 0.75rem);
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  width: min(var(--assistant-w), calc(100vw - 2.5rem));
+  height: min(600px, 80vh, calc(100dvh - var(--nav-h) - 6.5rem));
+  overflow: hidden;
+  border: 1px solid #3a3a3a;
+  border-radius: 8px;
+  background: #1e1e1e;
+  color: #e2e8f0;
+  color-scheme: dark;
+  font-family: var(--font-body);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+}
+
+/* Drag handle on the docked panel's left edge; hidden unless docked. */
+.assistant-resize {
+  display: none;
+}
+
+/* While dragging, keep the resize cursor and don't select text. */
+html.assistant-resizing,
+html.assistant-resizing * {
+  cursor: col-resize !important;
+  user-select: none;
+}
+
+/* The docked width is --assistant-dock-w, which AssistantPanel sets from the
+   rider's drag (320px to 60% of the window, at most 960px). */
+@media (min-width: 1200px) {
+  .assistant-panel {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: var(--assistant-dock-w, var(--assistant-w));
+    height: auto;
+    border-width: 0 0 0 1px;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .assistant-resize {
+    display: block;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1;
+    width: 6px;
+    cursor: col-resize;
+    touch-action: none;
+  }
+
+  .assistant-resize:hover,
+  .assistant-resize:focus-visible,
+  html.assistant-resizing .assistant-resize {
+    outline: none;
+    box-shadow: inset 3px 0 0 #4361ee;
+  }
+
+  /* Docked: the page (nav, content, footer) narrows instead of being covered. */
+  .app-layout:has(.assistant-panel) {
+    padding-right: var(--assistant-dock-w, var(--assistant-w));
+  }
+
+  /* The panel has its own Minimize. */
+  .assistant-launcher--open {
+    display: none;
+  }
+
+  .app-layout:has(.assistant-panel) .mobile-menu {
+    right: var(--assistant-dock-w, var(--assistant-w));
+  }
+
+  /* Docked, the nav has under 1080px (AssistantPanel sets the class): use
+     its compact (≤ 1080px) layout. */
+  html.assistant-nav-compact .app-layout:has(.assistant-panel) .nav-actions,
+  html.assistant-nav-compact .app-layout:has(.assistant-panel) .nav-user {
+    display: none;
+  }
+
+  html.assistant-nav-compact .app-layout:has(.assistant-panel) .hamburger {
+    display: flex;
+  }
+
+  html.assistant-nav-compact .app-layout:has(.assistant-panel) .nav-mobile-avatar {
+    display: flex;
+    align-items: center;
+  }
+}
+
+/* Header and toolbar stay put; only the messages scroll. */
+.assistant-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: var(--nav-h);
+  padding: 0.35rem 0.5rem 0.35rem 1rem;
+  background: #252525;
+  border-bottom: 1px solid #2e2e2e;
+}
+
+.assistant-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #cccccc;
+}
+
+.assistant-title > i {
+  color: #4361ee;
+}
+
+.assistant-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+/* The Guide's "?" beside Minimize and Close. */
+.assistant-header-actions .assistant-help {
+  margin-right: 0.4rem;
+}
+
+.assistant-icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: #aaaaaa;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.assistant-icon-btn:hover {
+  background: #2e2e2e;
+  color: #ffffff;
+}
+
+.assistant-icon-btn:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: -2px;
+}
+
+.assistant-toolbar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  padding: 0.4rem 0.75rem;
+  border-bottom: 1px solid #2a2a2a;
+}
+
+.assistant-toolbar .legend-guide-btn i {
+  margin-right: 0.15rem;
+}
+
+.assistant-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.75rem 1rem 1rem;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: #cccccc;
+}
+
+.assistant-scroll > .user-settings-hint {
+  margin: 0;
+}
+
+.assistant-key-facts {
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 0.8rem;
+  color: #cccccc;
+}
+
+.assistant-key-facts li + li {
+  margin-top: 0.3rem;
+}
+
+.assistant-panel .field input[type="password"] {
+  width: 100%;
+  height: 30px;
+  padding: 0 0.5rem;
+  border: 1px solid #3a3a3a;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  box-sizing: border-box;
+  background: #222222;
+  color: #ffffff;
+}
+
+.assistant-panel .field input[type="password"]:focus {
+  outline: none;
+  border-color: #4361ee;
+}
+
+.assistant-panel .confirm-modal__actions {
+  align-items: center;
+  margin-top: 0.75rem;
+}
+
+.assistant-panel a.ghost-btn {
+  text-decoration: none;
+}
+
+.assistant-msg {
+  flex: none;
+  overflow-wrap: anywhere;
+}
+
+.assistant-msg--user {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid #2e2e2e;
+  border-radius: 6px;
+  background: #252525;
+  color: #e2e8f0;
+  font-size: 0.82rem;
+  white-space: pre-wrap;
+}
+
+/* Replies read like the Guide's body text (legend-section-body). */
+.assistant-msg--assistant p,
+.assistant-msg--assistant ul,
+.assistant-msg--assistant ol {
+  margin: 0.35rem 0;
+}
+
+.assistant-msg--assistant strong {
+  color: #e2e8f0;
+}
+
+.assistant-msg--assistant a {
+  color: #60a5fa;
+}
+
+.assistant-msg--assistant .legend-table {
+  font-size: 0.76rem;
+}
+
+/* Table cells keep words whole ("Adjustment", "3h23"); a table too wide for
+   the panel scrolls sideways in its .legend-table-wrap instead. */
+.assistant-msg--assistant .legend-table th,
+.assistant-msg--assistant .legend-table td {
+  overflow-wrap: normal;
+}
+
+.assistant-msg--notice {
+  align-self: center;
+  font-size: 0.76rem;
+  color: #8b95a5;
+  text-align: center;
+}
+
+/* Proposed changes: a card like the page's sections. */
+.assistant-proposal {
+  flex: none;
+  overflow: hidden;
+  border: 1px solid #2e2e2e;
+  border-radius: 6px;
+  background: #1e1e1e;
+}
+
+.assistant-proposal-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0.75rem;
+  background: #252525;
+  border-bottom: 1px solid #2e2e2e;
+}
+
+.assistant-proposal-summary {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #e2e8f0;
+}
+
+.assistant-proposal-count {
+  flex: none;
+  font-size: 0.72rem;
+  color: #8b95a5;
+}
+
+.assistant-proposal-groups,
+.assistant-proposal-changes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.assistant-proposal-groups {
+  padding: 0.45rem 0.75rem;
+  font-size: 0.8rem;
+}
+
+.assistant-proposal-groups summary {
+  cursor: pointer;
+  color: #6ee7b7;
+}
+
+.assistant-proposal-changes {
+  margin: 0.2rem 0 0.35rem 1rem;
+  font-size: 0.76rem;
+  color: #9ca3af;
+}
+
+.assistant-proposal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  padding: 0 0.75rem 0.6rem;
+}
+
+.assistant-status {
+  margin: 0;
+  font-size: 0.76rem;
+  color: #8b95a5;
+}
+
+.assistant-error.error-banner {
+  flex: none;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.8rem;
+}
+
+.assistant-input-row {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  padding: 0.6rem 0.75rem;
+  border-top: 1px solid #2e2e2e;
+}
+
+/* Under the chat box: the prompt cache's state, and a note if saving failed. */
+.assistant-footer {
+  flex: none;
+  padding: 0 0.75rem 0.5rem;
+}
+
+.assistant-cache,
+.assistant-save-note {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  font-size: 0.72rem;
+  color: #8b95a5;
+}
+
+.assistant-cache-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Time left on a warm cache: a fixed-width chip at the end, so the
+   sentence never moves as it counts down. */
+.assistant-cache-timer {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  width: 3.6em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.assistant-cache--cold > i {
+  color: #60a5fa;
+}
+
+.assistant-cache--warm > i {
+  color: #f59e0b;
+}
+
+.assistant-save-note {
+  margin-bottom: 0.3rem;
+  color: #fbbf24;
+}
+
+.assistant-input.split-notes-textarea {
+  flex: 1 1 auto;
+  min-height: 2.4rem;
+  max-height: 8rem;
+  resize: none;
+}
+
+.assistant-send-btn.action-btn {
+  flex: none;
+  width: 2.4rem;
+  height: 2.4rem;
+  min-width: 0;
+  padding: 0;
+  font-size: 0.85rem;
+}
+
 /* ══════════════════════════════════════════════════════════════════════
    Phone layout — designed for iPhone 17 / 17 Pro portrait (402 px), also
    checked at Pro Max (440 px). Kept in one block, after everything else,
@@ -14609,5 +15093,56 @@ button.rs-check-changes:disabled {
   .split-results-grid dd,
   .projections-view .proj-split-results-grid dd {
     font-variant-numeric: tabular-nums;
+  }
+
+  /* Assistant: a full-screen sheet (over the nav; under the expanded map). */
+  .assistant-launcher {
+    right: 1rem;
+    bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Keep the chat button clear of the Undo toast. */
+  body:has(.an-toast) .assistant-launcher {
+    bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .assistant-panel {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 10002;
+    width: 100%;
+    height: 100dvh;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  html:has(.assistant-panel) {
+    overflow: hidden;
+  }
+
+  .assistant-header {
+    padding-top: calc(0.35rem + env(safe-area-inset-top, 0px));
+  }
+
+  .assistant-icon-btn {
+    width: 2.5rem;
+    height: 2.5rem;
+    font-size: 1.1rem;
+  }
+
+  .assistant-footer {
+    padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .assistant-panel .field input[type="password"],
+  .assistant-input.split-notes-textarea {
+    font-size: 16px;
+  }
+
+  .assistant-msg--user {
+    max-width: 90%;
   }
 }
