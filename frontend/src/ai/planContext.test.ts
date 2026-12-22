@@ -103,7 +103,7 @@ describe("buildPlanContext", () => {
     expect(split.rest_stop).toBe("Casey's 01 (enabled)");
     expect(typeof split.arrive).toBe("string");
     expect(split.down_used_min).toBeGreaterThan(0);
-    expect((ctx.totals as Record<string, unknown>).finish).toMatch(/^\w{3} \w{3} \d+ \d{2}:\d{2}$/);
+    expect((ctx.totals as Record<string, unknown>).finish).toMatch(/^\w{3} \w{3} \d+ \d{2}:\d{2} \S+$/);
     expect(ctx.settings).toEqual(settings);
   });
 
@@ -135,5 +135,32 @@ describe("fmtDuration", () => {
   it("formats hours as XhMM", () => {
     expect(fmtDuration(12.0833333)).toBe("12h05");
     expect(fmtDuration(null)).toBeNull();
+  });
+});
+
+describe("time zones in the plan summary", () => {
+  it("labels every time with its zone, so a segment end and the next start agree", async () => {
+    const { EXAMPLES } = await import("../examples");
+    const entry = EXAMPLES.find((e) => e.url_name === "mishigami-2025");
+    expect(entry).toBeDefined();
+    const form = (entry as unknown as { form: CourseForm }).form;
+    const detail = processCourse(serializeCourse(form, []));
+    const ctx = buildPlanContext(form, detail, settings) as {
+      segments: Array<{ start?: string; end?: string }>;
+    };
+    const whenRe = /^\w{3} \w{3} \d{1,2} \d{2}:\d{2} \S+$/;
+    for (const seg of ctx.segments) {
+      expect(seg.start).toMatch(whenRe);
+      expect(seg.end).toMatch(whenRe);
+    }
+    // With no sleep in between, a segment starts at the same moment, labelled the
+    // same way, as the previous one ends (e.g. riding into the Mackinac ferry).
+    let compared = 0;
+    for (let i = 1; i < ctx.segments.length; i++) {
+      if (Number(form.segments[i - 1].sleep_time) > 0) continue;
+      expect(ctx.segments[i].start).toBe(ctx.segments[i - 1].end);
+      compared++;
+    }
+    expect(compared).toBeGreaterThan(0);
   });
 });

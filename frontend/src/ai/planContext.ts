@@ -36,7 +36,7 @@ export interface AssistantSettings {
 /** Longest notes text sent per split. */
 const NOTES_MAX = 120;
 
-/** "Fri Jul 11 09:40" in the given zone (24h). */
+/** "Fri Jul 11 09:40 CDT" in the given zone (24h), always labelled with the zone. */
 export function fmtWhen(iso: string | null | undefined, tz: string): string | null {
   if (!iso) return null;
   const d = new Date(iso);
@@ -50,12 +50,13 @@ export function fmtWhen(iso: string | null | undefined, tz: string): string | nu
       hour: "2-digit",
       minute: "2-digit",
       hourCycle: "h23",
+      timeZoneName: "short",
     }).formatToParts(d);
     const p = (t: Intl.DateTimeFormatPartTypes) =>
       parts.find((x) => x.type === t)?.value ?? "";
-    return `${p("weekday")} ${p("month")} ${p("day")} ${p("hour")}:${p("minute")}`;
+    return `${p("weekday")} ${p("month")} ${p("day")} ${p("hour")}:${p("minute")} ${p("timeZoneName")}`;
   } catch {
-    return d.toISOString().slice(0, 16);
+    return d.toISOString().slice(0, 16) + " UTC";
   }
 }
 
@@ -86,6 +87,14 @@ function notesText(split: SplitForm): string | undefined {
   const n = split.notes?.trim();
   if (!n) return undefined;
   return n.length > NOTES_MAX ? `${n.slice(0, NOTES_MAX)}…` : n;
+}
+
+/** A segment starts in its first split's zone and ends in its last split's. */
+function segStartTz(det: SegmentDetail, tz: string): string {
+  return det.split_details[0]?.start_timezone || tz;
+}
+function segEndTz(det: SegmentDetail, tz: string): string {
+  return det.split_details[det.split_details.length - 1]?.end_timezone || tz;
 }
 
 function splitContext(
@@ -134,7 +143,10 @@ function segmentContext(
       distance: s?.distance ?? "",
       rest_stop: s ? restStopLabel(s) : null,
       ...(det
-        ? { start: fmtWhen(det.start_time, tz), end: fmtWhen(det.end_time, tz) }
+        ? {
+            start: fmtWhen(det.start_time, segStartTz(det, tz)),
+            end: fmtWhen(det.end_time, segEndTz(det, tz)),
+          }
         : {}),
     };
   }
@@ -152,9 +164,8 @@ function segmentContext(
     include_end_down_time: seg.include_end_down_time,
   };
   if (det) {
-    out.start = fmtWhen(det.start_time, tz);
-    const last = det.split_details[det.split_details.length - 1];
-    out.end = fmtWhen(det.end_time, last?.end_timezone || tz);
+    out.start = fmtWhen(det.start_time, segStartTz(det, tz));
+    out.end = fmtWhen(det.end_time, segEndTz(det, tz));
     out.moving = fmtDuration(det.moving_time_hours);
     out.down = fmtDuration(det.down_time_hours);
   }
@@ -212,6 +223,8 @@ export function buildPlanContext(
     "(segment override, else course); adjustment has no inherited value (blank = 0). " +
     "A segment's last split has no down time unless include_end_down_time is true. " +
     "arrive = arrival at the split end (start + moving + down time, before adjustment); *_used_min and speed_used " +
-    "are what the last calculation used. totals is null when the plan hasn't been calculated.";
+    "are what the last calculation used. totals is null when the plan hasn't been calculated. " +
+    "Every time is local to where the rider is then and ends with its zone (CDT, EDT, ...): " +
+    "convert before comparing times in different zones.";
   return out;
 }
