@@ -903,9 +903,13 @@ export default function CourseForm() {
   const cityQueueRef = useRef<CityQueueItem[]>([]);
   // Monotonically increasing generation — increment to cancel in-progress loop.
   const cityGenRef = useRef(0);
-  // Tracks the endKm that was last successfully fetched per [segIdx][splitIdx],
-  // so we can apply the >5 mi threshold on distance edits.
+  // The endKm whose label each [segIdx][splitIdx] holds, so a distance edit
+  // under 5 mi keeps it. Set only once a label is found: null means the cell
+  // has no label yet (a lookup failed or was cut short), and is looked up
+  // again on the next run.
   const lastFetchedKmRef = useRef<(number | null)[][]>([]);
+  // Bumped to look up again the places that weren't found.
+  const [cityRetryNonce, setCityRetryNonce] = useState(0);
   // Timestamp (ms) of the last real Nominatim network request, shared across
   // all concurrent processCityQueue invocations so the 1 req/s limit is
   // respected even when a new processor starts before the old one exits.
@@ -2747,6 +2751,10 @@ export default function CourseForm() {
     }
 
     const timer = setTimeout(() => {
+      // A new generation stops the previous run's loop. Its queue is dropped
+      // and rebuilt from the current boundaries: anything it hadn't finished
+      // still has no lastFetchedKm, so it is queued again here at the km it
+      // now sits at, never left waiting or looked up at an old km.
       const gen = ++cityGenRef.current;
       const track = gpxTrackRef.current;
       if (!track) return;
@@ -2755,35 +2763,30 @@ export default function CourseForm() {
       splitBoundariesKm.forEach((segBounds, si) => {
         segBounds.forEach(([, endKm], sj) => {
           const prevKm = lastFetchedKmRef.current[si]?.[sj] ?? null;
-          const needsFetch =
-            prevKm === null || Math.abs(endKm - prevKm) > 8.047;
-          if (needsFetch) {
-            setCityLabels((prev) => {
-              const next = prev.map((r) => [...r]);
-              if (!next[si]) next[si] = [];
-              next[si][sj] = null;
-              return next;
-            });
-            cityQueueRef.current = cityQueueRef.current.filter(
-              (q) => !(q.segIdx === si && q.splitIdx === sj),
-            );
+          if (prevKm === null || Math.abs(endKm - prevKm) > 8.047) {
+            if (lastFetchedKmRef.current[si]) lastFetchedKmRef.current[si][sj] = null;
             toFetch.push({ segIdx: si, splitIdx: sj, endKm });
           }
         });
       });
 
+      cityQueueRef.current = toFetch;
+      setCityFetching(
+        splitBoundariesKm.map((segBounds, si) =>
+          segBounds.map((_, sj) =>
+            toFetch.some((q) => q.segIdx === si && q.splitIdx === sj),
+          ),
+        ),
+      );
       if (toFetch.length === 0) return;
-
-      setCityFetching((prev) => {
+      setCityLabels((prev) => {
         const next = prev.map((r) => [...r]);
         for (const { segIdx: si, splitIdx: sj } of toFetch) {
           if (!next[si]) next[si] = [];
-          next[si][sj] = true;
+          next[si][sj] = null;
         }
         return next;
       });
-
-      cityQueueRef.current = [...cityQueueRef.current, ...toFetch];
 
       async function processCityQueue() {
         while (cityQueueRef.current.length > 0 && cityGenRef.current === gen) {
@@ -2825,8 +2828,9 @@ export default function CourseForm() {
 
           if (cityGenRef.current !== gen) break;
 
+          // A failed lookup isn't recorded, so the next run tries it again.
           if (!lastFetchedKmRef.current[si]) lastFetchedKmRef.current[si] = [];
-          lastFetchedKmRef.current[si][sj] = endKm;
+          lastFetchedKmRef.current[si][sj] = label ? endKm : null;
 
           setCityLabels((prev) => {
             const next = prev.map((r) => [...r]);
@@ -2848,12 +2852,23 @@ export default function CourseForm() {
 
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gpxTrack, splitBoundariesKm]);
+  }, [gpxTrack, splitBoundariesKm, cityRetryNonce]);
+
+  const cityLookupBusy = cityFetching.some((row) => row?.some(Boolean));
+  // Places the course needs that have no label: its start and each split end.
+  const missingPlaceCount = gpxTrack
+    ? (gpxStartCity ? 0 : 1) +
+      form.segments.reduce(
+        (n, seg, si) =>
+          n + seg.splits.filter((_, sj) => !cityLabels[si]?.[sj]).length,
+        0,
+      )
+    : 0;
+  const retryCityLookups = useCallback(() => setCityRetryNonce((n) => n + 1), []);
 
   // Auto-names to offer again: checked once place lookups are done and the
   // plan has been still for a moment, so a half-made edit (labels not yet
   // re-aligned after a split is added) never raises the prompt.
-  const cityLookupBusy = cityFetching.some((row) => row?.some(Boolean));
   useEffect(() => {
     if (!form.autoName || !gpxStartCity || cityLookupBusy) {
       setOutdatedAutoNames([]);
@@ -6090,6 +6105,8 @@ export default function CourseForm() {
             cityLabels={cityLabels}
             startCity={gpxStartCity}
             labelsLoading={cityLookupBusy}
+            missingPlaces={missingPlaceCount}
+            onRetryLookups={retryCityLookups}
             onCancel={() => setAutoNameOpen(false)}
             onApply={commitAutoNames}
           />

@@ -14725,10 +14725,13 @@ html.assistant-resizing * {
   color: #fbbf24;
 }
 
+/* The chat box grows with its text (useAutoGrowTextarea) up to 8 lines,
+   then scrolls: lines × line-height + vertical padding + borders. */
 .assistant-input.split-notes-textarea {
   flex: 1 1 auto;
   min-height: 2.4rem;
-  max-height: 8rem;
+  max-height: calc(8 * 1.5em + 0.9rem + 2px);
+  overflow-y: hidden;
   resize: none;
 }
 
@@ -15140,6 +15143,11 @@ html.assistant-resizing * {
   .assistant-panel .field input[type="password"],
   .assistant-input.split-notes-textarea {
     font-size: 16px;
+  }
+
+  /* 6 lines on a phone, where the keyboard takes half the screen. */
+  .assistant-input.split-notes-textarea {
+    max-height: calc(6 * 1.5em + 0.9rem + 2px);
   }
 
   .assistant-msg--user {

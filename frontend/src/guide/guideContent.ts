@@ -371,7 +371,7 @@ With a GPX loaded, each split shows a map of its endpoint. From there you can se
         summary:
           "Naming segments and splits after the places they connect, and keeping those names current.",
         keywords:
-          "auto name city label rename template token preset transit leg township place correction stop distance cumulative out of date undo",
+          "auto name city label rename template token preset transit leg township place correction stop distance cumulative out of date undo not found look up again retry",
         requires: ["gpx"],
         body: `
 Once the course's starting city has loaded, **{{icon fa-solid fa-tags}} Auto-Name** appears in the segments toolbar. Pick a preset or write a template for segments, splits and (if the plan has any) transit segments, using these tokens. Click a token to insert it where the cursor is. For a different separator, compose your own, such as \`{from_city} → {to_city}\` (the **Arrows** preset).
@@ -388,7 +388,7 @@ Once the course's starting city has loaded, **{{icon fa-solid fa-tags}} Auto-Nam
 
 **Place names.** The lookup sometimes picks a township or a name riders wouldn't use. Places that look off are listed with an orange mark; edit one and every split that starts or ends there changes. Corrections are saved with the plan.
 
-**Preview.** Each row shows the current name and the new one. Rows you named yourself start unticked; tick the ones you want and choose **Rename**. A message at the bottom of the screen then lets you undo it with the {{icon fa-solid fa-arrow-rotate-left}} button for 10 seconds; its bar shows the time left, and it pauses while your pointer is on the message.
+**Preview.** Each row shows the current name and the new one. A row reading *Place not found yet* is waiting on a town lookup at one of its ends. If a lookup failed, the bottom of the dialog says how many places couldn't be found; opening Auto-Name tries them again, and **Look up again** tries once more. Rows you named yourself start unticked; tick the ones you want and choose **Rename**. A message at the bottom of the screen then lets you undo it with the {{icon fa-solid fa-arrow-rotate-left}} button for 10 seconds; its bar shows the time left, and it pauses while your pointer is on the message.
 
 **Keeping names current.** If a split's end moves far enough that its nearest town changes, or segments are added or removed so numbers shift, an amber {{icon fa-solid fa-triangle-exclamation}} count appears beside **Auto-Name**. Click it to see the affected items and rename them, open Auto-Name to review them, or keep the names you have; its ✕ hides the count until something else changes. Names you typed yourself are never listed.
 `,
@@ -1187,6 +1187,8 @@ Saved plans, sharing, settings sync and RideWithGPS route search also need the a
 The assistant is **off by default** and turned on per account (see [Advanced Features & Permissions](#guide/permissions)). Once on, the round chat button ({{icon fa-solid fa-comments}}) at the bottom right of every tab opens it. On a wide screen (1200px and up) the panel docks beside the page, which narrows to make room. Drag its left edge to make it wider or narrower, from 320px up to 60% of the window or 960px, whichever is less; double-click the edge to reset it. The width is remembered on this device. On a smaller screen the panel floats above the button, and on a phone it fills the screen.
 
 **Minimize** ({{icon fa-solid fa-minus}}, or {{kbd Esc}}) hides the panel and keeps the chat, a pending preview, and any reply still being written; a dot on the chat button tells you when a reply arrives. **Close** ({{icon fa-solid fa-xmark}}) also stops a reply in progress, and a pending preview counts as discarded. The **?** beside them opens this section.
+
+Type in the chat box and press {{kbd Enter}} to send ({{kbd Shift}}+{{kbd Enter}} for a new line). The box grows with your message up to 8 lines (6 on a phone), then scrolls.
 
 Each plan has its own chat, saved in this browser so it comes back after a reload, and the line under the chat box shows whether the prompt cache is warm. See [AI Assistant: Saved Chats, Cache & Privacy](#guide/ai-assistant-chats).
 

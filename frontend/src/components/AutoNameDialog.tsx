@@ -38,6 +38,10 @@ export interface AutoNameDialogProps {
   startCity: string | null;
   /** Some places are still being looked up. */
   labelsLoading: boolean;
+  /** Places the course needs that have no name: lookups that failed. */
+  missingPlaces: number;
+  /** Look up again the places that weren't found. */
+  onRetryLookups: () => void;
   onCancel: () => void;
   onApply: (
     items: AutoNameItem[],
@@ -80,9 +84,17 @@ function AutoNameBody({
   cityLabels,
   startCity,
   labelsLoading,
+  missingPlaces,
+  onRetryLookups,
   onCancel,
   onApply,
 }: AutoNameDialogProps) {
+  // Opening the dialog tries once more for places an earlier lookup missed.
+  useEffect(() => {
+    if (missingPlaces > 0 && !labelsLoading) onRetryLookups();
+    // Only on open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [settings, setSettings] = useState<AutoNameSettings>(
     () => form.autoName ?? DEFAULT_AUTO_NAME_SETTINGS,
   );
@@ -408,9 +420,20 @@ function AutoNameBody({
       </div>
       <div className="legend-footer an-footer">
         <span className="an-muted">
-          {labelsLoading
-            ? "Some places are still being looked up; their rows can't be named yet."
-            : "You can undo this for a few seconds after renaming."}
+          {labelsLoading ? (
+            "Some places are still being looked up; their rows can't be named yet."
+          ) : missingPlaces > 0 ? (
+            <>
+              {missingPlaces === 1
+                ? "1 place couldn't be found."
+                : `${missingPlaces} places couldn't be found.`}
+              <button type="button" className="an-link-btn" onClick={onRetryLookups}>
+                Look up again
+              </button>
+            </>
+          ) : (
+            "You can undo this for a few seconds after renaming."
+          )}
         </span>
         <button type="button" className="action-btn an-btn-ghost" onClick={onCancel}>
           Cancel
