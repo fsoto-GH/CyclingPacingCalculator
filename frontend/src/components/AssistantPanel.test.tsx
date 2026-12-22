@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CourseForm } from "../types";
 import { makeDefaultSegment, makeDefaultSplit } from "../defaults";
 import type { runTurn } from "../ai/agentLoop";
-import { KEY_STORAGE } from "../ai/client";
+import { KEY_OWNER_STORAGE, KEY_STORAGE, setKey } from "../ai/keyStore";
+import { CHAT_PREFIX, loadChat, saveChat } from "../ai/chatStore";
 import AssistantPanel from "./AssistantPanel";
 
 let host: HTMLDivElement;
@@ -60,6 +61,8 @@ const flush = () => act(async () => {
 function renderPanel(overrides: Partial<Parameters<typeof AssistantPanel>[0]> = {}) {
   const props = {
     open: true,
+    userId: "alice",
+    planKey: "plan:1",
     onMinimize: vi.fn(),
     onClose: vi.fn(),
     onUnread: vi.fn(),
@@ -86,11 +89,19 @@ describe("AssistantPanel", () => {
     act(() => type(input, "  sk-ant-test  "));
     act(() => q<HTMLButtonElement>("button[type=submit]")!.click());
     expect(localStorage.getItem(KEY_STORAGE)).toBe("sk-ant-test");
+    expect(localStorage.getItem(KEY_OWNER_STORAGE)).toBe("alice");
     expect(q("#assistant-input")).not.toBeNull();
   });
 
+  it("never uses a key another account saved", () => {
+    setKey("sk-ant-bobs", "bob");
+    renderPanel();
+    expect(q("#assistant-key")).not.toBeNull();
+    expect(q("#assistant-input")).toBeNull();
+  });
+
   it("shows a proposal and applies it", async () => {
-    localStorage.setItem(KEY_STORAGE, "sk-ant-test");
+    setKey("sk-ant-test", "alice");
     let toolResult: unknown;
     const turnRunner = vi.fn(async (_history, _text, h) => {
       toolResult = await h.onProposal({
@@ -131,7 +142,7 @@ describe("AssistantPanel", () => {
   });
 
   it("returns invalid proposals to the loop without showing a card", async () => {
-    localStorage.setItem(KEY_STORAGE, "sk-ant-test");
+    setKey("sk-ant-test", "alice");
     let toolResult: unknown;
     const turnRunner = (async (_history, _text, h) => {
       toolResult = await h.onProposal({
@@ -149,7 +160,7 @@ describe("AssistantPanel", () => {
   });
 
   it("Close stops the turn and resolves a pending proposal as rejected", async () => {
-    localStorage.setItem(KEY_STORAGE, "sk-ant-test");
+    setKey("sk-ant-test", "alice");
     let toolResult: unknown;
     let aborted = false;
     const turnRunner = (async (_history, _text, h) => {
@@ -175,7 +186,7 @@ describe("AssistantPanel", () => {
   });
 
   it("Minimize keeps the chat, the running turn and a pending proposal", async () => {
-    localStorage.setItem(KEY_STORAGE, "sk-ant-test");
+    setKey("sk-ant-test", "alice");
     let toolResult: unknown;
     let aborted = false;
     const turnRunner = (async (_history, _text, h) => {
@@ -216,7 +227,7 @@ describe("AssistantPanel", () => {
   });
 
   it("flags a reply that arrives while minimized, and not one that arrives while open", async () => {
-    localStorage.setItem(KEY_STORAGE, "sk-ant-test");
+    setKey("sk-ant-test", "alice");
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
     const turnRunner = (async () => {
@@ -244,7 +255,7 @@ describe("AssistantPanel", () => {
   });
 
   it("renders replies as safe Markdown and the rider's own text as plain text", async () => {
-    localStorage.setItem(KEY_STORAGE, "sk-ant-test");
+    setKey("sk-ant-test", "alice");
     const reply = [
       "Change **Seg 1**:",
       "",
@@ -307,7 +318,7 @@ describe("AssistantPanel", () => {
   });
 
   it("numbers a loose list (blank lines between items) as one list", async () => {
-    localStorage.setItem(KEY_STORAGE, "sk-ant-test");
+    setKey("sk-ant-test", "alice");
     const reply = "1. one\n\n2. two\n\nA note.\n\n3. three";
     const turnRunner = (async () => ({ text: reply, stopReason: "end_turn" })) as unknown as typeof runTurn;
     renderPanel({ turnRunner });
@@ -322,7 +333,7 @@ describe("AssistantPanel", () => {
   });
 
   it("keeps a failed request in the chat, and a resend then works", async () => {
-    localStorage.setItem(KEY_STORAGE, "sk-ant-test");
+    setKey("sk-ant-test", "alice");
     let calls = 0;
     const turnRunner = (async () => {
       calls++;
@@ -350,7 +361,7 @@ describe("AssistantPanel", () => {
   });
 
   it("sends a message once when Enter is pressed twice quickly", async () => {
-    localStorage.setItem(KEY_STORAGE, "sk-ant-test");
+    setKey("sk-ant-test", "alice");
     const turnRunner = vi.fn(async () => ({ text: "ok", stopReason: "end_turn" }));
     renderPanel({ turnRunner: turnRunner as unknown as typeof runTurn });
     const input = q<HTMLTextAreaElement>("#assistant-input")!;
@@ -362,6 +373,167 @@ describe("AssistantPanel", () => {
     });
     await flush();
     expect(turnRunner).toHaveBeenCalledTimes(1);
+  });
+
+  describe("saved chats", () => {
+    const reply = (text: string, usage?: { read: number; written: number; uncached: number }) =>
+      (async (history: unknown[], userText: string, h: Parameters<typeof runTurn>[2]) => {
+        history.push({ role: "user", content: userText });
+        if (usage) {
+          h.onUsage?.(
+            {
+              input_tokens: usage.uncached,
+              cache_read_input_tokens: usage.read,
+              cache_creation_input_tokens: usage.written,
+              output_tokens: 5,
+            } as Parameters<NonNullable<typeof h.onUsage>>[0],
+            Date.now(),
+          );
+        }
+        history.push({ role: "assistant", content: [{ type: "text", text }] });
+        return { text, stopReason: "end_turn" };
+      }) as unknown as typeof runTurn;
+
+    async function send(text: string) {
+      act(() => type(q<HTMLTextAreaElement>("#assistant-input")!, text));
+      act(() => q<HTMLButtonElement>(".assistant-input-row button[type=submit]")!.click());
+      await flush();
+    }
+
+    const shownTexts = () => [...host.querySelectorAll(".assistant-msg")].map((el) => el.textContent);
+
+    it("comes back after a reload, for the same rider and plan only", async () => {
+      setKey("sk-ant-test", "alice");
+      renderPanel({ turnRunner: reply("Seg 1 has 2 splits.") });
+      await send("how many splits?");
+      expect(loadChat("alice", "plan:1")!.history).toHaveLength(2);
+
+      // A reload: a fresh panel for the same rider and plan.
+      act(() => root.unmount());
+      root = createRoot(host);
+      renderPanel();
+      expect(shownTexts()).toEqual(["how many splits?", "Seg 1 has 2 splits."]);
+
+      // Another rider, or another plan, never sees it.
+      for (const other of [{ userId: "bob" }, { planKey: "plan:2" }]) {
+        act(() => root.unmount());
+        root = createRoot(host);
+        renderPanel(other);
+        expect(shownTexts()).toEqual([]);
+      }
+    });
+
+    it("sends the restored history with the next message", async () => {
+      setKey("sk-ant-test", "alice");
+      saveChat("alice", "plan:1", {
+        items: [
+          { kind: "user", text: "first" },
+          { kind: "assistant", text: "one" },
+        ],
+        history: [
+          { role: "user", content: "first" },
+          { role: "assistant", content: [{ type: "text", text: "one" }] },
+        ],
+        cache: null,
+      });
+      const seen: number[] = [];
+      const turnRunner = (async (history: unknown[]) => {
+        seen.push(history.length);
+        return { text: "two", stopReason: "end_turn" };
+      }) as unknown as typeof runTurn;
+      renderPanel({ turnRunner });
+      await send("second");
+      expect(seen).toEqual([2]);
+    });
+
+    it("New chat deletes this plan's saved chat; Clear key deletes every chat", async () => {
+      setKey("sk-ant-test", "alice");
+      saveChat("alice", "plan:2", {
+        items: [{ kind: "user", text: "other plan" }],
+        history: [{ role: "user", content: "other plan" }],
+        cache: null,
+      });
+      renderPanel({ turnRunner: reply("ok") });
+      await send("hello");
+      expect(loadChat("alice", "plan:1")).not.toBeNull();
+
+      const toolbarButton = (label: string) =>
+        [...host.querySelectorAll<HTMLButtonElement>(".assistant-toolbar button")].find((b) =>
+          b.textContent?.includes(label),
+        )!;
+      act(() => toolbarButton("New chat").click());
+      expect(shownTexts()).toEqual([]);
+      expect(loadChat("alice", "plan:1")).toBeNull();
+      expect(loadChat("alice", "plan:2")).not.toBeNull();
+
+      await send("again");
+      act(() => toolbarButton("Clear key").click());
+      expect(localStorage.getItem(KEY_STORAGE)).toBeNull();
+      expect(Object.keys(localStorage).filter((k) => k.startsWith(CHAT_PREFIX))).toEqual([]);
+    });
+
+    it("notes in the chat when Close stops a reply", async () => {
+      setKey("sk-ant-test", "alice");
+      const turnRunner = (() => new Promise(() => {})) as unknown as typeof runTurn;
+      const props = renderPanel({ turnRunner });
+      await send("long question");
+      act(() => q<HTMLButtonElement>("button[aria-label=Close]")!.click());
+      expect(props.onClose).toHaveBeenCalled();
+      expect(shownTexts()).toContain("Stopped: you closed the assistant.");
+    });
+
+    describe("cache status", () => {
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+      const status = () => q(".assistant-cache")!;
+
+      it("is cold before the first message, then warm with a countdown, then expired", async () => {
+        setKey("sk-ant-test", "alice");
+        // A fake clock for the countdown (setTimeout stays real for flush()).
+        vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+        renderPanel({ turnRunner: reply("ok", { read: 900, written: 50, uncached: 50 }) });
+        expect(status().className).toContain("assistant-cache--cold");
+        expect(status().querySelector("a.help-link")!.getAttribute("href")).toBe("#guide/ai-assistant-chats");
+
+        await send("hello");
+        expect(status().className).toContain("assistant-cache--warm");
+        expect(status().textContent).toMatch(/5:00 left: 90% of the last request came from it/);
+
+        act(() => {
+          vi.advanceTimersByTime(60_000);
+        });
+        expect(status().textContent).toMatch(/4:00 left/);
+        act(() => {
+          vi.advanceTimersByTime(4 * 60_000 + 1000);
+        });
+        expect(status().className).toContain("assistant-cache--expired");
+      });
+
+      it("says a first request was saved for the next one", async () => {
+        setKey("sk-ant-test", "alice");
+        renderPanel({ turnRunner: reply("ok", { read: 0, written: 4000, uncached: 20 }) });
+        await send("hello");
+        expect(status().textContent).toMatch(/saved for your next message/);
+      });
+
+      it("comes back with the saved chat", async () => {
+        setKey("sk-ant-test", "alice");
+        saveChat("alice", "plan:1", {
+          items: [{ kind: "assistant", text: "hi" }],
+          history: [],
+          cache: { startedAt: Date.now() - 60_000, read: 100, written: 0, uncached: 0 },
+        });
+        renderPanel();
+        expect(status().className).toContain("assistant-cache--warm");
+        expect(status().textContent).toMatch(/4:00 left/);
+      });
+    });
+  });
+
+  it("links to its Guide section from the header", () => {
+    renderPanel();
+    expect(q(".assistant-header a.help-link")!.getAttribute("href")).toBe("#guide/ai-assistant");
   });
 
   describe("docked width", () => {

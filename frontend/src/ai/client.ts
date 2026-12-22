@@ -4,35 +4,9 @@
  * the key never reaches the CPC backend.
  */
 import Anthropic from "@anthropic-ai/sdk";
+import { getKey } from "./keyStore";
 
-export const KEY_STORAGE = "cpc-anthropic-key";
-
-export function getKey(): string | null {
-  try {
-    const k = localStorage.getItem(KEY_STORAGE);
-    return k && k.trim() ? k.trim() : null;
-  } catch {
-    return null;
-  }
-}
-
-export function hasKey(): boolean {
-  return getKey() != null;
-}
-
-export function setKey(key: string): void {
-  localStorage.setItem(KEY_STORAGE, key.trim());
-  client = null;
-}
-
-export function clearKey(): void {
-  try {
-    localStorage.removeItem(KEY_STORAGE);
-  } catch {
-    /* storage unavailable: nothing to clear */
-  }
-  client = null;
-}
+export { KEY_STORAGE, clearKey, getKey, hasKey, setKey } from "./keyStore";
 
 let client: Anthropic | null = null;
 let clientKey: string | null = null;

@@ -68,10 +68,12 @@ describe("runTurn", () => {
     const history: MessageParam[] = [];
     const onProposal = vi.fn(async () => ({ status: "applied", changed: 14 }));
     const onText = vi.fn();
+    const onUsage = vi.fn();
+    const before = Date.now();
     const result = await runTurn(
       history,
       "Clear down time on all splits",
-      { getPlan: () => ({ segments: [] }), onProposal, onText },
+      { getPlan: () => ({ segments: [] }), onProposal, onText, onUsage },
       send,
     );
 
@@ -103,7 +105,13 @@ describe("runTurn", () => {
       output_config: { effort: "low" },
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
+      // Automatic caching for the conversation (the system prompt has its own).
+      cache_control: { type: "ephemeral" },
     });
+    // Usage is reported for every request, with when it started.
+    expect(onUsage).toHaveBeenCalledTimes(3);
+    expect(onUsage.mock.calls[0][0]).toEqual({ input_tokens: 1, output_tokens: 1 });
+    expect(onUsage.mock.calls[0][1]).toBeGreaterThanOrEqual(before);
     expect(requests[0].tools).toEqual(TOOLS);
     expect(requests[0]).not.toHaveProperty("thinking");
     expect(requests[0]).not.toHaveProperty("tool_choice");

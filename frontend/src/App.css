@@ -14446,6 +14446,11 @@ html.assistant-resizing * {
   gap: 0.15rem;
 }
 
+/* The Guide's "?" beside Minimize and Close. */
+.assistant-header-actions .assistant-help {
+  margin-right: 0.4rem;
+}
+
 .assistant-icon-btn {
   display: flex;
   align-items: center;
@@ -14672,6 +14677,35 @@ html.assistant-resizing * {
   gap: 0.5rem;
   padding: 0.6rem 0.75rem;
   border-top: 1px solid #2e2e2e;
+}
+
+/* Under the chat box: the prompt cache's state, and a note if saving failed. */
+.assistant-footer {
+  flex: none;
+  padding: 0 0.75rem 0.5rem;
+}
+
+.assistant-cache,
+.assistant-save-note {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  font-size: 0.72rem;
+  color: #8b95a5;
+}
+
+.assistant-cache--cold > i {
+  color: #60a5fa;
+}
+
+.assistant-cache--warm > i {
+  color: #f59e0b;
+}
+
+.assistant-save-note {
+  margin-bottom: 0.3rem;
+  color: #fbbf24;
 }
 
 .assistant-input.split-notes-textarea {
@@ -15082,8 +15116,8 @@ html.assistant-resizing * {
     font-size: 1.1rem;
   }
 
-  .assistant-input-row {
-    padding-bottom: calc(0.6rem + env(safe-area-inset-bottom, 0px));
+  .assistant-footer {
+    padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
   }
 
   .assistant-panel .field input[type="password"],

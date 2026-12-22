@@ -1186,11 +1186,13 @@ Saved plans, sharing, settings sync and RideWithGPS route search also need the a
         body: `
 The assistant is **off by default** and turned on per account (see [Advanced Features & Permissions](#guide/permissions)). Once on, the round chat button ({{icon fa-solid fa-comments}}) at the bottom right of every tab opens it. On a wide screen (1200px and up) the panel docks beside the page, which narrows to make room. Drag its left edge to make it wider or narrower, from 320px up to 60% of the window or 960px, whichever is less; double-click the edge to reset it. The width is remembered on this device. On a smaller screen the panel floats above the button, and on a phone it fills the screen.
 
-**Minimize** ({{icon fa-solid fa-minus}}, or {{kbd Esc}}) hides the panel and keeps the chat, a pending preview, and any reply still being written; a dot on the chat button tells you when a reply arrives. **Close** ({{icon fa-solid fa-xmark}}) also stops a reply in progress, and a pending preview counts as discarded.
+**Minimize** ({{icon fa-solid fa-minus}}, or {{kbd Esc}}) hides the panel and keeps the chat, a pending preview, and any reply still being written; a dot on the chat button tells you when a reply arrives. **Close** ({{icon fa-solid fa-xmark}}) also stops a reply in progress, and a pending preview counts as discarded. The **?** beside them opens this section.
+
+Each plan has its own chat, saved in this browser so it comes back after a reload, and the line under the chat box shows whether the prompt cache is warm. See [AI Assistant: Saved Chats, Cache & Privacy](#guide/ai-assistant-chats).
 
 #### Your API key
 
-It uses **your own Anthropic API key**. Paste it once: it's stored only in this browser and sent only to Anthropic, never to the app's server. Anthropic bills you; a bulk edit typically costs a few cents. **Clear key** removes it.
+It uses **your own Anthropic API key**. Paste it once: it's stored only in this browser, tied to your account, and sent only to Anthropic, never to the app's server. Anthropic bills you; a bulk edit typically costs a few cents. **Clear key** removes it, and signing out deletes it, so on a shared computer nobody else can use it.
 
 #### What it sees
 
@@ -1211,8 +1213,47 @@ Clearing a value makes it inherit: a cleared [down time](#guide/term-down-time-r
 - It can't draw or change the route; it works on the loaded GPX or RideWithGPS route.
 - It can't add or remove segments or splits, or edit stop details, yet.
 - [Transit segments](#guide/transit-segments) are never edited.
-- Chats aren't saved. Minimizing or closing the panel keeps the chat until you reload; **New chat** starts over.
 - It can make mistakes: check the preview before you apply.
+`,
+      },
+      {
+        id: "ai-assistant-chats",
+        title: "AI Assistant: Saved Chats, Cache & Privacy",
+        summary:
+          "How the assistant keeps one chat per plan, what the prompt cache status means, and when saved chats are deleted.",
+        keywords:
+          "ai assistant chat history saved per plan reload prompt cache warm cold expired cost privacy delete sign out clear key new chat",
+        requires: ["signed-in"],
+        body: `
+#### One chat per plan
+
+Each plan has its own chat, saved in this browser so it's still there after a reload.
+
+- A plan saved to your account keeps its chat: open it again from **My Plans** and the chat comes back.
+- The unsaved plan in the form has a chat too. **Save** keeps that chat with the new plan; **Save as…** on a saved plan copies the chat to the copy.
+- Loading another plan, an example or a file, or **Reset**, opens that plan's chat (a new one for anything unsaved). The replaced unsaved plan's chat is deleted.
+- If the page reloads while a reply is being written or a preview is waiting, the chat says so and nothing is changed: ask again.
+- A chat is saved up to about 1 MB of text, a long conversation. Past that the panel stops saving it and asks you to start a **New chat**. The 20 most recently used chats are kept; older ones are deleted.
+
+#### Privacy and clean-up
+
+A chat holds a summary of your plan, so:
+
+- It's stored only in this browser, under your account, and never sent to the app's server.
+- Signing out (**Sign out**, or a session that ends, also from another tab) deletes every saved chat and your API key on this device.
+- When someone signs in on this browser, chats and keys saved by any other account are deleted first, so nobody sees another account's chats or uses another account's key.
+- **Clear key** deletes your API key and every saved chat. **New chat** deletes the current plan's chat. Deleting a plan in **My Plans** deletes its chat.
+- What each request sends to Anthropic is listed under [What it sees](#guide/ai-assistant).
+
+#### The prompt cache
+
+Every message sends the assistant's instructions, the Guide's table of contents and the whole chat so far. Anthropic's **prompt cache** keeps that for **5 minutes** after each request, private to your API key's organization. Reading it back costs about a twentieth of the normal price, so a quick follow-up is cheap and a long chat stays affordable. The line under the chat box shows its state:
+
+- {{icon fa-solid fa-snowflake}} **Cache cold:** nothing cached yet (a new chat, or nothing sent recently). The next message is sent at full price, and cached for the one after.
+- {{icon fa-solid fa-fire}} **Cache warm, m:ss left:** the time until it expires, and how much of the last request came from it. Each message sent before it runs out reads the chat cheaply and restarts the timer.
+- {{icon fa-solid fa-hourglass-end}} **Cache expired:** the next message re-sends the whole chat at full price. For a long chat about something new, a **New chat** is cheaper.
+
+The countdown starts when a request starts, so it's approximate. Coming back to a chat within 5 minutes, even after a reload, still finds it warm.
 `,
       },
     ],
@@ -1448,8 +1489,11 @@ Hours entries are \`{ "mode": "hours" | "24h" | "closed", "opens": "HH:MM", "clo
 | localStorage | \`rwgps_access_token\`, \`rwgps_user_id\` | RideWithGPS authorization |
 | localStorage | \`geo:*\` | Cached city labels |
 | localStorage | \`split_map_route_colour_v1\` | How split maps colour the route (Plain, Surface, Road or Light) |
-| localStorage | \`cpc-anthropic-key\` | Your Anthropic API key for the [AI Assistant](#guide/ai-assistant) |
+| localStorage | \`cpc-anthropic-key\` | Your Anthropic API key for the [AI Assistant](#guide/ai-assistant), deleted when you sign out |
+| localStorage | \`cpc-anthropic-key-owner\` | Which account saved that key |
 | localStorage | \`cpc-assistant-width\` | The width you dragged the docked [AI Assistant](#guide/ai-assistant) panel to |
+| localStorage | \`cpc-assistant-chat:…\` | Saved [AI Assistant chats](#guide/ai-assistant-chats), one per account and plan |
+| localStorage | \`cpc-assistant-local-plan\` | Which saved chat belongs to the unsaved plan in the form |
 | IndexedDB | \`ultra-cycling-planner-gpx\` | GPX files, by file name and as \`current\` |
 | sessionStorage | \`om-*\` | Cached weather (1 hour) |
 

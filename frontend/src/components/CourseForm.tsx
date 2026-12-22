@@ -129,6 +129,7 @@ import NumberInput from "./NumberInput";
 import { useAuth } from "../auth/useAuth";
 import { getRwgpsToken, RwgpsError } from "../rwgpsAuth";
 import { useGuideRoute } from "../guide/guideRoute";
+import { forgetAssistantData, useAssistantChats } from "../hooks/useAssistantChats";
 import { FieldLabel, HelpLink } from "./HelpLink";
 import { AutoNameDialog } from "./AutoNameDialog";
 import { QuickSetupDialog, type QuickSetupResult } from "./QuickSetupDialog";
@@ -1175,6 +1176,8 @@ export default function CourseForm() {
         toSave,
       );
       setActivePlan(created);
+      // The assistant chat goes with the plan; a reply in progress carries on.
+      planSaved(created.id);
       savePlanCleanState(created.id, toSave);
       setRacePlanSavedVersion((v) => v + 1);
       setSavePlanPublic(false);
@@ -1217,6 +1220,8 @@ export default function CourseForm() {
         // Plan was deleted externally — clear it and let the user save as new
         const { is_public } = activePlan;
         setActivePlan(null);
+        // The form is now an unsaved plan: its assistant chat moves with it.
+        planGone();
         setSavePlanPublic(is_public);
         setSavePlanError("This plan no longer exists — save it as a new plan.");
         setSavePlanOpen(true);
@@ -1355,6 +1360,15 @@ export default function CourseForm() {
     setAssistantOpen(false);
     requestAnimationFrame(() => assistantLauncherRef.current?.focus());
   }, []);
+  // One saved assistant chat per plan, and the privacy clean-up around it.
+  const { chatKey, chatEpoch, newUnsavedPlan, openSavedPlan, planSaved, planGone } =
+    useAssistantChats(user?.id ?? null, activePlan?.id ?? null);
+  // Signing out deletes saved chats and the API key: now, and again once
+  // the panel has gone (useAssistantChats), in case a reply saved meanwhile.
+  const signOut = useCallback(() => {
+    forgetAssistantData();
+    logout();
+  }, [logout]);
 
   // Keep AmenityContext in sync when settings load/update from DB.
   useEffect(() => {
@@ -1439,6 +1453,7 @@ export default function CourseForm() {
   }, [pendingUnitSystem]);
 
   const handleReset = useCallback(() => {
+    newUnsavedPlan();
     setForm(INITIAL_FORM);
     setResult(null);
     setApiError(null);
@@ -1464,7 +1479,7 @@ export default function CourseForm() {
     clearGpx().catch(() => {
       /* IDB unavailable */
     });
-  }, []);
+  }, [newUnsavedPlan]);
 
   const handleConfirmReset = useCallback(() => {
     handleReset();
@@ -1574,6 +1589,9 @@ export default function CourseForm() {
     (example: CourseFormState, gpxUrl?: string) => {
       // Plans and files come from outside: make their Auto-Name fields safe.
       setForm(stripIntermediateStopDistance(sanitizeLoadedAutoName(example)));
+      // A new plan in the form: a new chat (handleLoadRacePlan then picks the
+      // saved plan's chat).
+      newUnsavedPlan();
       setAutoNameUndo(null);
       setAutoNameDismissed(null);
       setOutdatedAutoNames([]);
@@ -1642,7 +1660,7 @@ export default function CourseForm() {
           setGpxLoading(false);
         });
     },
-    [],
+    [newUnsavedPlan],
   );
 
   // Auto-load an example on first mount when ?example_name=<url_name> is present.
@@ -1907,6 +1925,7 @@ export default function CourseForm() {
       handleLoadExample(loadedForm);
       // handleLoadExample clears activePlan; restore it after.
       setActivePlan(plan);
+      openSavedPlan(plan.id);
       // Snapshot clean state after the loaded form is committed.
       pendingLoadedPlanCleanSnapshotRef.current = plan.id;
 
@@ -1949,7 +1968,7 @@ export default function CourseForm() {
           );
         });
     },
-    [handleLoadExample],
+    [handleLoadExample, openSavedPlan],
   );
 
   const handleGpxLoad = useCallback(
@@ -3697,7 +3716,7 @@ export default function CourseForm() {
                 <button
                   type="button"
                   className="signout-btn nav-btn"
-                  onClick={logout}
+                  onClick={signOut}
                 >
                   Sign out
                 </button>
@@ -3925,7 +3944,7 @@ export default function CourseForm() {
                     type="button"
                     className="signout-btn nav-btn"
                     onClick={() => {
-                      logout();
+                      signOut();
                       setNavOpen(false);
                     }}
                   >
@@ -4630,6 +4649,9 @@ export default function CourseForm() {
             <Suspense fallback={null}>
               {enableAiAssistant && user && assistantLoaded && (
                 <AssistantPanel
+                  key={`${user.id}|${chatEpoch}`}
+                  userId={user.id}
+                  planKey={chatKey}
                   open={assistantOpen}
                   onMinimize={hideAssistant}
                   onClose={hideAssistant}

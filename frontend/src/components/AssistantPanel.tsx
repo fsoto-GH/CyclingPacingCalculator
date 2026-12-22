@@ -5,8 +5,10 @@
  * the button, and phones show it as a full-screen sheet (all in App.css).
  *
  * Calls go from the browser to the Claude API with the rider's own key. The
- * conversation lives in this component for the session only: it stays
- * mounted while minimized, so a running reply carries on in the background.
+ * panel stays mounted while minimized, so a running reply carries on in the
+ * background. Each chat is saved per rider and plan (ai/chatStore) and comes
+ * back after a reload; CourseForm remounts the panel (a new `key`) when the
+ * plan in the form changes, so one instance only ever holds one plan's chat.
  */
 import {
   useCallback,
@@ -19,12 +21,25 @@ import {
 } from "react";
 import type { CourseForm } from "../types";
 import { runTurn, type MessageParam } from "../ai/agentLoop";
+import {
+  clearChats,
+  loadChat,
+  saveChat,
+  type CacheInfo,
+  type ChatItem,
+  type SaveResult,
+} from "../ai/chatStore";
 import { clearKey, describeError, hasKey, isAbortError, setKey } from "../ai/client";
 import { applyEditOps, type Change, type ProposeEditsInput } from "../ai/editOps";
 import GuideMarkdown from "../guide/GuideMarkdown";
+import { HelpLink } from "./HelpLink";
 
 export interface AssistantPanelProps {
   open: boolean;
+  /** The signed-in rider: chats are saved under their account id. */
+  userId: string;
+  /** The plan's chat key (ai/chatStore): a saved plan's, or the unsaved one's. */
+  planKey: string;
   /** Hides the panel and keeps everything, a running reply included. */
   onMinimize: () => void;
   /** Hides the panel and stops a running reply (a waiting proposal is discarded). */
@@ -49,11 +64,55 @@ export interface AssistantPanelProps {
   turnRunner?: typeof runTurn;
 }
 
-type ChatItem =
-  | { kind: "user" | "assistant"; text: string }
-  | { kind: "notice"; text: string }
-  /** A request that failed; kept in the chat so a resent message makes sense. */
-  | { kind: "error"; text: string };
+/** How long a prompt-cache entry lives after the request that last used it. */
+const CACHE_TTL_MS = 5 * 60_000;
+
+/**
+ * The prompt cache's state, under the chat box: whether the next message can
+ * re-read the instructions and earlier turns cheaply, and for how long.
+ */
+function CacheStatus({ cache }: { cache: CacheInfo | null }) {
+  const [now, setNow] = useState(() => Date.now());
+  const expiresAt = cache ? cache.startedAt + CACHE_TTL_MS : 0;
+  useEffect(() => {
+    setNow(Date.now());
+    if (!cache || Date.now() >= expiresAt) return;
+    const timer = setInterval(() => {
+      const t = Date.now();
+      setNow(t);
+      if (t >= expiresAt) clearInterval(timer);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [cache, expiresAt]);
+
+  let icon = "fa-snowflake";
+  let text = "Cache cold: the next message is sent at full price.";
+  let state = "cold";
+  if (cache && cache.read + cache.written === 0) {
+    text = "The last request didn't use the cache.";
+  } else if (cache && now < expiresAt) {
+    const left = Math.ceil((expiresAt - now) / 1000);
+    const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+    const total = cache.read + cache.written + cache.uncached;
+    const share = total > 0 ? Math.round((cache.read / total) * 100) : 0;
+    icon = "fa-fire";
+    state = "warm";
+    text =
+      cache.read > 0
+        ? `Cache warm, ${clock} left: ${share}% of the last request came from it.`
+        : `Cache warm, ${clock} left: saved for your next message.`;
+  } else if (cache) {
+    icon = "fa-hourglass-end";
+    state = "expired";
+    text = "Cache expired: the next message re-sends the chat at full price.";
+  }
+  return (
+    <p className={`assistant-cache assistant-cache--${state}`}>
+      <i className={`fa-solid ${icon}`} aria-hidden="true" /> {text}{" "}
+      <HelpLink section="ai-assistant-chats" />
+    </p>
+  );
+}
 
 // ── Docked width (≥ 1200px): the rider can drag the panel's left edge. ──
 const WIDTH_KEY = "cpc-assistant-width";
@@ -163,6 +222,8 @@ function groupChanges(changes: Change[]): ChangeGroup[] {
 
 export default function AssistantPanel({
   open,
+  userId,
+  planKey,
   onMinimize,
   onClose,
   onUnread,
@@ -175,9 +236,13 @@ export default function AssistantPanel({
   onUndo,
   turnRunner = runTurn,
 }: AssistantPanelProps) {
-  const [keySaved, setKeySaved] = useState(() => hasKey());
+  const [keySaved, setKeySaved] = useState(() => hasKey(userId));
   const [keyDraft, setKeyDraft] = useState("");
-  const [items, setItems] = useState<ChatItem[]>([]);
+  /** The chat saved for this rider and plan, read once when the panel mounts. */
+  const [saved] = useState(() => loadChat(userId, planKey));
+  const [items, setItems] = useState<ChatItem[]>(() => saved?.items ?? []);
+  const [cache, setCache] = useState<CacheInfo | null>(() => saved?.cache ?? null);
+  const [saveResult, setSaveResult] = useState<SaveResult>("saved");
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
@@ -204,7 +269,7 @@ export default function AssistantPanel({
     if (!openRef.current) onUnreadRef.current?.();
   }, []);
 
-  const historyRef = useRef<MessageParam[]>([]);
+  const historyRef = useRef<MessageParam[]>(saved?.history ?? []);
   const ctrlRef = useRef<AbortController | null>(null);
   const pendingRef = useRef<PendingProposal | null>(null);
   /** Bumped on New chat / abort so a finished old turn doesn't write to the new chat. */
@@ -243,6 +308,12 @@ export default function AssistantPanel({
 
   // Abort on unmount.
   useEffect(() => () => abortTurn(), [abortTurn]);
+
+  // Save the chat after every change. The history (a ref) changes during a
+  // turn too; a reload mid-turn is repaired when the chat is loaded.
+  useEffect(() => {
+    setSaveResult(saveChat(userId, planKey, { items, history: historyRef.current, cache }));
+  }, [userId, planKey, items, busy, pending, cache]);
 
   // Apply the docked width now and whenever the window resizes.
   useEffect(() => {
@@ -296,9 +367,10 @@ export default function AssistantPanel({
 
   /** Close stops a running reply; Minimize (and Esc) keeps it going. */
   const close = useCallback(() => {
+    if (ctrlRef.current) push({ kind: "notice", text: "Stopped: you closed the assistant." });
     abortTurn();
     onClose();
-  }, [abortTurn, onClose]);
+  }, [abortTurn, onClose, push]);
 
   // Esc minimizes, unless it is closing a dialog (the Guide) opened over the panel.
   useEffect(() => {
@@ -360,6 +432,15 @@ export default function AssistantPanel({
         onStatus: (s) => {
           if (gen === genRef.current) setStatus(s);
         },
+        onUsage: (u, startedAt) => {
+          if (gen !== genRef.current) return;
+          setCache({
+            startedAt,
+            read: u.cache_read_input_tokens ?? 0,
+            written: u.cache_creation_input_tokens ?? 0,
+            uncached: u.input_tokens,
+          });
+        },
         signal: ctrl.signal,
       });
       if (gen !== genRef.current) return;
@@ -402,13 +483,19 @@ export default function AssistantPanel({
     settle({ status: "rejected", reason: "rider discarded" });
   };
 
-  const newChat = () => {
+  /** Empties the chat; the save effect then deletes the saved copy. */
+  const resetChat = () => {
     abortTurn();
     genRef.current++;
     historyRef.current = [];
     setItems([]);
+    setCache(null);
     setError(null);
     setInput("");
+  };
+
+  const newChat = () => {
+    resetChat();
     inputRef.current?.focus();
   };
 
@@ -417,7 +504,7 @@ export default function AssistantPanel({
     const k = keyDraft.trim();
     if (!k) return;
     try {
-      setKey(k);
+      setKey(k, userId);
     } catch {
       setError("Couldn't save the key: this browser's storage is unavailable.");
       return;
@@ -427,11 +514,12 @@ export default function AssistantPanel({
     setKeySaved(true);
   };
 
+  /** Forgets the key and, for privacy, every saved chat on this device. */
   const forgetKey = () => {
-    abortTurn();
+    resetChat();
     clearKey();
+    clearChats();
     setKeySaved(false);
-    setError(null);
   };
 
   if (!open) return null;
@@ -461,6 +549,7 @@ export default function AssistantPanel({
           <span className="app-tab-beta">beta</span>
         </h2>
         <div className="assistant-header-actions">
+          <HelpLink section="ai-assistant" className="assistant-help" />
           <button
             type="button"
             className="assistant-icon-btn"
@@ -501,7 +590,7 @@ export default function AssistantPanel({
             type="button"
             className="legend-guide-btn"
             onClick={forgetKey}
-            title="Remove your API key from this browser"
+            title="Remove your API key and every saved chat from this browser"
           >
             <i className="fa-solid fa-key" aria-hidden="true" /> Clear key
           </button>
@@ -663,6 +752,17 @@ export default function AssistantPanel({
               <i className="fa-solid fa-paper-plane" aria-hidden="true" />
             </button>
           </form>
+          <div className="assistant-footer">
+            {saveResult !== "saved" && (
+              <p className="assistant-save-note" role="status">
+                <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />{" "}
+                {saveResult === "too-large"
+                  ? "This chat is too long to save: a reload would bring back only its earlier part. Start a New chat to keep saving."
+                  : "This browser couldn't save the chat, so it lasts only until you reload."}
+              </p>
+            )}
+            <CacheStatus cache={cache} />
+          </div>
         </>
       )}
     </aside>

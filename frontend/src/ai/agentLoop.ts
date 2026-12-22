@@ -42,6 +42,8 @@ export interface TurnHandlers {
   /** Text Claude writes alongside tool calls, before the final answer. */
   onText?(text: string): void;
   onStatus?(status: string): void;
+  /** Each request's token use, with the time it started (for the cache status). */
+  onUsage?(usage: Message["usage"], startedAt: number): void;
   signal?: AbortSignal;
 }
 
@@ -69,6 +71,9 @@ export function buildParams(history: MessageParam[]): StreamParams {
     messages: [...history],
     // Thinking is always adaptive on this model: no `thinking` param.
     output_config: { effort: "low" },
+    // The system prompt has its own breakpoint; this one caches the growing
+    // conversation, so each request re-reads earlier turns at the cache price.
+    cache_control: { type: "ephemeral" },
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
   };
@@ -139,8 +144,10 @@ export async function runTurn(
   for (let i = 0; i < MAX_ITERATIONS; i++) {
     checkAbort();
     h.onStatus?.("Thinking…");
+    const startedAt = Date.now();
     const msg = await send(buildParams(history), { signal });
     checkAbort();
+    h.onUsage?.(msg.usage, startedAt);
     const text = textOf(msg.content);
 
     if (msg.stop_reason === "refusal") {

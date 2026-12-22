@@ -8,6 +8,7 @@ import {
 import type { RacePlanSummary } from "../api";
 import type { CourseForm as CourseFormState } from "../types";
 import { TitleWithHelp } from "./HelpLink";
+import { deletePlanChats, savedPlanKey } from "../ai/chatStore";
 
 const PER_PAGE = 10;
 
@@ -122,6 +123,8 @@ export default function RacePlanModal({
     if (!window.confirm(`Delete "${name}"?`)) return;
     try {
       await deleteRacePlan(id);
+      // Its saved assistant chats go with it.
+      deletePlanChats(savedPlanKey(id));
       // Re-fetch current page (count may have changed)
       setRefreshKey((k) => k + 1);
     } catch {
