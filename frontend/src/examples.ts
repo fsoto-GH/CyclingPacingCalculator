@@ -42,11 +42,13 @@ const SIMPLE_EXAMPLE_FORM: CourseFormState = {
         exampleSplit({
           distance: "50",
           sub_split_mode: "even",
+          sub_split_override: true,
           sub_split_count: "3",
         }),
         exampleSplit({
           distance: "50",
           sub_split_mode: "fixed",
+          sub_split_override: true,
           sub_split_distance: "20",
           last_sub_split_threshold: "20",
           rest_stop: {
@@ -97,6 +99,7 @@ const COMPLEX_EXAMPLE_FORM: CourseFormState = {
         exampleSplit({
           distance: "50",
           sub_split_mode: "even",
+          sub_split_override: true,
           sub_split_count: "3",
           rest_stop: {
             enabled: true,
@@ -119,6 +122,7 @@ const COMPLEX_EXAMPLE_FORM: CourseFormState = {
         exampleSplit({
           distance: "100",
           sub_split_mode: "even",
+          sub_split_override: true,
           sub_split_count: "1",
           down_time: "750",
           differentTimezone: true,
@@ -156,12 +160,14 @@ const COMPLEX_EXAMPLE_FORM: CourseFormState = {
         exampleSplit({
           distance: "150",
           sub_split_mode: "fixed",
+          sub_split_override: true,
           sub_split_distance: "20",
           last_sub_split_threshold: "10",
         }),
         exampleSplit({
           distance: "198",
           sub_split_mode: "fixed",
+          sub_split_override: true,
           sub_split_distance: "20",
           last_sub_split_threshold: "10",
           adjustment_time: "",
@@ -218,6 +224,7 @@ const MISHIGAMI_EXAMPLE_FORM: CourseFormState = {
           name: "Chicago to Milwaukee",
           distance: "114.3",
           sub_split_mode: "fixed",
+          sub_split_override: true,
           sub_split_count: "1",
           sub_split_distance: "50",
           last_sub_split_threshold: "15",
@@ -250,6 +257,7 @@ const MISHIGAMI_EXAMPLE_FORM: CourseFormState = {
           name: "Milwaukee to Green Bay",
           distance: "246.5",
           sub_split_mode: "fixed",
+          sub_split_override: true,
           sub_split_count: "1",
           sub_split_distance: "50",
           last_sub_split_threshold: "15",
@@ -282,6 +290,7 @@ const MISHIGAMI_EXAMPLE_FORM: CourseFormState = {
           name: "Green Bay to Bark River",
           distance: "394.3",
           sub_split_mode: "fixed",
+          sub_split_override: true,
           sub_split_count: "1",
           sub_split_distance: "50",
           last_sub_split_threshold: "15",
@@ -314,6 +323,7 @@ const MISHIGAMI_EXAMPLE_FORM: CourseFormState = {
           name: "Bark River to Blaney Park",
           distance: "480.7",
           sub_split_mode: "fixed",
+          sub_split_override: true,
           sub_split_count: "1",
           sub_split_distance: "50",
           last_sub_split_threshold: "15",
@@ -346,6 +356,7 @@ const MISHIGAMI_EXAMPLE_FORM: CourseFormState = {
           name: "Blaney Park to St Ignace",
           distance: "576.75",
           sub_split_mode: "fixed",
+          sub_split_override: true,
           sub_split_count: "1",
           sub_split_distance: "50",
           last_sub_split_threshold: "15",
@@ -474,6 +485,7 @@ const MISHIGAMI_EXAMPLE_FORM: CourseFormState = {
           name: "St Ignace to Elk Rapids",
           distance: "696.8",
           sub_split_mode: "fixed",
+          sub_split_override: true,
           sub_split_count: "1",
           sub_split_distance: "50",
           last_sub_split_threshold: "15",
@@ -506,6 +518,7 @@ const MISHIGAMI_EXAMPLE_FORM: CourseFormState = {
           name: "Elk Rapids to Manistee",
           distance: "805.3",
           sub_split_mode: "fixed",
+          sub_split_override: true,
           sub_split_count: "1",
           sub_split_distance: "50",
           last_sub_split_threshold: "15",
@@ -538,6 +551,7 @@ const MISHIGAMI_EXAMPLE_FORM: CourseFormState = {
           name: "Manistee to Beechwood",
           distance: "936.2",
           sub_split_mode: "fixed",
+          sub_split_override: true,
           sub_split_count: "1",
           sub_split_distance: "50",
           last_sub_split_threshold: "15",
@@ -570,6 +584,7 @@ const MISHIGAMI_EXAMPLE_FORM: CourseFormState = {
           name: "Beechwood to New Buffalo",
           distance: "1036.2",
           sub_split_mode: "fixed",
+          sub_split_override: true,
           sub_split_count: "1",
           sub_split_distance: "50",
           last_sub_split_threshold: "15",
@@ -602,6 +617,7 @@ const MISHIGAMI_EXAMPLE_FORM: CourseFormState = {
           name: "New Buffalo to Chicago",
           distance: "1115.2",
           sub_split_mode: "fixed",
+          sub_split_override: true,
           sub_split_count: "1",
           sub_split_distance: "50",
           last_sub_split_threshold: "15",
@@ -661,7 +677,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
       splits: [
         {
           distance: "60.7",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -727,7 +743,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "112.5",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -793,7 +809,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "56",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -859,7 +875,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "97",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -938,7 +954,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
       splits: [
         {
           distance: "38",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -1004,7 +1020,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "118",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -1070,7 +1086,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "78",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -1136,7 +1152,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "109",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -1215,7 +1231,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
       splits: [
         {
           distance: "47",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -1281,7 +1297,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "71.5",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -1347,7 +1363,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "120",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -1413,7 +1429,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -1492,7 +1508,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
       splits: [
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -1558,7 +1574,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -1624,7 +1640,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -1690,7 +1706,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -1769,7 +1785,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
       splits: [
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -1835,7 +1851,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -1901,7 +1917,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -1967,7 +1983,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -2046,7 +2062,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
       splits: [
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -2112,7 +2128,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -2178,7 +2194,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -2244,7 +2260,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -2323,7 +2339,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
       splits: [
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -2389,7 +2405,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -2455,7 +2471,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -2521,7 +2537,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -2600,7 +2616,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
       splits: [
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -2666,7 +2682,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -2732,7 +2748,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -2798,7 +2814,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -2877,7 +2893,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
       splits: [
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -2943,7 +2959,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -3009,7 +3025,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -3075,7 +3091,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -3154,7 +3170,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
       splits: [
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -3220,7 +3236,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -3286,7 +3302,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -3352,7 +3368,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -3431,7 +3447,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
       splits: [
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -3497,7 +3513,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -3563,7 +3579,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -3629,7 +3645,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -3708,7 +3724,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
       splits: [
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -3774,7 +3790,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -3840,7 +3856,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -3906,7 +3922,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -3985,7 +4001,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
       splits: [
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -4051,7 +4067,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -4117,7 +4133,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -4183,7 +4199,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -4262,7 +4278,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
       splits: [
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -4328,7 +4344,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -4394,7 +4410,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -4460,7 +4476,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -4539,7 +4555,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
       splits: [
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -4605,7 +4621,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -4671,7 +4687,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -4737,7 +4753,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -4816,7 +4832,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
       splits: [
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -4882,7 +4898,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -4948,7 +4964,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -5014,7 +5030,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -5093,7 +5109,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
       splits: [
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -5159,7 +5175,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "60",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
@@ -5225,7 +5241,7 @@ const TRANS_AM_CLASSIC_2026: CourseFormState = {
         },
         {
           distance: "75.4",
-          sub_split_mode: "even",
+          sub_split_mode: "hour",
           sub_split_count: "1",
           sub_split_distance: "",
           last_sub_split_threshold: "20",
