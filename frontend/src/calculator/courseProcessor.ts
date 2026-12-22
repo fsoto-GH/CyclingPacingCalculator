@@ -19,6 +19,7 @@ import type {
   SubSplitDetail,
 } from "../types";
 import { computeSubSplitDistances } from "./subSplitMode";
+import { isValidHttpUrl } from "./validators";
 
 // ── Duration helpers ────────────────────────────────────────────────────────
 
@@ -55,15 +56,6 @@ export class CalcError extends Error {
 
 function validatePayload(payload: CoursePayload): string[] {
   const errors: string[] = [];
-
-  const isValidHttpUrl = (value: string): boolean => {
-    try {
-      const parsed = new URL(value);
-      return parsed.protocol === "http:" || parsed.protocol === "https:";
-    } catch {
-      return false;
-    }
-  };
 
   if (payload.down_time_ratio < 0 || payload.down_time_ratio > 1) {
     errors.push(

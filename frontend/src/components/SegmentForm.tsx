@@ -1092,6 +1092,7 @@ export default function SegmentFormComponent({
                       onChange={(v) => update({ split_delta: v })}
                       placeholder="Inherits"
                     />
+                    <FieldError fieldId={`${prefix}-split-delta`} />
                   </div>
 
                   <div className="field">

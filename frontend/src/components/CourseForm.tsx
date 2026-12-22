@@ -38,6 +38,7 @@ import {
 } from "../timeMath";
 import { makeDefaultSegment, makeDefaultSplit } from "../defaults";
 import { serializeCourse } from "../serialization";
+import { computeFieldErrors } from "../calculator/fieldErrors";
 import { createRacePlan, updateRacePlan, getRacePlan } from "../api";
 import {
   clearHiddenStops,
@@ -2996,271 +2997,7 @@ export default function CourseForm() {
   };
 
   // ”€”€ Field-level validation keyed by input element IDs ”€”€
-  const computeFieldErrors = useCallback(
-    (f: CourseFormState): Record<string, string> => {
-      const e: Record<string, string> = {};
-      const isValidHttpUrl = (value: string): boolean => {
-        try {
-          const parsed = new URL(value);
-          return parsed.protocol === "http:" || parsed.protocol === "https:";
-        } catch {
-          return false;
-        }
-      };
-      const isValidDayHoursEntry = (
-        entry:
-          | { mode: "hours" | "24h" | "closed"; opens: string; closes: string }
-          | undefined,
-      ): boolean => {
-        if (!entry) return false;
-        if (entry.mode === "24h" || entry.mode === "closed") return true;
-        if (entry.mode !== "hours") return false;
-        const timeRe = /^([01]\d|2[0-3]):[0-5]\d$/;
-        return timeRe.test(entry.opens) && timeRe.test(entry.closes);
-      };
-      const initSpeed = parseFloat(f.init_moving_speed);
-      const minSpeed = parseFloat(f.min_moving_speed);
-      const dtr = parseFloat(f.down_time_ratio);
-      const splitDelta = parseFloat(f.split_delta);
-
-      if (
-        f.init_moving_speed.trim() === "" ||
-        isNaN(initSpeed) ||
-        initSpeed <= 0
-      )
-        e["course-init-speed"] = "Must be > 0";
-      if (f.min_moving_speed.trim() === "" || isNaN(minSpeed) || minSpeed <= 0)
-        e["course-min-speed"] = "Must be > 0";
-      if (!isNaN(initSpeed) && !isNaN(minSpeed) && initSpeed < minSpeed)
-        e["course-init-speed"] = "Must be ≥ Overall Min Speed";
-      if (f.down_time_ratio.trim() === "" || isNaN(dtr) || dtr < 0 || dtr > 1)
-        e["course-dtr"] = "Must be between 0 and 1";
-      if (f.split_delta.trim() === "" || isNaN(splitDelta))
-        e["course-split-delta"] = "Must be a number";
-
-      const segCount = parseInt(f.segmentCount, 10);
-      if (isNaN(segCount) || segCount < 1)
-        e["course-seg-count"] = "Must be at least 1";
-
-      f.segments.forEach((seg, i) => {
-        const sp = `seg${i}`;
-        const sleepVal = parseFloat(seg.sleep_time);
-        if (seg.sleep_time.trim() !== "" && (isNaN(sleepVal) || sleepVal < 0))
-          e[`${sp}-sleep-time`] = "Must be non-negative";
-
-        // Cross-segment distance validation in target_distance mode
-        if (f.mode === "target_distance" && i > 0) {
-          const prevSeg = f.segments[i - 1];
-          const prevLastSplit = prevSeg.splits[prevSeg.splits.length - 1];
-          const prevLastDist = parseFloat(prevLastSplit?.distance ?? "");
-          if (seg.nullified) {
-            // Transit segment: validate the transit distance input
-            const transitDist = parseFloat(seg.splits[0]?.distance ?? "");
-            if (
-              !isNaN(prevLastDist) &&
-              !isNaN(transitDist) &&
-              transitDist <= prevLastDist
-            )
-              e[`${sp}-transit-dist`] =
-                `Must be > ${prevLastDist} (previous segment's last split)`;
-          } else {
-            const firstDist = parseFloat(seg.splits[0]?.distance ?? "");
-            if (
-              !isNaN(prevLastDist) &&
-              !isNaN(firstDist) &&
-              firstDist <= prevLastDist
-            )
-              e[`${sp}-split0-distance`] =
-                `Must be > ${prevLastDist} (previous segment's last split)`;
-          }
-        }
-
-        if (seg.nullified) {
-          const transitSplit = seg.splits[0];
-          const transitTime = parseFloat(seg.fixed_elapsed_time ?? "");
-          if (
-            (seg.fixed_elapsed_time ?? "").trim() === "" ||
-            isNaN(transitTime) ||
-            transitTime <= 0
-          ) {
-            e[`${sp}-transit-time`] = "Must be > 0";
-          }
-
-          const transitDist = parseFloat(transitSplit?.distance ?? "");
-          if (isNaN(transitDist) || transitDist <= 0) {
-            e[`${sp}-transit-dist`] = "Must be > 0";
-          }
-
-          if (seg.splits.length !== 1) {
-            e[`${sp}-transit-dist`] =
-              "Transit segment must contain exactly one split";
-          }
-
-          const rs = transitSplit?.rest_stop;
-          if (rs?.enabled) {
-            const rp = `${sp}-transit-rs`;
-            if (!rs.name.trim()) e[`${rp}-name`] = "Required";
-            if (!rs.address.trim()) e[`${rp}-address`] = "Required";
-            if (rs.alt.trim() && !isValidHttpUrl(rs.alt.trim())) {
-              e[`${rp}-alt`] = "Must be a valid http/https URL";
-            }
-            const hoursValid = rs.sameHoursEveryDay
-              ? isValidDayHoursEntry(rs.allDays)
-              : rs.perDay.every((day) => isValidDayHoursEntry(day));
-            if (!hoursValid) {
-              e[`${rp}-hours`] = "Provide valid open hours";
-            }
-          }
-
-          return;
-        }
-
-        if (seg.down_time_ratio.trim() !== "") {
-          const sdtr = parseFloat(seg.down_time_ratio);
-          if (isNaN(sdtr) || sdtr < 0 || sdtr > 1)
-            e[`${sp}-dtr`] = "Must be between 0 and 1";
-        }
-        if (seg.moving_speed.trim() !== "") {
-          const sms = parseFloat(seg.moving_speed);
-          const effectiveMin =
-            seg.min_moving_speed.trim() !== ""
-              ? parseFloat(seg.min_moving_speed)
-              : minSpeed;
-          if (isNaN(sms) || sms <= 0) e[`${sp}-moving-speed`] = "Must be > 0";
-          else if (!isNaN(effectiveMin) && sms < effectiveMin)
-            e[`${sp}-moving-speed`] =
-              `Must be ≥ ${effectiveMin} (${seg.min_moving_speed.trim() !== "" ? "segment" : "overall"} minimum)`;
-        }
-        if (seg.min_moving_speed.trim() !== "") {
-          const segMin = parseFloat(seg.min_moving_speed);
-          if (isNaN(segMin) || segMin <= 0)
-            e[`${sp}-min-speed`] = "Must be > 0";
-        }
-
-        // Effective minimum for splits in this segment
-        const segMinSpeed =
-          seg.min_moving_speed.trim() !== ""
-            ? parseFloat(seg.min_moving_speed)
-            : minSpeed;
-
-        const splitCount = parseInt(seg.splitCount, 10);
-        if (isNaN(splitCount) || splitCount < 1)
-          e[`${sp}-split-count`] = "Must be at least 1";
-
-        seg.splits.forEach((split, j) => {
-          const pp = `${sp}-split${j}`;
-          const dist = parseFloat(split.distance);
-          if (isNaN(dist) || dist <= 0) e[`${pp}-distance`] = "Must be > 0";
-
-          if (f.mode === "target_distance" && j > 0) {
-            const prevDist = parseFloat(seg.splits[j - 1].distance);
-            if (!isNaN(dist) && !isNaN(prevDist) && dist <= prevDist)
-              e[`${pp}-distance`] =
-                `Must be ≥ ${prevDist} (non-decreasing in Target Distance mode)`;
-          }
-
-          if (split.moving_speed.trim() !== "") {
-            const spd = parseFloat(split.moving_speed);
-            if (isNaN(spd) || spd <= 0) e[`${pp}-moving-speed`] = "Must be > 0";
-            else if (!isNaN(segMinSpeed) && spd < segMinSpeed)
-              e[`${pp}-moving-speed`] =
-                `Must be ≥ ${segMinSpeed} (${seg.min_moving_speed.trim() !== "" ? "segment" : "overall"} minimum)`;
-          }
-
-          if (split.sub_split_mode === "even") {
-            const ct = parseInt(split.sub_split_count, 10);
-            if (isNaN(ct) || ct < 1) e[`${pp}-ss-count`] = "Must be ≥ 1";
-          } else if (split.sub_split_mode === "fixed") {
-            const sd = parseFloat(split.sub_split_distance);
-            if (isNaN(sd) || sd <= 0) e[`${pp}-ss-distance`] = "Must be > 0";
-            const thr = parseFloat(split.last_sub_split_threshold);
-            if (isNaN(thr) || thr <= 0) e[`${pp}-ss-threshold`] = "Must be > 0";
-          } else if (split.sub_split_mode === "custom") {
-            const parts = split.sub_split_distances
-              .split(",")
-              .map((s) => s.trim());
-            if (
-              parts.length === 0 ||
-              parts.some((p) => p === "" || isNaN(parseFloat(p)))
-            )
-              e[`${pp}-ss-distances`] =
-                "Must be a comma-separated list of numbers";
-          }
-
-          if (split.rest_stop.enabled) {
-            const rp = `${pp}-rs`;
-            if (!split.rest_stop.name.trim()) e[`${rp}-name`] = "Required";
-            if (!split.rest_stop.address.trim())
-              e[`${rp}-address`] = "Required";
-            if (
-              split.rest_stop.alt?.trim() &&
-              !isValidHttpUrl(split.rest_stop.alt.trim())
-            )
-              e[`${rp}-alt`] = "Must be a valid http/https URL";
-          }
-          if (split.intermediate_stop?.enabled) {
-            const ip = `${pp}-interm-rs`;
-            if (!split.intermediate_stop.name.trim())
-              e[`${ip}-name`] = "Required";
-            if (!split.intermediate_stop.address.trim())
-              e[`${ip}-address`] = "Required";
-            const hasCoords =
-              Number.isFinite(split.intermediate_stop.lat) &&
-              Number.isFinite(split.intermediate_stop.lon);
-            const iDist = parseFloat(split.intermediate_stop.distance);
-            if (!hasCoords && !split.intermediate_stop.distance.trim()) {
-              e[`${ip}-distance`] = "Required";
-            } else if (
-              split.intermediate_stop.distance.trim() &&
-              (!Number.isFinite(iDist) || iDist <= 0)
-            ) {
-              e[`${ip}-distance`] = "Must be > 0";
-            } else {
-              let splitLen = parseFloat(split.distance);
-              let iDistForRangeCheck = iDist;
-              if (f.mode === "target_distance") {
-                const prevSplit = seg.splits[j - 1];
-                const prevTarget = prevSplit
-                  ? parseFloat(prevSplit.distance)
-                  : 0;
-                if (Number.isFinite(prevTarget) && Number.isFinite(splitLen)) {
-                  splitLen -= prevTarget;
-                }
-                if (
-                  Number.isFinite(prevTarget) &&
-                  Number.isFinite(iDistForRangeCheck)
-                ) {
-                  iDistForRangeCheck -= prevTarget;
-                }
-              }
-              if (
-                Number.isFinite(splitLen) &&
-                splitLen > 0 &&
-                Number.isFinite(iDistForRangeCheck) &&
-                iDistForRangeCheck > splitLen
-              ) {
-                e[`${ip}-distance`] =
-                  `Must be within split distance (${splitLen.toFixed(2)} ${distanceLabel(f.unitSystem)})`;
-              }
-            }
-            if (
-              split.intermediate_stop.alt?.trim() &&
-              !isValidHttpUrl(split.intermediate_stop.alt.trim())
-            )
-              e[`${ip}-alt`] = "Must be a valid http/https URL";
-          }
-        });
-      });
-
-      return e;
-    },
-    [],
-  );
-
-  const allErrorsComputed = useMemo(
-    () => computeFieldErrors(form),
-    [computeFieldErrors, form],
-  );
+  const allErrorsComputed = useMemo(() => computeFieldErrors(form), [form]);
 
   // Stabilize the allErrors reference so effects that depend on it (e.g.
   // auto-calculate) don't fire when form fields that don't affect validation
@@ -3307,6 +3044,7 @@ export default function CourseForm() {
         "split-delta": "Course speed delta",
         "seg-count": "Course segment count",
         "start-time": "Course start time",
+        tz: "Course timezone",
         "ss-mode": "Course sub-split mode",
         "ss-count": "Course sub-split count",
         "ss-distance": "Course sub-split distance",
@@ -3319,12 +3057,15 @@ export default function CourseForm() {
         dtr: "Down time ratio",
         "moving-speed": "Segment speed",
         "min-speed": "Segment minimum speed",
+        "split-delta": "Segment speed delta",
         "transit-time": "Transit elapsed time",
         "transit-dist": "Transit distance",
       };
       const splitMap: Record<string, string> = {
         distance: "Split distance",
         "moving-speed": "Split speed",
+        "down-time": "Down time",
+        "adj-time": "Adjustment time",
         "ss-count": "Sub-split count",
         "ss-distance": "Sub-split distance",
         "ss-threshold": "Sub-split threshold",
@@ -5090,6 +4831,7 @@ export default function CourseForm() {
                         value={form.start_time}
                         onChange={(e) => update({ start_time: e.target.value })}
                       />
+                      <FieldError fieldId="course-start-time" />
                       {form.timezone !== browserTimezone &&
                         (() => {
                           const hint = formatStartTimeHint(
@@ -5126,6 +4868,7 @@ export default function CourseForm() {
                         value={form.timezone}
                         onChange={(tz) => update({ timezone: tz })}
                       />
+                      <FieldError fieldId="course-tz" />
                     </div>
                     <div className="field">
                       <label htmlFor="course-ss-mode">Sub-Split Mode</label>
