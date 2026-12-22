@@ -14337,21 +14337,54 @@ button.rs-check-changes:disabled {
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
 }
 
+/* Drag handle on the docked panel's left edge; hidden unless docked. */
+.assistant-resize {
+  display: none;
+}
+
+/* While dragging, keep the resize cursor and don't select text. */
+html.assistant-resizing,
+html.assistant-resizing * {
+  cursor: col-resize !important;
+  user-select: none;
+}
+
+/* The docked width is --assistant-dock-w, which AssistantPanel sets from the
+   rider's drag (320px to 60% of the window, at most 960px). */
 @media (min-width: 1200px) {
   .assistant-panel {
     top: 0;
     right: 0;
     bottom: 0;
-    width: var(--assistant-w);
+    width: var(--assistant-dock-w, var(--assistant-w));
     height: auto;
     border-width: 0 0 0 1px;
     border-radius: 0;
     box-shadow: none;
   }
 
+  .assistant-resize {
+    display: block;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1;
+    width: 6px;
+    cursor: col-resize;
+    touch-action: none;
+  }
+
+  .assistant-resize:hover,
+  .assistant-resize:focus-visible,
+  html.assistant-resizing .assistant-resize {
+    outline: none;
+    box-shadow: inset 3px 0 0 #4361ee;
+  }
+
   /* Docked: the page (nav, content, footer) narrows instead of being covered. */
   .app-layout:has(.assistant-panel) {
-    padding-right: var(--assistant-w);
+    padding-right: var(--assistant-dock-w, var(--assistant-w));
   }
 
   /* The panel has its own Minimize. */
@@ -14360,22 +14393,21 @@ button.rs-check-changes:disabled {
   }
 
   .app-layout:has(.assistant-panel) .mobile-menu {
-    right: var(--assistant-w);
+    right: var(--assistant-dock-w, var(--assistant-w));
   }
-}
 
-/* Docked, the nav has under 1080px: use its compact (≤ 1080px) layout. */
-@media (min-width: 1200px) and (max-width: 1459px) {
-  .app-layout:has(.assistant-panel) .nav-actions,
-  .app-layout:has(.assistant-panel) .nav-user {
+  /* Docked, the nav has under 1080px (AssistantPanel sets the class): use
+     its compact (≤ 1080px) layout. */
+  html.assistant-nav-compact .app-layout:has(.assistant-panel) .nav-actions,
+  html.assistant-nav-compact .app-layout:has(.assistant-panel) .nav-user {
     display: none;
   }
 
-  .app-layout:has(.assistant-panel) .hamburger {
+  html.assistant-nav-compact .app-layout:has(.assistant-panel) .hamburger {
     display: flex;
   }
 
-  .app-layout:has(.assistant-panel) .nav-mobile-avatar {
+  html.assistant-nav-compact .app-layout:has(.assistant-panel) .nav-mobile-avatar {
     display: flex;
     align-items: center;
   }
@@ -14543,6 +14575,13 @@ button.rs-check-changes:disabled {
 
 .assistant-msg--assistant .legend-table {
   font-size: 0.76rem;
+}
+
+/* Table cells keep words whole ("Adjustment", "3h23"); a table too wide for
+   the panel scrolls sideways in its .legend-table-wrap instead. */
+.assistant-msg--assistant .legend-table th,
+.assistant-msg--assistant .legend-table td {
+  overflow-wrap: normal;
 }
 
 .assistant-msg--notice {

@@ -68,7 +68,13 @@ function renderBlock(block: Block, key: number, untrusted: boolean): ReactNode {
           {item.children.map((child, k) => renderBlock(child, k, untrusted))}
         </li>
       ));
-      return block.ordered ? <ol key={key}>{items}</ol> : <ul key={key}>{items}</ul>;
+      return block.ordered ? (
+        <ol key={key} start={block.start}>
+          {items}
+        </ol>
+      ) : (
+        <ul key={key}>{items}</ul>
+      );
     }
     case "table":
       return (

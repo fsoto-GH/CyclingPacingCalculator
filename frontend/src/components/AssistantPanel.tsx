@@ -8,7 +8,15 @@
  * conversation lives in this component for the session only: it stays
  * mounted while minimized, so a running reply carries on in the background.
  */
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import type { CourseForm } from "../types";
 import { runTurn, type MessageParam } from "../ai/agentLoop";
 import { clearKey, describeError, hasKey, isAbortError, setKey } from "../ai/client";
@@ -43,7 +51,58 @@ export interface AssistantPanelProps {
 
 type ChatItem =
   | { kind: "user" | "assistant"; text: string }
-  | { kind: "notice"; text: string };
+  | { kind: "notice"; text: string }
+  /** A request that failed; kept in the chat so a resent message makes sense. */
+  | { kind: "error"; text: string };
+
+// ── Docked width (≥ 1200px): the rider can drag the panel's left edge. ──
+const WIDTH_KEY = "cpc-assistant-width";
+const DOCK_DEFAULT = 380;
+const DOCK_MIN = 320;
+/** Below this much room, the docked page's nav uses its compact layout (App.css). */
+const NAV_FULL_MIN = 1080;
+
+/** Widest docked panel: 60% of the window, and never over 960px. */
+function dockMax(viewport: number): number {
+  return Math.max(DOCK_MIN, Math.min(960, Math.floor(viewport * 0.6)));
+}
+
+function clampDock(width: number, viewport: number): number {
+  return Math.round(Math.min(dockMax(viewport), Math.max(DOCK_MIN, width)));
+}
+
+function readStoredWidth(): number {
+  try {
+    const n = Number(localStorage.getItem(WIDTH_KEY));
+    return Number.isFinite(n) && n > 0 ? n : DOCK_DEFAULT;
+  } catch {
+    return DOCK_DEFAULT;
+  }
+}
+
+function storeWidth(width: number) {
+  try {
+    localStorage.setItem(WIDTH_KEY, String(width));
+  } catch {
+    // Storage unavailable: the width lasts until reload.
+  }
+}
+
+/**
+ * The page's width without its scrollbar. The docked panel's right edge sits
+ * left of the scrollbar (App.css reserves the gutter), so drags and limits are
+ * measured from here rather than from window.innerWidth.
+ */
+function pageWidth(): number {
+  return document.documentElement.clientWidth || window.innerWidth;
+}
+
+/** Sets the docked width App.css reads, and the nav's compact mode to match. */
+function applyDockWidth(width: number) {
+  const root = document.documentElement;
+  root.style.setProperty("--assistant-dock-w", `${width}px`);
+  root.classList.toggle("assistant-nav-compact", pageWidth() - width < NAV_FULL_MIN);
+}
 
 interface PendingProposal {
   input: ProposeEditsInput;
@@ -124,6 +183,10 @@ export default function AssistantPanel({
   const [status, setStatus] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingProposal | null>(null);
+  /** The width the rider chose; the window may hold less (see clampDock). */
+  const [dockWidth, setDockWidth] = useState(readStoredWidth);
+  /** Set synchronously, so a fast second Enter can't send the message twice. */
+  const busyRef = useRef(false);
 
   // Latest props for the async loop, which outlives renders.
   const formRef = useRef(form);
@@ -173,12 +236,63 @@ export default function AssistantPanel({
     ctrlRef.current.abort();
     ctrlRef.current = null;
     settle({ status: "rejected", reason: "rider closed the assistant" });
+    busyRef.current = false;
     setBusy(false);
     setStatus("");
   }, [settle]);
 
   // Abort on unmount.
   useEffect(() => () => abortTurn(), [abortTurn]);
+
+  // Apply the docked width now and whenever the window resizes.
+  useEffect(() => {
+    const apply = () => applyDockWidth(clampDock(dockWidth, pageWidth()));
+    apply();
+    window.addEventListener("resize", apply);
+    return () => window.removeEventListener("resize", apply);
+  }, [dockWidth]);
+
+  /** Commits a new docked width (already clamped) and remembers it. */
+  const commitWidth = useCallback((width: number) => {
+    setDockWidth(width);
+    storeWidth(width);
+  }, []);
+
+  // Dragging writes the CSS variable directly and commits on release, so the
+  // chat doesn't re-render on every pointer move.
+  const onResizeStart = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const handle = e.currentTarget;
+    const root = document.documentElement;
+    handle.setPointerCapture?.(e.pointerId);
+    root.classList.add("assistant-resizing");
+    let width = clampDock(dockWidth, pageWidth());
+    const move = (ev: PointerEvent) => {
+      width = clampDock(pageWidth() - ev.clientX, pageWidth());
+      applyDockWidth(width);
+    };
+    const end = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", end);
+      handle.removeEventListener("pointercancel", end);
+      root.classList.remove("assistant-resizing");
+      commitWidth(width);
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", end);
+    handle.addEventListener("pointercancel", end);
+  };
+
+  const onResizeKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const current = clampDock(dockWidth, pageWidth());
+    const step = e.shiftKey ? 80 : 20;
+    const next =
+      e.key === "ArrowLeft" ? current + step : e.key === "ArrowRight" ? current - step : null;
+    if (next === null) return;
+    e.preventDefault();
+    commitWidth(clampDock(next, pageWidth()));
+  };
 
   /** Close stops a running reply; Minimize (and Esc) keeps it going. */
   const close = useCallback(() => {
@@ -227,7 +341,8 @@ export default function AssistantPanel({
 
   const sendMessage = useCallback(async () => {
     const text = input.trim();
-    if (!text || busy) return;
+    if (!text || busyRef.current) return;
+    busyRef.current = true;
     setInput("");
     setError(null);
     push({ kind: "user", text });
@@ -251,16 +366,17 @@ export default function AssistantPanel({
       if (res.text) push({ kind: "assistant", text: res.text });
     } catch (err) {
       if (gen !== genRef.current || isAbortError(err)) return;
-      setError(describeError(err));
+      setItems((prev) => [...prev, { kind: "error", text: describeError(err) }]);
       notify();
     } finally {
       if (gen === genRef.current) {
         ctrlRef.current = null;
+        busyRef.current = false;
         setBusy(false);
         setStatus("");
       }
     }
-  }, [input, busy, push, turnRunner, onProposal, notify]);
+  }, [input, push, turnRunner, onProposal, notify]);
 
   const applyPending = () => {
     const p = pendingRef.current;
@@ -324,6 +440,21 @@ export default function AssistantPanel({
 
   return (
     <aside className="assistant-panel" role="dialog" aria-modal="false" aria-labelledby="assistant-title">
+      {/* Shown only when docked (≥ 1200px, App.css). */}
+      <div
+        className="assistant-resize"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize the assistant panel"
+        aria-valuemin={DOCK_MIN}
+        aria-valuemax={dockMax(pageWidth())}
+        aria-valuenow={clampDock(dockWidth, pageWidth())}
+        tabIndex={0}
+        title="Drag to resize · double-click to reset"
+        onPointerDown={onResizeStart}
+        onKeyDown={onResizeKey}
+        onDoubleClick={() => commitWidth(clampDock(DOCK_DEFAULT, pageWidth()))}
+      />
       <div className="assistant-header">
         <h2 id="assistant-title" className="assistant-title">
           <i className="fa-solid fa-comments" aria-hidden="true" /> AI assistant
@@ -436,6 +567,10 @@ export default function AssistantPanel({
                 <div key={k} className="assistant-msg assistant-msg--assistant legend-section-body">
                   <GuideMarkdown source={m.text} untrusted />
                 </div>
+              ) : m.kind === "error" ? (
+                <div key={k} className="assistant-msg error-banner assistant-error" role="alert">
+                  No reply: {m.text}
+                </div>
               ) : (
                 <div key={k} className={`assistant-msg assistant-msg--${m.kind}`}>
                   {m.text}
@@ -489,11 +624,6 @@ export default function AssistantPanel({
                 <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />{" "}
                 {status || "Thinking…"}
               </p>
-            )}
-            {error && (
-              <div className="error-banner assistant-error" role="alert">
-                {error}
-              </div>
             )}
           </div>
 

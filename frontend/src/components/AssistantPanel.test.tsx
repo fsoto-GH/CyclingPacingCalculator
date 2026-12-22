@@ -305,4 +305,102 @@ describe("AssistantPanel", () => {
     expect(props.onMinimize).toHaveBeenCalledTimes(1);
     expect(props.onClose).not.toHaveBeenCalled();
   });
+
+  it("numbers a loose list (blank lines between items) as one list", async () => {
+    localStorage.setItem(KEY_STORAGE, "sk-ant-test");
+    const reply = "1. one\n\n2. two\n\nA note.\n\n3. three";
+    const turnRunner = (async () => ({ text: reply, stopReason: "end_turn" })) as unknown as typeof runTurn;
+    renderPanel({ turnRunner });
+    act(() => type(q<HTMLTextAreaElement>("#assistant-input")!, "steps?"));
+    act(() => q<HTMLButtonElement>(".assistant-input-row button[type=submit]")!.click());
+    await flush();
+
+    const lists = [...q(".assistant-msg--assistant")!.querySelectorAll("ol")];
+    expect(lists.map((ol) => ol.children.length)).toEqual([2, 1]);
+    expect(lists[0].getAttribute("start")).toBeNull();
+    expect(lists[1].getAttribute("start")).toBe("3");
+  });
+
+  it("keeps a failed request in the chat, and a resend then works", async () => {
+    localStorage.setItem(KEY_STORAGE, "sk-ant-test");
+    let calls = 0;
+    const turnRunner = (async () => {
+      calls++;
+      if (calls === 1) throw new Error("Overloaded");
+      return { text: "Here it is.", stopReason: "end_turn" };
+    }) as unknown as typeof runTurn;
+    renderPanel({ turnRunner });
+    const send = async (text: string) => {
+      act(() => type(q<HTMLTextAreaElement>("#assistant-input")!, text));
+      act(() => q<HTMLButtonElement>(".assistant-input-row button[type=submit]")!.click());
+      await flush();
+    };
+    await send("total stop time?");
+    await send("total stop time?");
+
+    const kinds = [...host.querySelectorAll(".assistant-msg")].map((el) =>
+      el.classList.contains("assistant-error")
+        ? "error"
+        : el.classList.contains("assistant-msg--user")
+          ? "user"
+          : "assistant",
+    );
+    expect(kinds).toEqual(["user", "error", "user", "assistant"]);
+    expect(q(".assistant-error")!.textContent).toContain("No reply:");
+  });
+
+  it("sends a message once when Enter is pressed twice quickly", async () => {
+    localStorage.setItem(KEY_STORAGE, "sk-ant-test");
+    const turnRunner = vi.fn(async () => ({ text: "ok", stopReason: "end_turn" }));
+    renderPanel({ turnRunner: turnRunner as unknown as typeof runTurn });
+    const input = q<HTMLTextAreaElement>("#assistant-input")!;
+    act(() => type(input, "hello"));
+    act(() => {
+      // Both presses land before React re-renders.
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    await flush();
+    expect(turnRunner).toHaveBeenCalledTimes(1);
+  });
+
+  describe("docked width", () => {
+    afterEach(() => {
+      document.documentElement.style.removeProperty("--assistant-dock-w");
+    });
+
+    const width = () => document.documentElement.style.getPropertyValue("--assistant-dock-w");
+
+    it("uses the saved width, kept within what the window allows", () => {
+      localStorage.setItem("cpc-assistant-width", "5000");
+      renderPanel();
+      // happy-dom's window is 1024px wide: at most 60% of it.
+      expect(width()).toBe(`${Math.floor(window.innerWidth * 0.6)}px`);
+    });
+
+    it("resizes with the arrow keys, remembers the width, and resets on double-click", () => {
+      renderPanel();
+      expect(width()).toBe("380px");
+      const handle = q<HTMLDivElement>(".assistant-resize")!;
+      expect(handle.getAttribute("role")).toBe("separator");
+
+      act(() => {
+        handle.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+      });
+      expect(width()).toBe("400px");
+      expect(localStorage.getItem("cpc-assistant-width")).toBe("400");
+      expect(handle.getAttribute("aria-valuenow")).toBe("400");
+
+      act(() => {
+        handle.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", shiftKey: true, bubbles: true }));
+      });
+      expect(width()).toBe("320px");
+
+      act(() => {
+        handle.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+      });
+      expect(width()).toBe("380px");
+      expect(localStorage.getItem("cpc-assistant-width")).toBe("380");
+    });
+  });
 });

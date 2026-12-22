@@ -1184,7 +1184,7 @@ Saved plans, sharing, settings sync and RideWithGPS route search also need the a
           "ai assistant claude anthropic api key chat button bubble minimize bulk edit preview apply discard undo clear key new chat privacy cost llm",
         requires: ["signed-in"],
         body: `
-The assistant is **off by default** and turned on per account (see [Advanced Features & Permissions](#guide/permissions)). Once on, the round chat button ({{icon fa-solid fa-comments}}) at the bottom right of every tab opens it. On a wide screen the panel docks beside the page, which narrows to make room; on a smaller screen it floats above the button, and on a phone it fills the screen.
+The assistant is **off by default** and turned on per account (see [Advanced Features & Permissions](#guide/permissions)). Once on, the round chat button ({{icon fa-solid fa-comments}}) at the bottom right of every tab opens it. On a wide screen (1200px and up) the panel docks beside the page, which narrows to make room. Drag its left edge to make it wider or narrower, from 320px up to 60% of the window or 960px, whichever is less; double-click the edge to reset it. The width is remembered on this device. On a smaller screen the panel floats above the button, and on a phone it fills the screen.
 
 **Minimize** ({{icon fa-solid fa-minus}}, or {{kbd Esc}}) hides the panel and keeps the chat, a pending preview, and any reply still being written; a dot on the chat button tells you when a reply arrives. **Close** ({{icon fa-solid fa-xmark}}) also stops a reply in progress, and a pending preview counts as discarded.
 
@@ -1449,6 +1449,7 @@ Hours entries are \`{ "mode": "hours" | "24h" | "closed", "opens": "HH:MM", "clo
 | localStorage | \`geo:*\` | Cached city labels |
 | localStorage | \`split_map_route_colour_v1\` | How split maps colour the route (Plain, Surface, Road or Light) |
 | localStorage | \`cpc-anthropic-key\` | Your Anthropic API key for the [AI Assistant](#guide/ai-assistant) |
+| localStorage | \`cpc-assistant-width\` | The width you dragged the docked [AI Assistant](#guide/ai-assistant) panel to |
 | IndexedDB | \`ultra-cycling-planner-gpx\` | GPX files, by file name and as \`current\` |
 | sessionStorage | \`om-*\` | Cached weather (1 hour) |
 
