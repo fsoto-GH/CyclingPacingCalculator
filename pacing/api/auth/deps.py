@@ -116,6 +116,9 @@ class CurrentUser(BaseModel):
     enable_google_maps: bool = True
     enable_google_geocoding: bool = True
     enable_realtime_view: bool = False
+    # Frontend-only gate: AI calls go from the browser straight to Anthropic,
+    # so no backend route checks this flag (no get_ai_assistant_user dependency).
+    enable_ai_assistant: bool = False
 
 
 def _build_user(payload: dict, flags: Optional[UserFlags]) -> CurrentUser:
@@ -129,6 +132,7 @@ def _build_user(payload: dict, flags: Optional[UserFlags]) -> CurrentUser:
         enable_google_maps=flags.enable_google_maps if flags else True,
         enable_google_geocoding=flags.enable_google_geocoding if flags else True,
         enable_realtime_view=bool(flags.enable_realtime_view) if flags else False,
+        enable_ai_assistant=bool(flags.enable_ai_assistant) if flags else False,
     )
 
 

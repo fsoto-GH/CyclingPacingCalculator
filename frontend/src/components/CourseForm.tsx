@@ -39,6 +39,7 @@ import {
 import { makeDefaultSegment, makeDefaultSplit } from "../defaults";
 import { serializeCourse } from "../serialization";
 import { computeFieldErrors } from "../calculator/fieldErrors";
+import { buildPlanContext, type AssistantSettings } from "../ai/planContext";
 import { createRacePlan, updateRacePlan, getRacePlan } from "../api";
 import {
   clearHiddenStops,
@@ -110,6 +111,7 @@ const FindNearbyModal = lazy(() => import("./FindNearbyModal"));
 const ConfirmModal = lazy(() => import("./ConfirmModal"));
 const ProjectionsView = lazy(() => import("./ProjectionsView"));
 const RealtimeView = lazy(() => import("./RealtimeView"));
+const AssistantPanel = lazy(() => import("./AssistantPanel"));
 const FuelingView = lazy(() => import("./FuelingView"));
 const FuelingPlannerModal = lazy(() => import("./FuelingPlannerModal"));
 import type { FuelingPlannerTarget } from "./FuelingPlannerModal";
@@ -127,6 +129,7 @@ import NumberInput from "./NumberInput";
 import { useAuth } from "../auth/useAuth";
 import { getRwgpsToken, RwgpsError } from "../rwgpsAuth";
 import { useGuideRoute } from "../guide/guideRoute";
+import { forgetAssistantData, useAssistantChats } from "../hooks/useAssistantChats";
 import { FieldLabel, HelpLink } from "./HelpLink";
 import { AutoNameDialog } from "./AutoNameDialog";
 import { QuickSetupDialog, type QuickSetupResult } from "./QuickSetupDialog";
@@ -1173,6 +1176,8 @@ export default function CourseForm() {
         toSave,
       );
       setActivePlan(created);
+      // The assistant chat goes with the plan; a reply in progress carries on.
+      planSaved(created.id);
       savePlanCleanState(created.id, toSave);
       setRacePlanSavedVersion((v) => v + 1);
       setSavePlanPublic(false);
@@ -1215,6 +1220,8 @@ export default function CourseForm() {
         // Plan was deleted externally — clear it and let the user save as new
         const { is_public } = activePlan;
         setActivePlan(null);
+        // The form is now an unsaved plan: its assistant chat moves with it.
+        planGone();
         setSavePlanPublic(is_public);
         setSavePlanError("This plan no longer exists — save it as a new plan.");
         setSavePlanOpen(true);
@@ -1297,8 +1304,15 @@ export default function CourseForm() {
     // Run once on mount only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const { user, userSettings, updateUserSettings, enableRealtimeView } =
-    useAppSettings();
+  const {
+    user,
+    authLoading,
+    userSettings,
+    updateUserSettings,
+    enableRealtimeView,
+    enableAiAssistant,
+    enableGooglePlaces,
+  } = useAppSettings();
   const { login, logout } = useAuth();
   const isPhone = usePhoneScreen();
   const [descExpanded, setDescExpanded] = useState(false);
@@ -1316,6 +1330,46 @@ export default function CourseForm() {
       setActiveTab("course");
     }
   }, [enableRealtimeView, activeTab]);
+
+  // ── AI planning assistant (per-account flag) ──────────────────────────────
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  // The panel (and the SDK chunk) loads on first open, then stays mounted so
+  // the chat survives minimizing or closing it.
+  const [assistantLoaded, setAssistantLoaded] = useState(false);
+  // A reply arrived while the panel was hidden: a dot on the chat button.
+  const [assistantUnread, setAssistantUnread] = useState(false);
+  const assistantLauncherRef = useRef<HTMLButtonElement>(null);
+  // Undo lasts only while the plan is still exactly what the edit produced.
+  const [aiUndo, setAiUndo] = useState<{
+    before: CourseFormState;
+    after: CourseFormState;
+  } | null>(null);
+  useEffect(() => {
+    if (!enableAiAssistant) {
+      setAssistantOpen(false);
+      setAssistantUnread(false);
+      setAiUndo(null);
+    }
+  }, [enableAiAssistant]);
+  const openAssistant = () => {
+    setAssistantLoaded(true);
+    setAssistantOpen(true);
+    setAssistantUnread(false);
+  };
+  /** Minimize and Close both hide the panel; focus goes back to the chat button. */
+  const hideAssistant = useCallback(() => {
+    setAssistantOpen(false);
+    requestAnimationFrame(() => assistantLauncherRef.current?.focus());
+  }, []);
+  // One saved assistant chat per plan, and the privacy clean-up around it.
+  const { chatKey, chatEpoch, newUnsavedPlan, openSavedPlan, planSaved, planGone } =
+    useAssistantChats(user?.id ?? null, activePlan?.id ?? null, !authLoading);
+  // Signing out deletes saved chats and the API key: now, and again once
+  // the panel has gone (useAssistantChats), in case a reply saved meanwhile.
+  const signOut = useCallback(() => {
+    forgetAssistantData();
+    logout();
+  }, [logout]);
 
   // Keep AmenityContext in sync when settings load/update from DB.
   useEffect(() => {
@@ -1400,6 +1454,7 @@ export default function CourseForm() {
   }, [pendingUnitSystem]);
 
   const handleReset = useCallback(() => {
+    newUnsavedPlan();
     setForm(INITIAL_FORM);
     setResult(null);
     setApiError(null);
@@ -1425,7 +1480,7 @@ export default function CourseForm() {
     clearGpx().catch(() => {
       /* IDB unavailable */
     });
-  }, []);
+  }, [newUnsavedPlan]);
 
   const handleConfirmReset = useCallback(() => {
     handleReset();
@@ -1535,6 +1590,9 @@ export default function CourseForm() {
     (example: CourseFormState, gpxUrl?: string) => {
       // Plans and files come from outside: make their Auto-Name fields safe.
       setForm(stripIntermediateStopDistance(sanitizeLoadedAutoName(example)));
+      // A new plan in the form: a new chat (handleLoadRacePlan then picks the
+      // saved plan's chat).
+      newUnsavedPlan();
       setAutoNameUndo(null);
       setAutoNameDismissed(null);
       setOutdatedAutoNames([]);
@@ -1603,7 +1661,7 @@ export default function CourseForm() {
           setGpxLoading(false);
         });
     },
-    [],
+    [newUnsavedPlan],
   );
 
   // Auto-load an example on first mount when ?example_name=<url_name> is present.
@@ -1868,6 +1926,7 @@ export default function CourseForm() {
       handleLoadExample(loadedForm);
       // handleLoadExample clears activePlan; restore it after.
       setActivePlan(plan);
+      openSavedPlan(plan.id);
       // Snapshot clean state after the loaded form is committed.
       pendingLoadedPlanCleanSnapshotRef.current = plan.id;
 
@@ -1910,7 +1969,7 @@ export default function CourseForm() {
           );
         });
     },
-    [handleLoadExample],
+    [handleLoadExample, openSavedPlan],
   );
 
   const handleGpxLoad = useCallback(
@@ -3268,6 +3327,46 @@ export default function CourseForm() {
     return () => ro.disconnect();
   }, [isPhone, headerCrowded, activeTab, form.name, activePlan, isPlanDirty]);
 
+  // ── AI assistant callbacks ────────────────────────────────────────────────
+  const assistantSettings: AssistantSettings = {
+    units: form.unitSystem,
+    etaMarginOpen: userSettings.etaMarginOpen,
+    etaMarginClose: userSettings.etaMarginClose,
+    quickSetup: userSettings.quickSetup,
+    stopTypes: userSettings.stopTypes,
+    stopRadiusM: userSettings.stopRadiusM,
+    signedIn: !!user,
+    enableServerFunctions: SERVER_FUNCTIONS_ENABLED,
+    enableGooglePlaces,
+    gpxLoaded: !!gpxTrack,
+  };
+  /** Field errors (labelled like the status icon list), then calculation errors. */
+  const validateForAssistant = (f: CourseFormState): string[] => {
+    const fieldErrs = Object.entries(computeFieldErrors(f)).map(
+      ([id, msg]) => `${describeFieldId(id)}: ${msg}`,
+    );
+    if (fieldErrs.length > 0) return fieldErrs;
+    try {
+      processCourse(serializeCourse(f, gpxProfiles));
+      return [];
+    } catch (err) {
+      if (err instanceof CalcError && err.validationErrors.length > 0)
+        return err.validationErrors;
+      return [err instanceof Error ? err.message : String(err)];
+    }
+  };
+  const summarizeForAssistant = (f: CourseFormState): unknown => {
+    try {
+      const detail = processCourse(serializeCourse(f, gpxProfiles));
+      const ctx = buildPlanContext(f, detail, assistantSettings) as {
+        totals?: unknown;
+      };
+      return ctx.totals ?? null;
+    } catch {
+      return null;
+    }
+  };
+
   /** Compact header: Export / Share / Save in fixed slots on every tab, the
    *  rest in a "⋯" menu listing only what this tab offers. */
   function renderPhoneHeaderActions() {
@@ -3278,7 +3377,7 @@ export default function CourseForm() {
       setSavePlanPublic(activePlan?.is_public ?? false);
       setSavePlanOpen(true);
     };
-    // Menu: saving first, then file actions, Reset (destructive) last.
+    // Menu: saving, then file actions, Reset (destructive) last.
     const items: OverflowItem[] = [];
     if (canSave && activePlan) {
       items.push({
@@ -3618,7 +3717,7 @@ export default function CourseForm() {
                 <button
                   type="button"
                   className="signout-btn nav-btn"
-                  onClick={logout}
+                  onClick={signOut}
                 >
                   Sign out
                 </button>
@@ -3846,7 +3945,7 @@ export default function CourseForm() {
                     type="button"
                     className="signout-btn nav-btn"
                     onClick={() => {
-                      logout();
+                      signOut();
                       setNavOpen(false);
                     }}
                   >
@@ -4525,7 +4624,56 @@ export default function CourseForm() {
             )}
           </div>
           <div className="course-form" onBlur={handleBlur}>
+            {enableAiAssistant && user && (
+              <button
+                type="button"
+                ref={assistantLauncherRef}
+                className={`assistant-launcher${assistantOpen ? " assistant-launcher--open" : ""}`}
+                onClick={assistantOpen ? hideAssistant : openAssistant}
+                aria-expanded={assistantOpen}
+                aria-label={
+                  assistantOpen
+                    ? "Minimize the AI assistant"
+                    : `AI assistant (beta)${assistantUnread ? ": new reply" : ""}`
+                }
+                title={assistantOpen ? "Minimize the AI assistant" : "AI assistant (beta)"}
+              >
+                <i
+                  className={`fa-solid ${assistantOpen ? "fa-chevron-down" : "fa-comments"}`}
+                  aria-hidden="true"
+                />
+                {assistantUnread && !assistantOpen && (
+                  <span className="assistant-launcher-dot" aria-hidden="true" />
+                )}
+              </button>
+            )}
             <Suspense fallback={null}>
+              {enableAiAssistant && user && assistantLoaded && (
+                <AssistantPanel
+                  key={`${user.id}|${chatEpoch}`}
+                  userId={user.id}
+                  planKey={chatKey}
+                  open={assistantOpen}
+                  onMinimize={hideAssistant}
+                  onClose={hideAssistant}
+                  onUnread={() => setAssistantUnread(true)}
+                  form={form}
+                  getPlanContext={() =>
+                    buildPlanContext(form, result, assistantSettings)
+                  }
+                  validate={validateForAssistant}
+                  summarize={summarizeForAssistant}
+                  onApply={(next) => {
+                    setAiUndo({ before: form, after: next });
+                    setForm(next);
+                  }}
+                  canUndo={aiUndo !== null && aiUndo.after === form}
+                  onUndo={() => {
+                    if (aiUndo && aiUndo.after === form) setForm(aiUndo.before);
+                    setAiUndo(null);
+                  }}
+                />
+              )}
               <LegendModal
                 open={guide.open}
                 section={guide.section}
