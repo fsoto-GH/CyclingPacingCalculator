@@ -39,6 +39,7 @@ import {
 import { makeDefaultSegment, makeDefaultSplit } from "../defaults";
 import { serializeCourse } from "../serialization";
 import { computeFieldErrors } from "../calculator/fieldErrors";
+import { buildPlanContext, type AssistantSettings } from "../ai/planContext";
 import { createRacePlan, updateRacePlan, getRacePlan } from "../api";
 import {
   clearHiddenStops,
@@ -110,6 +111,7 @@ const FindNearbyModal = lazy(() => import("./FindNearbyModal"));
 const ConfirmModal = lazy(() => import("./ConfirmModal"));
 const ProjectionsView = lazy(() => import("./ProjectionsView"));
 const RealtimeView = lazy(() => import("./RealtimeView"));
+const AssistantPanel = lazy(() => import("./AssistantPanel"));
 const FuelingView = lazy(() => import("./FuelingView"));
 const FuelingPlannerModal = lazy(() => import("./FuelingPlannerModal"));
 import type { FuelingPlannerTarget } from "./FuelingPlannerModal";
@@ -1297,8 +1299,14 @@ export default function CourseForm() {
     // Run once on mount only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const { user, userSettings, updateUserSettings, enableRealtimeView } =
-    useAppSettings();
+  const {
+    user,
+    userSettings,
+    updateUserSettings,
+    enableRealtimeView,
+    enableAiAssistant,
+    enableGooglePlaces,
+  } = useAppSettings();
   const { login, logout } = useAuth();
   const isPhone = usePhoneScreen();
   const [descExpanded, setDescExpanded] = useState(false);
@@ -1316,6 +1324,27 @@ export default function CourseForm() {
       setActiveTab("course");
     }
   }, [enableRealtimeView, activeTab]);
+
+  // ── AI planning assistant (per-account flag) ──────────────────────────────
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  // The panel (and the SDK chunk) loads on first open, then stays mounted so
+  // the chat survives closing it.
+  const [assistantLoaded, setAssistantLoaded] = useState(false);
+  // Undo lasts only while the plan is still exactly what the edit produced.
+  const [aiUndo, setAiUndo] = useState<{
+    before: CourseFormState;
+    after: CourseFormState;
+  } | null>(null);
+  useEffect(() => {
+    if (!enableAiAssistant) {
+      setAssistantOpen(false);
+      setAiUndo(null);
+    }
+  }, [enableAiAssistant]);
+  const openAssistant = () => {
+    setAssistantLoaded(true);
+    setAssistantOpen(true);
+  };
 
   // Keep AmenityContext in sync when settings load/update from DB.
   useEffect(() => {
@@ -3268,6 +3297,46 @@ export default function CourseForm() {
     return () => ro.disconnect();
   }, [isPhone, headerCrowded, activeTab, form.name, activePlan, isPlanDirty]);
 
+  // ── AI assistant callbacks ────────────────────────────────────────────────
+  const assistantSettings: AssistantSettings = {
+    units: form.unitSystem,
+    etaMarginOpen: userSettings.etaMarginOpen,
+    etaMarginClose: userSettings.etaMarginClose,
+    quickSetup: userSettings.quickSetup,
+    stopTypes: userSettings.stopTypes,
+    stopRadiusM: userSettings.stopRadiusM,
+    signedIn: !!user,
+    enableServerFunctions: SERVER_FUNCTIONS_ENABLED,
+    enableGooglePlaces,
+    gpxLoaded: !!gpxTrack,
+  };
+  /** Field errors (labelled like the status icon list), then calculation errors. */
+  const validateForAssistant = (f: CourseFormState): string[] => {
+    const fieldErrs = Object.entries(computeFieldErrors(f)).map(
+      ([id, msg]) => `${describeFieldId(id)}: ${msg}`,
+    );
+    if (fieldErrs.length > 0) return fieldErrs;
+    try {
+      processCourse(serializeCourse(f, gpxProfiles));
+      return [];
+    } catch (err) {
+      if (err instanceof CalcError && err.validationErrors.length > 0)
+        return err.validationErrors;
+      return [err instanceof Error ? err.message : String(err)];
+    }
+  };
+  const summarizeForAssistant = (f: CourseFormState): unknown => {
+    try {
+      const detail = processCourse(serializeCourse(f, gpxProfiles));
+      const ctx = buildPlanContext(f, detail, assistantSettings) as {
+        totals?: unknown;
+      };
+      return ctx.totals ?? null;
+    } catch {
+      return null;
+    }
+  };
+
   /** Compact header: Export / Share / Save in fixed slots on every tab, the
    *  rest in a "⋯" menu listing only what this tab offers. */
   function renderPhoneHeaderActions() {
@@ -3278,8 +3347,19 @@ export default function CourseForm() {
       setSavePlanPublic(activePlan?.is_public ?? false);
       setSavePlanOpen(true);
     };
-    // Menu: saving first, then file actions, Reset (destructive) last.
+    // Menu: assistant, saving, then file actions, Reset (destructive) last.
     const items: OverflowItem[] = [];
+    if (enableAiAssistant && user) {
+      items.push({
+        key: "assistant",
+        label: (
+          <>
+            <i className="fa-solid fa-wand-magic-sparkles" /> Assistant
+          </>
+        ),
+        onSelect: openAssistant,
+      });
+    }
     if (canSave && activePlan) {
       items.push({
         key: "save-as",
@@ -4185,6 +4265,17 @@ export default function CourseForm() {
               >
                 <i className="fa-solid fa-file-export"></i> Export
               </button>
+              {enableAiAssistant && user && (
+                <button
+                  type="button"
+                  className="segments-toggle-btn"
+                  onClick={openAssistant}
+                  aria-expanded={assistantOpen}
+                  title="Ask the AI assistant to change or explain your plan (beta)"
+                >
+                  <i className="fa-solid fa-wand-magic-sparkles"></i> Assistant
+                </button>
+              )}
               {SERVER_FUNCTIONS_ENABLED &&
                 user &&
                 activeTab !== "race_sheet" && (
@@ -4526,6 +4617,27 @@ export default function CourseForm() {
           </div>
           <div className="course-form" onBlur={handleBlur}>
             <Suspense fallback={null}>
+              {enableAiAssistant && user && assistantLoaded && (
+                <AssistantPanel
+                  open={assistantOpen}
+                  onClose={() => setAssistantOpen(false)}
+                  form={form}
+                  getPlanContext={() =>
+                    buildPlanContext(form, result, assistantSettings)
+                  }
+                  validate={validateForAssistant}
+                  summarize={summarizeForAssistant}
+                  onApply={(next) => {
+                    setAiUndo({ before: form, after: next });
+                    setForm(next);
+                  }}
+                  canUndo={aiUndo !== null && aiUndo.after === form}
+                  onUndo={() => {
+                    if (aiUndo && aiUndo.after === form) setForm(aiUndo.before);
+                    setAiUndo(null);
+                  }}
+                />
+              )}
               <LegendModal
                 open={guide.open}
                 section={guide.section}

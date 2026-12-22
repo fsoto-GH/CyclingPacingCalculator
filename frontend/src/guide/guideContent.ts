@@ -1170,9 +1170,47 @@ Some features need you to be **signed in** and are permission-based. They are on
 - **Google Places search** — nearby stops from Google, and text search around a point or along a split.
 - **Server-side geocoding** — city labels through the app's server (Google as a fallback) instead of directly from Nominatim.
 
-The **AI planning assistant** (beta) also needs you to be signed in, but it is **off by default** and turned on per account.
+The [AI planning assistant](#guide/ai-assistant) (beta) also needs you to be signed in, but it is **off by default** and turned on per account.
 
 Saved plans, sharing, settings sync and RideWithGPS route search also need the app's server; on builds without it, those buttons don't appear. If an option is missing, check that you're signed in; if it's still missing, it's turned off for your account.
+`,
+      },
+      {
+        id: "ai-assistant",
+        title: "AI Assistant (beta)",
+        summary:
+          "Asking the AI assistant to bulk-edit your plan or explain the app, with your own Anthropic API key.",
+        keywords:
+          "ai assistant claude anthropic api key chat bulk edit preview apply discard undo clear key new chat privacy cost llm",
+        requires: ["signed-in"],
+        body: `
+The assistant is **off by default** and turned on per account (see [Advanced Features & Permissions](#guide/permissions)). Once on, **Assistant** ({{icon fa-solid fa-wand-magic-sparkles}}) in the course header opens it; on a phone it's in the **⋯** menu.
+
+#### Your API key
+
+It uses **your own Anthropic API key**. Paste it once: it's stored only in this browser and sent only to Anthropic, never to the app's server. Anthropic bills you; a bulk edit typically costs a few cents. **Clear key** removes it.
+
+#### What it sees
+
+- **Sent:** a summary of the plan (course settings, segment and split names, distances, times, stop names and whether they're on, computed ETAs and totals) and a few settings (ETA margins, Quick Setup preferences, stop search preferences, and which features your account can use).
+- **Not sent:** GPX track points, stop coordinates or opening hours, fueling and sweat data, or who you are.
+
+#### What it can do
+
+- **Bulk edits** to course, segment and split values: down time, adjustment, moving speed, notes, sleep time, segment overrides (down time ratio, speed delta), and the course's speeds, ratio, delta and start time. It can also switch rest stops on or off. For example: "clear down time and adjustment on all splits so the inherited values apply".
+- **Questions** about how the app works: it reads this guide and names the section it used.
+
+Every change comes as a preview, a grouped list of what changes (e.g. *Down time → inherit: 14 splits*), with **Apply** and **Discard**. Edits that would fail validation are never offered. After applying, **Undo last edit** in the panel restores the plan, as long as you haven't changed anything else since.
+
+Clearing a value makes it inherit: a cleared [down time](#guide/term-down-time-ratio) falls back to moving time × the down time ratio. [Adjustment](#guide/term-adjustment) has nothing to inherit, so a cleared adjustment is 0.
+
+#### Limits
+
+- It can't draw or change the route; it works on the loaded GPX or RideWithGPS route.
+- It can't add or remove segments or splits, or edit stop details, yet.
+- [Transit segments](#guide/transit-segments) are never edited.
+- Chats aren't saved. Closing the panel keeps the chat until you reload; **New chat** starts over.
+- It can make mistakes: check the preview before you apply.
 `,
       },
     ],
@@ -1408,6 +1446,7 @@ Hours entries are \`{ "mode": "hours" | "24h" | "closed", "opens": "HH:MM", "clo
 | localStorage | \`rwgps_access_token\`, \`rwgps_user_id\` | RideWithGPS authorization |
 | localStorage | \`geo:*\` | Cached city labels |
 | localStorage | \`split_map_route_colour_v1\` | How split maps colour the route (Plain, Surface, Road or Light) |
+| localStorage | \`cpc-anthropic-key\` | Your Anthropic API key for the [AI Assistant](#guide/ai-assistant) |
 | IndexedDB | \`ultra-cycling-planner-gpx\` | GPX files, by file name and as \`current\` |
 | sessionStorage | \`om-*\` | Cached weather (1 hour) |
 

@@ -14257,6 +14257,161 @@ button.rs-check-changes:disabled {
   margin: 0;
 }
 
+/* ── AI planning assistant (side panel; a sheet on phones) ── */
+.legend-modal.assistant-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  width: 420px;
+  max-width: 100vw;
+  max-height: none;
+  height: 100dvh;
+  margin: 0;
+  border-radius: 0;
+  border-width: 0 0 0 1px;
+  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.45);
+}
+
+.assistant-panel .legend-header h2 {
+  font-size: 1.05rem;
+}
+
+.assistant-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.assistant-key-facts {
+  margin: 0 0 1rem;
+  padding-left: 1.1rem;
+  font-size: 0.82rem;
+  color: #cbd5e1;
+}
+
+.assistant-key-facts li + li {
+  margin-top: 0.3rem;
+}
+
+.assistant-panel .field input[type="password"] {
+  width: 100%;
+  height: 30px;
+  padding: 0 0.5rem;
+  border: 1px solid #3a3a3a;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  box-sizing: border-box;
+  background: #222222;
+  color: #ffffff;
+}
+
+.assistant-panel .field input[type="password"]:focus {
+  outline: none;
+  border-color: #4361ee;
+}
+
+.assistant-panel .confirm-modal__actions {
+  align-items: center;
+  margin-top: 0.75rem;
+}
+
+.assistant-panel a.ghost-btn {
+  text-decoration: none;
+}
+
+.assistant-msg {
+  max-width: 88%;
+  padding: 0.45rem 0.7rem;
+  border-radius: 6px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.assistant-msg--user {
+  align-self: flex-end;
+  background: #1e2a5a;
+  border: 1px solid #4361ee;
+}
+
+.assistant-msg--assistant {
+  align-self: flex-start;
+  background: #222222;
+  border: 1px solid #3a3a3a;
+}
+
+.assistant-msg--notice {
+  align-self: center;
+  max-width: 100%;
+  padding: 0;
+  font-size: 0.78rem;
+  color: #9ca3af;
+}
+
+.assistant-proposal {
+  padding: 0.65rem 0.8rem;
+  border: 1px solid #2d6a4f;
+  border-radius: 6px;
+  background: #1a221e;
+}
+
+.assistant-proposal-summary {
+  margin: 0;
+  font-weight: 600;
+}
+
+.assistant-proposal-count {
+  margin: 0.1rem 0 0.4rem;
+  font-size: 0.78rem;
+  color: #9ca3af;
+}
+
+.assistant-proposal-groups,
+.assistant-proposal-changes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.82rem;
+}
+
+.assistant-proposal-groups summary {
+  cursor: pointer;
+  color: #6ee7b7;
+}
+
+.assistant-proposal-changes {
+  margin: 0.25rem 0 0.4rem 1rem;
+  color: #cbd5e1;
+}
+
+.assistant-status {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #9ca3af;
+}
+
+.assistant-error.error-banner {
+  margin: 0;
+}
+
+.legend-footer.assistant-input-row {
+  flex-wrap: nowrap;
+  align-items: flex-end;
+}
+
+.assistant-input.split-notes-textarea {
+  flex: 1 1 auto;
+  min-height: 2.6rem;
+  max-height: 9rem;
+}
+
+.assistant-input-row .action-btn {
+  min-width: 0;
+}
+
 /* ══════════════════════════════════════════════════════════════════════
    Phone layout — designed for iPhone 17 / 17 Pro portrait (402 px), also
    checked at Pro Max (440 px). Kept in one block, after everything else,
@@ -14609,5 +14764,21 @@ button.rs-check-changes:disabled {
   .split-results-grid dd,
   .projections-view .proj-split-results-grid dd {
     font-variant-numeric: tabular-nums;
+  }
+
+  /* Assistant: a full-width sheet. */
+  .legend-modal.assistant-panel {
+    width: 100vw;
+    border-width: 0;
+    box-shadow: none;
+  }
+
+  .assistant-panel .field input[type="password"],
+  .assistant-input.split-notes-textarea {
+    font-size: 16px;
+  }
+
+  .assistant-msg {
+    max-width: 94%;
   }
 }
