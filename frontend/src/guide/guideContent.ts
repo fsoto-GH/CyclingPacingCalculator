@@ -1188,6 +1188,8 @@ The assistant is **off by default** and turned on per account (see [Advanced Fea
 
 **Minimize** ({{icon fa-solid fa-minus}}, or {{kbd Esc}}) hides the panel and keeps the chat, a pending preview, and any reply still being written; a dot on the chat button tells you when a reply arrives. **Close** ({{icon fa-solid fa-xmark}}) also stops a reply in progress, and a pending preview counts as discarded. The **?** beside them opens this section.
 
+Type in the chat box and press {{kbd Enter}} to send ({{kbd Shift}}+{{kbd Enter}} for a new line). The box grows with your message up to 8 lines (6 on a phone), then scrolls.
+
 Each plan has its own chat, saved in this browser so it comes back after a reload, and the line under the chat box shows whether the prompt cache is warm. See [AI Assistant: Saved Chats, Cache & Privacy](#guide/ai-assistant-chats).
 
 #### Your API key

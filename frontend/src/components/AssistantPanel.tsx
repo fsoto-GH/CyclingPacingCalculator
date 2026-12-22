@@ -33,6 +33,7 @@ import { clearKey, describeError, hasKey, isAbortError, setKey } from "../ai/cli
 import { applyEditOps, type Change, type ProposeEditsInput } from "../ai/editOps";
 import GuideMarkdown from "../guide/GuideMarkdown";
 import { HelpLink } from "./HelpLink";
+import { useAutoGrowTextarea } from "../hooks/useAutoGrowTextarea";
 
 export interface AssistantPanelProps {
   open: boolean;
@@ -299,6 +300,15 @@ export default function AssistantPanel({
   const genRef = useRef(0);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  // The chat box grows with its text up to its CSS max-height, then scrolls.
+  // Growing takes height from the message list: if it was at the bottom,
+  // keep it there so the newest lines stay in view.
+  useAutoGrowTextarea(inputRef, input, keySaved, (grew) => {
+    const list = listRef.current;
+    if (list && list.scrollHeight - list.scrollTop - list.clientHeight <= grew + 2) {
+      list.scrollTop = list.scrollHeight;
+    }
+  });
   const keyInputRef = useRef<HTMLInputElement>(null);
 
   const push = useCallback(
@@ -753,7 +763,7 @@ export default function AssistantPanel({
               id="assistant-input"
               ref={inputRef}
               className="split-notes-textarea assistant-input"
-              rows={2}
+              rows={1}
               placeholder="Ask the assistant…"
               value={input}
               disabled={busy}
