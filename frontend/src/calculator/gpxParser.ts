@@ -426,6 +426,61 @@ export function computeElevGainLoss(
   return { gainM, lossM };
 }
 
+// ── Elevation despiking ──────────────────────────────────────────────────────
+
+/** Half-width of the median filter run before the steepest-grade fit. */
+const DESPIKE_HALF_WINDOW_KM = 0.025;
+
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = sorted.length >> 1;
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+/**
+ * Running median of elevation over ±halfWindowKm, using the same number of
+ * points on each side (at least one). A median leaves a steadily rising or
+ * falling stretch unchanged, however steep, but drops isolated spikes and dips.
+ * Endpoints use Tukey's end-point rule: the median of the raw value, its
+ * filtered neighbour, and the line through the next two filtered points
+ * extrapolated back, so a straight climb keeps its endpoints and an edge spike
+ * is still removed.
+ */
+function medianFilterElevations(
+  points: GpxTrackPoint[],
+  halfWindowKm: number,
+): number[] {
+  const n = points.length;
+  const raw = points.map((p) => p.ele);
+  if (n < 3) return raw;
+
+  const out = raw.slice();
+  let lo = 0;
+  let hi = 0;
+  for (let i = 1; i < n - 1; i++) {
+    const c = points[i].cumDist;
+    while (points[lo].cumDist < c - halfWindowKm) lo++;
+    while (hi + 1 < n && points[hi + 1].cumDist <= c + halfWindowKm) hi++;
+    const k = Math.max(1, Math.min(i - lo, hi - i, i, n - 1 - i));
+    out[i] = median(raw.slice(i - k, i + k + 1));
+  }
+
+  const endPoint = (end: number, near: number, far: number): number => {
+    const run = points[far].cumDist - points[near].cumDist;
+    const extrapolated =
+      run > 0
+        ? out[near] +
+          ((out[near] - out[far]) *
+            (points[near].cumDist - points[end].cumDist)) /
+            run
+        : out[near];
+    return median([raw[end], out[near], extrapolated]);
+  };
+  out[0] = endPoint(0, 1, 2);
+  out[n - 1] = endPoint(n - 1, n - 2, n - 3);
+  return out;
+}
+
 // ── Split profile computation ────────────────────────────────────────────────
 
 /**
@@ -519,11 +574,13 @@ export function computeSplitProfile(
       bucketKm[gradeBucketKey(absGrade, signedGradePct <= 0)] += segDistKm;
     }
   }
-  // Min/max grade: use a centered 250 m regression window to suppress GPS noise.
-  // A single bad elevation sample can still dominate a point-to-point delta,
-  // so we fit a local line through the surrounding points instead.
+  // Min/max grade: fit a line through a centered 200 m window to suppress GPS
+  // noise. A least-squares fit still bends towards a single bad sample (one
+  // 80 m spike reads as ~48%), so a short median filter removes isolated
+  // spikes and dips first.
   const GRADE_WINDOW_KM = 0.2;
   const GRADE_WINDOW_HALF_KM = GRADE_WINDOW_KM / 2;
+  const despikedEle = medianFilterElevations(slice, DESPIKE_HALF_WINDOW_KM);
   let left = 0;
   let right = -1;
   let count = 0;
@@ -534,7 +591,7 @@ export function computeSplitProfile(
 
   const addPoint = (idx: number): void => {
     const x = slice[idx].cumDist * 1000;
-    const y = slice[idx].ele;
+    const y = despikedEle[idx];
     count++;
     sumX += x;
     sumY += y;
@@ -544,7 +601,7 @@ export function computeSplitProfile(
 
   const removePoint = (idx: number): void => {
     const x = slice[idx].cumDist * 1000;
-    const y = slice[idx].ele;
+    const y = despikedEle[idx];
     count--;
     sumX -= x;
     sumY -= y;

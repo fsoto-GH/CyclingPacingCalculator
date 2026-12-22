@@ -625,7 +625,7 @@ The same as split times, except that *active time = split time*, because adjustm
         body: `
 **Load GPX** reads a .gpx file in your browser. A banner shows the file name, distance, gain, loss and point count, with **Remove** to unload it. A route adds:
 
-- **Elevation analysis** — per-split gain, loss, average grade, steepest grades and steep-grade share, computed with Ramer-Douglas-Peucker simplification plus a 100 m sliding window to filter GPS noise. Steepest grades use a 200 m window.
+- **Elevation analysis** — per-split gain, loss, average grade, steepest grades and steep-grade share, computed with Ramer-Douglas-Peucker simplification plus a 100 m sliding window to filter GPS noise. Steepest grades use a 200 m window, after a short median filter drops isolated elevation spikes.
 - **Timezone detection** for the course and each split endpoint.
 - **City labels**, **nearby stop search**, **maps**, the **elevation profile**, **weather** and **GPX export**.
 - **Distance checks** of your splits against the route length.
