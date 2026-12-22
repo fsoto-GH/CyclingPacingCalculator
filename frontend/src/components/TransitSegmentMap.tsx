@@ -25,6 +25,7 @@ import type {
 import type { Map as LeafletMap } from "leaflet";
 import type { GpxTrackPoint, RestStopForm, UnitSystem } from "../types";
 import { interpolateLatLon, sliceTrackPoints } from "../calculator/gpxParser";
+import RouteDistanceMarkers from "./RouteDistanceMarkers";
 import {
   decimateTrack,
   fmtDist,
@@ -259,6 +260,7 @@ export default function TransitSegmentMap({
   const { start: startPages, stop: stopPages } = more;
   const [showNearby, setShowNearby] = useState(false);
   const [showList, setShowList] = useState(false);
+  const [showMarkers, setShowMarkers] = useState(true);
   // Expanding brings the list along (it was in the parent's tab, or hidden).
   useEffect(() => {
     if (expanded) setShowList(true);
@@ -415,6 +417,14 @@ export default function TransitSegmentMap({
     }
     return null;
   }, [restStop?.enabled, restStop?.lat, restStop?.lon]);
+
+  // Pins on the map, so distance labels can keep clear of them.
+  const markerAvoid = useMemo(() => {
+    const pins: Array<{ lat: number; lon: number; shape?: "dot" }> = [];
+    for (const p of [startPoint, endPoint]) if (p) pins.push({ ...p, shape: "dot" });
+    if (restStopCoords) pins.push(restStopCoords);
+    return pins;
+  }, [startPoint, endPoint, restStopCoords]);
 
   // Forward-geocode the rest stop address when coords are not yet set
   useRestStopGeocode(restStop, onSelectStop);
@@ -791,6 +801,17 @@ export default function TransitSegmentMap({
             />
           )}
 
+          {/* Distance labels and direction arrows, spaced for the view */}
+          {showMarkers && minKm != null && maxKm != null && (
+            <RouteDistanceMarkers
+              gpxTrack={gpxTrack}
+              startKm={minKm}
+              endKm={maxKm}
+              unitSystem={unitSystem}
+              avoid={markerAvoid}
+            />
+          )}
+
           {/* Transit start marker */}
           <CircleMarker
             center={[startPoint.lat, startPoint.lon]}
@@ -1044,6 +1065,21 @@ export default function TransitSegmentMap({
             <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
               <path d="M15 3l2.3 2.3-2.89 2.87 1.42 1.42L18.7 6.7 21 9V3h-6zM3 9l2.3-2.3 2.87 2.89 1.42-1.42L6.7 5.3 9 3H3v6zm6 12l-2.3-2.3 2.89-2.87-1.42-1.42L5.3 17.3 3 15v6h6zm12-6l-2.3 2.3-2.87-2.89-1.42 1.42 2.89 2.87L15 21h6v-6z" />
             </svg>
+          </button>
+          {/* Distance markers toggle */}
+          <button
+            type="button"
+            className="split-map-markers-btn"
+            onClick={() => setShowMarkers((v) => !v)}
+            title={
+              showMarkers ? "Hide distance markers" : "Show distance markers"
+            }
+            aria-label={
+              showMarkers ? "Hide distance markers" : "Show distance markers"
+            }
+            style={{ opacity: showMarkers ? 1 : 0.5 }}
+          >
+            <i className="fa-solid fa-map-location-dot" />
           </button>
           {/* List toggle — shown only once results are loaded */}
           {showNearby && amenities !== null && (

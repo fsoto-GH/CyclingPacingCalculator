@@ -36,6 +36,7 @@ import type { RestStopForm, IntermediateRestStopForm } from "../types";
 import { interpolateLatLon, sliceTrackPoints } from "../calculator/gpxParser";
 import { distanceLabel, SEGMENT_COLORS } from "../utils";
 import { MapVisibilityInvalidator } from "../calculator/mapUtils";
+import RouteDistanceMarkers from "./RouteDistanceMarkers";
 import {
   MAP_TILE_LAYERS,
   MapTileLayerKey,
@@ -123,40 +124,6 @@ const MARKER_COLORS: Record<RouteMarker["role"], string> = {
   intermediate: "#f59e0b", // amber — intermediate stops
 };
 
-/** Forward azimuth in degrees (0 = north, clockwise). */
-function computeBearing(
-  lat1: number,
-  lon1: number,
-  lat2: number,
-  lon2: number,
-): number {
-  const φ1 = (lat1 * Math.PI) / 180;
-  const φ2 = (lat2 * Math.PI) / 180;
-  const Δλ = ((lon2 - lon1) * Math.PI) / 180;
-  const y = Math.sin(Δλ) * Math.cos(φ2);
-  const x =
-    Math.cos(φ1) * Math.sin(φ2) - Math.sin(φ1) * Math.cos(φ2) * Math.cos(Δλ);
-  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
-}
-
-function makeArrowIcon(bearingDeg: number) {
-  return divIcon({
-    html: `<svg viewBox="0 0 24 24" width="16" height="16" xmlns="http://www.w3.org/2000/svg" style="transform:rotate(${bearingDeg}deg);transform-origin:50% 50%;display:block;overflow:visible"><polygon points="12,2 20,20 12,15 4,20" fill="rgba(255,255,255,0.70)" stroke="rgba(0,0,0,0.40)" stroke-width="1.5" stroke-linejoin="round"/></svg>`,
-    className: "",
-    iconSize: [16, 16],
-    iconAnchor: [8, 8],
-  });
-}
-
-function makeTickIcon(label: string) {
-  return divIcon({
-    html: `<div class="split-map-tick-label">${label}</div>`,
-    className: "",
-    iconSize: [0, 0],
-    iconAnchor: [0, 9],
-  });
-}
-
 function makeEndpointPinIcon(
   role: Exclude<RouteMarker["role"], "stop">,
   color: string,
@@ -169,158 +136,6 @@ function makeEndpointPinIcon(
     iconAnchor: [11, 29],
     popupAnchor: [0, -26],
   });
-}
-
-/**
- * Interval between markers in km, chosen so markers stay readable at
- * the given Leaflet zoom level. Floor is 1 mi (imperial) or 1 km (metric).
- */
-function getIntervalKm(zoom: number, unitSystem: UnitSystem): number {
-  if (unitSystem === "imperial") {
-    const MI = 1.60934;
-    if (zoom >= 14) return 1 * MI;
-    if (zoom >= 13) return 2 * MI;
-    if (zoom >= 12) return 5 * MI;
-    if (zoom >= 11) return 10 * MI;
-    if (zoom >= 8) return 20 * MI;
-    if (zoom > 4) return 150 * MI;
-    return (20 - zoom) * 15 * MI;
-  }
-  if (zoom >= 14) return 1;
-  if (zoom >= 13) return 2;
-  if (zoom >= 12) return 5;
-  if (zoom >= 11) return 10;
-  if (zoom >= 9) return 20;
-  if (zoom >= 8) return 25;
-  if (zoom > 4) return 250;
-  return (20 - zoom) * 25;
-}
-
-/**
- * Renders zoom-adaptive distance labels and direction arrows along the track.
- * Lives inside MapContainer so it can call useMap().
- */
-function ZoomableMarkers({
-  gpxTrack,
-  unitSystem,
-}: {
-  gpxTrack: GpxTrackPoint[];
-  unitSystem: UnitSystem;
-}) {
-  const map = useMap();
-  const [zoom, setZoom] = useState(() => map.getZoom());
-  const [viewport, setViewport] = useState(() => {
-    const b = map.getBounds();
-    return { s: b.getSouth(), n: b.getNorth(), w: b.getWest(), e: b.getEast() };
-  });
-
-  useEffect(() => {
-    const update = () => {
-      setZoom(map.getZoom());
-      const b = map.getBounds();
-      setViewport({
-        s: b.getSouth(),
-        n: b.getNorth(),
-        w: b.getWest(),
-        e: b.getEast(),
-      });
-    };
-    map.on("zoomend moveend", update);
-    return () => {
-      map.off("zoomend moveend", update);
-    };
-  }, [map]);
-
-  // Stage 1: precompute ALL positions for current interval — reruns only on zoom/unit change
-  const allMarkers = useMemo(() => {
-    if (gpxTrack.length < 2)
-      return {
-        dist: [] as Array<{
-          km: number;
-          lat: number;
-          lon: number;
-          label: string;
-        }>,
-        arrow: [] as Array<{
-          km: number;
-          lat: number;
-          lon: number;
-          bearing: number;
-        }>,
-      };
-    const intervalKm = getIntervalKm(zoom, unitSystem);
-    const totalKm = gpxTrack[gpxTrack.length - 1].cumDist;
-    const dLabel = unitSystem === "imperial" ? "mi" : "km";
-
-    const dist: Array<{ km: number; lat: number; lon: number; label: string }> =
-      [];
-    for (let km = intervalKm; km < totalKm; km += intervalKm) {
-      const pt = interpolateLatLon(gpxTrack, km);
-      if (!pt) continue;
-      const userDist = unitSystem === "imperial" ? km / 1.60934 : km;
-      dist.push({
-        km,
-        lat: pt.lat,
-        lon: pt.lon,
-        label: `${Math.round(userDist).toLocaleString()} ${dLabel}`,
-      });
-    }
-
-    const arrow: Array<{
-      km: number;
-      lat: number;
-      lon: number;
-      bearing: number;
-    }> = [];
-    for (let km = intervalKm / 2; km < totalKm; km += intervalKm) {
-      const pt = interpolateLatLon(gpxTrack, km);
-      const ptAhead = interpolateLatLon(gpxTrack, km + 0.3);
-      if (!pt || !ptAhead) continue;
-      arrow.push({
-        km,
-        lat: pt.lat,
-        lon: pt.lon,
-        bearing: computeBearing(pt.lat, pt.lon, ptAhead.lat, ptAhead.lon),
-      });
-    }
-
-    return { dist, arrow };
-  }, [gpxTrack, zoom, unitSystem]);
-
-  // Stage 2: cheap viewport filter — O(n) bounds check, no interpolation — reruns on pan
-  const { distMarkers, arrowMarkers } = useMemo(() => {
-    const pad = 0.02; // ~2 km buffer so markers preload just before entering view
-    const { s, n, w, e } = viewport;
-    const inView = (lat: number, lon: number) =>
-      lat >= s - pad && lat <= n + pad && lon >= w - pad && lon <= e + pad;
-    return {
-      distMarkers: allMarkers.dist.filter((m) => inView(m.lat, m.lon)),
-      arrowMarkers: allMarkers.arrow.filter((m) => inView(m.lat, m.lon)),
-    };
-  }, [allMarkers, viewport]);
-
-  return (
-    <>
-      {distMarkers.map((m) => (
-        <Marker
-          key={`tick-${m.km}`}
-          position={[m.lat, m.lon]}
-          icon={makeTickIcon(m.label)}
-          interactive={false}
-          pane="route-labels"
-        />
-      ))}
-      {arrowMarkers.map((m) => (
-        <Marker
-          key={`arrow-${m.km}`}
-          position={[m.lat, m.lon]}
-          icon={makeArrowIcon(m.bearing)}
-          interactive={false}
-          pane="route-labels"
-        />
-      ))}
-    </>
-  );
 }
 
 function SplitMarker({
@@ -706,6 +521,18 @@ export default function CourseMap({
   const [showSplitMarkers, setShowSplitMarkers] = useState(true);
   const [showRestStops, setShowRestStops] = useState(false);
   const [showIntermediateStops, setShowIntermediateStops] = useState(false);
+  // Pins on the map, so distance labels can keep clear of them.
+  const visiblePins = useMemo(
+    () =>
+      markers.filter((m) =>
+        m.role === "stop"
+          ? showRestStops
+          : m.role === "intermediate"
+            ? showIntermediateStops
+            : showSplitMarkers,
+      ),
+    [markers, showRestStops, showIntermediateStops, showSplitMarkers],
+  );
   const [showWindOverlay, setShowWindOverlay] = useState(false);
   const { enableGoogleMaps, userSettings } = useAppSettings();
   const [mapStyle, setMapStyle] = useState<MapTileLayerKey>(() => {
@@ -1067,7 +894,12 @@ export default function CourseMap({
           <MapVisibilityInvalidator />
           <ScrollWheelActivator />
           {showMarkers && (
-            <ZoomableMarkers gpxTrack={gpxTrack} unitSystem={unitSystem} />
+            <RouteDistanceMarkers
+              gpxTrack={gpxTrack}
+              unitSystem={unitSystem}
+              avoid={visiblePins}
+              pane="route-labels"
+            />
           )}
           {activeTileUrl != null && (
             <TileLayer

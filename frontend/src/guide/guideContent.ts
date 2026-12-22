@@ -68,7 +68,8 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
       {
         id: "how-it-works",
         title: "How the Planner Works",
-        summary: "The course structure and the usual steps from route to race plan.",
+        summary:
+          "The course structure and the usual steps from route to race plan.",
         keywords: "overview workflow start begin hierarchy",
         body: `
 A plan is a hierarchy: **Course → Segment → Split → Sub-Split**.
@@ -94,7 +95,8 @@ Results recalculate automatically within about 250 ms of each change once all re
         id: "app-layout",
         title: "App Layout & Tabs",
         summary: "Where the toolbars are and what each tab is for.",
-        keywords: "tab course fueling nutrition race sheet planning projections results toolbar navigation",
+        keywords:
+          "tab course fueling nutrition race sheet planning projections results toolbar navigation",
         body: `
 #### Top bar
 
@@ -136,8 +138,10 @@ If you have unsaved data, the app asks before replacing it. An example can also 
       {
         id: "quick-setup",
         title: "Quick Setup",
-        summary: "Lay out segments and splits along the whole route so they end exactly at the finish.",
-        keywords: "quick setup build append add fill rest bulk uniform leftover remainder short last split spread evenly fold route points controls waypoints transit ferry replace remember",
+        summary:
+          "Lay out segments and splits along the whole route so they end exactly at the finish.",
+        keywords:
+          "quick setup build append add fill rest bulk uniform leftover remainder short last split spread evenly fold route points controls waypoints transit ferry replace remember",
         body: `
 **{{icon fa-solid fa-bolt}} Quick Setup** (Course tab, segments toolbar) lays out segments and splits along a distance and makes them add up to it exactly, so the plan ends at the GPX finish instead of a little short or past it.
 
@@ -166,7 +170,8 @@ The **Preview** draws the layout as a bar along the route (the current plan hatc
         id: "gpx-tips",
         title: "Choosing a Good GPX File",
         summary: "Which GPX files load fast and give accurate elevation.",
-        keywords: "optimal ridewithgps komoot activity noisy track points large slow",
+        keywords:
+          "optimal ridewithgps komoot activity noisy track points large slow",
         body: `
 Prefer a **planned route** export (for example from **RideWithGPS** or **Komoot**) over an activity recorded on a device. Activity files can hold tens of thousands of noisy points, which slow parsing on your device and inflate elevation figures.
 
@@ -177,7 +182,8 @@ Surface tags in the file, if any, are read once for the whole route.
         id: "autosave",
         title: "Auto-Save & Refresh Safety",
         summary: "What the browser keeps between visits and what it doesn't.",
-        keywords: "autosave localstorage indexeddb refresh persist restore browser lost",
+        keywords:
+          "autosave localstorage indexeddb refresh persist restore browser lost",
         body: `
 - The course is saved to this browser's **localStorage** about half a second after each change, and restored on load.
 - The GPX file is saved to **IndexedDB** when you load it, so it survives a refresh without re-uploading.
@@ -199,7 +205,8 @@ Browser storage is per device and per browser. To keep a plan safely or move it 
         id: "course-settings",
         title: "Course Settings",
         summary: "The course-wide fields at the top of the Course tab.",
-        keywords: "units distance mode description speed min speed down time ratio speed delta start time timezone sub-split mode number of segments required",
+        keywords:
+          "units distance mode description speed min speed down time ratio speed delta start time timezone sub-split mode number of segments required",
         body: `
 Fields marked * are required before anything is calculated.
 
@@ -223,8 +230,10 @@ See [Key Terms](#guide/terms) for exactly how each value is used.
       {
         id: "start-time-timezone",
         title: "Start Time & Timezone",
-        summary: "How start time, the course timezone and split timezones interact.",
-        keywords: "start time timezone wall clock tz hint interpreted local detected reset auto split timezone badge",
+        summary:
+          "How start time, the course timezone and split timezones interact.",
+        keywords:
+          "start time timezone wall clock tz hint interpreted local detected reset auto split timezone badge",
         body: `
 **Start Time** is read in the course **Timezone**, not your browser's. If the two differ, a hint under the field shows the interpretation, for example *Interpreted as 6:00 AM PDT*.
 
@@ -239,7 +248,8 @@ With a GPX loaded:
         id: "segments-and-splits",
         title: "Editing Segments & Splits",
         summary: "The fields and buttons on each segment and split.",
-        keywords: "segment split rename sleep overrides move shift delete reorder insert notes pagination collapse expand optional",
+        keywords:
+          "segment split rename sleep overrides move shift delete reorder insert notes pagination collapse expand optional",
         body: `
 #### Segment
 
@@ -269,8 +279,10 @@ A split's fields are in tabs: **Split** (distance, overrides, sub-splits and not
       {
         id: "transit-segments",
         title: "Transit Segments",
-        summary: "Ferries, trains and other fixed-duration travel that isn't ridden.",
-        keywords: "transit ferry train bus shuttle nullified fixed elapsed non-cycling",
+        summary:
+          "Ferries, trains and other fixed-duration travel that isn't ridden.",
+        keywords:
+          "transit ferry train bus shuttle nullified fixed elapsed non-cycling",
         body: `
 A **transit segment** stands for travel you don't ride: a ferry, shuttle, train or any fixed-duration movement. Turn on the **{{icon fa-solid fa-forward-fast}} Transit** toggle at the top of an expanded segment.
 
@@ -281,14 +293,17 @@ A **transit segment** stands for travel you don't ride: a ferry, shuttle, train 
 - Its fields are in tabs like a split's: **Transit** (time, distance, timezone), **Stop** (its rest stop) and, once a search finds something, **Results**.
 - **Quick Setup** can build a transit segment between two route points; see *Quick Setup*.
 - The transit segment's map has the same stop search bar as split maps, with the same criteria and saved and recent searches. **Around** searches the transit end at first; click it to search around the transit start or the rest stop instead. **Rest** on a result sets the transit segment's rest stop.
+- The transit map shows distance markers along the crossing, like the other maps; {{icon fa-solid fa-map-location-dot}} hides them.
 - Transit segments are left out of the Fueling tab and marked amber in cue sheets.
 `,
       },
       {
         id: "rest-stops",
         title: "Rest Stops & Open Hours",
-        summary: "Adding stops, their opening hours, and what the Open / Near / Closed badges mean.",
-        keywords: "rest stop intermediate open closed near open near close hours schedule day badge margin eta 24h overnight check for changes google refresh update permanently closed stale recheck hourglass dashed hours checked",
+        summary:
+          "Adding stops, their opening hours, and what the Open / Near / Closed badges mean.",
+        keywords:
+          "rest stop intermediate open closed near open near close hours schedule day badge margin eta 24h overnight check for changes google refresh update permanently closed stale recheck hourglass dashed hours checked",
         body: `
 Each split can end at a **Rest Stop** and can contain one **Intermediate Rest Stop** (for splits of at least 20 mi / 32 km).
 
@@ -314,8 +329,10 @@ Change the two windows in **Settings → Rest stops**. Exported cue sheets alway
       {
         id: "nearby-stops",
         title: "Finding Stops Nearby",
-        summary: "Searching for places to stop around a split's endpoint or along the route.",
-        keywords: "find nearby search bar pill recent saved star along route anchor amenity overpass openstreetmap google places radius stop types water restroom toilets repair station bike shop lodging campground scout split endpoint map within filter off route show more results page on course stop here move split end replace eta open closed sort arrival",
+        summary:
+          "Searching for places to stop around a split's endpoint or along the route.",
+        keywords:
+          "find nearby search bar pill recent saved star along route anchor amenity overpass openstreetmap google places radius stop types water restroom toilets repair station bike shop lodging campground scout split endpoint map within filter off route show more results page on course stop here move split end replace eta open closed sort arrival",
         requires: ["gpx"],
         body: `
 With a GPX loaded, each split shows a map of its endpoint. From there you can search for places to stop and pick one to fill in the rest stop or intermediate stop.
@@ -351,8 +368,10 @@ With a GPX loaded, each split shows a map of its endpoint. From there you can se
       {
         id: "auto-name",
         title: "Auto-Name from City Labels",
-        summary: "Naming segments and splits after the places they connect, and keeping those names current.",
-        keywords: "auto name city label rename template token preset transit leg township place correction stop distance cumulative out of date undo",
+        summary:
+          "Naming segments and splits after the places they connect, and keeping those names current.",
+        keywords:
+          "auto name city label rename template token preset transit leg township place correction stop distance cumulative out of date undo",
         requires: ["gpx"],
         body: `
 Once the course's starting city has loaded, **{{icon fa-solid fa-tags}} Auto-Name** appears in the segments toolbar. Pick a preset or write a template for segments, splits and (if the plan has any) transit segments, using these tokens. Click a token to insert it where the cursor is. For a different separator, compose your own, such as \`{from_city} → {to_city}\` (the **Arrows** preset).
@@ -377,8 +396,10 @@ Once the course's starting city has loaded, **{{icon fa-solid fa-tags}} Auto-Nam
       {
         id: "unit-conversion",
         title: "Unit Conversion",
-        summary: "What happens to your numbers when you switch between imperial and metric.",
-        keywords: "unit imperial metric miles kilometres mph kph feet meters convert keep values",
+        summary:
+          "What happens to your numbers when you switch between imperial and metric.",
+        keywords:
+          "unit imperial metric miles kilometres mph kph feet meters convert keep values",
         body: `
 Switch with **Units** in the course settings. Elevation stats and labels switch automatically. For values you have typed, a dialog asks whether to **Convert values** (distances and speeds are converted) or **Keep values** (the numbers stay as typed and are read in the new units).
 `,
@@ -387,7 +408,8 @@ Switch with **Units** in the course settings. Elevation stats and labels switch 
         id: "validation",
         title: "Validation Status Icon",
         summary: "What the icon next to the course name means.",
-        keywords: "validation error warning icon check exclamation circle dialog valid invalid",
+        keywords:
+          "validation error warning icon check exclamation circle dialog valid invalid",
         body: `
 - {{icon fa-regular fa-circle-check}} {{color #4ade80 Green}} — no problems; the course is calculated.
 - {{icon fa-solid fa-circle-exclamation}} {{color #fb923c Orange}} — validation errors, GPX distance warnings, or a calculation error.
@@ -494,7 +516,8 @@ Stopped time as a fraction of moving time (0–1): traffic lights, crossings, br
       {
         id: "term-speed-delta",
         title: "Speed Delta",
-        summary: "How much the moving speed changes from one split to the next.",
+        summary:
+          "How much the moving speed changes from one split to the next.",
         keywords: "delta speed change fade decay accelerate decelerate rolling",
         body: `
 A flat amount added to the rolling moving speed after each split. Negative values fade; positive values build. Speed never drops below Min Speed.
@@ -516,7 +539,8 @@ Minutes of sleep added after a segment; the next segment starts after it. Sleep 
         id: "term-adjustment",
         title: "Adjustment Time",
         summary: "Planned time at the end of a split, after you arrive.",
-        keywords: "adjustment adj time minutes negative resupply buffer eta depart by padding",
+        keywords:
+          "adjustment adj time minutes negative resupply buffer eta depart by padding",
         body: `
 Minutes added at the end of a split *after you arrive*: a resupply stop, a check-in, a meal. It may be negative to take time away.
 
@@ -561,8 +585,10 @@ Whether the last split in a segment gets down time. Turn it off when the last sp
       {
         id: "split-times",
         title: "Split Times",
-        summary: "Moving, down, split and active time, ETA and Depart By for a split.",
-        keywords: "split moving down active eta depart by arrival departure end",
+        summary:
+          "Moving, down, split and active time, ETA and Depart By for a split.",
+        keywords:
+          "split moving down active eta depart by arrival departure end",
         body: `
 - **Moving Time** — time in motion.
 - **Down Time** — stopped time, from the Down Time Ratio or the split's Down Time.
@@ -594,7 +620,8 @@ The same as split times, except that *active time = split time*, because adjustm
         id: "load-gpx",
         title: "Loading a GPX Route",
         summary: "What a GPX route adds and how its numbers are computed.",
-        keywords: "gpx load elevation gain loss grade steep surface ramer douglas peucker smoothing remove",
+        keywords:
+          "gpx load elevation gain loss grade steep surface ramer douglas peucker smoothing remove",
         body: `
 **Load GPX** reads a .gpx file in your browser. A banner shows the file name, distance, gain, loss and point count, with **Remove** to unload it. A route adds:
 
@@ -610,7 +637,8 @@ Split boundaries come from your split distances, measured along the route from i
         id: "ridewithgps",
         title: "RideWithGPS Routes",
         summary: "Loading a route straight from RideWithGPS.",
-        keywords: "ridewithgps rwgps search routes collection route id oauth authorize cues course points poi controls",
+        keywords:
+          "ridewithgps rwgps search routes collection route id oauth authorize cues course points poi controls",
         requires: ["ridewithgps"],
         body: `
 **Search Routes** opens *Find a route*. After you authorize RideWithGPS, pick a route from your **collections** (search by name) or enter a **route ID**.
@@ -624,7 +652,8 @@ Plans that use a RideWithGPS route restore the route on reload or import, and on
         id: "surface-roads",
         title: "Surface & Roads",
         summary: "How much of each split is unpaved, and on what kind of road.",
-        keywords: "surface unpaved gravel paved dirt road type highway arterial local bike path cycleway trunk primary chip stat strip route colour color rough sand mud track openstreetmap race sheet",
+        keywords:
+          "surface unpaved gravel paved dirt road type highway arterial local bike path cycleway trunk primary chip stat strip route colour color rough sand mud track openstreetmap race sheet",
         requires: ["ridewithgps"],
         body: `
 RideWithGPS routes tag every track point with a **surface** and a **road type**, taken from OpenStreetMap. The app turns them into the following, on both the Course and Race Sheet tabs:
@@ -668,8 +697,10 @@ In rural areas *residential* is often a gravel county road, which is why the app
       {
         id: "course-map",
         title: "Course Map",
-        summary: "Segment colours, markers, zoom controls and the weather overlay.",
-        keywords: "map color segment legend marker rest stop popup zoom navigate gray style wind overlay temperature chart sunrise sunset cloud",
+        summary:
+          "Segment colours, markers, distance markers, zoom controls and the weather overlay.",
+        keywords:
+          "map color segment legend marker rest stop popup zoom navigate gray style wind overlay temperature chart sunrise sunset cloud distance mile markers km arrows direction",
         requires: ["gpx"],
         body: `
 The collapsible **Course Map** shows the route coloured by segment; parts not yet covered by a split are light gray. Each segment's colour also marks its collapse icon and its range in the elevation profile.
@@ -677,6 +708,7 @@ The collapsible **Course Map** shows the route coloured by segment; parts not ye
 - The **legend** is clickable: a segment zooms the map and the elevation profile to it; clicking it again resets the elevation zoom.
 - Rest stop markers are {{color #a855f7 purple}} and hidden by default; use the **Rest Stops** toggle to show them.
 - Clicking a split endpoint opens a popup; **Go to split** ({{icon fas fa-arrow-down}}) jumps to that split's form.
+- **Distance markers** ({{icon fa-solid fa-map-location-dot}} toggles them) label the route at round distances from the course start, with arrows between them showing the direction of travel. Their spacing follows what's on screen: zoomed out you might see every 100 mi, zoomed in every mile or tenth of a mile, so neighbouring labels stay about the same distance apart. On a twisty stretch they space out further, and a label that would cover a pin or one of the map's buttons moves beside it, or is left out when there's no room. Split and transit maps use the same markers, showing course distances within their own stretch.
 - Buttons zoom to the course start, the last configured split, or the end of the GPX; **Reset view** returns to the full course; the map style picker changes the base map.
 - After **Forecast** loads weather, the map shows wind arrows along the route and a chart of **Temp**, **Wind** and **Cover** (cloud) over time, with day, segment, sunrise and sunset lines. Hover the chart to see the point on the map.
 - Sunrise and sunset are worked out on your device for where you'll be at the time, along your planned pace and stops, not taken from the forecast. They're about a minute accurate, and right across time zones: the chart shows them in the course's time zone.
@@ -701,7 +733,8 @@ A full-course elevation chart appears below the map, with each segment's range i
         id: "header-stats",
         title: "Split & Segment Header Stats",
         summary: "The coloured numbers on segment and split headers.",
-        keywords: "header stats blue green red gray yellow elevation grade steep steepness surface timezone badge",
+        keywords:
+          "header stats blue green red gray yellow elevation grade steep steepness surface timezone badge",
         requires: ["gpx"],
         body: `
 - {{color #60a5fa Blue}} — distance.
@@ -719,8 +752,10 @@ A full-course elevation chart appears below the map, with each segment's range i
       {
         id: "grade-distribution",
         title: "Grade Distribution Chart",
-        summary: "How distance is spread across grades, and why it looks lopsided.",
-        keywords: "grade distribution chart descent ascent bucket asymmetric point-to-point",
+        summary:
+          "How distance is spread across grades, and why it looks lopsided.",
+        keywords:
+          "grade distribution chart descent ascent bucket asymmetric point-to-point",
         requires: ["gpx"],
         body: `
 The chart shows the share of **horizontal distance** in each 2% grade bucket, descents (blue, left) and climbs (amber, right).
@@ -732,7 +767,8 @@ The chart shows the share of **horizontal distance** in each 2% grade bucket, de
         id: "gpx-distance",
         title: "GPX Distance Indicators",
         summary: "Warnings when your splits don't add up to the route length.",
-        keywords: "gpx distance indicator red yellow asterisk over short matches left tolerance",
+        keywords:
+          "gpx distance indicator red yellow asterisk over short matches left tolerance",
         requires: ["gpx"],
         body: `
 - {{color #f87171 Red *}} on a segment or split — the distance so far *exceeds* the GPX length.
@@ -766,7 +802,8 @@ A segment header shows *Starting City — Endpoint City*; each split header show
         id: "race-sheet-overview",
         title: "Reading the Race Sheet",
         summary: "The course summary and the segment and split cards.",
-        keywords: "race sheet results summary ratios elapsed active moving down sleep adjustment transit pace ratio",
+        keywords:
+          "race sheet results summary ratios elapsed active moving down sleep adjustment transit pace ratio",
         requires: ["calculated"],
         body: `
 #### Course summary
@@ -784,7 +821,8 @@ Each segment shows elapsed time, pace, start and end times, and moving, down and
         id: "weather",
         title: "Weather",
         summary: "Loading the forecast and what each weather figure means.",
-        keywords: "weather forecast button open-meteo temperature wind humidity rain precipitation headwind tailwind crosswind rainy splits hi lo archive",
+        keywords:
+          "weather forecast button open-meteo temperature wind humidity rain precipitation headwind tailwind crosswind rainy splits hi lo archive",
         requires: ["gpx", "calculated"],
         body: `
 Click **{{icon fa-solid fa-cloud-sun}} Forecast** on the Race Sheet toolbar to load weather from **Open-Meteo**; it isn't loaded automatically. The app samples every **15 minutes** of your projected ride, at your estimated position, and uses the nearest hourly reading.
@@ -808,8 +846,10 @@ Click **{{icon fa-solid fa-cloud-sun}} Forecast** on the Race Sheet toolbar to l
       {
         id: "course-cues",
         title: "Climbs & Course Cues",
-        summary: "Significant climbs, long unpaved stretches and highway on each split, with ETA and light.",
-        keywords: "climbs climb category cat 4 3 2 1 hc steep pitch grade gain course cues unpaved gravel highway stretch eta light dark dawn dusk day cut-off push gap race sheet",
+        summary:
+          "Significant climbs, long unpaved stretches and highway on each split, with ETA and light.",
+        keywords:
+          "climbs climb category cat 4 3 2 1 hc steep pitch grade gain course cues unpaved gravel highway stretch eta light dark dawn dusk day cut-off push gap race sheet",
         requires: ["gpx", "calculated"],
         body: `
 Each Race Sheet split lists its **course cues** under the map, in course order:
@@ -846,8 +886,10 @@ Split and segment headers show **{{icon fa-solid fa-mountain}} N climbs**: how m
       {
         id: "split-metrics-chart",
         title: "Split Metrics Chart & Difficulty Score",
-        summary: "The per-split chart and how the 0–100 difficulty score is calculated.",
-        keywords: "split metrics chart smc difficulty score formula weights subscores climb technical descent variability c/d/v",
+        summary:
+          "The per-split chart and how the 0–100 difficulty score is calculated.",
+        keywords:
+          "split metrics chart smc difficulty score formula weights subscores climb technical descent variability c/d/v",
         requires: ["calculated"],
         body: `
 In the Race Sheet course summary, **Split Metrics** charts each split: a **distance** bar, **elevation** gain and loss bars, and a **difficulty** line (0–100) with its subscores. Without a GPX it shows distance only. The x-axis shows split numbers; hover for the segment and split names.
@@ -893,8 +935,10 @@ totalDifficulty     = clamp(0..100, climb + technicalDescent + variability)
       {
         id: "fueling-tab",
         title: "Fueling Tab",
-        summary: "Planning food and drink for each split, and what the status chips mean.",
-        keywords: "fueling plan optimize re-optimize carbs fluid sodium bottle gel chew salt vest water cue list target planner greedy preview solver make up stop shortfall deficit chart hover pack list carried bought drop bag remove saved items star",
+        summary:
+          "Planning food and drink for each split, and what the status chips mean.",
+        keywords:
+          "fueling plan optimize re-optimize carbs fluid sodium bottle gel chew salt vest water cue list target planner greedy preview solver make up stop shortfall deficit chart hover pack list carried bought drop bag remove saved items star",
         requires: ["calculated"],
         body: `
 The Fueling tab lists every riding split (transit segments are left out) with its duration: moving + down + adjustment time, in whole minutes.
@@ -920,7 +964,8 @@ Plans are stored with the course, so they're included in JSON exports and saved 
         id: "nutrition-settings",
         title: "Fueling & Sweat Settings",
         summary: "The defaults new fueling plans start from.",
-        keywords: "nutrition hourly targets carbs sodium replaced share sip cadence solid offset minimum gap concentration cap rolling window sweat rate sodium fluid deficit fluid units",
+        keywords:
+          "nutrition hourly targets carbs sodium replaced share sip cadence solid offset minimum gap concentration cap rolling window sweat rate sodium fluid deficit fluid units",
         body: `
 The **Fueling** and **Sweat** tabs in **Settings** prefill each *new* split plan; existing plans keep their own values, and the planner can change any of them.
 
@@ -939,8 +984,10 @@ These are planning estimates, not medical guidance. Check labels and test your s
       {
         id: "sweat-log",
         title: "Sweat Log",
-        summary: "Recording sweat tests so plans can estimate fluid loss by temperature.",
-        keywords: "sweat log test weight before after fluid urine temperature fit line heat sensitivity planning temperature recency half-life exclude",
+        summary:
+          "Recording sweat tests so plans can estimate fluid loss by temperature.",
+        keywords:
+          "sweat log test weight before after fluid urine temperature fit line heat sensitivity planning temperature recency half-life exclude",
         body: `
 **Settings → Sweat → Open sweat log** keeps your sweat tests: date, duration (at least 20 min), average temperature, weight before and after, fluid drunk, and optionally humidity, urine, average power, effort, sweat sodium and notes.
 
@@ -995,7 +1042,8 @@ Export is disabled while the form has validation errors. GPX export is separate:
         id: "cue-sheet",
         title: "Cue Sheet Export",
         summary: "Options, colours and actions for the printable cue sheet.",
-        keywords: "cue sheet table compact html pdf print mile marker eta notes intermediate controls checkpoint course points cues poi elevation colors",
+        keywords:
+          "cue sheet table compact html pdf print mile marker eta notes intermediate controls checkpoint course points cues poi elevation colors",
         requires: ["calculated"],
         body: `
 The **Cue Sheet** tab of Export builds a self-contained HTML file.
@@ -1031,7 +1079,8 @@ Stop names link to Google Maps when a place, location or address is known.
         id: "race-plan-export",
         title: "Race Plan Export",
         summary: "A simple, large-print split list to carry on the bike.",
-        keywords: "race plan export txt text html print pdf width preset preview",
+        keywords:
+          "race plan export txt text html print pdf width preset preview",
         requires: ["calculated"],
         body: `
 The **Race Plan Export** tab builds a plain split-by-split list with a live preview.
@@ -1057,7 +1106,8 @@ Actions: **Download HTML**, **Open for Print / PDF** and **Download TXT**.
         id: "saved-plans",
         title: "Saved Plans & Sharing",
         summary: "Saving plans to your account and sharing them by link.",
-        keywords: "save update my plans share url link race_plan public private copy make public recipient hidden stop clear clean remove details",
+        keywords:
+          "save update my plans share url link race_plan public private copy make public recipient hidden stop clear clean remove details",
         requires: ["signed-in"],
         body: `
 Signed in, **Save** stores the course in your account, public or private. Once a plan is loaded, **Update** saves changes to it and **Save as…** makes a copy. A dot next to the course name means unsaved changes; a lock shows whether the plan is public. **My Plans** in the top bar lists, loads and deletes your plans.
@@ -1085,8 +1135,10 @@ Switching a rest stop or intermediate stop off only hides it: its name, address 
       {
         id: "settings-dialog",
         title: "Settings",
-        summary: "What each section of the Settings dialog controls, and how settings sync.",
-        keywords: "settings tabs rest stops eta margins stop search radius types map style race sheet course cues unpaved cut-off fueling sweat nutrition sync device account",
+        summary:
+          "What each section of the Settings dialog controls, and how settings sync.",
+        keywords:
+          "settings tabs rest stops eta margins stop search radius types map style race sheet course cues unpaved cut-off fueling sweat nutrition sync device account",
         body: `
 **Settings** (top bar) has five tabs:
 
@@ -1104,8 +1156,10 @@ Signed out, settings are saved on this device. When you sign in, the newer copy 
       {
         id: "permissions",
         title: "Advanced Features & Permissions",
-        summary: "Features that need you to sign in, and why an option might be missing.",
-        keywords: "permission gated access sign in account flag enable_google_maps enable_google_places enable_google_geocoding google maps tiles places search geocoding missing option 403 forbidden",
+        summary:
+          "Features that need you to sign in, and why an option might be missing.",
+        keywords:
+          "permission gated access sign in account flag enable_google_maps enable_google_places enable_google_geocoding google maps tiles places search geocoding missing option 403 forbidden",
         requires: ["signed-in"],
         body: `
 Some features need you to be **signed in** and are permission-based. They are on by default for signed-in accounts, but can be turned off per account and may be disabled in the future depending on usage:
@@ -1130,7 +1184,8 @@ Saved plans, sharing, settings sync and RideWithGPS route search also need the a
         id: "weather-accuracy",
         title: "Weather Data Accuracy",
         summary: "Why the weather is an estimate, especially far ahead.",
-        keywords: "weather accuracy sampling resolution timing forecast reliability",
+        keywords:
+          "weather accuracy sampling resolution timing forecast reliability",
         body: `
 Each 15-minute sample uses the **nearest hourly** reading for a point rounded to about 1 km, so changes within the hour are smoothed out.
 
@@ -1143,7 +1198,8 @@ Wind impact compares the wind with the straight line from each split's start to 
         id: "weather-rate-limits",
         title: "Weather Fetching & Rate Limits",
         summary: "How weather is fetched, and what to do when some is missing.",
-        keywords: "weather fetch rate limit batch open-meteo 50 locations progressive failed missing cache 429",
+        keywords:
+          "weather fetch rate limit batch open-meteo 50 locations progressive failed missing cache 429",
         body: `
 Weather comes from **Open-Meteo**, straight from your browser. The free API takes **50 locations per request**, so long routes are fetched in batches, one after another with a 200 ms pause, to stay within the free limits (600 calls a minute, 5,000 an hour). Data appears **progressively** as batches finish, and results are cached in the browser tab for an hour.
 
@@ -1154,7 +1210,8 @@ Weather comes from **Open-Meteo**, straight from your browser. The free API take
         id: "data-accuracy",
         title: "Stop Data Accuracy",
         summary: "Verify stop addresses and hours before relying on them.",
-        keywords: "accuracy openstreetmap volunteer address hours verify google places",
+        keywords:
+          "accuracy openstreetmap volunteer address hours verify google places",
         body: `
 Stop data, addresses and hours come from **OpenStreetMap** volunteers, and accuracy varies. **Verify addresses and hours yourself** before relying on them for an event. With Google Places access, results come from Google Places and match what Google Maps shows.
 `,
@@ -1162,8 +1219,10 @@ Stop data, addresses and hours come from **OpenStreetMap** volunteers, and accur
       {
         id: "surface-road-data",
         title: "Surface & Road Data",
-        summary: "Where the surface and road types come from, and how far to trust them.",
-        keywords: "surface road type accuracy openstreetmap ridewithgps tags gravel unpaved coverage verify",
+        summary:
+          "Where the surface and road types come from, and how far to trust them.",
+        keywords:
+          "surface road type accuracy openstreetmap ridewithgps tags gravel unpaved coverage verify",
         requires: ["ridewithgps"],
         body: `
 Surface and road types come from **OpenStreetMap** tags, passed on by **RideWithGPS**. Volunteers map them, so coverage and accuracy vary by region, and tags can be years out of date.
@@ -1179,7 +1238,8 @@ Check unfamiliar stretches yourself (satellite or street-level imagery, recent r
         id: "address-resolution",
         title: "Address Resolution",
         summary: "What happens when a stop has no usable address.",
-        keywords: "address resolution geocoding coordinates overpass mirror fallback",
+        keywords:
+          "address resolution geocoding coordinates overpass mirror fallback",
         body: `
 The nearby stop search tries to fix missing or broken addresses by reverse geocoding; when that fails, the coordinates are shown instead. Overpass queries fall back through several public mirrors if one is slow or down.
 `,
@@ -1188,7 +1248,8 @@ The nearby stop search tries to fix missing or broken addresses by reverse geoco
         id: "browser-support",
         title: "Browser & Device Support",
         summary: "Supported screen sizes and input devices.",
-        keywords: "browser device support screen size mobile phone iphone responsive minimum width touch",
+        keywords:
+          "browser device support screen size mobile phone iphone responsive minimum width touch",
         body: `
 The app needs a modern browser.
 
@@ -1215,7 +1276,8 @@ The app needs a modern browser.
         id: "calculation",
         title: "How the Calculation Works",
         summary: "The exact steps the app uses to project times.",
-        keywords: "algorithm calculation formula pacing projection client browser",
+        keywords:
+          "algorithm calculation formula pacing projection client browser",
         body: `
 The calculation runs in your browser, in this order:
 
@@ -1280,8 +1342,10 @@ Timing: results recalculate 250 ms after typing stops; the course auto-saves aft
       {
         id: "course-json",
         title: "Course JSON Format",
-        summary: "The fields of an exported course file and how they map to the UI.",
-        keywords: "json format schema field export import payload nullified split_delta include_end_down_time",
+        summary:
+          "The fields of an exported course file and how they map to the UI.",
+        keywords:
+          "json format schema field export import payload nullified split_delta include_end_down_time",
         body: `
 An exported course is a JSON object. Numbers typed into the form are stored as **strings**, distances and speeds are in the course \`unitSystem\`, and every time field is in **minutes**.
 
@@ -1329,7 +1393,8 @@ Hours entries are \`{ "mode": "hours" | "24h" | "closed", "opens": "HH:MM", "clo
         id: "browser-storage",
         title: "Browser Storage",
         summary: "What the app keeps in this browser, and under which keys.",
-        keywords: "localstorage indexeddb sessionstorage keys clear cache privacy",
+        keywords:
+          "localstorage indexeddb sessionstorage keys clear cache privacy",
         body: `
 | Where | Key | Holds |
 | --- | --- | --- |

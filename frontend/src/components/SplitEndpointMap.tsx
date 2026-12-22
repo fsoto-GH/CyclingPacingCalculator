@@ -51,6 +51,7 @@ import {
   type SurfaceRoadStats,
 } from "../calculator/surfaceRoad";
 import SurfaceRoadPanel from "./SurfaceRoadPanel";
+import RouteDistanceMarkers from "./RouteDistanceMarkers";
 import { LIGHT_COLORS, lightAlong } from "../calculator/sun";
 import {
   useRouteColourMode,
@@ -68,6 +69,7 @@ import {
   unavailableNotice,
 } from "../calculator/nearbyStops";
 import {
+  distanceLabelIcon,
   fmtDist,
   MapVisibilityInvalidator,
   useRestStopGeocode,
@@ -224,186 +226,7 @@ function makeIntermediateStopIcon() {
   });
 }
 
-
-/** Small distance label pinned to the route. */
-function makeTickIcon(label: string) {
-  return divIcon({
-    html: `<div class="split-map-tick-label">${label}</div>`,
-    className: "",
-    iconSize: [0, 0],
-    iconAnchor: [0, 9],
-  });
-}
-
 // ── Inner child — must live inside MapContainer ───────────────────────────────
-
-/** Interval between markers in km at given Leaflet zoom level. */
-function getIntervalKm(zoom: number, unitSystem: UnitSystem): number {
-  if (unitSystem === "imperial") {
-    const MI = 1.60934;
-    if (zoom >= 14) return 1 * MI;
-    if (zoom >= 13) return 2 * MI;
-    if (zoom >= 12) return 5 * MI;
-    if (zoom >= 11) return 10 * MI;
-    if (zoom >= 10) return 20 * MI;
-    return 50 * MI;
-  }
-  if (zoom >= 14) return 1;
-  if (zoom >= 13) return 2;
-  if (zoom >= 12) return 5;
-  if (zoom >= 11) return 10;
-  if (zoom >= 10) return 25;
-  return 50;
-}
-
-/** Subtle route-direction arrow (smaller, white — distinct from the endpoint indicator). */
-function makeRouteArrowIcon(bearingDeg: number) {
-  return divIcon({
-    html: `<svg viewBox="0 0 24 24" width="16" height="16" xmlns="http://www.w3.org/2000/svg" style="transform:rotate(${bearingDeg}deg);transform-origin:50% 50%;display:block;overflow:visible"><polygon points="12,2 20,20 12,15 4,20" fill="rgba(255,255,255,0.70)" stroke="rgba(0,0,0,0.40)" stroke-width="1.5" stroke-linejoin="round"/></svg>`,
-    className: "",
-    iconSize: [16, 16],
-    iconAnchor: [8, 8],
-  });
-}
-
-/**
- * Zoom-adaptive distance labels and direction arrows, covering the full split
- * from startKm to endKm. Anchored at endKm so labels align consistently.
- */
-function ZoomableMarkers({
-  gpxTrack,
-  startKm,
-  endKm,
-  unitSystem,
-}: {
-  gpxTrack: GpxTrackPoint[];
-  startKm: number;
-  endKm: number;
-  unitSystem: UnitSystem;
-}) {
-  const map = useMap();
-  const [zoom, setZoom] = useState(() => map.getZoom());
-  const [viewport, setViewport] = useState({
-    s: -90,
-    n: 90,
-    w: -180,
-    e: 180,
-  });
-
-  const readViewport = useCallback(() => {
-    try {
-      const b = map.getBounds();
-      const s = b.getSouth();
-      const n = b.getNorth();
-      const w = b.getWest();
-      const e = b.getEast();
-      if (
-        !Number.isFinite(s) ||
-        !Number.isFinite(n) ||
-        !Number.isFinite(w) ||
-        !Number.isFinite(e)
-      ) {
-        return null;
-      }
-      return { s, n, w, e };
-    } catch {
-      return null;
-    }
-  }, [map]);
-
-  useEffect(() => {
-    const update = () => {
-      setZoom(map.getZoom());
-      const nextViewport = readViewport();
-      if (nextViewport) setViewport(nextViewport);
-    };
-
-    update();
-    map.on("zoomend moveend resize load", update);
-    return () => {
-      map.off("zoomend moveend resize load", update);
-    };
-  }, [map, readViewport]);
-
-  // Stage 1: precompute all positions within [startKm, endKm] — reruns on zoom/unit/split change
-  const allMarkers = useMemo(() => {
-    const intervalKm = getIntervalKm(zoom, unitSystem);
-    const dLabel = unitSystem === "imperial" ? "mi" : "km";
-    const firstN = Math.ceil((startKm - endKm) / intervalKm);
-    const lastN = 0; // endKm itself
-
-    const dist: Array<{ km: number; lat: number; lon: number; label: string }> =
-      [];
-    for (let n = firstN; n <= lastN; n++) {
-      const km = endKm + n * intervalKm;
-      const pt = interpolateLatLon(gpxTrack, km);
-      if (!pt) continue;
-      const userDist = unitSystem === "imperial" ? km / 1.60934 : km;
-      dist.push({
-        km,
-        lat: pt.lat,
-        lon: pt.lon,
-        label: `${userDist.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ${dLabel}`,
-      });
-    }
-
-    const arrow: Array<{
-      km: number;
-      lat: number;
-      lon: number;
-      bearing: number;
-    }> = [];
-    for (let n = firstN; n < lastN; n++) {
-      const km = endKm + (n + 0.5) * intervalKm;
-      const pt = interpolateLatLon(gpxTrack, km);
-      const ptAhead = interpolateLatLon(gpxTrack, km + 0.3);
-      if (!pt || !ptAhead) continue;
-      arrow.push({
-        km,
-        lat: pt.lat,
-        lon: pt.lon,
-        bearing: computeBearing(pt.lat, pt.lon, ptAhead.lat, ptAhead.lon),
-      });
-    }
-
-    return { dist, arrow };
-  }, [gpxTrack, startKm, endKm, zoom, unitSystem]);
-
-  // Stage 2: cheap viewport filter — O(n) bounds check, no interpolation — reruns on pan
-  const { distMarkers, arrowMarkers } = useMemo(() => {
-    const pad = 0.02; // ~2 km buffer so markers preload just before entering view
-    const { s, n, w, e } = viewport;
-    const inView = (lat: number, lon: number) =>
-      lat >= s - pad && lat <= n + pad && lon >= w - pad && lon <= e + pad;
-    return {
-      distMarkers: allMarkers.dist.filter((m) => inView(m.lat, m.lon)),
-      arrowMarkers: allMarkers.arrow.filter((m) => inView(m.lat, m.lon)),
-    };
-  }, [allMarkers, viewport]);
-
-  return (
-    <>
-      {distMarkers.map((m) => (
-        <Marker
-          key={`tick-${m.km}`}
-          position={[m.lat, m.lon]}
-          icon={makeTickIcon(m.label)}
-          interactive={false}
-          pane="route-labels"
-        />
-      ))}
-      {arrowMarkers.map((m) => (
-        <Marker
-          key={`arrow-${m.km}`}
-          position={[m.lat, m.lon]}
-          icon={makeRouteArrowIcon(m.bearing)}
-          interactive={false}
-          pane="route-labels"
-        />
-      ))}
-    </>
-  );
-}
 
 /** While picking a search point, hands each map click to `onPick`. */
 function PickPointHandler({
@@ -716,6 +539,14 @@ export default function SplitEndpointMap({
     intermediateKm,
     gpxTrack,
   ]);
+
+  // Pins on the map, so distance labels can keep clear of them.
+  const markerAvoid = useMemo(() => {
+    const pins = [{ lat: endLat, lon: endLon }];
+    if (restStopCoords) pins.push(restStopCoords);
+    if (intermediateStopCoords) pins.push(intermediateStopCoords);
+    return pins;
+  }, [endLat, endLon, restStopCoords, intermediateStopCoords]);
 
   // Geocode the rest stop address when the map mounts or the address changes,
   // but only when coords are not already set. This keeps the logic local to the
@@ -1660,13 +1491,15 @@ export default function SplitEndpointMap({
             ) : null;
           })()}
 
-          {/* Zoom-adaptive distance labels and direction arrows */}
+          {/* Distance labels and direction arrows, spaced for the view */}
           {showMarkers && (
-            <ZoomableMarkers
+            <RouteDistanceMarkers
               gpxTrack={gpxTrack}
               startKm={startKm}
               endKm={endKm}
               unitSystem={unitSystem}
+              avoid={markerAvoid}
+              pane="route-labels"
             />
           )}
 
@@ -1772,7 +1605,7 @@ export default function SplitEndpointMap({
               />
               <Marker
                 position={[courseAhead.end.lat, courseAhead.end.lon]}
-                icon={makeTickIcon(fmtCourseDist(courseAhead.end.km, unitSystem))}
+                icon={distanceLabelIcon(fmtCourseDist(courseAhead.end.km, unitSystem))}
                 interactive={false}
                 pane="route-labels"
               />
