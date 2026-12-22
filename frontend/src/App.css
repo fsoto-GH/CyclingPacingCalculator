@@ -14695,6 +14695,23 @@ html.assistant-resizing * {
   color: #8b95a5;
 }
 
+.assistant-cache-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Time left on a warm cache: a fixed-width chip at the end, so the
+   sentence never moves as it counts down. */
+.assistant-cache-timer {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  width: 3.6em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .assistant-cache--cold > i {
   color: #60a5fa;
 }

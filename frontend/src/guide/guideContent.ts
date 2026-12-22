@@ -1240,7 +1240,7 @@ Each plan has its own chat, saved in this browser so it's still there after a re
 A chat holds a summary of your plan, so:
 
 - It's stored only in this browser, under your account, and never sent to the app's server.
-- Signing out (**Sign out**, or a session that ends, also from another tab) deletes every saved chat and your API key on this device.
+- Signing out (**Sign out**, or a session that ends, also from another tab) deletes every saved chat and your API key on this device. If your session ended while CPC was closed, they're deleted as soon as CPC opens and finds you signed out.
 - When someone signs in on this browser, chats and keys saved by any other account are deleted first, so nobody sees another account's chats or uses another account's key.
 - **Clear key** deletes your API key and every saved chat. **New chat** deletes the current plan's chat. Deleting a plan in **My Plans** deletes its chat.
 - What each request sends to Anthropic is listed under [What it sees](#guide/ai-assistant).
@@ -1250,7 +1250,7 @@ A chat holds a summary of your plan, so:
 Every message sends the assistant's instructions, the Guide's table of contents and the whole chat so far. Anthropic's **prompt cache** keeps that for **5 minutes** after each request, private to your API key's organization. Reading it back costs about a twentieth of the normal price, so a quick follow-up is cheap and a long chat stays affordable. The line under the chat box shows its state:
 
 - {{icon fa-solid fa-snowflake}} **Cache cold:** nothing cached yet (a new chat, or nothing sent recently). The next message is sent at full price, and cached for the one after.
-- {{icon fa-solid fa-fire}} **Cache warm, m:ss left:** the time until it expires, and how much of the last request came from it. Each message sent before it runs out reads the chat cheaply and restarts the timer.
+- {{icon fa-solid fa-fire}} **Cache warm:** how much of the last request came from it. The {{icon fa-regular fa-clock}} timer at the end shows the time until it expires, in whole minutes and then seconds in the last minute; hover it for the exact time. Each message sent before it runs out reads the chat cheaply and restarts the timer.
 - {{icon fa-solid fa-hourglass-end}} **Cache expired:** the next message re-sends the whole chat at full price. For a long chat about something new, a **New chat** is cheaper.
 
 The countdown starts when a request starts, so it's approximate. Coming back to a chat within 5 minutes, even after a reload, still finds it warm.

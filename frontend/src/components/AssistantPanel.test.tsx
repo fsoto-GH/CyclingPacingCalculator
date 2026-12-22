@@ -487,6 +487,7 @@ describe("AssistantPanel", () => {
         vi.useRealTimers();
       });
       const status = () => q(".assistant-cache")!;
+      const timer = () => q(".assistant-cache-timer");
 
       it("is cold before the first message, then warm with a countdown, then expired", async () => {
         setKey("sk-ant-test", "alice");
@@ -494,20 +495,36 @@ describe("AssistantPanel", () => {
         vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
         renderPanel({ turnRunner: reply("ok", { read: 900, written: 50, uncached: 50 }) });
         expect(status().className).toContain("assistant-cache--cold");
+        expect(timer()).toBeNull();
         expect(status().querySelector("a.help-link")!.getAttribute("href")).toBe("#guide/ai-assistant-chats");
 
         await send("hello");
         expect(status().className).toContain("assistant-cache--warm");
-        expect(status().textContent).toMatch(/5:00 left: 90% of the last request came from it/);
+        expect(q(".assistant-cache-text")!.textContent).toMatch(/^Cache warm: 90% of the last request came from it\./);
+        expect(timer()!.textContent).toBe("5m");
+        expect(timer()!.getAttribute("title")).toBe("Warm for 5:00 more");
 
+        // Whole minutes, rounded up, so the chip changes once a minute…
         act(() => {
-          vi.advanceTimersByTime(60_000);
+          vi.advanceTimersByTime(30_000);
         });
-        expect(status().textContent).toMatch(/4:00 left/);
+        expect(timer()!.textContent).toBe("5m");
         act(() => {
-          vi.advanceTimersByTime(4 * 60_000 + 1000);
+          vi.advanceTimersByTime(30_000);
+        });
+        expect(timer()!.textContent).toBe("4m");
+        expect(timer()!.getAttribute("aria-label")).toBe("About 4 minutes left");
+        // …then seconds in the last minute.
+        act(() => {
+          vi.advanceTimersByTime(3 * 60_000 + 15_000);
+        });
+        expect(timer()!.textContent).toBe("45s");
+        expect(q(".assistant-cache-text")!.textContent).toMatch(/^Cache warm: 90%/);
+        act(() => {
+          vi.advanceTimersByTime(46_000);
         });
         expect(status().className).toContain("assistant-cache--expired");
+        expect(timer()).toBeNull();
       });
 
       it("says a first request was saved for the next one", async () => {
@@ -526,7 +543,7 @@ describe("AssistantPanel", () => {
         });
         renderPanel();
         expect(status().className).toContain("assistant-cache--warm");
-        expect(status().textContent).toMatch(/4:00 left/);
+        expect(timer()!.textContent).toBe("4m");
       });
     });
   });

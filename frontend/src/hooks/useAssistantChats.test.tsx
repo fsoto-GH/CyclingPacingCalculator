@@ -12,13 +12,21 @@ let host: HTMLDivElement;
 let root: Root;
 let api: Api;
 
-function Harness({ userId, planId }: { userId: string | null; planId: string | null }) {
-  api = useAssistantChats(userId, planId);
+function Harness({
+  userId,
+  planId,
+  authReady,
+}: {
+  userId: string | null;
+  planId: string | null;
+  authReady: boolean;
+}) {
+  api = useAssistantChats(userId, planId, authReady);
   return null;
 }
 
-const render = (userId: string | null, planId: string | null = null) =>
-  act(() => root.render(<Harness userId={userId} planId={planId} />));
+const render = (userId: string | null, planId: string | null = null, authReady = true) =>
+  act(() => root.render(<Harness userId={userId} planId={planId} authReady={authReady} />));
 
 const chat = (text: string) => ({
   items: [{ kind: "user" as const, text }],
@@ -46,8 +54,8 @@ describe("useAssistantChats", () => {
     it("deletes other accounts' chats when someone signs in, and keeps their own", () => {
       saveChat("alice", "plan:1", chat("alice's"));
       saveChat("bob", "plan:1", chat("bob's"));
-      render(null);
-      // Signed out (or not yet known): nothing is deleted.
+      render(null, null, false);
+      // Still checking the session: nothing is deleted.
       expect(chatKeys()).toHaveLength(2);
       render("bob");
       expect(chatKeys()).toEqual([`${CHAT_PREFIX}bob:plan:1`]);
@@ -67,6 +75,27 @@ describe("useAssistantChats", () => {
       saveChat("alice", "plan:1", chat("a"));
       setKey("sk-ant-alice", "alice");
       render(null);
+      expect(chatKeys()).toEqual([]);
+      expect(getKey()).toBeNull();
+    });
+
+    it("keeps everything while a reload checks the session, then keeps the rider's own", () => {
+      saveChat("alice", "plan:1", chat("a"));
+      setKey("sk-ant-alice", "alice");
+      render(null, null, false);
+      render("alice", null, true);
+      expect(chatKeys()).toEqual([`${CHAT_PREFIX}alice:plan:1`]);
+      expect(getKey()).toBe("sk-ant-alice");
+    });
+
+    it("deletes chats and the key when the session ended while the page was closed", () => {
+      saveChat("alice", "plan:1", chat("a"));
+      setKey("sk-ant-alice", "alice");
+      // The page opens with nobody signed in and the check still running…
+      render(null, null, false);
+      expect(getKey()).toBe("sk-ant-alice");
+      // …and the check finds no session.
+      render(null, null, true);
       expect(chatKeys()).toEqual([]);
       expect(getKey()).toBeNull();
     });

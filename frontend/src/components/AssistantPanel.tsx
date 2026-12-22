@@ -88,30 +88,53 @@ function CacheStatus({ cache }: { cache: CacheInfo | null }) {
   let icon = "fa-snowflake";
   let text = "Cache cold: the next message is sent at full price.";
   let state = "cold";
+  let timer: { short: string; exact: string; label: string } | null = null;
   if (cache && cache.read + cache.written === 0) {
     text = "The last request didn't use the cache.";
   } else if (cache && now < expiresAt) {
     const left = Math.ceil((expiresAt - now) / 1000);
-    const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
     const total = cache.read + cache.written + cache.uncached;
     const share = total > 0 ? Math.round((cache.read / total) * 100) : 0;
     icon = "fa-fire";
     state = "warm";
     text =
       cache.read > 0
-        ? `Cache warm, ${clock} left: ${share}% of the last request came from it.`
-        : `Cache warm, ${clock} left: saved for your next message.`;
+        ? `Cache warm: ${share}% of the last request came from it.`
+        : "Cache warm: saved for your next message.";
+    timer = cacheTimer(left);
   } else if (cache) {
     icon = "fa-hourglass-end";
     state = "expired";
     text = "Cache expired: the next message re-sends the chat at full price.";
   }
+  // The sentence stays put; only the timer chip at the end changes.
   return (
     <p className={`assistant-cache assistant-cache--${state}`}>
-      <i className={`fa-solid ${icon}`} aria-hidden="true" /> {text}{" "}
-      <HelpLink section="ai-assistant-chats" />
+      <i className={`fa-solid ${icon}`} aria-hidden="true" />
+      <span className="assistant-cache-text">
+        {text} <HelpLink section="ai-assistant-chats" />
+      </span>
+      {timer && (
+        <span className="assistant-cache-timer" title={`Warm for ${timer.exact} more`} aria-label={timer.label}>
+          <i className="fa-regular fa-clock" aria-hidden="true" />
+          {timer.short}
+        </span>
+      )}
     </p>
   );
+}
+
+/**
+ * The time left on a warm cache, coarse so it rarely changes: whole minutes
+ * (rounded up), then seconds in the last minute.
+ */
+function cacheTimer(secondsLeft: number): { short: string; exact: string; label: string } {
+  const exact = `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}`;
+  if (secondsLeft >= 60) {
+    const min = Math.ceil(secondsLeft / 60);
+    return { short: `${min}m`, exact, label: `About ${min} minute${min === 1 ? "" : "s"} left` };
+  }
+  return { short: `${secondsLeft}s`, exact, label: `${secondsLeft} second${secondsLeft === 1 ? "" : "s"} left` };
 }
 
 // ── Docked width (≥ 1200px): the rider can drag the panel's left edge. ──

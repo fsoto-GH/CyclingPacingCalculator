@@ -1306,6 +1306,7 @@ export default function CourseForm() {
   }, []);
   const {
     user,
+    authLoading,
     userSettings,
     updateUserSettings,
     enableRealtimeView,
@@ -1362,7 +1363,7 @@ export default function CourseForm() {
   }, []);
   // One saved assistant chat per plan, and the privacy clean-up around it.
   const { chatKey, chatEpoch, newUnsavedPlan, openSavedPlan, planSaved, planGone } =
-    useAssistantChats(user?.id ?? null, activePlan?.id ?? null);
+    useAssistantChats(user?.id ?? null, activePlan?.id ?? null, !authLoading);
   // Signing out deletes saved chats and the API key: now, and again once
   // the panel has gone (useAssistantChats), in case a reply saved meanwhile.
   const signOut = useCallback(() => {

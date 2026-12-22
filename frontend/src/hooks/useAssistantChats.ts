@@ -10,7 +10,9 @@
  * - Saving a plan keeps its chat (and the panel): the chat moves to, or is
  *   copied for, the saved plan.
  * - A rider signing in never gets another account's chats or API key, and
- *   signing out (here, or in another tab) deletes them all.
+ *   signing out (here, or in another tab) deletes them all. So does finding
+ *   nobody signed in once the session check is done: a session that ended
+ *   while the page was closed leaves nothing behind.
  *
  * Callbacks read the rider and key from refs, so an async caller (saving a
  * plan) acts on the state at the moment it finishes, not when it started.
@@ -25,7 +27,17 @@ import {
 } from "../ai/chatStore";
 import { clearKey, clearKeyUnlessOwnedBy } from "../ai/keyStore";
 
-export function useAssistantChats(userId: string | null, initialPlanId: string | null) {
+/**
+ * @param userId The signed-in rider, or null.
+ * @param initialPlanId The saved plan in the form at mount, if any.
+ * @param authReady False while the session is still being checked (a reload
+ *   briefly has no rider); nothing is deleted for a missing rider until then.
+ */
+export function useAssistantChats(
+  userId: string | null,
+  initialPlanId: string | null,
+  authReady: boolean,
+) {
   const [chatKey, setChatKey] = useState(() =>
     initialPlanId ? savedPlanKey(initialPlanId) : localPlanKey(),
   );
@@ -72,6 +84,8 @@ export function useAssistantChats(userId: string | null, initialPlanId: string |
   // Privacy on a shared browser. Signing in deletes other accounts' chats
   // and key. Signing out deletes everything; this runs after the panel has
   // unmounted (it needs a signed-in rider), so nothing can save a chat again.
+  // Nobody signed in once the session check is done (the session ended while
+  // the page was closed) deletes everything too.
   const prevUserIdRef = useRef(userId);
   useEffect(() => {
     const prev = prevUserIdRef.current;
@@ -79,10 +93,10 @@ export function useAssistantChats(userId: string | null, initialPlanId: string |
     if (userId) {
       clearChats(userId);
       clearKeyUnlessOwnedBy(userId);
-    } else if (prev) {
+    } else if (prev || authReady) {
       forgetAssistantData();
     }
-  }, [userId]);
+  }, [userId, authReady]);
 
   return { chatKey, chatEpoch, newUnsavedPlan, openSavedPlan, planSaved, planGone };
 }
