@@ -31,6 +31,7 @@ class FlagsResponse(BaseModel):
     enable_google_maps: bool
     enable_google_geocoding: bool
     enable_realtime_view: bool = False
+    enable_ai_assistant: bool = False
 
 
 class SyncResponse(BaseModel):
@@ -76,7 +77,7 @@ def sync_user(
     db.commit()
     db.refresh(user)
 
-    # Ensure a user_flags row exists (creates with all flags enabled for new users).
+    # Ensure a user_flags row exists (new rows get the model column defaults).
     flags_row = db.query(UserFlags).filter(UserFlags.user_id == current_user.id).first()
     if flags_row is None:
         flags_row = UserFlags(user_id=current_user.id)
@@ -92,5 +93,6 @@ def sync_user(
             enable_google_maps=flags_row.enable_google_maps,
             enable_google_geocoding=flags_row.enable_google_geocoding,
             enable_realtime_view=bool(flags_row.enable_realtime_view),
+            enable_ai_assistant=bool(flags_row.enable_ai_assistant),
         ),
     )

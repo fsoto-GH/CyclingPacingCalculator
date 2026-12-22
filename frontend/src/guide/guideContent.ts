@@ -1161,7 +1161,7 @@ Signed out, settings are saved on this device. When you sign in, the newer copy 
         summary:
           "Features that need you to sign in, and why an option might be missing.",
         keywords:
-          "permission gated access sign in account flag enable_google_maps enable_google_places enable_google_geocoding google maps tiles places search geocoding missing option 403 forbidden",
+          "permission gated access sign in account flag enable_google_maps enable_google_places enable_google_geocoding enable_ai_assistant ai assistant beta google maps tiles places search geocoding missing option 403 forbidden",
         requires: ["signed-in"],
         body: `
 Some features need you to be **signed in** and are permission-based. They are on by default for signed-in accounts, but can be turned off per account and may be disabled in the future depending on usage:
@@ -1169,6 +1169,8 @@ Some features need you to be **signed in** and are permission-based. They are on
 - **Google Maps base maps** (Maps, Satellite, Terrain, Dark).
 - **Google Places search** — nearby stops from Google, and text search around a point or along a split.
 - **Server-side geocoding** — city labels through the app's server (Google as a fallback) instead of directly from Nominatim.
+
+The **AI planning assistant** (beta) also needs you to be signed in, but it is **off by default** and turned on per account.
 
 Saved plans, sharing, settings sync and RideWithGPS route search also need the app's server; on builds without it, those buttons don't appear. If an option is missing, check that you're signed in; if it's still missing, it's turned off for your account.
 `,

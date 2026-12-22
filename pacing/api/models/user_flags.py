@@ -17,7 +17,8 @@ class UserFlags(Base):
     Supabase's auth schema, not in our application schema.
 
     Rows are created on demand by the auth sync endpoint.  Google feature
-    flags default to enabled; enable_realtime_view defaults to false.
+    flags default to enabled; enable_realtime_view and enable_ai_assistant
+    default to false.
     """
 
     __tablename__ = "user_flags"
@@ -27,6 +28,7 @@ class UserFlags(Base):
     enable_google_maps: Mapped[bool] = mapped_column(Boolean, default=True)
     enable_google_geocoding: Mapped[bool] = mapped_column(Boolean, default=True)
     enable_realtime_view: Mapped[bool] = mapped_column(Boolean, default=False)
+    enable_ai_assistant: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow
     )
