@@ -9,7 +9,7 @@ import { useMap } from "react-leaflet";
 import type { RestStopForm, IntermediateRestStopForm } from "../types";
 import { forwardGeocode, parseHighPrecisionCoordinateAddress } from "./geocode";
 import { divIcon } from "leaflet";
-import type { Map as LeafletMap } from "leaflet";
+import type { DivIcon, Map as LeafletMap } from "leaflet";
 import type { GpxTrackPoint, UnitSystem } from "../types";
 
 // ── Pure helpers ─────────────────────────────────────────────────────────────
@@ -61,6 +61,44 @@ export function computeBearing(
   const x =
     Math.cos(φ1) * Math.sin(φ2) - Math.sin(φ1) * Math.cos(φ2) * Math.cos(Δλ);
   return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
+// Icons are cached so panning doesn't rebuild every marker's DOM.
+const labelIcons = new Map<string, DivIcon>();
+/**
+ * Small distance label pinned to the route, optionally offset by dx/dy
+ * pixels (cached per label and offset).
+ */
+export function distanceLabelIcon(label: string, dx = 0, dy = 0): DivIcon {
+  const key = `${label}|${dx}|${dy}`;
+  let icon = labelIcons.get(key);
+  if (!icon) {
+    icon = divIcon({
+      html: `<div class="split-map-tick-label">${label}</div>`,
+      className: "",
+      iconSize: [0, 0],
+      iconAnchor: [-dx, 9 - dy],
+    });
+    labelIcons.set(key, icon);
+  }
+  return icon;
+}
+
+const arrowIcons = new Map<number, DivIcon>();
+/** Route-direction arrow along the line (cached per 5° of bearing). */
+export function distanceArrowIcon(bearingDeg: number): DivIcon {
+  const deg = Math.round(bearingDeg / 5) * 5;
+  let icon = arrowIcons.get(deg);
+  if (!icon) {
+    icon = divIcon({
+      html: `<svg viewBox="0 0 24 24" width="16" height="16" xmlns="http://www.w3.org/2000/svg" style="transform:rotate(${deg}deg);transform-origin:50% 50%;display:block;overflow:visible"><polygon points="12,2 20,20 12,15 4,20" fill="rgba(255,255,255,0.70)" stroke="rgba(0,0,0,0.40)" stroke-width="1.5" stroke-linejoin="round"/></svg>`,
+      className: "",
+      iconSize: [16, 16],
+      iconAnchor: [8, 8],
+    });
+    arrowIcons.set(deg, icon);
+  }
+  return icon;
 }
 
 /** Purple location-pin DivIcon used for rest stop markers. */
