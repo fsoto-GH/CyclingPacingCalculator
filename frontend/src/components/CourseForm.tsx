@@ -1328,8 +1328,11 @@ export default function CourseForm() {
   // ── AI planning assistant (per-account flag) ──────────────────────────────
   const [assistantOpen, setAssistantOpen] = useState(false);
   // The panel (and the SDK chunk) loads on first open, then stays mounted so
-  // the chat survives closing it.
+  // the chat survives minimizing or closing it.
   const [assistantLoaded, setAssistantLoaded] = useState(false);
+  // A reply arrived while the panel was hidden: a dot on the chat button.
+  const [assistantUnread, setAssistantUnread] = useState(false);
+  const assistantLauncherRef = useRef<HTMLButtonElement>(null);
   // Undo lasts only while the plan is still exactly what the edit produced.
   const [aiUndo, setAiUndo] = useState<{
     before: CourseFormState;
@@ -1338,13 +1341,20 @@ export default function CourseForm() {
   useEffect(() => {
     if (!enableAiAssistant) {
       setAssistantOpen(false);
+      setAssistantUnread(false);
       setAiUndo(null);
     }
   }, [enableAiAssistant]);
   const openAssistant = () => {
     setAssistantLoaded(true);
     setAssistantOpen(true);
+    setAssistantUnread(false);
   };
+  /** Minimize and Close both hide the panel; focus goes back to the chat button. */
+  const hideAssistant = useCallback(() => {
+    setAssistantOpen(false);
+    requestAnimationFrame(() => assistantLauncherRef.current?.focus());
+  }, []);
 
   // Keep AmenityContext in sync when settings load/update from DB.
   useEffect(() => {
@@ -3347,19 +3357,8 @@ export default function CourseForm() {
       setSavePlanPublic(activePlan?.is_public ?? false);
       setSavePlanOpen(true);
     };
-    // Menu: assistant, saving, then file actions, Reset (destructive) last.
+    // Menu: saving, then file actions, Reset (destructive) last.
     const items: OverflowItem[] = [];
-    if (enableAiAssistant && user) {
-      items.push({
-        key: "assistant",
-        label: (
-          <>
-            <i className="fa-solid fa-wand-magic-sparkles" /> Assistant
-          </>
-        ),
-        onSelect: openAssistant,
-      });
-    }
     if (canSave && activePlan) {
       items.push({
         key: "save-as",
@@ -4265,17 +4264,6 @@ export default function CourseForm() {
               >
                 <i className="fa-solid fa-file-export"></i> Export
               </button>
-              {enableAiAssistant && user && (
-                <button
-                  type="button"
-                  className="segments-toggle-btn"
-                  onClick={openAssistant}
-                  aria-expanded={assistantOpen}
-                  title="Ask the AI assistant to change or explain your plan (beta)"
-                >
-                  <i className="fa-solid fa-wand-magic-sparkles"></i> Assistant
-                </button>
-              )}
               {SERVER_FUNCTIONS_ENABLED &&
                 user &&
                 activeTab !== "race_sheet" && (
@@ -4616,11 +4604,36 @@ export default function CourseForm() {
             )}
           </div>
           <div className="course-form" onBlur={handleBlur}>
+            {enableAiAssistant && user && (
+              <button
+                type="button"
+                ref={assistantLauncherRef}
+                className={`assistant-launcher${assistantOpen ? " assistant-launcher--open" : ""}`}
+                onClick={assistantOpen ? hideAssistant : openAssistant}
+                aria-expanded={assistantOpen}
+                aria-label={
+                  assistantOpen
+                    ? "Minimize the AI assistant"
+                    : `AI assistant (beta)${assistantUnread ? ": new reply" : ""}`
+                }
+                title={assistantOpen ? "Minimize the AI assistant" : "AI assistant (beta)"}
+              >
+                <i
+                  className={`fa-solid ${assistantOpen ? "fa-chevron-down" : "fa-comments"}`}
+                  aria-hidden="true"
+                />
+                {assistantUnread && !assistantOpen && (
+                  <span className="assistant-launcher-dot" aria-hidden="true" />
+                )}
+              </button>
+            )}
             <Suspense fallback={null}>
               {enableAiAssistant && user && assistantLoaded && (
                 <AssistantPanel
                   open={assistantOpen}
-                  onClose={() => setAssistantOpen(false)}
+                  onMinimize={hideAssistant}
+                  onClose={hideAssistant}
+                  onUnread={() => setAssistantUnread(true)}
                   form={form}
                   getPlanContext={() =>
                     buildPlanContext(form, result, assistantSettings)

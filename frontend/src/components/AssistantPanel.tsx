@@ -1,19 +1,28 @@
 /**
- * The AI planning assistant: a side panel (a full-width sheet on phones) with
- * key setup, the chat, and the preview card for proposed edits.
+ * The AI planning assistant: a panel opened from the chat button at the
+ * bottom right, with key setup, the chat, and the preview card for proposed
+ * edits. Wide screens dock it beside the page, narrower ones float it above
+ * the button, and phones show it as a full-screen sheet (all in App.css).
  *
  * Calls go from the browser to the Claude API with the rider's own key. The
- * conversation lives in this component for the session only.
+ * conversation lives in this component for the session only: it stays
+ * mounted while minimized, so a running reply carries on in the background.
  */
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { CourseForm } from "../types";
 import { runTurn, type MessageParam } from "../ai/agentLoop";
 import { clearKey, describeError, hasKey, isAbortError, setKey } from "../ai/client";
 import { applyEditOps, type Change, type ProposeEditsInput } from "../ai/editOps";
+import GuideMarkdown from "../guide/GuideMarkdown";
 
 export interface AssistantPanelProps {
   open: boolean;
+  /** Hides the panel and keeps everything, a running reply included. */
+  onMinimize: () => void;
+  /** Hides the panel and stops a running reply (a waiting proposal is discarded). */
   onClose: () => void;
+  /** A reply, proposal or error arrived while the panel was hidden. */
+  onUnread?: () => void;
   /** The current form. */
   form: CourseForm;
   /** The get_plan result (built with buildPlanContext). */
@@ -95,7 +104,9 @@ function groupChanges(changes: Change[]): ChangeGroup[] {
 
 export default function AssistantPanel({
   open,
+  onMinimize,
   onClose,
+  onUnread,
   form,
   getPlanContext,
   validate,
@@ -121,6 +132,14 @@ export default function AssistantPanel({
   getPlanRef.current = getPlanContext;
   const validateRef = useRef(validate);
   validateRef.current = validate;
+  const openRef = useRef(open);
+  openRef.current = open;
+  const onUnreadRef = useRef(onUnread);
+  onUnreadRef.current = onUnread;
+  /** Something new for the rider: flag it on the launcher if the panel is hidden. */
+  const notify = useCallback(() => {
+    if (!openRef.current) onUnreadRef.current?.();
+  }, []);
 
   const historyRef = useRef<MessageParam[]>([]);
   const ctrlRef = useRef<AbortController | null>(null);
@@ -131,7 +150,13 @@ export default function AssistantPanel({
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const keyInputRef = useRef<HTMLInputElement>(null);
 
-  const push = useCallback((item: ChatItem) => setItems((prev) => [...prev, item]), []);
+  const push = useCallback(
+    (item: ChatItem) => {
+      setItems((prev) => [...prev, item]);
+      if (item.kind === "assistant") notify();
+    },
+    [notify],
+  );
 
   const settle = useCallback((result: unknown) => {
     const p = pendingRef.current;
@@ -152,23 +177,25 @@ export default function AssistantPanel({
     setStatus("");
   }, [settle]);
 
-  // Closing the panel aborts a running turn.
-  useEffect(() => {
-    if (!open) abortTurn();
-  }, [open, abortTurn]);
-
-  // Abort on unmount too.
+  // Abort on unmount.
   useEffect(() => () => abortTurn(), [abortTurn]);
 
-  // Esc closes.
+  /** Close stops a running reply; Minimize (and Esc) keeps it going. */
+  const close = useCallback(() => {
+    abortTurn();
+    onClose();
+  }, [abortTurn, onClose]);
+
+  // Esc minimizes, unless it is closing a dialog (the Guide) opened over the panel.
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key !== "Escape" || document.querySelector("dialog[open]")) return;
+      onMinimize();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open, onMinimize]);
 
   // Focus the input when the panel opens.
   useEffect(() => {
@@ -176,11 +203,11 @@ export default function AssistantPanel({
     (keySaved ? inputRef.current : keyInputRef.current)?.focus();
   }, [open, keySaved]);
 
-  // Keep the newest message in view.
+  // Keep the newest message in view (only the message list scrolls).
   useEffect(() => {
     const el = listRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [items, pending, status, error]);
+  }, [open, items, pending, status, error]);
 
   const onProposal = useCallback(
     (proposal: ProposeEditsInput) =>
@@ -193,8 +220,9 @@ export default function AssistantPanel({
         const p: PendingProposal = { input: proposal, next: r.form, changes: r.changes, resolve };
         pendingRef.current = p;
         setPending(p);
+        notify();
       }),
-    [],
+    [notify],
   );
 
   const sendMessage = useCallback(async () => {
@@ -224,6 +252,7 @@ export default function AssistantPanel({
     } catch (err) {
       if (gen !== genRef.current || isAbortError(err)) return;
       setError(describeError(err));
+      notify();
     } finally {
       if (gen === genRef.current) {
         ctrlRef.current = null;
@@ -231,7 +260,7 @@ export default function AssistantPanel({
         setStatus("");
       }
     }
-  }, [input, busy, push, turnRunner, onProposal]);
+  }, [input, busy, push, turnRunner, onProposal, notify]);
 
   const applyPending = () => {
     const p = pendingRef.current;
@@ -294,19 +323,36 @@ export default function AssistantPanel({
   const groups = pending ? groupChanges(pending.changes) : [];
 
   return (
-    <aside
-      className="legend-modal assistant-panel"
-      role="dialog"
-      aria-modal="false"
-      aria-labelledby="assistant-title"
-    >
-      <div className="legend-header">
-        <div className="legend-header-left">
-          <h2 id="assistant-title">
-            <i className="fa-solid fa-wand-magic-sparkles" aria-hidden="true" /> Assistant
-          </h2>
+    <aside className="assistant-panel" role="dialog" aria-modal="false" aria-labelledby="assistant-title">
+      <div className="assistant-header">
+        <h2 id="assistant-title" className="assistant-title">
+          <i className="fa-solid fa-comments" aria-hidden="true" /> AI assistant
+          <span className="app-tab-beta">beta</span>
+        </h2>
+        <div className="assistant-header-actions">
+          <button
+            type="button"
+            className="assistant-icon-btn"
+            onClick={onMinimize}
+            aria-label="Minimize"
+            title="Minimize (keeps the chat)"
+          >
+            <i className="fa-solid fa-minus" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="assistant-icon-btn"
+            onClick={close}
+            aria-label="Close"
+            title="Close (stops a reply in progress)"
+          >
+            <i className="fa-solid fa-xmark" aria-hidden="true" />
+          </button>
         </div>
-        <div className="legend-header-right">
+      </div>
+
+      {keySaved && (
+        <div className="assistant-toolbar">
           {canUndo && onUndo && (
             <button
               type="button"
@@ -317,24 +363,22 @@ export default function AssistantPanel({
               <i className="fa-solid fa-rotate-left" aria-hidden="true" /> Undo last edit
             </button>
           )}
-          {keySaved && (
-            <>
-              <button type="button" className="legend-guide-btn" onClick={newChat}>
-                New chat
-              </button>
-              <button type="button" className="legend-guide-btn" onClick={forgetKey}>
-                Clear key
-              </button>
-            </>
-          )}
-          <button type="button" className="legend-close" onClick={onClose} aria-label="Close">
-            <i className="fas fa-times" />
+          <button type="button" className="legend-guide-btn" onClick={newChat}>
+            <i className="fa-solid fa-plus" aria-hidden="true" /> New chat
+          </button>
+          <button
+            type="button"
+            className="legend-guide-btn"
+            onClick={forgetKey}
+            title="Remove your API key from this browser"
+          >
+            <i className="fa-solid fa-key" aria-hidden="true" /> Clear key
           </button>
         </div>
-      </div>
+      )}
 
       {!keySaved ? (
-        <div className="legend-body assistant-body">
+        <div className="assistant-scroll">
           <p className="user-settings-hint">
             The assistant can change your plan in bulk (for example, &ldquo;clear down time
             and adjustment on all splits&rdquo;) and answer questions about the app. You
@@ -380,25 +424,33 @@ export default function AssistantPanel({
         </div>
       ) : (
         <>
-          <div className="legend-body assistant-body" ref={listRef} aria-live="polite">
+          <div className="assistant-scroll assistant-messages" ref={listRef} aria-live="polite">
             {items.length === 0 && !busy && (
               <p className="user-settings-hint">
                 Ask for a change across your plan, such as &ldquo;set down time to 20 minutes
                 on every split of day 2&rdquo;, or ask how a feature works.
               </p>
             )}
-            {items.map((m, k) => (
-              <div key={k} className={`assistant-msg assistant-msg--${m.kind}`}>
-                {m.text}
-              </div>
-            ))}
+            {items.map((m, k) =>
+              m.kind === "assistant" ? (
+                <div key={k} className="assistant-msg assistant-msg--assistant legend-section-body">
+                  <GuideMarkdown source={m.text} untrusted />
+                </div>
+              ) : (
+                <div key={k} className={`assistant-msg assistant-msg--${m.kind}`}>
+                  {m.text}
+                </div>
+              ),
+            )}
 
             {pending && (
               <section className="assistant-proposal" aria-label="Proposed changes">
-                <p className="assistant-proposal-summary">{pending.input.summary}</p>
-                <p className="assistant-proposal-count">
-                  {pending.changes.length} change{pending.changes.length === 1 ? "" : "s"}
-                </p>
+                <div className="assistant-proposal-head">
+                  <span className="assistant-proposal-summary">{pending.input.summary}</span>
+                  <span className="assistant-proposal-count">
+                    {pending.changes.length} change{pending.changes.length === 1 ? "" : "s"}
+                  </span>
+                </div>
                 <ul className="assistant-proposal-groups">
                   {groups.map((g) => (
                     <li key={g.label}>
@@ -417,16 +469,16 @@ export default function AssistantPanel({
                     </li>
                   ))}
                 </ul>
-                <div className="confirm-modal__actions">
-                  <button type="button" className="ghost-btn" onClick={discardPending}>
+                <div className="assistant-proposal-actions">
+                  <button type="button" className="segments-toggle-btn" onClick={discardPending}>
                     Discard
                   </button>
                   <button
                     type="button"
-                    className="action-btn action-btn-primary"
+                    className="segments-toggle-btn segments-toggle-btn--export"
                     onClick={applyPending}
                   >
-                    Apply
+                    <i className="fa-solid fa-check" aria-hidden="true" /> Apply
                   </button>
                 </div>
               </section>
@@ -446,7 +498,7 @@ export default function AssistantPanel({
           </div>
 
           <form
-            className="legend-footer assistant-input-row"
+            className="assistant-input-row"
             onSubmit={(e) => {
               e.preventDefault();
               void sendMessage();
@@ -473,10 +525,12 @@ export default function AssistantPanel({
             />
             <button
               type="submit"
-              className="action-btn action-btn-primary"
+              className="action-btn action-btn-primary assistant-send-btn"
               disabled={busy || !input.trim()}
+              aria-label="Send"
+              title="Send (Enter)"
             >
-              Send
+              <i className="fa-solid fa-paper-plane" aria-hidden="true" />
             </button>
           </form>
         </>

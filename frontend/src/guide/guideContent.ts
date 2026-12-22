@@ -1181,10 +1181,12 @@ Saved plans, sharing, settings sync and RideWithGPS route search also need the a
         summary:
           "Asking the AI assistant to bulk-edit your plan or explain the app, with your own Anthropic API key.",
         keywords:
-          "ai assistant claude anthropic api key chat bulk edit preview apply discard undo clear key new chat privacy cost llm",
+          "ai assistant claude anthropic api key chat button bubble minimize bulk edit preview apply discard undo clear key new chat privacy cost llm",
         requires: ["signed-in"],
         body: `
-The assistant is **off by default** and turned on per account (see [Advanced Features & Permissions](#guide/permissions)). Once on, **Assistant** ({{icon fa-solid fa-wand-magic-sparkles}}) in the course header opens it; on a phone it's in the **⋯** menu.
+The assistant is **off by default** and turned on per account (see [Advanced Features & Permissions](#guide/permissions)). Once on, the round chat button ({{icon fa-solid fa-comments}}) at the bottom right of every tab opens it. On a wide screen the panel docks beside the page, which narrows to make room; on a smaller screen it floats above the button, and on a phone it fills the screen.
+
+**Minimize** ({{icon fa-solid fa-minus}}, or {{kbd Esc}}) hides the panel and keeps the chat, a pending preview, and any reply still being written; a dot on the chat button tells you when a reply arrives. **Close** ({{icon fa-solid fa-xmark}}) also stops a reply in progress, and a pending preview counts as discarded.
 
 #### Your API key
 
@@ -1209,7 +1211,7 @@ Clearing a value makes it inherit: a cleared [down time](#guide/term-down-time-r
 - It can't draw or change the route; it works on the loaded GPX or RideWithGPS route.
 - It can't add or remove segments or splits, or edit stop details, yet.
 - [Transit segments](#guide/transit-segments) are never edited.
-- Chats aren't saved. Closing the panel keeps the chat until you reload; **New chat** starts over.
+- Chats aren't saved. Minimizing or closing the panel keeps the chat until you reload; **New chat** starts over.
 - It can make mistakes: check the preview before you apply.
 `,
       },

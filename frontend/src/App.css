@@ -14257,40 +14257,226 @@ button.rs-check-changes:disabled {
   margin: 0;
 }
 
-/* ── AI planning assistant (side panel; a sheet on phones) ── */
-.legend-modal.assistant-panel {
+/* ── AI planning assistant: a chat button at the bottom right and its panel.
+   ≥ 1200px the panel docks beside the page, which narrows to make room;
+   600–1199px it floats above the button; phones get a full-screen sheet
+   (phone block at the end). ── */
+:root {
+  --assistant-w: 380px;
+}
+
+.assistant-launcher {
   position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 1090;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: #4361ee;
+  color: #ffffff;
+  font-size: 1.15rem;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+  transition: background 0.15s;
+}
+
+.assistant-launcher:hover {
+  background: #3a56d4;
+}
+
+.assistant-launcher:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 2px;
+}
+
+.assistant-launcher--open {
+  background: #252525;
+  color: #cccccc;
+  border: 1px solid #3a3a3a;
+}
+
+.assistant-launcher--open:hover {
+  background: #2e2e2e;
+  color: #ffffff;
+}
+
+/* New reply while minimized. */
+.assistant-launcher-dot {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 2px solid #181818;
+  border-radius: 50%;
+  background: #f87171;
+}
+
+.assistant-panel {
+  position: fixed;
+  right: 1.25rem;
+  bottom: calc(1.25rem + 48px + 0.75rem);
   z-index: 1100;
   display: flex;
   flex-direction: column;
-  width: 420px;
-  max-width: 100vw;
-  max-height: none;
-  height: 100dvh;
+  width: min(var(--assistant-w), calc(100vw - 2.5rem));
+  height: min(600px, 80vh, calc(100dvh - var(--nav-h) - 6.5rem));
+  overflow: hidden;
+  border: 1px solid #3a3a3a;
+  border-radius: 8px;
+  background: #1e1e1e;
+  color: #e2e8f0;
+  color-scheme: dark;
+  font-family: var(--font-body);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+}
+
+@media (min-width: 1200px) {
+  .assistant-panel {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: var(--assistant-w);
+    height: auto;
+    border-width: 0 0 0 1px;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  /* Docked: the page (nav, content, footer) narrows instead of being covered. */
+  .app-layout:has(.assistant-panel) {
+    padding-right: var(--assistant-w);
+  }
+
+  /* The panel has its own Minimize. */
+  .assistant-launcher--open {
+    display: none;
+  }
+
+  .app-layout:has(.assistant-panel) .mobile-menu {
+    right: var(--assistant-w);
+  }
+}
+
+/* Docked, the nav has under 1080px: use its compact (≤ 1080px) layout. */
+@media (min-width: 1200px) and (max-width: 1459px) {
+  .app-layout:has(.assistant-panel) .nav-actions,
+  .app-layout:has(.assistant-panel) .nav-user {
+    display: none;
+  }
+
+  .app-layout:has(.assistant-panel) .hamburger {
+    display: flex;
+  }
+
+  .app-layout:has(.assistant-panel) .nav-mobile-avatar {
+    display: flex;
+    align-items: center;
+  }
+}
+
+/* Header and toolbar stay put; only the messages scroll. */
+.assistant-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: var(--nav-h);
+  padding: 0.35rem 0.5rem 0.35rem 1rem;
+  background: #252525;
+  border-bottom: 1px solid #2e2e2e;
+}
+
+.assistant-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   margin: 0;
-  border-radius: 0;
-  border-width: 0 0 0 1px;
-  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.45);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #cccccc;
 }
 
-.assistant-panel .legend-header h2 {
-  font-size: 1.05rem;
+.assistant-title > i {
+  color: #4361ee;
 }
 
-.assistant-body {
+.assistant-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.assistant-icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: #aaaaaa;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.assistant-icon-btn:hover {
+  background: #2e2e2e;
+  color: #ffffff;
+}
+
+.assistant-icon-btn:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: -2px;
+}
+
+.assistant-toolbar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  padding: 0.4rem 0.75rem;
+  border-bottom: 1px solid #2a2a2a;
+}
+
+.assistant-toolbar .legend-guide-btn i {
+  margin-right: 0.15rem;
+}
+
+.assistant-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  gap: 0.65rem;
+  padding: 0.75rem 1rem 1rem;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: #cccccc;
+}
+
+.assistant-scroll > .user-settings-hint {
+  margin: 0;
 }
 
 .assistant-key-facts {
-  margin: 0 0 1rem;
+  margin: 0;
   padding-left: 1.1rem;
-  font-size: 0.82rem;
-  color: #cbd5e1;
+  font-size: 0.8rem;
+  color: #cccccc;
 }
 
 .assistant-key-facts li + li {
@@ -14324,49 +14510,77 @@ button.rs-check-changes:disabled {
 }
 
 .assistant-msg {
-  max-width: 88%;
-  padding: 0.45rem 0.7rem;
-  border-radius: 6px;
-  white-space: pre-wrap;
+  flex: none;
   overflow-wrap: anywhere;
 }
 
 .assistant-msg--user {
   align-self: flex-end;
-  background: #1e2a5a;
-  border: 1px solid #4361ee;
+  max-width: 85%;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid #2e2e2e;
+  border-radius: 6px;
+  background: #252525;
+  color: #e2e8f0;
+  font-size: 0.82rem;
+  white-space: pre-wrap;
 }
 
-.assistant-msg--assistant {
-  align-self: flex-start;
-  background: #222222;
-  border: 1px solid #3a3a3a;
+/* Replies read like the Guide's body text (legend-section-body). */
+.assistant-msg--assistant p,
+.assistant-msg--assistant ul,
+.assistant-msg--assistant ol {
+  margin: 0.35rem 0;
+}
+
+.assistant-msg--assistant strong {
+  color: #e2e8f0;
+}
+
+.assistant-msg--assistant a {
+  color: #60a5fa;
+}
+
+.assistant-msg--assistant .legend-table {
+  font-size: 0.76rem;
 }
 
 .assistant-msg--notice {
   align-self: center;
-  max-width: 100%;
-  padding: 0;
-  font-size: 0.78rem;
-  color: #9ca3af;
+  font-size: 0.76rem;
+  color: #8b95a5;
+  text-align: center;
 }
 
+/* Proposed changes: a card like the page's sections. */
 .assistant-proposal {
-  padding: 0.65rem 0.8rem;
-  border: 1px solid #2d6a4f;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid #2e2e2e;
   border-radius: 6px;
-  background: #1a221e;
+  background: #1e1e1e;
+}
+
+.assistant-proposal-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0.75rem;
+  background: #252525;
+  border-bottom: 1px solid #2e2e2e;
 }
 
 .assistant-proposal-summary {
-  margin: 0;
+  font-size: 0.82rem;
   font-weight: 600;
+  color: #e2e8f0;
 }
 
 .assistant-proposal-count {
-  margin: 0.1rem 0 0.4rem;
-  font-size: 0.78rem;
-  color: #9ca3af;
+  flex: none;
+  font-size: 0.72rem;
+  color: #8b95a5;
 }
 
 .assistant-proposal-groups,
@@ -14374,7 +14588,11 @@ button.rs-check-changes:disabled {
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 0.82rem;
+}
+
+.assistant-proposal-groups {
+  padding: 0.45rem 0.75rem;
+  font-size: 0.8rem;
 }
 
 .assistant-proposal-groups summary {
@@ -14383,33 +14601,54 @@ button.rs-check-changes:disabled {
 }
 
 .assistant-proposal-changes {
-  margin: 0.25rem 0 0.4rem 1rem;
-  color: #cbd5e1;
+  margin: 0.2rem 0 0.35rem 1rem;
+  font-size: 0.76rem;
+  color: #9ca3af;
+}
+
+.assistant-proposal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  padding: 0 0.75rem 0.6rem;
 }
 
 .assistant-status {
   margin: 0;
-  font-size: 0.8rem;
-  color: #9ca3af;
+  font-size: 0.76rem;
+  color: #8b95a5;
 }
 
 .assistant-error.error-banner {
+  flex: none;
   margin: 0;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.8rem;
 }
 
-.legend-footer.assistant-input-row {
-  flex-wrap: nowrap;
+.assistant-input-row {
+  flex: none;
+  display: flex;
   align-items: flex-end;
+  gap: 0.5rem;
+  padding: 0.6rem 0.75rem;
+  border-top: 1px solid #2e2e2e;
 }
 
 .assistant-input.split-notes-textarea {
   flex: 1 1 auto;
-  min-height: 2.6rem;
-  max-height: 9rem;
+  min-height: 2.4rem;
+  max-height: 8rem;
+  resize: none;
 }
 
-.assistant-input-row .action-btn {
+.assistant-send-btn.action-btn {
+  flex: none;
+  width: 2.4rem;
+  height: 2.4rem;
   min-width: 0;
+  padding: 0;
+  font-size: 0.85rem;
 }
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -14766,11 +15005,46 @@ button.rs-check-changes:disabled {
     font-variant-numeric: tabular-nums;
   }
 
-  /* Assistant: a full-width sheet. */
-  .legend-modal.assistant-panel {
-    width: 100vw;
-    border-width: 0;
+  /* Assistant: a full-screen sheet (over the nav; under the expanded map). */
+  .assistant-launcher {
+    right: 1rem;
+    bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Keep the chat button clear of the Undo toast. */
+  body:has(.an-toast) .assistant-launcher {
+    bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .assistant-panel {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 10002;
+    width: 100%;
+    height: 100dvh;
+    border: none;
+    border-radius: 0;
     box-shadow: none;
+  }
+
+  html:has(.assistant-panel) {
+    overflow: hidden;
+  }
+
+  .assistant-header {
+    padding-top: calc(0.35rem + env(safe-area-inset-top, 0px));
+  }
+
+  .assistant-icon-btn {
+    width: 2.5rem;
+    height: 2.5rem;
+    font-size: 1.1rem;
+  }
+
+  .assistant-input-row {
+    padding-bottom: calc(0.6rem + env(safe-area-inset-bottom, 0px));
   }
 
   .assistant-panel .field input[type="password"],
@@ -14778,7 +15052,7 @@ button.rs-check-changes:disabled {
     font-size: 16px;
   }
 
-  .assistant-msg {
-    max-width: 94%;
+  .assistant-msg--user {
+    max-width: 90%;
   }
 }

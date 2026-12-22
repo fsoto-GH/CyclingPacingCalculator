@@ -60,7 +60,9 @@ const flush = () => act(async () => {
 function renderPanel(overrides: Partial<Parameters<typeof AssistantPanel>[0]> = {}) {
   const props = {
     open: true,
+    onMinimize: vi.fn(),
     onClose: vi.fn(),
+    onUnread: vi.fn(),
     form: makeForm(),
     getPlanContext: () => ({}),
     validate: () => [],
@@ -115,7 +117,7 @@ describe("AssistantPanel", () => {
     expect(card.textContent).toContain("2 changes");
     expect(card.textContent).toContain("Down time → inherit: 2 splits");
 
-    const apply = [...card.querySelectorAll("button")].find((b) => b.textContent === "Apply")!;
+    const apply = [...card.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Apply")!;
     act(() => apply.click());
     await flush();
 
@@ -146,7 +148,7 @@ describe("AssistantPanel", () => {
     expect(toolResult).toMatchObject({ status: "invalid" });
   });
 
-  it("resolves a pending proposal as rejected when closed", async () => {
+  it("Close stops the turn and resolves a pending proposal as rejected", async () => {
     localStorage.setItem(KEY_STORAGE, "sk-ant-test");
     let toolResult: unknown;
     let aborted = false;
@@ -164,18 +166,143 @@ describe("AssistantPanel", () => {
     await flush();
     expect(q(".assistant-proposal")).not.toBeNull();
 
-    act(() => root.render(<AssistantPanel {...props} turnRunner={turnRunner} open={false} />));
+    act(() => q<HTMLButtonElement>("button[aria-label=Close]")!.click());
     await flush();
+    expect(props.onClose).toHaveBeenCalledTimes(1);
     expect(aborted).toBe(true);
     expect(toolResult).toMatchObject({ status: "rejected" });
     expect(props.onApply).not.toHaveBeenCalled();
   });
 
-  it("closes on Escape", () => {
+  it("Minimize keeps the chat, the running turn and a pending proposal", async () => {
+    localStorage.setItem(KEY_STORAGE, "sk-ant-test");
+    let toolResult: unknown;
+    let aborted = false;
+    const turnRunner = (async (_history, _text, h) => {
+      h.signal?.addEventListener("abort", () => (aborted = true));
+      h.onText?.("Here is the plan.");
+      toolResult = await h.onProposal({
+        summary: "Set down time",
+        ops: [{ op: "set_split_fields", where: { segment: 0, split: 0 }, fields: { down_time: "20" } }],
+      });
+      return { text: "Done.", stopReason: "end_turn" };
+    }) as typeof runTurn;
+    const props = renderPanel({ turnRunner });
+    act(() => type(q<HTMLTextAreaElement>("#assistant-input")!, "set it"));
+    act(() => q<HTMLButtonElement>(".assistant-input-row button[type=submit]")!.click());
+    await flush();
+
+    act(() => q<HTMLButtonElement>("button[aria-label=Minimize]")!.click());
+    expect(props.onMinimize).toHaveBeenCalledTimes(1);
+    expect(props.onClose).not.toHaveBeenCalled();
+
+    // The parent hides the panel, then shows it again.
+    act(() => root.render(<AssistantPanel {...props} turnRunner={turnRunner} open={false} />));
+    await flush();
+    expect(q(".assistant-panel")).toBeNull();
+    expect(aborted).toBe(false);
+    expect(toolResult).toBeUndefined();
+
+    act(() => root.render(<AssistantPanel {...props} turnRunner={turnRunner} open />));
+    expect(host.textContent).toContain("set it");
+    expect(host.textContent).toContain("Here is the plan.");
+    const card = q(".assistant-proposal")!;
+    expect(card).not.toBeNull();
+    const apply = [...card.querySelectorAll("button")].find((b) => b.textContent?.includes("Apply"))!;
+    act(() => apply.click());
+    await flush();
+    expect(toolResult).toMatchObject({ status: "applied" });
+    expect(host.textContent).toContain("Done.");
+  });
+
+  it("flags a reply that arrives while minimized, and not one that arrives while open", async () => {
+    localStorage.setItem(KEY_STORAGE, "sk-ant-test");
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const turnRunner = (async () => {
+      await gate;
+      return { text: "Answer.", stopReason: "end_turn" };
+    }) as unknown as typeof runTurn;
+    const props = renderPanel({ turnRunner });
+    act(() => type(q<HTMLTextAreaElement>("#assistant-input")!, "question"));
+    act(() => q<HTMLButtonElement>(".assistant-input-row button[type=submit]")!.click());
+    await flush();
+
+    act(() => root.render(<AssistantPanel {...props} turnRunner={turnRunner} open={false} />));
+    release();
+    await flush();
+    expect(props.onUnread).toHaveBeenCalledTimes(1);
+
+    act(() => root.render(<AssistantPanel {...props} turnRunner={turnRunner} open />));
+    expect(host.textContent).toContain("Answer.");
+
+    // A second reply while open: no flag.
+    act(() => type(q<HTMLTextAreaElement>("#assistant-input")!, "again"));
+    act(() => q<HTMLButtonElement>(".assistant-input-row button[type=submit]")!.click());
+    await flush();
+    expect(props.onUnread).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders replies as safe Markdown and the rider's own text as plain text", async () => {
+    localStorage.setItem(KEY_STORAGE, "sk-ant-test");
+    const reply = [
+      "Change **Seg 1**:",
+      "",
+      "- first",
+      "- second",
+      "",
+      "1. one",
+      "2. two",
+      "",
+      "See [AI assistant](#guide/ai-assistant), [docs](https://example.com/x), " +
+        "[bad](javascript:alert) and [rel](/admin). {{color #ff0000 red}} {{icon fa-solid fa-bomb}}{{kbd Esc}}",
+    ].join("\n");
+    const turnRunner = (async () => ({ text: reply, stopReason: "end_turn" })) as unknown as typeof runTurn;
+    renderPanel({ turnRunner });
+    act(() => type(q<HTMLTextAreaElement>("#assistant-input")!, "**not bold**"));
+    act(() => q<HTMLButtonElement>(".assistant-input-row button[type=submit]")!.click());
+    await flush();
+
+    const user = q(".assistant-msg--user")!;
+    expect(user.textContent).toBe("**not bold**");
+    expect(user.querySelector("strong")).toBeNull();
+
+    const msg = q(".assistant-msg--assistant")!;
+    expect(msg.querySelector("strong")!.textContent).toBe("Seg 1");
+    expect([...msg.querySelectorAll("ul > li")].map((li) => li.textContent)).toEqual(["first", "second"]);
+    expect([...msg.querySelectorAll("ol > li")].map((li) => li.textContent)).toEqual(["one", "two"]);
+
+    const links = [...msg.querySelectorAll("a")];
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["#guide/ai-assistant", "https://example.com/x"]);
+    expect(links[0].getAttribute("target")).toBeNull();
+    expect(links[1].getAttribute("target")).toBe("_blank");
+    expect(links[1].getAttribute("rel")).toBe("noopener noreferrer");
+    // Unsafe links keep their text but aren't links.
+    expect(msg.textContent).toContain("bad");
+    expect(msg.textContent).toContain("rel");
+    expect(msg.innerHTML).not.toContain("javascript:");
+    // No colours or icons from model text; key caps are fine.
+    expect(msg.querySelector("[style]")).toBeNull();
+    expect(msg.textContent).toContain("red");
+    expect(msg.querySelector("i")).toBeNull();
+    expect(msg.querySelector("kbd")!.textContent).toBe("Esc");
+  });
+
+  it("minimizes on Escape, unless a dialog (the Guide) is open over it", () => {
     const props = renderPanel();
+    const dialog = document.createElement("dialog");
+    dialog.setAttribute("open", "");
+    document.body.appendChild(dialog);
     act(() => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     });
-    expect(props.onClose).toHaveBeenCalled();
+    expect(props.onMinimize).not.toHaveBeenCalled();
+    dialog.remove();
+
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    });
+    expect(props.onMinimize).toHaveBeenCalledTimes(1);
+    expect(props.onClose).not.toHaveBeenCalled();
   });
 });
