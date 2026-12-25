@@ -4,7 +4,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ultra Cycling Planner</title>
+  <title>Ultra Cycling Planner: Pacing, Rest Stop &amp; Arrival Time Calculator</title>
+  <meta name="description"
+    content="Free planner for ultra and multi-day cycling. Project arrival times from your pace, sleep and stops, and check them against rest stop opening hours." />
+  <!-- The GitHub Pages copy is the official one; this also covers the Render copy and ?example= / ?race_plan= links -->
+  <link rel="canonical" href="https://fsoto-gh.github.io/pages/cycling/calculator/" />
   <!-- The user guide as plain Markdown (generated from src/guide/guideContent.ts) -->
   <link rel="alternate" type="text/markdown" href="./guide.md" title="User guide" />
   <link rel="alternate" type="text/plain" href="./llms.txt" title="Guide index for AI assistants" />
@@ -19,10 +23,10 @@
   <!-- Font Awesome -->
   <script src="https://kit.fontawesome.com/216ac45999.js" crossorigin="anonymous"></script>
   <!-- Open Graph -->
-  <meta property="og:title" content="Ultra Cycling Planner | Fernando J. Soto" />
+  <meta property="og:title" content="Ultra Cycling Planner: Pacing, Rest Stop &amp; Arrival Time Calculator" />
   <meta property="og:description"
-    content="Plan multi-day cycling events with detailed pacing, rest stops, and time estimates. Supports custom speeds, decay rates, sub-split strategies, and rest stop open hours." />
-  <meta property="og:url" content="https://fsoto-gh.github.io/pages/cycling/calculator/latest" />
+    content="Free planner for ultra and multi-day cycling. Project arrival times from your pace, sleep and stops, and check them against rest stop opening hours." />
+  <meta property="og:url" content="https://fsoto-gh.github.io/pages/cycling/calculator/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Fernando J. Soto" />
   <meta property="og:locale" content="en_US" />
@@ -49,6 +53,27 @@
 
 <body>
   <div id="root"></div>
+  <!-- Plain HTML, outside #root, so it can be read before (or without) the app's JavaScript -->
+  <section class="site-about" aria-labelledby="site-about-title">
+    <div class="site-about-inner">
+      <h1 id="site-about-title">Ultra cycling pacing and arrival time planner</h1>
+      <p>
+        Ultra Cycling Planner projects your arrival times for ultra-distance races, brevets, bikepacking trips and
+        other multi-day rides. Split the course into the riding between sleeps and stops, set a starting speed and how
+        it fades, and see when you would reach each stop and the finish.
+      </p>
+      <ul>
+        <li>Check each arrival against rest stop opening hours, in the local timezone.</li>
+        <li>Load a GPX route for maps, elevation, climbs and weather along the way.</li>
+        <li>Plan sleep, stopped time and fueling for each part of the ride.</li>
+        <li>Export a cue sheet, a race plan or split GPX files.</li>
+      </ul>
+      <p>
+        See the <a href="?example=mishigami-2025">Mishigami 2025 example plan</a> or read the
+        <a href="./guide.md">full user guide</a>.
+      </p>
+    </div>
+  </section>
   <script type="module" src="/src/main.tsx"></script>
 </body>
 

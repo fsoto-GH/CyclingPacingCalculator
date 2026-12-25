@@ -11868,6 +11868,52 @@ path.polyline-clickable {
   color: #9ca3af;
 }
 
+/* About text under the footer. Its markup is in index.html, outside the app. */
+.site-about {
+  background: #0f0f0f;
+  border-top: 1px solid #2a2a2a;
+  padding: 1.5rem 1rem 2rem;
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  color: #999;
+}
+
+.site-about-inner {
+  max-width: 44rem;
+  margin: 0 auto;
+}
+
+.site-about h1 {
+  margin: 0 0 0.5rem;
+  padding: 0;
+  border: none;
+  font-size: 1.1rem;
+  color: #ccc;
+}
+
+.site-about p {
+  margin: 0 0 0.75rem;
+}
+
+.site-about ul {
+  margin: 0 0 0.75rem;
+  padding-left: 1.25rem;
+}
+
+.site-about a {
+  color: #9ca3af;
+}
+
+.site-about a:hover {
+  color: #ccc;
+}
+
+@media print {
+  .site-about {
+    display: none;
+  }
+}
+
 /* ── Settings gear button in nav ─────────────────────────────────────────── */
 .nav-settings-btn {
   display: inline-flex;
@@ -14385,6 +14431,10 @@ html.assistant-resizing * {
   /* Docked: the page (nav, content, footer) narrows instead of being covered. */
   .app-layout:has(.assistant-panel) {
     padding-right: var(--assistant-dock-w, var(--assistant-w));
+  }
+
+  #root:has(.assistant-panel) + .site-about {
+    padding-right: calc(1rem + var(--assistant-dock-w, var(--assistant-w)));
   }
 
   /* The panel has its own Minimize. */
