@@ -4,7 +4,6 @@ import logging
 import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
 
 from pacing.api.config import settings
 from pacing.api.database import Base, engine
@@ -15,6 +14,7 @@ from pacing.api.routes.cycling.gpx import oauth as gpx_oauth
 from pacing.api.routes.cycling.race_plan import router as race_plan_router
 from pacing.api.routes import auth as auth_router
 from pacing.api.routes import user_settings as user_settings_router
+from pacing.api.spa import add_spa_fallback
 
 # Ensure all ORM models are registered with the metadata before create_all.
 import pacing.api.models  # noqa: F401
@@ -75,20 +75,7 @@ app.include_router(user_settings_router.router)
 # ── SPA fallback ──────────────────────────────────────────────────────────────
 _static_dir = os.path.join(os.path.dirname(__file__), "..", "..", "static")
 if os.path.isdir(_static_dir):
-    @app.get("/{full_path:path}")
-    async def serve_spa(full_path: str):
-        file_path = os.path.join(_static_dir, full_path)
-        if os.path.isfile(file_path):
-            response = FileResponse(file_path)
-            # Hashed assets (JS/CSS) can be cached indefinitely
-            if "/assets/" in full_path:
-                response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
-            return response
-        # SPA fallback — always return index.html uncached so the browser
-        # picks up new builds immediately
-        response = FileResponse(os.path.join(_static_dir, "index.html"))
-        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
-        return response
+    add_spa_fallback(app, _static_dir)
 
 if __name__ == '__main__':
     # this is to help debug
