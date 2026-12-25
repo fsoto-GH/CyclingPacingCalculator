@@ -1,7 +1,7 @@
 /**
  * The Guide's content: the single source for the in-app Guide modal and for
- * the published guide.md / llms.txt files (see guideExport.ts and the Vite
- * plugin in vite.config.ts).
+ * the published guide.md / llms.txt files (guideExport.ts) and web pages
+ * (guideHtml.ts), which the Vite plugin in vite.config.ts writes on each build.
  *
  * Bodies use the small Markdown dialect described in markdown.ts. Write them
  * flush-left. Keep facts in step with the code: when a feature changes, change
@@ -46,6 +46,13 @@ export interface GuideCategory {
   title: string;
   /** Font Awesome classes for the category icon. */
   icon: string;
+  /** The category's web page, guide/<id>.html, as search results show it. */
+  page: {
+    /** Heading and browser title: say what the page helps with. */
+    title: string;
+    /** One or two sentences, up to about 160 characters. */
+    description: string;
+  };
   sections: GuideSection[];
 }
 
@@ -64,6 +71,11 @@ export const GUIDE_CATEGORIES: GuideCategory[] = [
     id: "getting-started",
     title: "Getting Started",
     icon: "fa-solid fa-flag-checkered",
+    page: {
+      title: "How to Plan a Multi-Day Bike Race or Ride",
+      description:
+        "Go from a GPX route to a race plan: set your speed, lay out segments and splits, add rest stops, and get projected arrival times.",
+    },
     sections: [
       {
         id: "how-it-works",
@@ -101,6 +113,8 @@ Results recalculate automatically within about 250 ms of each change once all re
 #### Top bar
 
 **Guide**, **Examples**, **My Plans** (signed in), **Load GPX**, **Search Routes** (RideWithGPS), **Settings**, and **Log in with Google** / **Sign out**. On narrow screens these are in the menu.
+
+The Guide is also published as [web pages](https://fsoto-gh.github.io/pages/cycling/calculator/guide.html), which you can read or link to without opening the app.
 
 #### Course header
 
@@ -200,6 +214,11 @@ Browser storage is per device and per browser. To keep a plan safely or move it 
     id: "course",
     title: "Building a Course",
     icon: "fa-solid fa-pencil-alt",
+    page: {
+      title: "Planning Segments, Rest Stops & Opening Hours",
+      description:
+        "Build an ultra cycling course: set up segments and splits, find stops near the route, check their opening hours, and handle ferries and timezones.",
+    },
     sections: [
       {
         id: "course-settings",
@@ -427,6 +446,11 @@ Numbers must be plain, like "15" — not "15 min" or "1,5". A blank optional fie
     id: "terms",
     title: "Key Terms",
     icon: "fa-solid fa-book-open",
+    page: {
+      title: "Pacing Terms: Splits, Down Time & Speed Change",
+      description:
+        "What segments, splits, minimum speed, speed change, down time ratio, sleep time and adjustment time mean in an ultra cycling pacing plan.",
+    },
     sections: [
       {
         id: "term-segment",
@@ -571,6 +595,11 @@ Whether the last split in a segment gets down time. Turn it off when the last sp
     id: "time",
     title: "Time Definitions",
     icon: "fa-solid fa-stopwatch",
+    page: {
+      title: "Moving, Active & Elapsed Time Explained",
+      description:
+        "How moving, down, active and elapsed time differ for a segment, a split and a sub-split, and what ETA and Depart By include.",
+    },
     sections: [
       {
         id: "segment-times",
@@ -617,6 +646,11 @@ The same as split times, except that *active time = split time*, because adjustm
     id: "gpx-maps",
     title: "GPX, Maps & Charts",
     icon: "fa-solid fa-map",
+    page: {
+      title: "GPX Routes: Maps, Elevation, Grades & Surface",
+      description:
+        "What a GPX or RideWithGPS route adds to a ride plan: the course map, elevation profile, grade distribution, surface types and nearby cities.",
+    },
     sections: [
       {
         id: "load-gpx",
@@ -799,6 +833,11 @@ A segment header shows *Starting City — Endpoint City*; each split header show
     id: "race-sheet",
     title: "Race Sheet & Weather",
     icon: "fa-solid fa-file-alt",
+    page: {
+      title: "Race Sheet: Arrival Times, Weather & Climbs",
+      description:
+        "Read the projected times for every segment and split, with the forecast, significant climbs, unpaved stretches and a difficulty score.",
+    },
     sections: [
       {
         id: "race-sheet-overview",
@@ -933,6 +972,11 @@ totalDifficulty     = clamp(0..100, climb + technicalDescent + variability)
     id: "fueling",
     title: "Fueling",
     icon: "fa-solid fa-utensils",
+    page: {
+      title: "Ultra Cycling Fueling Plan & Sweat Log",
+      description:
+        "Plan carbs, fluid and sodium for each split of a long ride, get a timed cue list, and use sweat tests to estimate fluid loss by temperature.",
+    },
     sections: [
       {
         id: "fueling-tab",
@@ -1012,6 +1056,11 @@ Imperial courses show °F, lb and fl oz. Tests are saved on this device and sync
     id: "export",
     title: "Export, Import & Sharing",
     icon: "fa-solid fa-file-export",
+    page: {
+      title: "Cue Sheets, Race Plans & Split GPX Export",
+      description:
+        "Print a cue sheet or a large-print race plan, download all or part of the route as GPX, back up a course as JSON, and share a plan by link.",
+    },
     sections: [
       {
         id: "export-overview",
@@ -1133,6 +1182,11 @@ Switching a rest stop or intermediate stop off only hides it: its name, address 
     id: "settings",
     title: "Settings & Accounts",
     icon: "fa-solid fa-gear",
+    page: {
+      title: "Settings, Accounts & AI Assistant",
+      description:
+        "What each setting controls and how settings sync, which features need you to sign in, and how the AI planning assistant works.",
+    },
     sections: [
       {
         id: "settings-dialog",
@@ -1266,6 +1320,11 @@ The countdown starts when a request starts, so it's approximate. Coming back to 
     id: "disclaimers",
     title: "Disclaimers",
     icon: "fa-solid fa-triangle-exclamation",
+    page: {
+      title: "Weather, Stop & Surface Data Accuracy",
+      description:
+        "How far to trust the weather forecast, stop hours, addresses and surface data in a ride plan, and which devices are supported.",
+    },
     sections: [
       {
         id: "weather-accuracy",
@@ -1358,6 +1417,11 @@ The app needs a modern browser.
     id: "reference",
     title: "Reference",
     icon: "fa-solid fa-book",
+    page: {
+      title: "How the Pacing Calculation Works",
+      description:
+        "The exact steps used to project times, with default values and limits, the course JSON format, URL parameters and browser storage.",
+    },
     sections: [
       {
         id: "calculation",
