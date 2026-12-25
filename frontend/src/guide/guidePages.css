@@ -1,0 +1,340 @@
+/* The Guide's web pages (guideHtml.ts), published as guide/guide.css.
+   Colours and fonts follow the app's Guide dialog in App.css. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  color-scheme: dark;
+  scroll-padding-top: 1rem;
+}
+
+body {
+  margin: 0;
+  background: #181818;
+  color: #cccccc;
+  font-family: 'Barlow', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+a {
+  color: #60a5fa;
+  text-underline-offset: 2px;
+}
+
+a:hover {
+  color: #93c5fd;
+}
+
+/* ── Header ── */
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.6rem 1rem;
+  background: #161a1f;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.brand {
+  font-family: 'Barlow Condensed', -apple-system, sans-serif;
+  font-size: 1.3rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: #f0f2f5;
+}
+
+.brand span {
+  color: #3b8cf0;
+}
+
+.open-app {
+  padding: 0.3rem 0.75rem;
+  border: 1px solid #3b8cf0;
+  border-radius: 6px;
+  background: rgba(59, 140, 240, 0.15);
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* ── Layout: topics beside the text, or under it on a narrow screen ── */
+.layout {
+  max-width: 70rem;
+  margin: 0 auto;
+  padding: 1.25rem 1rem 3rem;
+}
+
+main {
+  min-width: 0;
+}
+
+.topics {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid #2a2a2a;
+  font-size: 0.95rem;
+}
+
+.topics p {
+  margin: 0 0 0.35rem;
+  font-weight: 600;
+}
+
+.topics ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.topics a {
+  display: block;
+  padding: 0.25rem 0;
+  color: #cccccc;
+  text-decoration: none;
+}
+
+.topics a:hover {
+  color: #ffffff;
+}
+
+.topics a[aria-current="page"] {
+  color: #60a5fa;
+}
+
+@media (min-width: 900px) {
+  .layout {
+    display: grid;
+    grid-template-columns: 13rem minmax(0, 46rem);
+    gap: 2.5rem;
+  }
+
+  .topics {
+    grid-area: 1 / 1;
+    position: sticky;
+    top: 1.25rem;
+    align-self: start;
+    margin: 0;
+    padding: 0;
+    border: none;
+  }
+
+  main {
+    grid-area: 1 / 2;
+  }
+}
+
+/* ── Text ── */
+h1,
+h2,
+h3 {
+  line-height: 1.25;
+  color: #ffffff;
+}
+
+h1 {
+  margin: 0 0 0.5rem;
+  font-size: 1.75rem;
+}
+
+h2 {
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+h3 {
+  margin: 1.25rem 0 0.3rem;
+  font-size: 1rem;
+  color: #60a5fa;
+}
+
+p,
+ul,
+ol {
+  margin: 0.6rem 0;
+}
+
+ul,
+ol {
+  padding-left: 1.4rem;
+}
+
+li {
+  margin: 0.3rem 0;
+}
+
+strong {
+  color: #e2e8f0;
+}
+
+section {
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid #2a2a2a;
+}
+
+.breadcrumb,
+.summary {
+  margin: 0.2rem 0 0.6rem;
+  font-size: 0.95rem;
+  color: #8b95a5;
+}
+
+.intro {
+  font-size: 1.05rem;
+}
+
+.requires span {
+  padding: 0.1rem 0.6rem;
+  border: 1px solid #5b4a1a;
+  border-radius: 999px;
+  background: #2a2412;
+  font-size: 0.8rem;
+  color: #fbbf24;
+}
+
+code,
+kbd {
+  padding: 0.05rem 0.3rem;
+  border: 1px solid #2e2e2e;
+  border-radius: 4px;
+  background: #222222;
+  font-size: 0.87em;
+  overflow-wrap: anywhere;
+}
+
+pre {
+  padding: 0.75rem;
+  border: 1px solid #2e2e2e;
+  border-radius: 4px;
+  background: #161616;
+  font-size: 0.87rem;
+  overflow-x: auto;
+}
+
+pre code {
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: inherit;
+  overflow-wrap: normal;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+th,
+td {
+  padding: 0.35rem 0.6rem;
+  border: 1px solid #2e2e2e;
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  background: #252525;
+  color: #e2e8f0;
+}
+
+/* ── Contents, cards and pager ── */
+.contents ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.25rem;
+  padding: 0;
+  list-style: none;
+}
+
+.contents li {
+  margin: 0;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  position: relative;
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border: 1px solid #2e2e2e;
+  border-radius: 8px;
+  background: #222222;
+}
+
+.card:hover {
+  border-color: #60a5fa;
+}
+
+.card h2 {
+  font-size: 1.05rem;
+}
+
+.card h2 a {
+  color: #ffffff;
+  text-decoration: none;
+}
+
+/* The whole card is the link. */
+.card h2 a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.card p {
+  margin: 0.3rem 0 0;
+  font-size: 0.9rem;
+  color: #a3acb9;
+}
+
+.pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 2rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid #2a2a2a;
+}
+
+.pager a {
+  max-width: 48%;
+  padding: 0.5rem 0.85rem;
+  border: 1px solid #2e2e2e;
+  border-radius: 6px;
+  background: #222222;
+  color: #e2e8f0;
+  text-decoration: none;
+}
+
+.pager a:hover {
+  border-color: #60a5fa;
+}
+
+.pager small {
+  display: block;
+  color: #8b95a5;
+}
+
+.pager .next {
+  margin-left: auto;
+  text-align: right;
+}

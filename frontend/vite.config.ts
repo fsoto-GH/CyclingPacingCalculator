@@ -8,27 +8,44 @@ import {
   GUIDE_MD_FILE,
   LLMS_TXT_FILE,
 } from "./src/guide/guideExport";
+import {
+  buildGuidePages,
+  buildSitemap,
+  GUIDE_CSS_FILE,
+  SITEMAP_FILE,
+} from "./src/guide/guideHtml";
 
 const { version } = JSON.parse(readFileSync("package.json", "utf8"));
 
+const CONTENT_TYPES: Record<string, string> = {
+  css: "text/css",
+  html: "text/html",
+  xml: "application/xml",
+};
+
 /**
- * Publishes the in-app Guide as guide.md and llms.txt next to index.html, so
- * people and AI assistants can read it without running the app. Both are
- * generated from src/guide/guideContent.ts, the same source as the modal.
+ * Publishes the in-app Guide next to index.html, so people, search engines and
+ * AI assistants can read it without running the app: web pages (guide.html and
+ * guide/), guide.md and llms.txt. All are generated from
+ * src/guide/guideContent.ts, the same source as the modal.
  */
 function guideFiles(): Plugin {
-  const files = () => ({
+  const files = (): Record<string, string> => ({
     [GUIDE_MD_FILE]: buildGuideMarkdown({ version }),
     [LLMS_TXT_FILE]: buildLlmsTxt(),
+    ...buildGuidePages(),
+    [GUIDE_CSS_FILE]: readFileSync("src/guide/guidePages.css", "utf8"),
+    [SITEMAP_FILE]: buildSitemap(),
   });
   return {
     name: "guide-files",
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        const name = req.url?.split("?")[0].split("/").pop() ?? "";
-        const body = (files() as Record<string, string>)[name];
+        const name = (req.url ?? "").split("?")[0].slice(1);
+        const body = files()[name];
         if (body === undefined) return next();
-        res.setHeader("Content-Type", "text/markdown; charset=utf-8");
+        const type = CONTENT_TYPES[name.split(".").pop() ?? ""] ?? "text/markdown";
+        res.setHeader("Content-Type", `${type}; charset=utf-8`);
         res.end(body);
       });
     },
