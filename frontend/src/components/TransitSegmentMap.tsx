@@ -40,6 +40,7 @@ import {
   GOOGLE_TILE_LAYER_KEYS,
   tileZoomProps,
 } from "../calculator/mapTileLayers";
+import { useMapStyle } from "./useMapStyle";
 import { getGoogleTileUrlTemplate } from "../calculator/googleTileSession";
 import {
   resultEta,
@@ -248,12 +249,8 @@ export default function TransitSegmentMap({
     enableGoogleMaps,
     enableGooglePlaces,
     user,
-    userSettings,
   } = useAppSettings();
-  const [mapStyle, setMapStyle] = useState<MapTileLayerKey>(() => {
-    const def = userSettings.defaultMapStyle ?? "osm";
-    return GOOGLE_TILE_LAYER_KEYS.has(def) && !enableGoogleMaps ? "osm" : def;
-  });
+  const [mapStyle, setMapStyle] = useMapStyle();
   const [amenities, setAmenities] = useState<NearbyAmenity[] | null>(null);
   // "Show more" for text searches (Google pages of 20).
   const more = useMoreResults(setAmenities);
@@ -346,7 +343,7 @@ export default function TransitSegmentMap({
     return () => {
       cancelled = true;
     };
-  }, [mapStyle]);
+  }, [mapStyle, setMapStyle]);
 
   // ── Route geometry ─────────────────────────────────────────────────────────
   const safeStartKm = isFiniteCoord(startKm) ? startKm : null;
