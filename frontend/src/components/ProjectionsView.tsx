@@ -1,5 +1,4 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import tzlookup from "tz-lookup";
 import type {
   CourseForm as CourseFormState,
   CourseDetail,
@@ -37,9 +36,9 @@ import {
   windDirectionLabel,
 } from "../calculator/weather";
 import {
-  findNearestTrackPoint,
-  interpolateLatLon,
-} from "../calculator/gpxParser";
+  kmPerUnit,
+  locateIntermediateStop,
+} from "../calculator/intermediateStop";
 
 const SplitEndpointMap = lazy(() => import("./SplitEndpointMap"));
 const TransitSegmentMap = lazy(() => import("./TransitSegmentMap"));
@@ -2150,230 +2149,42 @@ function ProjectionSplit({
     ? staleHoursTip(formSplit.intermediate_stop)
     : null;
 
-  const KM_PER_MI = 1.60934;
-  const intermediateKm = useMemo(() => {
-    const is = formSplit?.intermediate_stop;
-    if (!is?.enabled) return null;
-
-    if (
-      is.lat != null &&
-      is.lon != null &&
-      Number.isFinite(is.lat) &&
-      Number.isFinite(is.lon) &&
-      gpxTrack &&
-      gpxTrack.length > 0 &&
-      profile &&
-      Number.isFinite(profile.startKm) &&
-      Number.isFinite(profile.endKm)
-    ) {
-      const snapped = findNearestTrackPoint(
+  const intermediateFallbackTz = splitEndTz ?? courseTz;
+  const {
+    km: intermediateKm,
+    kmFromSplitStart: intermediateKmFromStart,
+    etaIso: intermediateEtaIso,
+    timezone: intermediateStopTz,
+  } = useMemo(
+    () =>
+      locateIntermediateStop({
+        stop: formSplit?.intermediate_stop,
+        split,
+        profile,
         gpxTrack,
-        is.lat,
-        is.lon,
-        profile.startKm,
-        profile.endKm,
-      );
-      if (snapped) return snapped.cumDist;
-    }
-
-    if (!is.distance.trim()) return null;
-    const d = parseFloat(is.distance);
-    if (isNaN(d)) return null;
-    const dKm = d * (unitSystem === "imperial" ? KM_PER_MI : 1);
-    return mode === "target_distance" ? dKm : (profile?.startKm ?? 0) + dKm;
-  }, [
-    formSplit?.intermediate_stop,
-    mode,
-    unitSystem,
-    profile?.startKm,
-    profile?.endKm,
-    gpxTrack,
-  ]);
-
-  const intermediateDistFromStart = useMemo(() => {
-    const is = formSplit?.intermediate_stop;
-    if (!is?.enabled) return null;
-
-    let cumKm: number | null = null;
-    if (
-      is.lat != null &&
-      is.lon != null &&
-      Number.isFinite(is.lat) &&
-      Number.isFinite(is.lon) &&
-      gpxTrack &&
-      gpxTrack.length > 0 &&
-      profile &&
-      Number.isFinite(profile.startKm) &&
-      Number.isFinite(profile.endKm)
-    ) {
-      const snapped = findNearestTrackPoint(
-        gpxTrack,
-        is.lat,
-        is.lon,
-        profile.startKm,
-        profile.endKm,
-      );
-      if (snapped) cumKm = snapped.cumDist - profile.startKm;
-    } else if (intermediateKm != null) {
-      cumKm = intermediateKm - (profile?.startKm ?? 0);
-    }
-
-    if (cumKm == null) return null;
-    return (
-      unitSystem === "imperial" ? cumKm / KM_PER_MI : cumKm
-    ).toLocaleString(undefined, {
-      minimumFractionDigits: 1,
-      maximumFractionDigits: 1,
-    });
-  }, [
-    formSplit?.intermediate_stop,
-    intermediateKm,
-    gpxTrack,
-    profile,
-    unitSystem,
-  ]);
-
-  const intermediateDistFromCourseStart = useMemo(() => {
-    const is = formSplit?.intermediate_stop;
-    if (!is?.enabled || intermediateKm == null) return null;
-    const courseDist =
-      unitSystem === "imperial" ? intermediateKm / KM_PER_MI : intermediateKm;
-    return courseDist.toLocaleString(undefined, {
-      minimumFractionDigits: 1,
-      maximumFractionDigits: 1,
-    });
-  }, [formSplit?.intermediate_stop, intermediateKm, unitSystem]);
-
-  const intermediateEtaIso = useMemo(() => {
-    const is = formSplit?.intermediate_stop;
-    if (!is?.enabled) return null;
-
-    const startMs = Date.parse(split.start_time);
-    const endMs = Date.parse(split.adjustment_start);
-    if (
-      !Number.isFinite(startMs) ||
-      !Number.isFinite(endMs) ||
-      endMs < startMs
-    ) {
-      return null;
-    }
-
-    let stopDistFromStartUser: number | null = null;
-
-    if (intermediateKm != null && profile) {
-      const relKm = intermediateKm - profile.startKm;
-      if (Number.isFinite(relKm)) {
-        stopDistFromStartUser =
-          unitSystem === "imperial" ? relKm / KM_PER_MI : relKm;
-      }
-    }
-
-    if (!Number.isFinite(stopDistFromStartUser)) {
-      const stopDist = parseFloat(is.distance);
-      if (Number.isFinite(stopDist)) {
-        if (mode === "target_distance" && profile) {
-          const splitStartUser =
-            profile.startKm / (unitSystem === "imperial" ? KM_PER_MI : 1);
-          stopDistFromStartUser = stopDist - splitStartUser;
-        } else {
-          stopDistFromStartUser = stopDist;
-        }
-      }
-    }
-
-    if (
-      !Number.isFinite(stopDistFromStartUser) ||
-      !Number.isFinite(split.distance) ||
-      split.distance <= 0
-    ) {
-      return null;
-    }
-
-    const stopDistUserNum = Number(stopDistFromStartUser);
-
-    const clampedStopDist = Math.max(
-      0,
-      Math.min(split.distance, stopDistUserNum),
-    );
-
-    // Elapsed-pace method: ETA = split start + (distance to stop * elapsed pace).
-    const elapsedPaceMsPerUnit = (endMs - startMs) / split.distance;
-    if (!Number.isFinite(elapsedPaceMsPerUnit) || elapsedPaceMsPerUnit <= 0) {
-      return null;
-    }
-
-    const etaMs = startMs + clampedStopDist * elapsedPaceMsPerUnit;
-    return new Date(etaMs).toISOString();
-  }, [
-    formSplit?.intermediate_stop,
-    split.start_time,
-    split.adjustment_start,
-    intermediateKm,
-    profile,
-    split.distance,
-  ]);
-
-  const intermediateStopTz = useMemo(() => {
-    const fallbackTz = splitEndTz ?? courseTz;
-    const is = formSplit?.intermediate_stop;
-    if (!is?.enabled) return fallbackTz;
-
-    let lat: number | null = null;
-    let lon: number | null = null;
-
-    if (
-      is.lat != null &&
-      is.lon != null &&
-      Number.isFinite(is.lat) &&
-      Number.isFinite(is.lon)
-    ) {
-      if (
-        gpxTrack &&
-        gpxTrack.length > 0 &&
-        profile &&
-        Number.isFinite(profile.startKm) &&
-        Number.isFinite(profile.endKm)
-      ) {
-        const snapped = findNearestTrackPoint(
-          gpxTrack,
-          is.lat,
-          is.lon,
-          profile.startKm,
-          profile.endKm,
-        );
-        if (snapped) {
-          lat = snapped.lat;
-          lon = snapped.lon;
-        }
-      }
-
-      if (lat == null || lon == null) {
-        lat = is.lat;
-        lon = is.lon;
-      }
-    } else if (intermediateKm != null && gpxTrack && gpxTrack.length > 0) {
-      const pt = interpolateLatLon(gpxTrack, intermediateKm);
-      if (pt) {
-        lat = pt.lat;
-        lon = pt.lon;
-      }
-    }
-
-    if (lat == null || lon == null) return fallbackTz;
-
-    try {
-      return tzlookup(lat, lon);
-    } catch {
-      return fallbackTz;
-    }
-  }, [
-    splitEndTz,
-    courseTz,
-    formSplit?.intermediate_stop,
-    intermediateKm,
-    gpxTrack,
-    profile,
-  ]);
+        mode,
+        unitSystem,
+        fallbackTimezone: intermediateFallbackTz,
+      }),
+    [
+      formSplit?.intermediate_stop,
+      split,
+      profile,
+      gpxTrack,
+      mode,
+      unitSystem,
+      intermediateFallbackTz,
+    ],
+  );
+  const formatStopKm = (km: number | null) =>
+    km == null
+      ? null
+      : (km / kmPerUnit(unitSystem)).toLocaleString(undefined, {
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 1,
+        });
+  const intermediateDistFromStart = formatStopKm(intermediateKmFromStart);
+  const intermediateDistFromCourseStart = formatStopKm(intermediateKm);
 
   const intermHoursInfo = useMemo(() => {
     const is = formSplit?.intermediate_stop;

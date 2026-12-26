@@ -108,12 +108,16 @@ function CourseMapDeferred(props: React.ComponentProps<typeof CourseMap>) {
 const LegendModal = lazy(() => import("./LegendModal"));
 const ExampleModal = lazy(() => import("./ExampleModal"));
 const FindNearbyModal = lazy(() => import("./FindNearbyModal"));
-const ConfirmModal = lazy(() => import("./ConfirmModal"));
 const ProjectionsView = lazy(() => import("./ProjectionsView"));
-const RealtimeView = lazy(() => import("./RealtimeView"));
 const AssistantPanel = lazy(() => import("./AssistantPanel"));
 const FuelingView = lazy(() => import("./FuelingView"));
 const FuelingPlannerModal = lazy(() => import("./FuelingPlannerModal"));
+// Not lazy: needed on the road, where a chunk may not load any more.
+import ConfirmModal from "./ConfirmModal";
+import LazyRealtimeTab from "./realtime/LazyRealtimeTab";
+import { loadRealtimeTab } from "./realtime/loadRealtimeTab";
+import StartRideDialog from "./realtime/StartRideDialog";
+import { useActiveTabInView } from "./useActiveTabInView";
 import type { FuelingPlannerTarget } from "./FuelingPlannerModal";
 import type { NutritionPlanDocument } from "fuel-hydration-scheduler";
 import { resolveFluidUnits } from "../nutritionSettings";
@@ -127,6 +131,8 @@ import TimezoneSelect, { browserTimezone } from "./TimezoneSelect";
 import { FieldErrorContext, FieldError, AllErrorsContext } from "./FieldError";
 import NumberInput from "./NumberInput";
 import { useAuth } from "../auth/useAuth";
+import { buildRideSnapshot } from "../calculator/realtimeRide";
+import { forgetRides, rememberOpenRide, unsentCount } from "../realtime/rideStore";
 import { getRwgpsToken, RwgpsError } from "../rwgpsAuth";
 import { useGuideRoute } from "../guide/guideRoute";
 import { forgetAssistantData, useAssistantChats } from "../hooks/useAssistantChats";
@@ -822,7 +828,7 @@ export default function CourseForm() {
     null,
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [realtimePlanId, setRealtimePlanId] = useState<string | null>(null);
+  const [startRideOpen, setStartRideOpen] = useState(false);
   const [fuelingTarget, setFuelingTarget] =
     useState<FuelingPlannerTarget | null>(null);
 
@@ -1311,9 +1317,11 @@ export default function CourseForm() {
   const {
     user,
     authLoading,
+    flagsLoading,
     userSettings,
     updateUserSettings,
     enableRealtimeView,
+    realtimeUserId,
     enableAiAssistant,
     enableGooglePlaces,
   } = useAppSettings();
@@ -1329,11 +1337,39 @@ export default function CourseForm() {
       : formatHours(h);
   const { setSelectedTypes, setRadiusM } = React.useContext(AmenityContext);
 
+  // Not before the flag is known, or a reload on the Realtime tab would leave it.
   useEffect(() => {
-    if (!enableRealtimeView && activeTab === "realtime") {
+    if (!flagsLoading && !enableRealtimeView && activeTab === "realtime") {
       setActiveTab("course");
     }
-  }, [enableRealtimeView, activeTab]);
+  }, [flagsLoading, enableRealtimeView, activeTab]);
+  // Fetch the tab's code once the page has settled: a ride may be opened for
+  // the first time with no signal.
+  useEffect(() => {
+    if (!enableRealtimeView) return;
+    const load = () => void loadRealtimeTab().catch(() => {});
+    const timer = setTimeout(load, 1000);
+    window.addEventListener("online", load);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("online", load);
+    };
+  }, [enableRealtimeView]);
+  const tabBarRef = useRef<HTMLDivElement>(null);
+  useActiveTabInView(tabBarRef, activeTab);
+  // The Realtime tab hides everything above the tab bar. Start it at the top,
+  // and keep the bar in place when leaving, or it would jump down the page.
+  const rideBarTopRef = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const barTop = () => tabBarRef.current?.getBoundingClientRect().top ?? 0;
+    if (activeTab === "realtime") {
+      window.scrollTo(0, 0);
+      rideBarTopRef.current = barTop();
+    } else if (rideBarTopRef.current !== null) {
+      window.scrollBy(0, barTop() - rideBarTopRef.current);
+      rideBarTopRef.current = null;
+    }
+  }, [activeTab]);
 
   // ── AI planning assistant (per-account flag) ──────────────────────────────
   const [assistantOpen, setAssistantOpen] = useState(false);
@@ -1370,10 +1406,21 @@ export default function CourseForm() {
     useAssistantChats(user?.id ?? null, activePlan?.id ?? null, !authLoading);
   // Signing out deletes saved chats and the API key: now, and again once
   // the panel has gone (useAssistantChats), in case a reply saved meanwhile.
-  const signOut = useCallback(() => {
+  // It also deletes this device's rides, so times not sent yet are asked about
+  // first.
+  const rideOwner = user?.id ?? realtimeUserId;
+  const [unsentOnSignOut, setUnsentOnSignOut] = useState(0);
+  const finishSignOut = useCallback(() => {
+    setUnsentOnSignOut(0);
+    if (rideOwner) forgetRides(rideOwner);
     forgetAssistantData();
     logout();
-  }, [logout]);
+  }, [logout, rideOwner]);
+  const signOut = useCallback(() => {
+    const unsent = rideOwner ? unsentCount(rideOwner) : 0;
+    if (unsent > 0) setUnsentOnSignOut(unsent);
+    else finishSignOut();
+  }, [finishSignOut, rideOwner]);
 
   // Keep AmenityContext in sync when settings load/update from DB.
   useEffect(() => {
@@ -2197,6 +2244,18 @@ export default function CourseForm() {
     null,
   );
 
+  // The route and distances the last profiling run was for, whether or not it
+  // worked: until it matches the plan, timezones and pacing may be out of date.
+  const [profiledFor, setProfiledFor] = useState<{
+    track: GpxTrackPoint[];
+    key: string;
+  } | null>(null);
+  const profileKey = `${form.unitSystem}|${form.mode}|${splitDistancesKey}`;
+  const profilesPending =
+    !!gpxTrack &&
+    !!gpxSurface &&
+    (profiledFor?.track !== gpxTrack || profiledFor.key !== profileKey);
+
   // How far each split's end can move: short of the next split's end (in
   // course order, across segments). Null for the last split.
   const moveEndMaxKms = useMemo<(number | null)[][] | null>(() => {
@@ -2651,6 +2710,7 @@ export default function CourseForm() {
       } catch {
         setGpxProfiles(null);
       }
+      setProfiledFor({ track: gpxTrack, key: profileKey });
     }, 400);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -3284,7 +3344,7 @@ export default function CourseForm() {
   // Anything that changes the title or the buttons: try the full row again.
   useLayoutEffect(() => {
     setHeaderCrowded(false);
-  }, [activeTab, form.name, activePlan, isPlanDirty, user]);
+  }, [activeTab, form.name, activePlan, isPlanDirty, user, enableRealtimeView]);
   useLayoutEffect(() => {
     const header = courseHeaderRef.current;
     if (!header || isPhone) return;
@@ -3381,6 +3441,41 @@ export default function CourseForm() {
       return null;
     }
   };
+
+  // ── Realtime: start a ride from the Race Sheet ────────────────────────────
+  const canStartRide =
+    activeTab === "race_sheet" && enableRealtimeView && !!user;
+  const startRideBlocked =
+    Object.keys(allErrors).length > 0
+      ? "Fix validation errors before starting a ride"
+      : gpxLoading || profilesPending
+        ? "The route is still loading"
+        : apiError
+          ? "Fix the calculation error before starting a ride"
+          : !result
+            ? "The plan hasn't been calculated yet"
+            : null;
+  /** The plan as it is now, not the debounced `result`. */
+  const buildSnapshot = () =>
+    buildRideSnapshot(
+      form,
+      processCourse(serializeCourse(form, gpxProfiles)),
+      gpxProfiles,
+      gpxTrack,
+    );
+  const startRideButton = canStartRide && (
+    <button
+      type="button"
+      className="segments-toggle-btn segments-toggle-btn--ride"
+      onClick={() => setStartRideOpen(true)}
+      disabled={startRideBlocked !== null}
+      title={
+        startRideBlocked ?? "Copy this plan into a ride and log your times as you go"
+      }
+    >
+      <i className="fas fa-stopwatch" /> Start ride
+    </button>
+  );
 
   /** Compact header: Export / Share / Save in fixed slots on every tab, the
    *  rest in a "⋯" menu listing only what this tab offers. */
@@ -3517,6 +3612,7 @@ export default function CourseForm() {
           </button>
         )}
         <HeaderOverflowMenu items={items} />
+        {startRideButton}
         {SERVER_FUNCTIONS_ENABLED && user && updatePlanError && (
           <span className="update-plan-error">{updatePlanError}</span>
         )}
@@ -3982,7 +4078,9 @@ export default function CourseForm() {
           </div>
         )}
 
-        <div className="page-content">
+        <div
+          className={`page-content${activeTab === "realtime" ? " page-content--ride" : ""}`}
+        >
           <p className="app-description">
             Plan multi-day cycling events with detailed pacing, rest stops, and
             time estimates. Define segments and splits with custom speeds, decay
@@ -4233,6 +4331,7 @@ export default function CourseForm() {
                 renderPhoneHeaderActions()
               ) : (
               <>
+              {startRideButton}
               {/* ── Group 1: Reset, Save as, Update ── */}
               {activeTab === "course" && (
                 <button
@@ -4591,7 +4690,7 @@ export default function CourseForm() {
               );
             })()}
           </dialog>
-          <div className="app-tab-bar" role="tablist">
+          <div className="app-tab-bar" role="tablist" ref={tabBarRef}>
             <button
               role="tab"
               type="button"
@@ -6057,18 +6156,12 @@ export default function CourseForm() {
                 </Suspense>
               </div>
             )}
-            {enableRealtimeView && activeTab === "realtime" && (
-              <RealtimeView
-                result={result}
-                form={form}
-                unitSystem={form.unitSystem}
-                gpxProfiles={gpxProfiles}
-                gpxTrack={gpxTrack}
+            {activeTab === "realtime" && (enableRealtimeView || flagsLoading) && (
+              <LazyRealtimeTab
+                userId={realtimeUserId}
                 etaMarginOpen={userSettings.etaMarginOpen}
                 etaMarginClose={userSettings.etaMarginClose}
-                user={user}
-                realtimePlanId={realtimePlanId}
-                onRealtimePlanSaved={setRealtimePlanId}
+                onGoToRaceSheet={() => setActiveTab("race_sheet")}
               />
             )}
           </div>
@@ -6084,20 +6177,44 @@ export default function CourseForm() {
             onCancel={() => setQuickSetupOpen(false)}
             onBuild={handleQuickSetupBuild}
           />
-          <Suspense fallback={null}>
-            <ConfirmModal
-              open={quickSetupPending !== null}
-              title="Replace the plan?"
-              message={quickSetupReplaceMessage}
-              confirmLabel="Replace"
-              cancelLabel="Go back"
-              onConfirm={() => {
-                if (quickSetupPending) applyQuickSetup(quickSetupPending);
-                setQuickSetupPending(null);
+          <ConfirmModal
+            open={quickSetupPending !== null}
+            title="Replace the plan?"
+            message={quickSetupReplaceMessage}
+            confirmLabel="Replace"
+            cancelLabel="Go back"
+            onConfirm={() => {
+              if (quickSetupPending) applyQuickSetup(quickSetupPending);
+              setQuickSetupPending(null);
+            }}
+            onCancel={() => setQuickSetupPending(null)}
+          />
+
+          {startRideOpen && user && (
+            <StartRideDialog
+              open
+              userId={user.id}
+              defaultName={form.name?.trim() || "My ride"}
+              buildSnapshot={buildSnapshot}
+              sourcePlanId={activePlan?.id ?? null}
+              onClose={() => setStartRideOpen(false)}
+              onStarted={(rideId) => {
+                rememberOpenRide(user.id, rideId);
+                setStartRideOpen(false);
+                setActiveTab("realtime");
               }}
-              onCancel={() => setQuickSetupPending(null)}
             />
-          </Suspense>
+          )}
+          {unsentOnSignOut > 0 && (
+            <ConfirmModal
+              open
+              title="Sign out?"
+              message={`${unsentOnSignOut} logged ride ${unsentOnSignOut === 1 ? "time hasn't" : "times haven't"} been sent yet. Signing out deletes ${unsentOnSignOut === 1 ? "it" : "them"} from this device. Connect to the internet first to keep ${unsentOnSignOut === 1 ? "it" : "them"}.`}
+              confirmLabel="Sign out anyway"
+              onConfirm={finishSignOut}
+              onCancel={() => setUnsentOnSignOut(0)}
+            />
+          )}
 
           <AutoNameDialog
             open={autoNameOpen}

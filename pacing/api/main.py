@@ -9,7 +9,7 @@ from pacing.api.config import settings
 from pacing.api.database import Base, engine
 from pacing.api.routes.calculator import v1_calculator
 from pacing.api.routes.cycling import nearby_stops, google_tiles, geocode
-from pacing.api.routes.cycling import search_along_route
+from pacing.api.routes.cycling import realtime_rides, search_along_route
 from pacing.api.routes.cycling.gpx import oauth as gpx_oauth
 from pacing.api.routes.cycling.race_plan import router as race_plan_router
 from pacing.api.routes import auth as auth_router
@@ -70,6 +70,7 @@ app.include_router(google_tiles.router)
 app.include_router(geocode.router)
 app.include_router(gpx_oauth.router)
 app.include_router(race_plan_router.router)
+app.include_router(realtime_rides.router)
 app.include_router(user_settings_router.router)
 
 # ── SPA fallback ──────────────────────────────────────────────────────────────

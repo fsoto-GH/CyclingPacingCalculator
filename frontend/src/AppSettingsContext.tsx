@@ -21,6 +21,11 @@ export interface AppSettingsContextValue {
   setUser: (user: AuthUser | null) => void;
   /** True while the initial Supabase session check is in flight. */
   authLoading: boolean;
+  /**
+   * True until the account's feature flags are first known, or can't be.
+   * Before that, a flag that is off may only be one that hasn't arrived.
+   */
+  flagsLoading: boolean;
   /** True when the current user has Google Maps tile layers enabled. */
   enableGoogleMaps: boolean;
   /** True when the current user has Google Places search enabled. */
@@ -29,6 +34,11 @@ export interface AppSettingsContextValue {
   enableGoogleGeocoding: boolean;
   /** True when the current user has the Realtime view tab enabled. */
   enableRealtimeView: boolean;
+  /**
+   * Whose rides the Realtime tab shows: the signed-in user, or the last known
+   * one while a token refresh can't get through. Null when Realtime is off.
+   */
+  realtimeUserId: string | null;
   /**
    * True when the current user has the AI planning assistant enabled (beta,
    * opt-in per account). Riders bring their own Anthropic API key.
@@ -45,10 +55,12 @@ export const AppSettingsContext = createContext<AppSettingsContextValue>({
   user: null,
   setUser: () => {},
   authLoading: false,
+  flagsLoading: false,
   enableGoogleMaps: false,
   enableGooglePlaces: false,
   enableGoogleGeocoding: false,
   enableRealtimeView: false,
+  realtimeUserId: null,
   enableAiAssistant: false,
   userSettings: {
     ...USER_SETTINGS_DEFAULTS,

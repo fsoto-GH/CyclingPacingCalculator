@@ -692,559 +692,544 @@ h1 {
   line-height: 1.6;
 }
 
-/* ── Realtime tab ── */
-.realtime-tab {
+/* ── Realtime tab: rides ── */
+/* The ride has its own copy of its plan, so the open plan's parts are out of
+   the way. They stay mounted; the map keeps its width too (no display: none),
+   so it is still sized right when it comes back. */
+.page-content--ride > .app-description,
+.page-content--ride > .error-banner,
+.page-content--ride > .gpx-file-field,
+.page-content--ride > .gpx-missing-warning,
+.page-content--ride > .course-persist-header {
+  display: none;
+}
+
+.page-content--ride > .course-map-collapsible {
+  height: 0;
+  margin-block: 0;
+  border-block: 0;
+  visibility: hidden;
+}
+
+.page-content--ride > .course-persist-header + .app-tab-bar {
+  border-top: 1px solid #2e2e2e;
+  border-radius: 6px 6px 0 0;
+}
+
+.ride-tab {
   padding: 1rem;
   background: #1e1e1e;
 }
 
-.realtime-empty {
-  text-align: center;
-  padding: 4rem 1rem;
-  color: #666;
-}
-
-.realtime-empty i {
-  display: block;
-  font-size: 2.5rem;
-  margin-bottom: 1rem;
-  opacity: 0.35;
-}
-
-.realtime-warning--banner {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  border: 1px solid #7f5b1d;
-  border-radius: 4px;
-  background: #332a18;
-  color: #f6c85f;
-  font-size: 0.82rem;
-  margin-bottom: 0.75rem;
-  padding: 0.55rem 0.75rem;
-}
-
-.realtime-warning--banner i {
-  flex-shrink: 0;
-}
-
-.realtime-warning-dismiss {
-  background: transparent;
-  border: 0;
-  color: #f6c85f;
-  cursor: pointer;
-  font-size: 0.9rem;
-  line-height: 1;
-  margin-left: auto;
-  padding: 0;
-}
-
-.realtime-intro {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-  border-bottom: 1px solid #2e2e2e;
-  padding-bottom: 1rem;
-}
-
-.realtime-kicker {
-  color: #06d6a0;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.realtime-intro h2 {
-  margin: 0.2rem 0 0.25rem;
-  color: #f2f2f2;
-  font-size: 1.2rem;
-}
-
-.realtime-intro p,
-.realtime-device-time {
-  color: #999;
-  font-size: 0.82rem;
-}
-
-.realtime-intro p {
+.ride-tab h2,
+.ride-tab h3,
+.ride-tab p:where(:not(.confirm-modal__message)) {
   margin: 0;
 }
 
-.realtime-intro-actions {
+.ride-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
-  flex-shrink: 0;
+  gap: 0.35rem 0.75rem;
+  margin-bottom: 0.75rem;
 }
 
-.realtime-device-time {
-  white-space: nowrap;
+.ride-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: #f2f2f2;
+  font-size: 1.2rem;
+  overflow-wrap: anywhere;
 }
 
-.realtime-device-time i {
-  color: #60a5fa;
-  margin-right: 0.35rem;
+.ride-tab .ride-error {
+  margin: 0 0 0.75rem;
 }
 
-.realtime-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(280px, 0.9fr);
-  gap: 1rem;
-  padding-top: 1rem;
+.ride-tab .ride-error-text {
+  margin-bottom: 0.5rem;
 }
 
-.realtime-editor,
-.realtime-queue {
-  background: #252525;
-  border: 1px solid #333;
-  border-radius: 6px;
-  padding: 1rem;
+.ride-tab .ride-empty p {
+  margin: 0 auto 1rem;
 }
 
-.realtime-editor label {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  color: #bbb;
-  font-size: 0.78rem;
-  font-weight: 600;
-}
-
-.realtime-editor select,
-.realtime-editor input {
-  width: 100%;
-  min-height: 2.25rem;
-  box-sizing: border-box;
-  background: #181818;
-  border: 1px solid #444;
-  border-radius: 4px;
-  color: #eee;
-  padding: 0.45rem 0.55rem;
-  font: inherit;
-}
-
-.realtime-fields {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.75rem;
-  margin-top: 0.85rem;
-}
-
-.realtime-editor small {
-  color: #777;
-  font-size: 0.7rem;
-  font-weight: 400;
-}
-
-.realtime-now-button {
-  border: 0;
-  background: transparent;
-  color: #60a5fa;
-  cursor: pointer;
-  font: inherit;
+.ride-rides {
+  margin: 0;
   padding: 0;
+  list-style: none;
 }
 
-.realtime-now-button:hover {
+.ride-link-btn {
+  padding: 0.25rem 0;
+  border: 0;
+  background: none;
+  color: #60a5fa;
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ride-link-btn:hover:not(:disabled) {
   color: #93c5fd;
   text-decoration: underline;
 }
 
-.realtime-warning {
-  margin-top: 0.85rem;
-  padding: 0.65rem 0.75rem;
-  border: 1px solid #7f5b1d;
-  border-radius: 4px;
-  background: #332a18;
-  color: #f6c85f;
-  font-size: 0.8rem;
-}
-
-.realtime-warning i {
-  margin-right: 0.4rem;
-}
-
-.realtime-result-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.65rem 1rem;
-  margin: 1rem 0 0;
-}
-
-.realtime-result-grid dt {
-  color: #777;
-  font-size: 0.7rem;
-  text-transform: uppercase;
-}
-
-.realtime-result-grid dd {
-  margin: 0.2rem 0 0;
-  color: #eee;
-  font-size: 0.88rem;
-}
-
-.realtime-ahead { color: #06d6a0 !important; }
-.realtime-behind { color: #ff6b6b !important; }
-.realtime-on-plan { color: #bbb !important; }
-
-.realtime-section-heading {
-  display: flex;
-  justify-content: space-between;
-  color: #bbb;
-  font-size: 0.78rem;
-  font-weight: 700;
-  margin-bottom: 0.5rem;
-}
-
-.realtime-section-heading span:last-child {
-  color: #777;
-  font-weight: 400;
-}
-
-.realtime-queue-row {
-  display: grid;
-  grid-template-columns: 2.6rem minmax(0, 1fr) auto;
-  gap: 0.2rem 0.55rem;
-  width: 100%;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  background: transparent;
-  color: #aaa;
-  cursor: pointer;
-  padding: 0.55rem;
-  text-align: left;
-}
-
-.realtime-queue-row:hover,
-.realtime-queue-row.current {
-  background: #2d2d2d;
-  border-color: #4361ee;
-}
-
-.realtime-queue-index {
-  color: #60a5fa;
-  font-size: 0.65rem;
-  font-weight: 700;
-}
-
-.realtime-queue-name {
-  overflow: hidden;
-  color: #ddd;
-  font-size: 0.8rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.realtime-queue-time,
-.realtime-queue-speed {
-  grid-column: 2 / -1;
-  color: #777;
-  font-size: 0.7rem;
-}
-
-.realtime-queue-speed {
-  grid-column: 3;
-  grid-row: 1 / span 2;
-  align-self: center;
-  color: #bbb;
-}
-
-/* Save button */
-.realtime-save-btn {
-  align-items: center;
-  background: #1e3a5f;
-  border: 1px solid #2563eb;
-  border-radius: 4px;
-  color: #93c5fd;
-  cursor: pointer;
-  display: flex;
-  font: inherit;
-  font-size: 0.78rem;
-  font-weight: 600;
-  gap: 0.35rem;
-  padding: 0.3rem 0.65rem;
-  transition: background 0.15s, border-color 0.15s;
-}
-
-.realtime-save-btn:hover:not(:disabled) {
-  background: #1e4080;
-  border-color: #3b82f6;
-}
-
-.realtime-save-btn:disabled {
+.ride-link-btn:disabled {
   opacity: 0.5;
   cursor: default;
 }
 
-.realtime-save-btn--saved {
-  background: #14532d;
-  border-color: #16a34a;
-  color: #86efac;
+.ride-link-btn:focus-visible,
+.ride-main-btn:focus-visible,
+.ride-row:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 2px;
 }
 
-.realtime-dirty-dot {
-  background: #f59e0b;
-  border-radius: 50%;
-  display: inline-block;
-  height: 6px;
-  width: 6px;
-}
-
-.realtime-save-error {
-  color: #ff6b6b;
-  font-size: 0.75rem;
-}
-
-/* Reset button */
-.realtime-editor-actions {
-  border-top: 1px solid #2e2e2e;
-  margin-top: 0.85rem;
-  padding-top: 0.65rem;
-}
-
-.realtime-reset-btn {
-  background: transparent;
-  border: 1px solid #444;
-  border-radius: 4px;
+.ride-muted {
   color: #999;
-  cursor: pointer;
-  font: inherit;
-  font-size: 0.75rem;
-  padding: 0.3rem 0.65rem;
-  transition: border-color 0.15s, color 0.15s;
+  font-size: 0.8rem;
 }
 
-.realtime-reset-btn:hover:not(:disabled) {
-  border-color: #60a5fa;
-  color: #60a5fa;
+.ride-note,
+.ride-stale {
+  color: #fbbf24;
+  font-size: 0.8rem;
 }
 
-.realtime-reset-btn:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-/* Split status variants in queue */
-.realtime-queue-row--done {
-  opacity: 0.45;
-}
-
-.realtime-queue-row--done .realtime-queue-index {
+.ride-ahead {
   color: #4ade80;
 }
 
-.realtime-queue-row--selected {
-  background: #2d2d2d;
-  border-color: #4361ee;
+.ride-behind {
+  color: #ff8a8a;
 }
 
-/* Override dot on queue rows */
-.realtime-queue-override-dot {
-  background: #60a5fa;
-  border-radius: 50%;
-  display: inline-block;
-  grid-column: 3;
-  grid-row: 1;
-  height: 6px;
-  justify-self: end;
-  width: 6px;
-}
-
-/* ── Rest stop panel ── */
-.realtime-stops {
-  border: 1px solid #2e2e2e;
-  border-radius: 4px;
-  margin-top: 0.85rem;
-  padding: 0.65rem 0.75rem;
-}
-
-.realtime-stops-header {
+.ride-sync {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.6rem;
   color: #999;
-  font-size: 0.72rem;
+  font-size: 0.8rem;
+}
+
+.ride-sync--synced {
+  color: #4ade80;
+}
+
+.ride-sync--pending {
+  color: #fbbf24;
+}
+
+.ride-sync--error {
+  color: #ff8a8a;
+}
+
+.ride-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  align-items: start;
+  gap: 1rem;
+}
+
+.ride-main,
+.ride-side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.ride-status,
+.ride-card,
+.ride-warning,
+.ride-list {
+  padding: 0.85rem 1rem;
+  border: 1px solid #333;
+  border-radius: 6px;
+  background: #252525;
+}
+
+.ride-headline {
+  color: #f2f2f2;
+  font-family: var(--font-display);
+  font-size: 2.1rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  margin-bottom: 0.5rem;
+  line-height: 1.1;
   text-transform: uppercase;
 }
 
-.realtime-stop-row {
-  border-top: 1px solid #2a2a2a;
-  padding-top: 0.5rem;
+.ride-headline.ride-ahead,
+.ride-status--ahead .ride-headline {
+  color: #4ade80;
 }
 
-.realtime-stop-row + .realtime-stop-row {
-  margin-top: 0.5rem;
+.ride-headline.ride-behind,
+.ride-status--behind .ride-headline {
+  color: #ff8a8a;
 }
 
-.realtime-stop-badge {
-  border-radius: 3px;
-  display: inline-block;
-  font-size: 0.68rem;
+.ride-status--behind {
+  border-color: #7f1d1d;
+}
+
+.ride-status--ahead,
+.ride-status--on-time {
+  border-color: #2d6a4f;
+}
+
+.ride-status-detail {
+  margin-top: 0.2rem;
+  color: #bbb;
+  font-size: 0.9rem;
+}
+
+.ride-warning {
+  border-color: #7f5b1d;
+  background: #332a18;
+  color: #f6e0b0;
+  font-size: 0.9rem;
+}
+
+.ride-warning h3 {
+  margin-bottom: 0.25rem;
+  color: #f6c85f;
+  font-size: 0.95rem;
+  text-transform: uppercase;
+}
+
+.ride-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.ride-kicker {
+  color: #60a5fa;
+  font-size: 0.75rem;
   font-weight: 700;
-  padding: 0.1rem 0.35rem;
-  background: #333;
-  color: #aaa;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
-.realtime-stop-badge--open { background: #14532d; color: #86efac; }
-.realtime-stop-badge--near-open,
-.realtime-stop-badge--near-close { background: #713f12; color: #fde68a; }
-.realtime-stop-badge--closed { background: #450a0a; color: #fca5a5; }
+.ride-card-title {
+  color: #f2f2f2;
+  font-size: 1.35rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
 
-.realtime-stop-name {
+.ride-card-time,
+.ride-leave {
   color: #ddd;
-  font-size: 0.82rem;
+  font-size: 0.95rem;
+}
+
+.ride-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
   margin-top: 0.25rem;
 }
 
-.realtime-stop-name a {
-  color: #60a5fa;
-  text-decoration: none;
+.action-btn.ride-main-btn {
+  width: 100%;
+  min-height: 56px;
+  margin-top: 0.25rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-transform: none;
+  white-space: normal;
+  touch-action: manipulation;
 }
 
-.realtime-stop-name a:hover {
-  text-decoration: underline;
+/* Long place names. */
+.ride-main-btn > span,
+.ride-toast > span:not(.undo-timer),
+.ride-card-title,
+.ride-row-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
-.realtime-stop-address {
-  color: #888;
+.ride-card-alt {
+  align-self: center;
+  text-align: center;
+}
+
+.ride-stop {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid #333;
+  font-size: 0.85rem;
+}
+
+.ride-stop-name {
+  color: #e2e8f0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ride-stop-name a {
+  color: #93c5fd;
+}
+
+.ride-stop-address {
+  color: #8b95a5;
+  font-size: 0.8rem;
+}
+
+.ride-stop-state--open {
+  color: #4ade80;
+}
+
+.ride-stop-state--warn {
+  color: #fbbf24;
+}
+
+.ride-stop-state--closed {
+  color: #ff8a8a;
+}
+
+.ride-stop-state--muted {
+  color: #999;
+}
+
+.ride-facts {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.25rem 0 0.75rem;
+}
+
+.ride-facts dt {
+  color: #999;
   font-size: 0.75rem;
-  margin-top: 0.15rem;
 }
 
-.realtime-stop-hours {
-  align-items: center;
+.ride-facts dd {
+  margin: 0;
+  color: #eee;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+/* Checkpoint list: icon, name, plan, actual, difference. */
+.ride-list {
+  padding: 0.75rem 0.5rem;
+}
+
+.ride-list-head {
   display: flex;
   flex-wrap: wrap;
-  font-size: 0.75rem;
-  gap: 0.25rem;
-  margin-top: 0.3rem;
-}
-
-.realtime-stop-dot {
-  border-radius: 50%;
-  display: inline-block;
-  height: 7px;
-  width: 7px;
-}
-
-.realtime-stop-hours--open .realtime-stop-dot { background: #4ade80; }
-.realtime-stop-hours--open { color: #86efac; }
-.realtime-stop-hours--near-open .realtime-stop-dot,
-.realtime-stop-hours--near-close .realtime-stop-dot { background: #fde68a; }
-.realtime-stop-hours--near-open,
-.realtime-stop-hours--near-close { color: #fde68a; }
-.realtime-stop-hours--closed .realtime-stop-dot { background: #f87171; }
-.realtime-stop-hours--closed { color: #fca5a5; }
-
-.realtime-stop-near {
-  color: #aaa;
-  font-size: 0.7rem;
-}
-
-/* ── Forecast panel ── */
-.realtime-forecast {
-  border: 1px solid #2e2e2e;
-  border-radius: 4px;
-  margin-top: 0.85rem;
-  padding: 0.65rem 0.75rem;
-}
-
-.realtime-forecast-header {
-  align-items: center;
-  color: #999;
-  display: flex;
-  font-size: 0.72rem;
-  font-weight: 700;
+  align-items: baseline;
   justify-content: space-between;
-  letter-spacing: 0.06em;
+  gap: 0 0.75rem;
+  padding: 0 0.4rem 0.4rem;
+}
+
+.ride-list-head h3 {
+  font-size: 0.95rem;
+}
+
+.ride-list ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ride-row {
+  display: grid;
+  grid-template-columns: 1.1rem minmax(0, 1fr) 4.4rem 4.9rem 2.9rem;
+  align-content: center;
+  gap: 0 0.35rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.45rem 0.4rem;
+  border: 0;
+  border-left: 3px solid transparent;
+  border-top: 1px solid #2e2e2e;
+  border-radius: 0;
+  background: none;
+  color: #ddd;
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: left;
+}
+
+button.ride-row {
+  cursor: pointer;
+}
+
+button.ride-row:hover {
+  background: #2d2d2d;
+}
+
+.ride-row--head {
+  min-height: 0;
+  padding-block: 0.15rem;
+  border-top: 0;
+  color: #999;
+  font-size: 0.72rem;
   text-transform: uppercase;
 }
 
-.realtime-forecast-btn {
-  align-items: center;
-  background: transparent;
-  border: 1px solid #444;
-  border-radius: 4px;
-  color: #60a5fa;
-  cursor: pointer;
-  display: flex;
-  font: inherit;
-  font-size: 0.75rem;
-  gap: 0.3rem;
-  padding: 0.2rem 0.5rem;
-  transition: border-color 0.15s;
+.ride-row--next {
+  background: #232b3a;
+  border-left-color: #60a5fa;
 }
 
-.realtime-forecast-btn:hover:not(:disabled) {
-  border-color: #60a5fa;
-}
-
-.realtime-forecast-btn:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.realtime-weather-cards {
-  display: grid;
-  gap: 0.5rem;
-  grid-template-columns: 1fr 1fr;
-  margin-top: 0.65rem;
-}
-
-.realtime-weather-card {
-  background: #1a1a1a;
-  border: 1px solid #2e2e2e;
-  border-radius: 4px;
-  padding: 0.5rem 0.6rem;
-}
-
-.realtime-weather-label {
+.ride-row--mid {
+  min-height: 0;
   color: #bbb;
-  font-size: 0.72rem;
-  font-weight: 700;
-  margin-bottom: 0.3rem;
+  font-size: 0.8rem;
 }
 
-.realtime-weather-row {
-  color: #ddd;
+.ride-row--mid .ride-row-name {
+  padding-left: 0.9rem;
+}
+
+.ride-row--affected {
+  border-left-color: #fbbf24;
+}
+
+.ride-row-icon {
+  color: #60a5fa;
+}
+
+.ride-row--logged .ride-row-icon {
+  color: #4ade80;
+}
+
+.ride-row-name,
+.ride-row-plan,
+.ride-row-actual {
   display: flex;
   flex-direction: column;
-  font-size: 0.75rem;
-  gap: 0.15rem;
+  min-width: 0;
 }
 
-.realtime-split-label {
-  display: block;
-  color: #bbb;
+.ride-row-title {
+  overflow-wrap: anywhere;
+}
+
+/* A line of its own under the name, as wide as the row. */
+.ride-row .ride-stop-state {
+  grid-column: 2 / -1;
   font-size: 0.78rem;
-  font-weight: 600;
-  margin-bottom: 0.85rem;
 }
 
-.realtime-split-label select {
-  margin-top: 0.35rem;
+.ride-row--mid .ride-stop-state {
+  padding-left: 0.9rem;
+}
+
+.ride-row-plan,
+.ride-row-actual,
+.ride-row-delta,
+.ride-row--head span:nth-child(n + 3) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.ride-row-plan {
+  color: #999;
+}
+
+.ride-time {
+  white-space: nowrap;
+}
+
+.ride-time-sub {
+  color: #999;
+  font-size: 0.7rem;
+}
+
+/* Dialogs: start, rename, edit times. */
+.ride-dialog p {
+  margin: 0 0 0.75rem;
+}
+
+.ride-dialog-actions {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.ride-dialog-actions .action-btn {
+  flex: none;
+  min-width: 0;
+}
+
+.ride-dialog-clear {
+  margin-right: auto;
+}
+
+.ride-edit-field {
+  min-width: 0;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  border: 0;
+}
+
+.ride-edit-field legend {
+  padding: 0;
+  color: #e2e8f0;
+  font-weight: 600;
+}
+
+.ride-edit-inputs {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.ride-edit-inputs .field {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.ride-edit-inputs .ghost-btn {
+  margin-bottom: 0.5rem;
+  padding-inline: 0.6rem;
+}
+
+.ride-edit-inputs input {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 0 0.5rem;
+  border: 1px solid #3a3a3a;
+  border-radius: 4px;
+  background: #222222;
+  color: #ffffff;
+  color-scheme: dark;
+  font: inherit;
+  /* iPhone Safari's own style ignores the width and spills out. */
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.an-toast.ride-toast {
+  width: max-content;
+}
+
+.an-undo-btn.ride-undo-btn {
+  width: auto;
+  height: 36px;
+  padding: 0 0.9rem;
+  font: inherit;
+  font-weight: 600;
 }
 
 @media (max-width: 760px) {
-  .realtime-intro,
-  .realtime-grid {
-    display: block;
-  }
-
-  .realtime-device-time {
-    display: block;
-    margin-top: 0.75rem;
-  }
-
-  .realtime-queue {
-    margin-top: 1rem;
-  }
-
-  .realtime-fields {
-    grid-template-columns: 1fr;
+  .ride-columns {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -2017,6 +2002,17 @@ h4 {
 .segments-toggle-btn--forecast:hover:not(:disabled) {
   background: #164e63;
   border-color: #67e8f9;
+  color: #fff;
+}
+
+.segments-toggle-btn--ride {
+  color: #93c5fd;
+  border-color: #2563eb;
+}
+
+.segments-toggle-btn--ride:hover:not(:disabled) {
+  background: #1e3a5f;
+  border-color: #93c5fd;
   color: #fff;
 }
 
@@ -15202,5 +15198,64 @@ html.assistant-resizing * {
 
   .assistant-msg--user {
     max-width: 90%;
+  }
+
+  /* ── 8. Realtime: rides ── */
+  /* Race Sheet's Start ride: a row of its own under the four slots. */
+  .course-header-actions--phone > .segments-toggle-btn--ride {
+    grid-column: 1 / -1;
+    min-height: 40px;
+    font-size: 0.85rem;
+  }
+
+  .page-content--ride {
+    padding-top: 0.5rem;
+  }
+
+  .ride-tab {
+    padding: 0.5rem;
+  }
+
+  .ride-status,
+  .ride-card,
+  .ride-warning {
+    padding: 0.7rem 0.75rem;
+  }
+
+  .ride-list {
+    padding: 0.6rem 0.2rem;
+  }
+
+  .action-btn.ride-main-btn {
+    min-height: 60px;
+  }
+
+  .ride-link-btn,
+  .ride-dialog-actions > button,
+  .ride-edit-inputs .ghost-btn,
+  .ride-card-actions > button {
+    min-height: 40px;
+  }
+
+  .ride-rides .example-card {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .ride-rides .example-card-info {
+    flex-basis: 100%;
+  }
+
+  .ride-rides .race-plan-actions > button {
+    min-height: 40px;
+  }
+
+  .ride-edit-inputs input {
+    height: 40px;
+    font-size: 16px;
+  }
+
+  .an-undo-btn.ride-undo-btn {
+    height: 40px;
   }
 }
