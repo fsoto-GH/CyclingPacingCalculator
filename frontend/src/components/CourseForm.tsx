@@ -116,6 +116,8 @@ const FuelingPlannerModal = lazy(() => import("./FuelingPlannerModal"));
 import ConfirmModal from "./ConfirmModal";
 import LazyRealtimeTab from "./realtime/LazyRealtimeTab";
 import { loadRealtimeTab } from "./realtime/loadRealtimeTab";
+import RideConflictDialog from "./realtime/RideConflictDialog";
+import { rideNoteText } from "./realtime/rideFormat";
 import StartRideDialog from "./realtime/StartRideDialog";
 import { useActiveTabInView } from "./useActiveTabInView";
 import type { FuelingPlannerTarget } from "./FuelingPlannerModal";
@@ -132,7 +134,13 @@ import { FieldErrorContext, FieldError, AllErrorsContext } from "./FieldError";
 import NumberInput from "./NumberInput";
 import { useAuth } from "../auth/useAuth";
 import { buildRideSnapshot } from "../calculator/realtimeRide";
-import { forgetRides, rememberOpenRide, unsentCount } from "../realtime/rideStore";
+import {
+  RideConflictError,
+  RouteLoadingError,
+  updatePlanWithRide,
+} from "../realtime/planUpdate";
+import { forgetRides, refusalCode, unsentCount } from "../realtime/rideStore";
+import { usePlanHasRide } from "../realtime/usePlanRide";
 import { getRwgpsToken, RwgpsError } from "../rwgpsAuth";
 import { useGuideRoute } from "../guide/guideRoute";
 import { forgetAssistantData, useAssistantChats } from "../hooks/useAssistantChats";
@@ -826,6 +834,19 @@ export default function CourseForm() {
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [startRideOpen, setStartRideOpen] = useState(false);
+  // Saving a new plan goes on to start its ride.
+  const [startAfterSave, setStartAfterSave] = useState(false);
+  // Saving a copy because the original's ride wouldn't fit the changes.
+  const [savingCopy, setSavingCopy] = useState(false);
+  // Saving the plan would leave its ride with times that don't fit.
+  const [rideConflict, setRideConflict] = useState<RideConflictError | null>(null);
+  // What the last Update did to the plan's ride, if the rider should know.
+  const [rideNotes, setRideNotes] = useState<string[]>([]);
+  const rideNoteRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // On a phone, Update may be at the very bottom of the screen.
+    rideNoteRef.current?.scrollIntoView({ block: "nearest" });
+  }, [rideNotes]);
   const [fuelingTarget, setFuelingTarget] =
     useState<FuelingPlannerTarget | null>(null);
 
@@ -1170,11 +1191,18 @@ export default function CourseForm() {
     return cleaned;
   }
 
+  /** A copy made to keep a ride gets its own name, to tell the two apart. */
+  function newPlanName(): string {
+    const name = form.name?.trim() || "Untitled";
+    return savingCopy && name === activePlan?.name ? `${name} (copy)` : name;
+  }
+
   async function handleSavePlan() {
-    const planName = form.name?.trim() || "Untitled";
+    const planName = newPlanName();
     setSavePlanSaving(true);
     setSavePlanError(null);
-    const toSave = formForSaving();
+    const cleaned = formForSaving();
+    const toSave = savingCopy ? { ...cleaned, name: planName } : cleaned;
     try {
       const created = await createRacePlan(
         planName,
@@ -1183,12 +1211,15 @@ export default function CourseForm() {
         toSave,
       );
       setActivePlan(created);
+      if (savingCopy) setForm((f) => ({ ...f, name: planName }));
       // The assistant chat goes with the plan; a reply in progress carries on.
       planSaved(created.id);
       savePlanCleanState(created.id, toSave);
       setRacePlanSavedVersion((v) => v + 1);
       setSavePlanPublic(false);
       setSavePlanOpen(false);
+      setRideNotes([]);
+      if (startAfterSave) setStartRideOpen(true);
     } catch (error) {
       setSavePlanError(planSaveTooLargeMessage(error) ?? "Failed to save plan.");
     } finally {
@@ -1206,21 +1237,53 @@ export default function CourseForm() {
     void handleUpdatePlan();
   }
 
-  async function handleUpdatePlan() {
-    if (!activePlan) return;
-    setSavePlanSaving(true);
-    setUpdatePlanError(null);
+  /** Saves the open plan, and its Realtime ride with it. Rejects if it can't. */
+  async function saveActivePlan(plan: RacePlanSummary, eraseRideId?: string) {
     const toSave = formForSaving();
-    try {
-      const updated = await updateRacePlan(activePlan.id, {
+    const userId = enableRealtimeView ? (user?.id ?? null) : null;
+    const saved = await updatePlanWithRide({
+      planId: plan.id,
+      patch: {
         name: form.name?.trim() || "Untitled",
         description: form.description?.trim() || null,
         payload: toSave,
-      });
-      setActivePlan(updated);
-      savePlanCleanState(updated.id, toSave);
-      setRacePlanSavedVersion((v) => v + 1);
+      },
+      userId,
+      eraseRideId,
+      ...(userId
+        ? checkpointsToSave(plan.id, toSave)
+        : { snapshot: null, sameCheckpoints: true, routeLoading: false }),
+    });
+    setActivePlan(saved.plan);
+    savePlanCleanState(saved.plan.id, toSave);
+    setRacePlanSavedVersion((v) => v + 1);
+    setRideNotes(saved.notes.map((note) => rideNoteText(note, Date.now())));
+  }
+
+  function updateErrorText(error: unknown): string {
+    if (error instanceof RouteLoadingError) return error.message;
+    if ((error as { response?: { status?: number } })?.response?.status === 403) {
+      return "You don't have permission to update this plan. Are you signed in as the right account?";
+    }
+    if (refusalCode(error)) {
+      return "The plan's ride changed on another device while saving. Try again.";
+    }
+    return (
+      planSaveTooLargeMessage(error) ?? "Failed to update plan — try again."
+    );
+  }
+
+  async function handleUpdatePlan(eraseRideId?: string) {
+    if (!activePlan) return;
+    setSavePlanSaving(true);
+    setUpdatePlanError(null);
+    setRideNotes([]);
+    try {
+      await saveActivePlan(activePlan, eraseRideId);
+      setRideConflict(null);
     } catch (error) {
+      setRideConflict(error instanceof RideConflictError ? error : null);
+      if (error instanceof RideConflictError) return;
       const status = (error as { response?: { status?: number } })?.response
         ?.status;
       if (status === 404) {
@@ -1232,15 +1295,8 @@ export default function CourseForm() {
         setSavePlanPublic(is_public);
         setSavePlanError("This plan no longer exists — save it as a new plan.");
         setSavePlanOpen(true);
-      } else if (status === 403) {
-        setUpdatePlanError(
-          "You don't have permission to update this plan. Are you signed in as the right account?",
-        );
       } else {
-        setUpdatePlanError(
-          planSaveTooLargeMessage(error) ??
-            "Failed to update plan — try again.",
-        );
+        setUpdatePlanError(updateErrorText(error));
       }
     } finally {
       setSavePlanSaving(false);
@@ -1271,8 +1327,8 @@ export default function CourseForm() {
   async function handleShareMakePublic() {
     if (!activePlan) return;
     try {
-      const updated = await updateRacePlan(activePlan.id, { is_public: true });
-      setActivePlan(updated);
+      const { plan } = await updateRacePlan(activePlan.id, { is_public: true });
+      setActivePlan(plan);
     } catch {
       // Ignore update error — still copy the URL.
     }
@@ -1353,7 +1409,7 @@ export default function CourseForm() {
     };
   }, [enableRealtimeView]);
   const tabBarRef = useRef<HTMLDivElement>(null);
-  useActiveTabInView(tabBarRef, activeTab);
+  useActiveTabInView(tabBarRef, activeTab, enableRealtimeView);
   // The Realtime tab hides everything above the tab bar. Start it at the top,
   // and keep the bar in place when leaving, or it would jump down the page.
   const rideBarTopRef = useRef<number | null>(null);
@@ -1648,6 +1704,7 @@ export default function CourseForm() {
       setApiError(null);
       setTouched(new Set());
       setActivePlan(null);
+      setRideNotes([]);
 
       if (!gpxUrl) {
         setRwgpsRestorePending(example.rwgpsRouteId ?? null);
@@ -3439,11 +3496,16 @@ export default function CourseForm() {
     }
   };
 
-  // ── Realtime: start a ride from the Race Sheet ────────────────────────────
+  // ── Realtime: the plan's ride ──────────────────────────────────────────────
   const canStartRide =
     activeTab === "race_sheet" && enableRealtimeView && !!user;
-  const startRideBlocked =
-    Object.keys(allErrors).length > 0
+  const planHasRide = usePlanHasRide(
+    canStartRide ? user.id : null,
+    activePlan?.id ?? null,
+  );
+  const startRideBlocked = !user
+    ? "Starting a ride needs a connection"
+    : Object.keys(allErrors).length > 0
       ? "Fix validation errors before starting a ride"
       : gpxLoading || profilesPending
         ? "The route is still loading"
@@ -3452,27 +3514,100 @@ export default function CourseForm() {
           : !result
             ? "The plan hasn't been calculated yet"
             : null;
-  /** The plan as it is now, not the debounced `result`. */
-  const buildSnapshot = () =>
-    buildRideSnapshot(
-      form,
-      processCourse(serializeCourse(form, gpxProfiles)),
+  /** The plan's checkpoints now, not from the debounced `result`. May throw. */
+  function buildSnapshot(of: CourseFormState = form) {
+    return buildRideSnapshot(
+      of,
+      processCourse(serializeCourse(of, gpxProfiles)),
       gpxProfiles,
       gpxTrack,
     );
-  const startRideButton = canStartRide && (
-    <button
-      type="button"
-      className="segments-toggle-btn segments-toggle-btn--ride"
-      onClick={() => setStartRideOpen(true)}
-      disabled={startRideBlocked !== null}
-      title={
-        startRideBlocked ?? "Copy this plan into a ride and log your times as you go"
+  }
+  /** What an Update means for the plan's ride. */
+  function checkpointsToSave(planId: string, toSave: CourseFormState) {
+    const tryToBuild = (of: CourseFormState) => {
+      try {
+        return buildSnapshot(of);
+      } catch {
+        return null;
       }
-    >
-      <i className="fas fa-stopwatch" /> Start ride
-    </button>
-  );
+    };
+    // Against the plan as last saved, calculated here too, so that a missing
+    // route on this device doesn't count as a change.
+    const clean = loadPlanCleanState(planId);
+    const before = clean && tryToBuild(JSON.parse(clean) as CourseFormState);
+    const after = tryToBuild(stripIntermediateStopDistance(toSave));
+    return {
+      snapshot: Object.keys(allErrors).length > 0 ? null : tryToBuild(toSave),
+      sameCheckpoints: !!before && stableStringify(before) === stableStringify(after),
+      routeLoading: gpxLoading || profilesPending,
+    };
+  }
+  /** Start the plan's ride, which needs a saved plan of the rider's own. */
+  const requestStartRide = () => {
+    if (activePlan && activePlan.user_id === user?.id) {
+      setStartRideOpen(true);
+      return;
+    }
+    setStartAfterSave(true);
+    setSavePlanPublic(false);
+    setSavePlanError(null);
+    setSavePlanOpen(true);
+  };
+  const saveBeforeStart = async () => {
+    if (!activePlan) return;
+    try {
+      await saveActivePlan(activePlan);
+    } catch (error) {
+      const status = (error as { response?: { status?: number } })?.response?.status;
+      throw new Error(
+        error instanceof RideConflictError
+          ? "This plan already has a ride, started on another device. Close this to see it."
+          : status === 404
+            ? "This plan no longer exists. Save it as a new plan first."
+            : updateErrorText(error),
+      );
+    }
+  };
+  /** Loads the plan of a ride in progress. Rejects if there's no answer. */
+  const openPlanOfRide = async (planId: string) => {
+    if (navigator.onLine === false) throw new Error("Offline");
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tooLate = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("No answer")), 10_000);
+    });
+    try {
+      const full = await Promise.race([getRacePlan(planId), tooLate]);
+      const { payload, ...plan } = full;
+      handleLoadRacePlan(payload as CourseFormState, plan);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  const startRideButton =
+    canStartRide &&
+    (planHasRide ? (
+      <button
+        type="button"
+        className="segments-toggle-btn segments-toggle-btn--ride"
+        onClick={() => setActiveTab("realtime")}
+        title="Open this plan's ride on the Realtime tab"
+      >
+        <i className="fas fa-stopwatch" /> Open ride
+      </button>
+    ) : (
+      <button
+        type="button"
+        className="segments-toggle-btn segments-toggle-btn--ride"
+        onClick={requestStartRide}
+        disabled={startRideBlocked !== null}
+        title={
+          startRideBlocked ?? "Ride this plan and log your times as you go"
+        }
+      >
+        <i className="fas fa-stopwatch" /> Start ride
+      </button>
+    ));
 
   /** Compact header: Export / Share / Save in fixed slots on every tab, the
    *  rest in a "⋯" menu listing only what this tab offers. */
@@ -4464,7 +4599,11 @@ export default function CourseForm() {
           <dialog
             ref={savePlanDialogRef}
             className="legend-modal"
-            onClose={() => setSavePlanOpen(false)}
+            onClose={() => {
+              setSavePlanOpen(false);
+              setStartAfterSave(false);
+              setSavingCopy(false);
+            }}
           >
             <div className="legend-header">
               <h2>{activePlan ? "Save as New Plan" : "Save Race Plan"}</h2>
@@ -4477,8 +4616,15 @@ export default function CourseForm() {
               </button>
             </div>
             <div className="legend-body">
+              {startAfterSave && (
+                <p>
+                  A ride belongs to a saved plan.{" "}
+                  {activePlan ? "Save your own copy first" : "Save this one first"},
+                  then you can start the ride.
+                </p>
+              )}
               <p className="race-plan-save-name-preview">
-                Saving as <strong>{form.name?.trim() || "Untitled"}</strong>
+                Saving as <strong>{newPlanName()}</strong>
               </p>
               <div className="race-plan-save-row">
                 <label className="race-plan-public-label">
@@ -4734,6 +4880,22 @@ export default function CourseForm() {
               </button>
             )}
           </div>
+          {rideNotes.length > 0 && (
+            <div ref={rideNoteRef} className="gpx-missing-warning ride-note" role="status">
+              <span>
+                <i className="fas fa-stopwatch" aria-hidden="true" /> Plan updated.{" "}
+                {rideNotes.join(" ")}
+              </span>
+              <button
+                type="button"
+                className="gpx-missing-dismiss"
+                onClick={() => setRideNotes([])}
+                aria-label="Dismiss"
+              >
+                ✕
+              </button>
+            </div>
+          )}
           <div className="course-form" onBlur={handleBlur}>
             {enableAiAssistant && user && (
               <button
@@ -4879,6 +5041,13 @@ export default function CourseForm() {
                   open={racePlanOpen}
                   onClose={() => setRacePlanOpen(false)}
                   savedVersion={racePlanSavedVersion}
+                  rideUserId={realtimeUserId}
+                  onDeleted={(planId) => {
+                    if (planId !== activePlan?.id) return;
+                    // What is open is an unsaved plan now, with a new chat.
+                    setActivePlan(null);
+                    planGone();
+                  }}
                   onLoad={(loadedForm, plan) => {
                     handleLoadRacePlan(loadedForm, plan);
                     setRacePlanOpen(false);
@@ -6158,7 +6327,17 @@ export default function CourseForm() {
                 userId={realtimeUserId}
                 etaMarginOpen={userSettings.etaMarginOpen}
                 etaMarginClose={userSettings.etaMarginClose}
-                onGoToRaceSheet={() => setActiveTab("race_sheet")}
+                plan={
+                  activePlan && {
+                    id: activePlan.id,
+                    name: activePlan.name,
+                    isMine: activePlan.user_id === realtimeUserId,
+                  }
+                }
+                startBlocked={startRideBlocked}
+                hasUnsavedChanges={activePlan ? isPlanDirty : isFormDirty}
+                onStart={requestStartRide}
+                onOpenPlan={openPlanOfRide}
               />
             )}
           </div>
@@ -6187,19 +6366,34 @@ export default function CourseForm() {
             onCancel={() => setQuickSetupPending(null)}
           />
 
-          {startRideOpen && user && (
+          {startRideOpen && user && activePlan && (
             <StartRideDialog
-              open
               userId={user.id}
-              defaultName={form.name?.trim() || "My ride"}
-              buildSnapshot={buildSnapshot}
-              sourcePlanId={activePlan?.id ?? null}
+              planId={activePlan.id}
+              planName={form.name?.trim() || "Untitled"}
+              buildSnapshot={() => buildSnapshot()}
+              onSave={isPlanDirty ? saveBeforeStart : null}
               onClose={() => setStartRideOpen(false)}
-              onStarted={(rideId) => {
-                rememberOpenRide(user.id, rideId);
+              onStarted={() => {
                 setStartRideOpen(false);
                 setActiveTab("realtime");
               }}
+            />
+          )}
+          {rideConflict && activePlan && (
+            <RideConflictDialog
+              conflict={rideConflict}
+              planName={activePlan.name}
+              busy={savePlanSaving}
+              onSaveCopy={() => {
+                setRideConflict(null);
+                setSavingCopy(true);
+                setSavePlanPublic(activePlan.is_public);
+                setSavePlanError(null);
+                setSavePlanOpen(true);
+              }}
+              onErase={() => void handleUpdatePlan(rideConflict.rideId)}
+              onClose={() => setRideConflict(null)}
             />
           )}
           {unsentOnSignOut > 0 && (

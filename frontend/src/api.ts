@@ -372,6 +372,11 @@ export async function getForecast(
 
 // ── Race plans ────────────────────────────────────────────────────────────────
 
+/** What saving a plan does to its ride; see RideChange in race_plan/router.py. */
+export type RideChange =
+  | { id: string; action: "update"; snapshot: RideSnapshot }
+  | { id: string; action: "erase" | "keep" };
+
 export interface RacePlanSummary {
   id: string;
   user_id: string;
@@ -380,6 +385,8 @@ export interface RacePlanSummary {
   is_public: boolean;
   created_at: string;
   updated_at: string;
+  /** Its ride, in the list of plans only. */
+  ride?: RideSummaryDto | null;
 }
 
 export interface RacePlanFull extends RacePlanSummary {
@@ -433,14 +440,17 @@ export async function updateRacePlan(
     description: string | null;
     is_public: boolean;
     payload: unknown;
+    /** Needed with a payload when the plan has a ride. */
+    ride: RideChange;
   }>,
-): Promise<RacePlanFull> {
-  const resp = await axios.put<RacePlanFull>(
+): Promise<{ plan: RacePlanFull; ride: RideDto | null }> {
+  const resp = await axios.put<RacePlanFull & { ride?: RideDto | null }>(
     `/v1/cycling/race_plan/${id}`,
     patch,
     { headers: await authHeader() },
   );
-  return resp.data;
+  const { ride = null, ...plan } = resp.data;
+  return { plan, ride };
 }
 
 export async function deleteRacePlan(id: string): Promise<void> {
@@ -453,7 +463,7 @@ export async function deleteRacePlan(id: string): Promise<void> {
 
 const RIDES_URL = "/v1/cycling/realtime_rides";
 const RIDE_TIMEOUT_MS = 20_000;
-/** Starting a ride isn't safe to repeat, so give a sleeping server time to wake. */
+/** Give a sleeping server time to wake. */
 const CREATE_RIDE_TIMEOUT_MS = 60_000;
 /** Offline with an expired token, Supabase retries for about 30 s before it answers. */
 const RIDE_TOKEN_TIMEOUT_MS = 10_000;
@@ -512,7 +522,7 @@ export async function listRides(
 }
 
 export async function createRide(
-  ride: { name: string; source_plan_id: string | null; snapshot: RideSnapshot },
+  ride: { plan_id: string; snapshot: RideSnapshot },
   options?: RideRequestOptions,
 ): Promise<RideDto> {
   const resp = await axios.post<RideDto>(
@@ -533,7 +543,7 @@ export async function getRide(
 
 export async function patchRide(
   id: string,
-  patch: { name?: string; finished?: boolean },
+  patch: { finished: boolean },
   options?: RideRequestOptions,
 ): Promise<RideSummaryDto> {
   const resp = await axios.patch<RideSummaryDto>(
@@ -556,6 +566,10 @@ export async function deleteRide(
 export interface CheckinEdit {
   /** When the rider made the edit; the server keeps the latest per field. */
   at: string;
+  /** The ride's revision that the checkpoint's number is from. */
+  revision: number;
+  /** Where the checkpoint is, in case that number is another place by now. */
+  place: { kind: string; km: number };
   /** Null clears the time; leaving it out keeps it. */
   arrived_at?: string | null;
   departed_at?: string | null;

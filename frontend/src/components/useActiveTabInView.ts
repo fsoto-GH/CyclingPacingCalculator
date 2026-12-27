@@ -7,10 +7,14 @@ const PEEK_PX = 16;
  * Scrolls a tab bar sideways so the selected tab is in full view, when the
  * selection changes or its size does (fonts and icons load late). Moves only
  * the bar, never the page.
+ *
+ * `tabs` is anything that changes when tabs are added: the selected one may
+ * not be there at first.
  */
 export function useActiveTabInView(
   barRef: RefObject<HTMLElement>,
   activeTab: string,
+  tabs?: unknown,
 ): void {
   useEffect(() => {
     const bar = barRef.current;
@@ -27,5 +31,5 @@ export function useActiveTabInView(
     ro.observe(bar);
     ro.observe(tab);
     return () => ro.disconnect();
-  }, [barRef, activeTab]);
+  }, [barRef, activeTab, tabs]);
 }

@@ -5,8 +5,11 @@ import type { CheckinDto, RideDto } from "./types";
 
 /**
  * Seeded runs of a phone with two tabs and a second device, against a server
- * that follows check-in protocol v2 over a bad connection: requests are lost,
- * carried out late, or carried out without the answer getting back. A failure
+ * that answers over a bad connection: requests are lost, carried out late, or
+ * carried out without the answer getting back. Meanwhile the plan loses and
+ * gains checkpoints after the last one logged, so that numbers change. What is
+ * checked is by place: every time ends up at the place it was logged at, or is
+ * set aside on the device if that place is gone. A failure
  * names its seed; put only that one in SEEDS to look into it. For a longer
  * search, set VITE_FUZZ_SEEDS to a larger number.
  */
@@ -17,6 +20,7 @@ const WIRE = { arrivedAt: "arrived_at", departedAt: "departed_at" } as const;
 const FIELDS = ["arrivedAt", "departedAt"] as const;
 
 type Store = typeof import("./rideStore");
+type RideView = ReturnType<Store["rideView"]>;
 
 function randomFrom(seed: number) {
   return () => {
@@ -32,13 +36,70 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const iso = (ms: number) => new Date(ms).toISOString().replace("Z", "000+00:00");
 
 class Server {
-  /** Every edit that got here, as "idx:field@time". */
+  /** Every edit that was saved or lost to a later one, as "km:field@time". */
   readonly received = new Set<string>();
   private readonly rows = new Map<number, CheckinDto>();
   private readonly edited = new Map<string, number>();
   private updated_at = iso(T0 - 1000);
+  private revision = 1;
+  /** Far enough apart for none to be taken for another. */
+  km = [0, 20, 40, 60, 80, 100];
+  /** A departure can't be logged there, so it is dropped if one was waiting. */
+  readonly everFinish = new Set([100]);
+  /** Every place there has been. One that is gone never comes back. */
+  private readonly used = new Set(this.km);
+  /** Cleared places that got another number. An older time can come in late there
+   *  and undo the clear, which is accepted. */
+  readonly forgottenClears = new Set<number>();
+  /** Times that got to a checkpoint they weren't logged at. */
+  readonly misplaced: string[] = [];
+
+  /** Drops or adds a checkpoint after the last one logged, as a plan's owner can. */
+  changePlan(upTo: (n: number) => number): void {
+    const logged = [...this.rows].filter(([, r]) => r.arrived_at || r.departed_at);
+    const last = Math.max(0, ...logged.map(([idx]) => idx));
+    const [passed, ahead] = [this.km.slice(0, last + 1), this.km.slice(last + 1)];
+    const kept = ahead.filter(() => upTo(4) > 0);
+    // A new one between any two, or after the last.
+    const from = passed[last];
+    const extra = from + 5 + 10 * upTo(12) + 0.01 * upTo(100);
+    const isClose = [...this.used].some((km) => Math.abs(km - extra) < 3);
+    if (upTo(2) && !isClose) kept.push(extra);
+    if (kept.length === 0) return;
+    const before = this.km;
+    this.km = [...passed, ...kept.sort((a, b) => a - b)];
+    for (const km of kept) this.used.add(km);
+    this.everFinish.add(this.km[this.km.length - 1]);
+    this.revision++;
+    this.updated_at = iso(Date.now());
+    for (const idx of [...this.rows.keys()]) {
+      if (logged.some(([i]) => i === idx) || before[idx] === this.km[idx]) continue;
+      this.forgottenClears.add(before[idx]);
+      this.rows.delete(idx);
+      for (const field of FIELDS) this.edited.delete(`${idx}:${field}`);
+    }
+  }
 
   put(idx: number, edit: CheckinEdit): CheckinDto {
+    const isFinish = idx === this.km.length - 1;
+    if (
+      edit.revision !== this.revision &&
+      (this.km[idx] !== edit.place.km || (isFinish && edit.departed_at))
+    ) {
+      throw Object.assign(new Error("HTTP 409"), {
+        response: {
+          status: 409,
+          data: { detail: { code: "ride_changed", revision: this.revision } },
+        },
+      });
+    }
+    if (
+      this.km[idx] !== edit.place.km ||
+      (idx === 0 && edit.arrived_at) ||
+      (isFinish && edit.departed_at)
+    ) {
+      this.misplaced.push(`${JSON.stringify(edit)} at ${this.km[idx]}`);
+    }
     const now = iso(Date.now());
     const row = {
       ...(this.rows.get(idx) ?? {
@@ -52,7 +113,7 @@ class Server {
     for (const field of FIELDS) {
       const value = edit[WIRE[field]];
       if (value === undefined) continue;
-      this.received.add(`${idx}:${field}@${Date.parse(edit.at)}`);
+      this.received.add(`${this.km[idx]}:${field}@${Date.parse(edit.at)}`);
       if (at < (this.edited.get(`${idx}:${field}`) ?? 0)) continue;
       this.edited.set(`${idx}:${field}`, at);
       if (value === row[WIRE[field]]) continue;
@@ -68,13 +129,22 @@ class Server {
     return {
       id: "r1",
       name: "Ride",
-      source_plan_id: null,
-      checkpoint_count: 4,
+      plan_id: "p1",
+      revision: this.revision,
+      checkpoint_count: this.km.length,
       logged_count: checkins.length,
       created_at: iso(T0),
       updated_at: this.updated_at,
       finished_at: null,
-      snapshot: { schemaVersion: 1, checkpoints: [] } as unknown as RideDto["snapshot"],
+      snapshot: {
+        schemaVersion: 1,
+        unitSystem: "metric",
+        checkpoints: this.km.map((courseDistance, i) => ({
+          kind: i === 0 ? "start" : "ride",
+          name: `Km ${courseDistance}`,
+          courseDistance,
+        })),
+      } as unknown as RideDto["snapshot"],
       checkins: checkins.sort((a, b) => a.checkpoint_idx - b.checkpoint_idx),
     };
   }
@@ -106,7 +176,13 @@ async function runSeed(seed: number): Promise<void> {
       else if (fate < 0.25) {
         failure = Object.assign(new Error(), { response: { status: 503 } });
       } else if (fate < 0.45) {
-        setTimeout(work, upTo(20_000));
+        setTimeout(() => {
+          try {
+            work();
+          } catch {
+            /* refused, and nobody hears of it */
+          }
+        }, upTo(20_000));
         failure = new Error("timeout");
       } else answer = structuredClone(work());
       await sleep(upTo(fate < 0.6 ? 5_000 : 400));
@@ -143,16 +219,27 @@ async function runSeed(seed: number): Promise<void> {
   }
 
   const pages = [await open("phone"), await open("phone"), await open("tablet")];
-  /** The last edit of each field, made anywhere, and on each device. */
-  const latest = new Map<string, string | null>();
-  const ownEdits = new Map<string, number>();
+  /** The last edit of each field of a place, made anywhere, and on each device. */
+  interface LastEdit {
+    user: string;
+    km: number;
+    field: (typeof FIELDS)[number];
+    value: string | null;
+    at: number;
+  }
+  const latest = new Map<string, LastEdit>();
+  const ownEdits = new Map<string, LastEdit>();
 
   function edit({ user, store }: Page) {
-    const idx = upTo(4);
-    const before = store.rideView(user, "r1").checkins[idx];
+    const { ride, checkins } = store.rideView(user, "r1");
+    if (!ride) return; // not on screen yet
+    const { checkpoints } = ride.snapshot;
+    const idx = upTo(checkpoints.length);
+    const before = checkins[idx];
     const next = { arrivedAt: before?.arrivedAt ?? null, departedAt: before?.departedAt ?? null };
     const clear = random() < 0.2;
     for (const field of FIELDS) {
+      if (idx === (field === "arrivedAt" ? 0 : checkpoints.length - 1)) continue;
       if (clear) next[field] = null;
       else if (random() < 0.5) next[field] = new Date(Date.now() + upTo(9) * 60_000).toISOString();
     }
@@ -163,20 +250,38 @@ async function runSeed(seed: number): Promise<void> {
       const key = keyOf(field);
       const newValue = localStorage.getItem(key);
       if (newValue === stored[i]) return;
-      latest.set(`${idx}:${field}`, next[field]);
-      ownEdits.set(`${user}/${idx}:${field}`, JSON.parse(newValue!).at);
+      const km = checkpoints[idx].courseDistance;
+      const { at } = JSON.parse(newValue!);
+      const made: LastEdit = { user, km, field, value: next[field], at };
+      latest.set(`${km}:${field}`, made);
+      ownEdits.set(`${user}/${km}:${field}`, made);
       if (random() < 0.7) window.dispatchEvent(new StorageEvent("storage", { key, newValue }));
     });
     const seen = store.rideView(user, "r1").checkins[idx];
     expect(seen ?? { arrivedAt: null, departedAt: null }).toEqual(next);
   }
 
+  /** Whether an edit that the server never took in is accounted for. */
+  function isExplained(edit: LastEdit, { ride, strays }: RideView): boolean {
+    if (edit.field === "departedAt" && server.everFinish.has(edit.km)) return true;
+    // Its place has to be gone, and the time kept.
+    const isThere = ride!.snapshot.checkpoints.some((cp) => cp.courseDistance === edit.km);
+    const stray = strays.find(({ place }) => place.km === edit.km);
+    return !isThere && (edit.value === null || stray?.[edit.field] === edit.value);
+  }
+
   function checkSynced() {
+    expect(server.misplaced).toEqual([]);
     for (const { user, store } of pages) {
-      if (store.rideView(user, "r1").sync.kind !== "synced") continue;
-      for (const [key, at] of ownEdits) {
-        const [owner, field] = key.split("/");
-        if (owner === user) expect(server.received).toContain(`${field}@${at}`);
+      const view = store.rideView(user, "r1");
+      if (view.sync.kind !== "synced" || !view.ride) continue;
+      for (const edit of ownEdits.values()) {
+        if (edit.user !== user) continue;
+        const { km, field, at } = edit;
+        if (server.received.has(`${km}:${field}@${at}`)) continue;
+        if (!isExplained(edit, view)) {
+          throw new Error(`"Synced" without ${JSON.stringify(edit)}`);
+        }
       }
     }
   }
@@ -189,6 +294,7 @@ async function runSeed(seed: number): Promise<void> {
       pages[i].close();
       pages[i] = await open(pages[i].user);
     } else if (action < 0.7) window.dispatchEvent(new Event("online"));
+    else if (action < 0.8) server.changePlan(upTo);
     checkSynced();
     await vi.advanceTimersByTimeAsync(random() < 0.3 ? 0 : upTo(4_000));
     checkSynced();
@@ -208,14 +314,20 @@ async function runSeed(seed: number): Promise<void> {
       { arrivedAt: row.arrived_at, departedAt: row.departed_at },
     ]),
   );
-  for (const [key, value] of latest) {
-    const [idx, field] = key.split(":");
-    expect(saved[idx]?.[field as "arrivedAt"] ?? null).toBe(value);
+  const views = new Map(pages.map(({ user, store }) => [user, store.rideView(user, "r1")]));
+  for (const edit of latest.values()) {
+    const { km, field, value } = edit;
+    if ((saved[server.km.indexOf(km)]?.[field] ?? null) === value) continue;
+    if (value === null && server.forgottenClears.has(km)) continue;
+    if (!isExplained(edit, views.get(edit.user)!)) {
+      throw new Error(`Lost ${JSON.stringify(edit)}`);
+    }
   }
   for (const { user, store, close } of pages) {
     const view = store.rideView(user, "r1");
     expect(view.sync).toEqual({ kind: "synced" });
     expect(view.checkins).toEqual(saved);
+    expect(view.ride?.snapshot.checkpoints.map((cp) => cp.courseDistance)).toEqual(server.km);
     close();
   }
 }
@@ -229,7 +341,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-it("ends on the latest edit of every field, and is never 'synced' too early", async () => {
+it("ends on the latest edit of every place, and is never 'synced' too early", async () => {
   for (const seed of SEEDS) {
     try {
       await runSeed(seed);

@@ -22,7 +22,16 @@ it("survives a failed load, and Try again loads it again", async () => {
   const root = createRoot(host);
   await act(async () =>
     root.render(
-      <LazyRealtimeTab userId="u1" etaMarginOpen={15} etaMarginClose={15} onGoToRaceSheet={() => {}} />,
+      <LazyRealtimeTab
+        userId="u1"
+        etaMarginOpen={15}
+        etaMarginClose={15}
+        plan={null}
+        startBlocked={null}
+        hasUnsavedChanges={false}
+        onStart={() => {}}
+        onOpenPlan={async () => {}}
+      />,
     ),
   );
   expect(host.querySelector("[role=alert]")!.textContent).toContain("Couldn't open the Realtime tab");

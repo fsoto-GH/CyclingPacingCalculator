@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import {
+  discardStray,
   logCheckin,
   retryRide,
   rideView,
   setRideFinished,
   storeVersion,
   subscribe,
+  takeStray,
   watchRide,
   type RideView,
 } from "./rideStore";
@@ -15,6 +17,9 @@ export interface UseRide extends RideView {
   /** Replaces the checkpoint's times. Saved on the device before it returns. */
   setCheckin(idx: number, checkin: Checkin): void;
   clearCheckin(idx: number): void;
+  /** Uses times logged at a place that is gone, at a checkpoint without any. */
+  takeStray(key: string, idx: number): void;
+  discardStray(key: string): void;
   /** Sends refused and waiting times again, and reloads the ride. */
   retry(): void;
   /** Needs a connection; rejects with a message to show. */
@@ -24,6 +29,7 @@ export interface UseRide extends RideView {
 const NO_RIDE: RideView = {
   ride: null,
   checkins: {},
+  strays: [],
   loading: false,
   error: null,
   sync: { kind: "synced" },
@@ -60,6 +66,12 @@ export function useRide(userId: string | null, rideId: string | null): UseRide {
     },
     [userId, rideId],
   );
+  const take = useCallback(
+    (key: string, idx: number) => {
+      if (userId && rideId) takeStray(userId, rideId, key, idx);
+    },
+    [userId, rideId],
+  );
   const retry = useCallback(() => {
     if (userId && rideId) retryRide(userId, rideId);
   }, [userId, rideId]);
@@ -70,5 +82,13 @@ export function useRide(userId: string | null, rideId: string | null): UseRide {
     [userId, rideId],
   );
 
-  return { ...view, setCheckin, clearCheckin, retry, setFinished };
+  return {
+    ...view,
+    setCheckin,
+    clearCheckin,
+    takeStray: take,
+    discardStray,
+    retry,
+    setFinished,
+  };
 }

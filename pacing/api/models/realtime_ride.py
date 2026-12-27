@@ -6,6 +6,7 @@ from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from pacing.api.database import Base
+from pacing.api.models.race_plan import RacePlan
 
 
 def _utcnow() -> datetime:
@@ -28,11 +29,11 @@ def _utc_iso(value: Optional[datetime]) -> Optional[str]:
 
 class RealtimeRide(Base):
     """
-    A frozen copy of a plan's checkpoints that a rider logs times against.
+    The one ride of a plan: a copy of its checkpoints, and the times logged
+    against them. Deleting the plan deletes it.
 
-    Kept apart from race_plans on purpose: ``source_plan_id`` is only a note of
-    where the ride came from, so it has no FK and the plan can be edited or
-    deleted freely.
+    The copy only changes when the plan is saved with a change the logged times
+    still fit (see routes/cycling/ride_snapshot.py), which moves ``revision`` on.
     """
 
     __tablename__ = "realtime_rides"
@@ -41,12 +42,14 @@ class RealtimeRide(Base):
         String(36), primary_key=True, default=lambda: str(uuid.uuid4())
     )
     user_id: Mapped[str] = mapped_column(String(36), index=True)
-    source_plan_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
-    name: Mapped[str] = mapped_column(String(255))
-    # Never changed after creation. Deferred because it is large and only the
-    # single-ride route needs it.
+    plan_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("race_plans.id", ondelete="CASCADE"), unique=True
+    )
+    # Deferred because it is large and most routes don't need it.
     snapshot: Mapped[Any] = mapped_column(JSON, nullable=False, deferred=True)
     checkpoint_count: Mapped[int] = mapped_column(Integer)
+    # Goes up each time the snapshot changes.
+    revision: Mapped[int] = mapped_column(Integer, default=1)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow
     )
@@ -62,6 +65,7 @@ class RealtimeRide(Base):
     checkins: Mapped[list["RealtimeCheckin"]] = relationship(
         cascade="all, delete-orphan", order_by="RealtimeCheckin.checkpoint_idx"
     )
+    plan: Mapped["RacePlan"] = relationship()
 
     @property
     def logged_checkins(self) -> list["RealtimeCheckin"]:
@@ -71,9 +75,10 @@ class RealtimeRide(Base):
     def to_summary_dict(self, logged_count: int) -> dict:
         return {
             "id": self.id,
-            "name": self.name,
-            "source_plan_id": self.source_plan_id,
+            "name": self.plan.name,
+            "plan_id": self.plan_id,
             "checkpoint_count": self.checkpoint_count,
+            "revision": self.revision,
             "logged_count": logged_count,
             "created_at": _utc_iso(self.created_at),
             "updated_at": _utc_iso(self.updated_at),

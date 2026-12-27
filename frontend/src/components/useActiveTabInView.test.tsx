@@ -6,12 +6,12 @@ import { useActiveTabInView } from "./useActiveTabInView";
 
 afterEach(() => void vi.restoreAllMocks());
 
-function Bar({ active }: { active: string }) {
+function Bar({ active, tabs = ["a", "b"] }: { active: string; tabs?: string[] }) {
   const ref = useRef<HTMLDivElement>(null);
-  useActiveTabInView(ref, active);
+  useActiveTabInView(ref, active, tabs.length);
   return (
     <div ref={ref}>
-      {["a", "b"].map((t) => (
+      {tabs.map((t) => (
         <button key={t} data-tab={t} aria-selected={t === active} />
       ))}
     </div>
@@ -38,6 +38,8 @@ it("scrolls only the bar until the selected tab is in view", () => {
   document.body.appendChild(host);
   const root = createRoot(host);
   const bar = () => host.firstElementChild as HTMLElement;
+  // A tab behind a feature flag turns up later than the bar.
+  act(() => root.render(<Bar active="b" tabs={["a"]} />));
   act(() => root.render(<Bar active="b" />));
   expect(bar().scrollLeft).toBe(116);
   act(() => root.render(<Bar active="a" />));

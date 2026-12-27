@@ -699,7 +699,7 @@ h1 {
 .page-content--ride > .app-description,
 .page-content--ride > .error-banner,
 .page-content--ride > .gpx-file-field,
-.page-content--ride > .gpx-missing-warning,
+.page-content--ride > .gpx-missing-warning:not(.ride-note),
 .page-content--ride > .course-persist-header {
   display: none;
 }
@@ -755,10 +755,24 @@ h1 {
   margin: 0 auto 1rem;
 }
 
-.ride-rides {
+.ride-tab.ride-aside {
+  display: grid;
+  gap: 0.25rem;
   margin: 0;
-  padding: 0;
-  list-style: none;
+  padding-bottom: 0;
+}
+
+.ride-tab .ride-empty .ride-muted {
+  margin-bottom: 0.75rem;
+}
+
+.ride-tab .ghost-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ride-tab .ride-empty .ride-blocked {
+  margin: 0.5rem auto 0;
 }
 
 .ride-link-btn {
@@ -892,6 +906,10 @@ h1 {
   background: #332a18;
   color: #f6e0b0;
   font-size: 0.9rem;
+}
+
+.ride-warning .ride-card-actions {
+  margin-top: 0.5rem;
 }
 
 .ride-warning h3 {
@@ -8873,6 +8891,12 @@ dialog {
   line-height: 1.45;
 }
 
+.gpx-missing-warning.ride-note {
+  scroll-margin-block: 5rem 1rem;
+  margin-bottom: 0;
+  border-radius: 0;
+}
+
 .gpx-missing-dismiss {
   background: none;
   border: none;
@@ -15234,19 +15258,6 @@ html.assistant-resizing * {
   .ride-dialog-actions > button,
   .ride-edit-inputs .ghost-btn,
   .ride-card-actions > button {
-    min-height: 40px;
-  }
-
-  .ride-rides .example-card {
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
-
-  .ride-rides .example-card-info {
-    flex-basis: 100%;
-  }
-
-  .ride-rides .race-plan-actions > button {
     min-height: 40px;
   }
 

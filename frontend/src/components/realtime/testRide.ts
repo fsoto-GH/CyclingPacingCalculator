@@ -138,7 +138,8 @@ export function statusOf(
 export const ride = (over: Partial<RideDto> = {}): RideDto => ({
   id: "r1",
   name: "Mishigami 2026",
-  source_plan_id: null,
+  plan_id: "p1",
+  revision: 1,
   checkpoint_count: snapshot.checkpoints.length,
   logged_count: 0,
   created_at: at("06:00"),

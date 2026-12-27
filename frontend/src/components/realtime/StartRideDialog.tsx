@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useRides } from "../../realtime/useRides";
+import { startRide } from "../../realtime/rideStore";
 import type { RideSnapshot } from "../../realtime/types";
 import { CalcError } from "../../calculator/courseProcessor";
 import { clock, zoneAbbr } from "./rideFormat";
@@ -7,19 +7,16 @@ import RideDialog from "./RideDialog";
 import { messageOf } from "./errorMessage";
 
 export interface StartRideDialogProps {
-  open: boolean;
-  userId: string | null;
-  defaultName: string;
+  userId: string;
+  planId: string;
+  planName: string;
   /** Builds the checkpoints from the plan as it is now. May throw. */
   buildSnapshot: () => RideSnapshot;
-  sourcePlanId: string | null;
+  /** Saves the plan's unsaved changes, if it has any. The ride has to match the
+   *  plan that other devices load. Rejects with a message. */
+  onSave: (() => Promise<void>) | null;
   onClose: () => void;
-  onStarted: (rideId: string) => void;
-}
-
-export default function StartRideDialog(props: StartRideDialogProps) {
-  // Mounted only while open, so each opening starts from the current plan.
-  return props.open ? <StartRideForm {...props} /> : null;
+  onStarted: () => void;
 }
 
 function buildError(err: unknown): string {
@@ -35,21 +32,21 @@ function longAgo(ms: number): string | null {
   return hours < 48 ? `${hours} hours` : `${Math.floor(hours / 24)} days`;
 }
 
-function StartRideForm({
+/** Mount it only while open, so each opening starts from the current plan. */
+export default function StartRideDialog({
   userId,
-  defaultName,
+  planId,
+  planName,
   buildSnapshot,
-  sourcePlanId,
+  onSave,
   onClose,
   onStarted,
 }: StartRideDialogProps) {
-  const { startRide } = useRides(userId);
-  const [name, setName] = useState(defaultName);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // What the ride will hold, worked out once when the dialog opens. It is
-  // built again on Start, so the ride is always frozen at that moment.
+  // built again on Start, so the ride always has the plan of that moment.
   const [preview] = useState<{ snapshot?: RideSnapshot; error?: string }>(() => {
     try {
       return { snapshot: buildSnapshot() };
@@ -71,7 +68,7 @@ function StartRideForm({
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (busy || !name.trim() || !preview.snapshot) return;
+    if (busy || !preview.snapshot) return;
     setBusy(true);
     setError(null);
     let snapshot: RideSnapshot;
@@ -83,8 +80,9 @@ function StartRideForm({
       return;
     }
     try {
-      const ride = await startRide({ name: name.trim(), sourcePlanId, snapshot });
-      onStarted(ride.id);
+      await onSave?.();
+      await startRide(userId, planId, snapshot);
+      onStarted();
     } catch (err) {
       setError(messageOf(err));
       setBusy(false);
@@ -94,17 +92,9 @@ function StartRideForm({
   return (
     <RideDialog title="Start ride" onClose={onClose} locked={busy}>
       <form onSubmit={submit}>
-        <div className="field">
-          <label htmlFor="ride-name">Name</label>
-          <input
-            id="ride-name"
-            type="text"
-            value={name}
-            maxLength={255}
-            required
-            onChange={(e) => setName(e.target.value)}
-          />
-        </div>
+        <p>
+          <b>{planName}</b>
+        </p>
         {start?.plannedDeparture && preview.snapshot && (
           <dl className="ride-facts">
             <div>
@@ -135,8 +125,9 @@ function StartRideForm({
           </p>
         )}
         <p className="ride-muted">
-          The ride keeps a copy of the plan as it is now. Later edits to the
-          plan won&apos;t change it.
+          The ride follows this plan. If you update the plan on the way, the
+          times you logged stay and the rest of the ride changes with it.
+          {onSave && " Your unsaved changes are saved first."}
         </p>
         {untimed > 0 && (
           <p className="ride-note">
@@ -158,9 +149,9 @@ function StartRideForm({
           <button
             type="submit"
             className="action-btn action-btn-primary"
-            disabled={busy || !name.trim() || !preview.snapshot}
+            disabled={busy || !preview.snapshot}
           >
-            {busy ? "Starting…" : "Start ride"}
+            {busy ? "Starting…" : onSave ? "Save and start" : "Start ride"}
           </button>
         </div>
       </form>

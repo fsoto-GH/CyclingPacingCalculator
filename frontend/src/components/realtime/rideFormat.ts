@@ -4,6 +4,7 @@
  */
 import { hoursCheckNote } from "../../calculator/hoursCheck";
 import { timezoneAbbreviationAt } from "../../timeMath";
+import type { RideNote } from "../../realtime/planUpdate";
 import type {
   Checkins,
   CheckpointStatus,
@@ -85,43 +86,6 @@ export function clockFrom(iso: string, tz: string, refIso: string): string {
 }
 
 export const zoneAbbr = timezoneAbbreviationAt;
-
-// ── Names ──
-
-/**
- * Both ends of a split named "Chicago to Milwaukee", or with "→", "->" or the
- * " - " of automatic names. A label in front ("D1.S2 ", "Transit: ") is left out.
- */
-function endsOf(name: string): { from: string; to: string } | null {
-  const parts = name
-    .trim()
-    .replace(/^(?:[a-z]\d+(?:\.[a-z]?\d+)?|[^:]*:)\s+/i, "")
-    .split(/\s+(?:to|→|->|-|–)\s+/i);
-  return parts.length === 2 && parts[0] && parts[1]
-    ? { from: parts[0], to: parts[1] }
-    : null;
-}
-
-/**
- * The snapshot with each checkpoint named by its place, for display only.
- * A split can be named by both ends, but you arrive in Milwaukee, not in
- * "Chicago to Milwaukee". Only when a neighbouring split's name meets it
- * there: "Push to Summit" on its own is just a name.
- */
-export function withPlaceNames(snapshot: RideSnapshot): RideSnapshot {
-  const ends = snapshot.checkpoints.map((cp, i) => (i === 0 ? null : endsOf(cp.name)));
-  const same = (a?: string, b?: string) =>
-    !!a && !!b && a.toLowerCase() === b.toLowerCase();
-  return {
-    ...snapshot,
-    checkpoints: snapshot.checkpoints.map((cp, i) => {
-      const e = ends[i];
-      const joined =
-        same(e?.from, ends[i - 1]?.to) || same(e?.to, ends[i + 1]?.from);
-      return e && joined ? { ...cp, name: e.to } : cp;
-    }),
-  };
-}
 
 // ── Durations and distances ──
 
@@ -518,5 +482,27 @@ export function syncText(sync: SyncState): string {
       return `Sending ${times}…`;
     case "error":
       return `${times} not sent: ${sync.message}`;
+  }
+}
+
+// ── The plan and its ride ──
+
+export const checkpointCount = (n: number): string =>
+  `${n} ${n === 1 ? "checkpoint" : "checkpoints"}`;
+
+/** What to know about the ride after its plan was saved. */
+export function rideNoteText(note: RideNote, nowMs: number): string {
+  switch (note.kind) {
+    case "remeasured":
+      return "The ride's ahead and behind are now measured against the updated plan. The times you logged haven't changed.";
+    case "upcoming-gone": {
+      const min = Math.floor((nowMs - Date.parse(note.lastAt)) / MIN_MS);
+      const ago = min < 1 ? "just now" : `${minutesText(min)} ago`;
+      return `A checkpoint ahead is gone from the ride too. The last time logged was at ${note.lastPlace}, ${ago}. A phone with no signal may have newer ones to send.`;
+    }
+    case "kept":
+      return "This plan can't be calculated right now, so its ride wasn't changed.";
+    case "untimed":
+      return `${note.count} ${note.count === 1 ? "stop" : "stops"} along the way can't be timed in the ride without the route. Load the route and update again to time ${note.count === 1 ? "it" : "them"}.`;
   }
 }

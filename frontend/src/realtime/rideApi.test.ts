@@ -44,21 +44,27 @@ describe("ride requests", () => {
     const snapshot = {} as RideSnapshot;
     expect(await listRides()).toEqual(["ride"]);
     await getRide("a/b");
-    await createRide({ name: "N", source_plan_id: null, snapshot });
+    await createRide({ plan_id: "p", snapshot });
     await patchRide("r", { finished: true });
-    await putCheckin("r", 2, { at: "now", departed_at: null });
+    const edit = {
+      at: "now",
+      revision: 3,
+      place: { kind: "ride" as const, km: 12.5 },
+      departed_at: null,
+    };
+    await putCheckin("r", 2, edit);
     http.delete.mockResolvedValueOnce({ status: 204 });
     await deleteRide("r");
     expect(http.get.mock.calls).toEqual([[URL, config], [`${URL}/a%2Fb`, config]]);
     expect(http.post).toHaveBeenCalledWith(
       URL,
-      { name: "N", source_plan_id: null, snapshot },
+      { plan_id: "p", snapshot },
       { ...config, timeout: 60_000 },
     );
     expect(http.patch).toHaveBeenCalledWith(`${URL}/r`, { finished: true }, config);
     expect(http.put).toHaveBeenCalledWith(
       `${URL}/r/checkins/2`,
-      { at: "now", departed_at: null },
+      edit,
       config,
     );
     expect(http.delete.mock.calls).toEqual([[`${URL}/r`, config]]);

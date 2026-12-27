@@ -1,0 +1,569 @@
+[
+ {
+  "name": "nothing changed",
+  "old": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "new": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "lastLogged": 2,
+  "finished": false,
+  "reason": null,
+  "passedTimesMoved": false,
+  "upcomingGone": []
+ },
+ {
+  "name": "nothing logged: any change fits",
+  "old": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "new": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T09:00:00.000Z"],
+    ["ride", 50, "2026-06-20T12:00:00.000Z", null]
+   ]
+  },
+  "lastLogged": null,
+  "finished": false,
+  "reason": null,
+  "passedTimesMoved": false,
+  "upcomingGone": [1, 2, 3]
+ },
+ {
+  "name": "start time moved",
+  "old": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "new": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T13:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "lastLogged": 0,
+  "finished": false,
+  "reason": "start",
+  "passedTimesMoved": false,
+  "upcomingGone": []
+ },
+ {
+  "name": "start time moved by less than a minute",
+  "old": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "new": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:30.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "lastLogged": 0,
+  "finished": false,
+  "reason": null,
+  "passedTimesMoved": false,
+  "upcomingGone": []
+ },
+ {
+  "name": "same start in another offset",
+  "old": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "new": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T07:00:00-05:00"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "lastLogged": 1,
+  "finished": false,
+  "reason": null,
+  "passedTimesMoved": false,
+  "upcomingGone": []
+ },
+ {
+  "name": "a later checkpoint removed",
+  "old": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "new": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "lastLogged": 1,
+  "finished": false,
+  "reason": null,
+  "passedTimesMoved": false,
+  "upcomingGone": [2]
+ },
+ {
+  "name": "a later checkpoint added",
+  "old": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "new": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"],
+    ["ride", 150, "2026-06-20T20:00:00.000Z", "2026-06-20T20:00:00.000Z"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "lastLogged": 1,
+  "finished": false,
+  "reason": null,
+  "passedTimesMoved": false,
+  "upcomingGone": []
+ },
+ {
+  "name": "a logged checkpoint removed",
+  "old": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "new": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "lastLogged": 1,
+  "finished": false,
+  "reason": "places",
+  "passedTimesMoved": false,
+  "upcomingGone": []
+ },
+ {
+  "name": "a checkpoint added before the last one logged",
+  "old": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "new": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 50, "2026-06-20T15:00:00.000Z", "2026-06-20T15:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "lastLogged": 1,
+  "finished": false,
+  "reason": "places",
+  "passedTimesMoved": false,
+  "upcomingGone": []
+ },
+ {
+  "name": "the last one logged moved 10 miles",
+  "old": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "new": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 110, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "lastLogged": 1,
+  "finished": false,
+  "reason": "places",
+  "passedTimesMoved": false,
+  "upcomingGone": []
+ },
+ {
+  "name": "the last one logged moved half a mile",
+  "old": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "new": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 100.5, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "lastLogged": 1,
+  "finished": false,
+  "reason": null,
+  "passedTimesMoved": false,
+  "upcomingGone": []
+ },
+ {
+  "name": "the last one logged became a transit leg",
+  "old": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "new": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["transit", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "lastLogged": 1,
+  "finished": false,
+  "reason": "places",
+  "passedTimesMoved": false,
+  "upcomingGone": []
+ },
+ {
+  "name": "fewer checkpoints than were logged",
+  "old": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "new": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"]
+   ]
+  },
+  "lastLogged": 2,
+  "finished": false,
+  "reason": "places",
+  "passedTimesMoved": false,
+  "upcomingGone": []
+ },
+ {
+  "name": "cut short right after the last one logged",
+  "old": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "new": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"]
+   ]
+  },
+  "lastLogged": 1,
+  "finished": false,
+  "reason": null,
+  "passedTimesMoved": false,
+  "upcomingGone": [2, 3]
+ },
+ {
+  "name": "a slower speed moves times already passed",
+  "old": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "new": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 100, "2026-06-20T19:00:00.000Z", "2026-06-20T19:20:00.000Z", "Kwik Trip"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "lastLogged": 1,
+  "finished": false,
+  "reason": null,
+  "passedTimesMoved": true,
+  "upcomingGone": []
+ },
+ {
+  "name": "more stop time where the rider is",
+  "old": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "new": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T20:00:00.000Z", "Kwik Trip"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "lastLogged": 1,
+  "finished": false,
+  "reason": null,
+  "passedTimesMoved": false,
+  "upcomingGone": []
+ },
+ {
+  "name": "the same places in km",
+  "old": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "new": {
+   "unit": "metric",
+   "cps": [
+    ["start", 0.0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 160.934, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"],
+    ["ride", 321.869, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 482.803, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "lastLogged": 2,
+  "finished": false,
+  "reason": null,
+  "passedTimesMoved": false,
+  "upcomingGone": []
+ },
+ {
+  "name": "finished: nothing changed",
+  "old": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "new": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "lastLogged": 3,
+  "finished": true,
+  "reason": null,
+  "passedTimesMoved": false,
+  "upcomingGone": []
+ },
+ {
+  "name": "finished: a stop's planned time moved",
+  "old": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "new": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:45:00.000Z", "Kwik Trip"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "lastLogged": 3,
+  "finished": true,
+  "reason": "finished",
+  "passedTimesMoved": false,
+  "upcomingGone": []
+ },
+ {
+  "name": "finished: another stop",
+  "old": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "new": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Casey's"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "lastLogged": 3,
+  "finished": true,
+  "reason": "finished",
+  "passedTimesMoved": false,
+  "upcomingGone": []
+ },
+ {
+  "name": "finished: a checkpoint added at the end",
+  "old": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "new": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", "2026-06-21T06:00:00.000Z"],
+    ["ride", 320, "2026-06-21T07:00:00.000Z", null]
+   ]
+  },
+  "lastLogged": 3,
+  "finished": true,
+  "reason": "places",
+  "passedTimesMoved": false,
+  "upcomingGone": []
+ },
+ {
+  "name": "finished early, with nothing logged: the start moved",
+  "old": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T12:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "new": {
+   "unit": "imperial",
+   "cps": [
+    ["start", 0, null, "2026-06-20T13:00:00.000Z"],
+    ["ride", 100, "2026-06-20T18:00:00.000Z", "2026-06-20T18:20:00.000Z", "Kwik Trip"],
+    ["ride", 200, "2026-06-20T23:00:00.000Z", "2026-06-20T23:30:00.000Z", "Shell"],
+    ["ride", 300, "2026-06-21T06:00:00.000Z", null]
+   ]
+  },
+  "lastLogged": null,
+  "finished": true,
+  "reason": "start",
+  "passedTimesMoved": false,
+  "upcomingGone": []
+ }
+]

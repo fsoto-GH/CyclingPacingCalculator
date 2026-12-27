@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { computeRideStatus } from "../../calculator/realtimeRide";
+import { findPlace, placeOf, withPlaceNames } from "../../realtime/ridePlan";
 import { useRide } from "../../realtime/useRide";
 import type {
   Checkin,
@@ -15,8 +16,10 @@ import RideCard, { type CardAction } from "./RideCard";
 import RideResult from "./RideResult";
 import RideUndoToast, { type LoggedTap } from "./RideUndoToast";
 import RideWarning from "./RideWarning";
+import StrayTimes from "./StrayTimes";
 import SyncStatus from "./SyncStatus";
 import {
+  checkpointCount,
   clock,
   clockFrom,
   dayClock,
@@ -27,7 +30,6 @@ import {
   paceHeadline,
   syncText,
   warningText,
-  withPlaceNames,
   zoneAbbr,
 } from "./rideFormat";
 import { useNow } from "./useNow";
@@ -40,8 +42,8 @@ export interface RideLiveProps {
   rideId: string;
   etaMarginOpen: number;
   etaMarginClose: number;
-  /** Back to the list of rides. */
-  onBack: () => void;
+  /** Out of a ride whose plan isn't the one that is loaded. */
+  onBack?: () => void;
   /** Deletes the ride and leaves this view. Rejects without a connection. */
   onDelete: (rideId: string) => Promise<void>;
 }
@@ -51,7 +53,7 @@ export default function RideLive(props: RideLiveProps) {
   if (store.ride) return <RideBoard {...props} {...store} ride={store.ride} />;
   return (
     <div className="ride-tab">
-      <BackButton onBack={props.onBack} />
+      {props.onBack && <BackButton onBack={props.onBack} />}
       {store.error ? (
         <div className="error-banner" role="alert">
           <p className="ride-error-text">{store.error}</p>
@@ -71,7 +73,7 @@ export default function RideLive(props: RideLiveProps) {
 function BackButton({ onBack }: { onBack: () => void }) {
   return (
     <button type="button" className="ride-link-btn ride-back" onClick={onBack}>
-      <i className="fas fa-chevron-left" aria-hidden="true" /> All rides
+      <i className="fas fa-chevron-left" aria-hidden="true" /> Back
     </button>
   );
 }
@@ -79,10 +81,13 @@ function BackButton({ onBack }: { onBack: () => void }) {
 function RideBoard({
   ride,
   checkins,
+  strays,
   error,
   sync,
   setCheckin,
   clearCheckin,
+  takeStray,
+  discardStray,
   retry,
   setFinished,
   etaMarginOpen,
@@ -115,6 +120,20 @@ function RideBoard({
   const listRef = useRef<HTMLOListElement>(null);
 
   const finished = ride.finished_at !== null;
+
+  // The plan changed, perhaps on another device, and its checkpoints have other
+  // numbers now. What is open or can be undone goes along, or is dropped.
+  const [shown, setShown] = useState({ revision: ride.revision, snapshot });
+  if (shown.revision !== ride.revision) {
+    const move = <T extends { idx: number }>(at: T | null): T | null => {
+      const idx = at && findPlace(snapshot, placeOf(shown.snapshot, at.idx), at.idx);
+      return at && idx !== null ? { ...at, idx } : null;
+    };
+    setShown({ revision: ride.revision, snapshot });
+    setEditing(move);
+    setTap(move);
+    setConfirm(null);
+  }
 
   // Nothing is still to come on a finished ride.
   const rows = finished
@@ -166,6 +185,16 @@ function RideBoard({
     });
   };
 
+  const askToDelete = () => {
+    const logged = Object.keys(checkins).length;
+    setConfirm({
+      title: "Delete ride?",
+      message: `${logged === 0 ? "The ride" : `The ride and its times at ${checkpointCount(logged)}`} will be deleted for good. The plan stays, and you can start a new ride from it.`,
+      label: "Delete",
+      onYes: () => void run(() => onDelete(ride.id)),
+    });
+  };
+
   const log = ({ idx, field }: CardAction & { kind: "log" }, iso: string) => {
     const cp = snapshot.checkpoints[idx];
     const before = checkins[idx] ?? null;
@@ -201,7 +230,7 @@ function RideBoard({
   return (
     <div className="ride-tab">
       <div className="ride-head">
-        <BackButton onBack={onBack} />
+        {onBack && <BackButton onBack={onBack} />}
         <h2 className="ride-name">{ride.name}</h2>
         <SyncStatus sync={sync} onRetry={retry} />
       </div>
@@ -222,6 +251,23 @@ function RideBoard({
       )}
       <div className="ride-columns">
         <div className="ride-main">
+          <StrayTimes
+            strays={strays}
+            snapshot={snapshot}
+            nowMs={nowMs}
+            onUse={(stray, idx) => {
+              takeStray(stray.key, idx);
+              touch();
+            }}
+            onDiscard={(stray) =>
+              setConfirm({
+                title: "Discard this time?",
+                message: `The time you logged at ${stray.place.name} will be deleted for good.`,
+                label: "Discard",
+                onYes: () => discardStray(stray.key),
+              })
+            }
+          />
           {finished ? (
             <RideResult
               snapshot={snapshot}
@@ -229,14 +275,7 @@ function RideBoard({
               nowMs={nowMs}
               busy={busy}
               onReopen={() => void run(() => setFinished(false))}
-              onDelete={() =>
-                setConfirm({
-                  title: "Delete ride?",
-                  message: `"${ride.name}" and its logged times will be deleted for good. The plan it came from isn't affected.`,
-                  label: "Delete",
-                  onYes: () => void run(() => onDelete(ride.id)),
-                })
-              }
+              onDelete={askToDelete}
             />
           ) : (
             <>
@@ -262,23 +301,35 @@ function RideBoard({
             nowMs={nowMs}
             onEdit={(idx) => setEditing({ idx })}
           />
-          {!finished && status.phase !== "arrived" && (
-            <button
-              type="button"
-              className="ghost-btn ride-finish-btn"
-              disabled={busy}
-              onClick={() =>
-                setConfirm({
-                  title: "Finish ride?",
-                  message:
-                    "The finish isn't logged yet. You can still finish the ride now, and reopen it later.",
-                  label: "Finish ride",
-                  onYes: finish,
-                })
-              }
-            >
-              Finish ride
-            </button>
+          {!finished && (
+            <div className="ride-card-actions">
+              {status.phase !== "arrived" && (
+                <button
+                  type="button"
+                  className="ghost-btn ride-finish-btn"
+                  disabled={busy}
+                  onClick={() =>
+                    setConfirm({
+                      title: "Finish ride?",
+                      message:
+                        "The finish isn't logged yet. You can still finish the ride now, and reopen it later.",
+                      label: "Finish ride",
+                      onYes: finish,
+                    })
+                  }
+                >
+                  Finish ride
+                </button>
+              )}
+              <button
+                type="button"
+                className="ghost-btn race-plan-delete-btn"
+                disabled={busy}
+                onClick={askToDelete}
+              >
+                <i className="fas fa-trash" aria-hidden="true" /> Delete ride
+              </button>
+            </div>
           )}
         </div>
       </div>

@@ -2,8 +2,9 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { StrayTime } from "../../realtime/rideStore";
 import type { Checkins, RideDto, RideStatus, SyncState } from "../../realtime/types";
-import { at, evaluation, ref, ride, statusOf } from "./testRide";
+import { at, evaluation, ref, ride, snapshot, statusOf } from "./testRide";
 
 const calc = vi.hoisted(() => ({
   computeRideStatus: vi.fn(),
@@ -21,6 +22,8 @@ let host: HTMLDivElement;
 let root: Root;
 const setCheckin = vi.fn();
 const clearCheckin = vi.fn();
+const takeStray = vi.fn();
+const discardStray = vi.fn();
 const retry = vi.fn();
 const setFinished = vi.fn(async () => {});
 const onBack = vi.fn();
@@ -31,19 +34,25 @@ function show(
   opts: {
     checkins?: Checkins;
     ride?: RideDto | null;
+    strays?: StrayTime[];
     sync?: SyncState;
     error?: string | null;
+    /** The ride of another plan than the one that is loaded. */
+    apart?: boolean;
   } = {},
 ) {
   calc.computeRideStatus.mockReturnValue(status);
   store.current = {
     ride: opts.ride === undefined ? ride() : opts.ride,
     checkins: opts.checkins ?? {},
+    strays: opts.strays ?? [],
     loading: false,
     error: opts.error ?? null,
     sync: opts.sync ?? { kind: "synced" },
     setCheckin,
     clearCheckin,
+    takeStray,
+    discardStray,
     retry,
     setFinished,
   };
@@ -54,7 +63,7 @@ function show(
         rideId="r1"
         etaMarginOpen={15}
         etaMarginClose={7}
-        onBack={onBack}
+        onBack={opts.apart ? onBack : undefined}
         onDelete={onDelete}
       />,
     ),
@@ -229,6 +238,7 @@ describe("phases", () => {
     await act(async () => button("Reopen").click());
     expect(setFinished).toHaveBeenCalledWith(false);
     click(button("Delete"));
+    expect(text()).toContain("The ride and its times at 3 checkpoints will be deleted for good. The plan stays");
     await act(async () =>
       document.querySelector<HTMLElement>("dialog[open] .confirm-modal__confirm-btn")!.click(),
     );
@@ -531,11 +541,12 @@ describe("loading, errors and sync", () => {
   it("loading, then an error with a retry and a way back", () => {
     show(late(), { ride: null });
     expect(text()).toContain("Loading ride");
-    show(late(), { ride: null, error: "Couldn't load the ride." });
+    expect(button("Back")).toBeUndefined();
+    show(late(), { ride: null, error: "Couldn't load the ride.", apart: true });
     expect(host.querySelector("[role=alert]")!.textContent).toContain("Couldn't load the ride.");
     click(button("Try again"));
     expect(retry).toHaveBeenCalled();
-    click(button("All rides"));
+    click(button("Back"));
     expect(onBack).toHaveBeenCalled();
   });
 
@@ -548,5 +559,74 @@ describe("loading, errors and sync", () => {
     expect(retry).toHaveBeenCalled();
     show(late(), { checkins: LATE });
     expect(host.querySelector(".ride-sync")!.textContent).toContain("Synced");
+  });
+});
+
+describe("a plan that changed on the way", () => {
+  const stray: StrayTime = {
+    key: "k1",
+    place: { kind: "ride", km: 230 * 1.609344, name: "Oconto" },
+    arrivedAt: at("23:41"),
+    departedAt: at("23:55"),
+    nearIdx: 3,
+  };
+
+  it("shows a time whose checkpoint is gone, without holding up the ride", () => {
+    show(late(), { checkins: LATE, strays: [stray] });
+    expect(text()).toContain("Oconto: arrived 11:41 PM, left 11:55 PM");
+    expect(text()).toContain("this checkpoint isn't in it any more");
+    expect(main()).not.toBeNull();
+    click(button("Use for Marinette"));
+    expect(takeStray).toHaveBeenCalledWith("k1", 3);
+  });
+
+  it("asks before discarding it, and offers no checkpoint that is far off", () => {
+    show(late(), { checkins: LATE, strays: [{ ...stray, nearIdx: null }] });
+    expect(button("Use for")).toBeUndefined();
+    click(button("Discard"));
+    expect(discardStray).not.toHaveBeenCalled();
+    click(document.querySelector("dialog[open] .confirm-modal__confirm-btn")!);
+    expect(discardStray).toHaveBeenCalledWith("k1");
+  });
+
+  it("says when the time is from an earlier ride of the plan", () => {
+    const place = { kind: "ride" as const, km: 202 * 1.609344, name: "Green Bay" };
+    show(late(), { checkins: LATE, strays: [{ ...stray, place, nearIdx: 2 }] });
+    expect(text()).toContain("in the plan's earlier ride, which was deleted");
+  });
+
+  /** The plan as saved elsewhere: a checkpoint more, or one less, before Green Bay. */
+  const changed = (checkpoints: RideDto["snapshot"]["checkpoints"]) =>
+    ride({ revision: 2, snapshot: { ...snapshot, checkpoints } });
+  const [start, manitowoc, greenBay, ...rest] = snapshot.checkpoints;
+  const extra = { ...greenBay, name: "Denmark", courseDistance: 185 };
+
+  it("keeps Undo and the editor on their checkpoint", () => {
+    show(late(), { checkins: LATE });
+    vi.setSystemTime(new Date(at("22:50")));
+    click(main());
+    setCheckin.mockClear();
+    const more = changed([start, manitowoc, extra, greenBay, ...rest]);
+    show(late(), { checkins: LATE, ride: more });
+    click(button("Undo"));
+    expect(clearCheckin).toHaveBeenCalledWith(3);
+
+    click(host.querySelectorAll("button.ride-row")[3]);
+    expect(document.querySelector("dialog[open]")!.textContent).toContain("Green Bay");
+    show(late(), { checkins: LATE, ride: { ...ride(), revision: 3 } });
+    expect(document.querySelector("dialog[open]")!.textContent).toContain("Green Bay");
+  });
+
+  it("closes them when their checkpoint is gone", () => {
+    show(late(), { checkins: LATE });
+    vi.setSystemTime(new Date(at("22:50")));
+    click(main());
+    expect(button("Undo")).toBeDefined();
+    click(host.querySelectorAll("button.ride-row")[2]);
+    expect(document.querySelector("dialog[open]")).not.toBeNull();
+    const shorter = { ...late(), checkpoints: late().checkpoints.slice(0, 4) };
+    show(shorter, { checkins: LATE, ride: changed([start, manitowoc, ...rest]) });
+    expect(button("Undo")).toBeUndefined();
+    expect(document.querySelector("dialog[open]")).toBeNull();
   });
 });

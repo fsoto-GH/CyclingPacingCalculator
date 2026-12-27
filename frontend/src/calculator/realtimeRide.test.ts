@@ -333,6 +333,8 @@ describe("buildRideSnapshot", () => {
     form.segments[0].splits[0].rest_stop.allDays.closes = "10:00";
     form.segments[0].splits[0].rest_stop.perDay[0].mode = "24h";
     expect(s.checkpoints[1].stop).toEqual({
+      lat: 1,
+      lon: 2,
       name: "Cafe",
       address: "1 Main St",
       alt: "https://example.com",
@@ -486,6 +488,18 @@ describe("Mishigami example", () => {
     expect(
       snapshot.checkpoints.slice(0, -1).map((c) => c.plannedDeparture),
     ).toEqual(splits.map((s) => s.start));
+  });
+
+  it("knows where on the route each checkpoint is", () => {
+    const { checkpoints } = snapshot;
+    const [first, last] = [checkpoints[0], checkpoints[checkpoints.length - 1]];
+    expect([first.lat, first.lon]).toEqual([track[0].lat, track[0].lon]);
+    const end = track[track.length - 1];
+    expect(last.lat).toBeCloseTo(end.lat, 2);
+    expect(last.lon).toBeCloseTo(end.lon, 2);
+    expect(snapshot.checkpoints.every((c) => c.lat !== undefined)).toBe(true);
+    // A plan without a route has no positions, rather than wrong ones.
+    expect(buildRideSnapshot(form, result, null, null).checkpoints[1]).not.toHaveProperty("lat");
   });
 
   it("matches times worked out by hand from the plan's speeds", () => {

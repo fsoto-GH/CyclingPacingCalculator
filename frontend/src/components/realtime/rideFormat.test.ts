@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { withPlaceNames } from "../../realtime/ridePlan";
 import type { Checkins, GapWarning, RideSnapshot } from "../../realtime/types";
 import {
   biggestChanges,
@@ -6,7 +7,6 @@ import {
   firstUnmentioned,
   stopText,
   warningText,
-  withPlaceNames,
 } from "./rideFormat";
 import { at, evaluation, ref, snapshot, statusOf, TZ } from "./testRide";
 

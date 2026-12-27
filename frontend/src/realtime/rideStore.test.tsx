@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
-import { act, StrictMode } from "react";
+import { act, StrictMode, useEffect, useSyncExternalStore } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CheckinEdit } from "../api";
 import type { CheckinDto, RideDto, RideSnapshot, RideSummaryDto } from "./types";
 import type { UseRide } from "./useRide";
-import type { UseRides } from "./useRides";
+import type { UsePlanRide } from "./usePlanRide";
 
 /** A stand-in for the backend: rides by id, and how it answers right now. */
 const server = vi.hoisted(() => ({
@@ -37,18 +37,28 @@ const http = (status: number, detail?: unknown) =>
 
 const GONE = http(404, "Ride not found");
 
-const snapshot = {
-  schemaVersion: 1,
-  unitSystem: "imperial",
-  courseTimezone: "America/Chicago",
-  checkpoints: [{}, {}, {}, {}],
-} as unknown as RideSnapshot;
+/** A start, and a checkpoint at each of these distances. */
+const snapshotAt = (...km: number[]) =>
+  ({
+    schemaVersion: 1,
+    unitSystem: "metric",
+    courseTimezone: "America/Chicago",
+    checkpoints: [0, ...km].map((courseDistance, i) => ({
+      kind: i === 0 ? "start" : "ride",
+      name: i === 0 ? "Start" : `Km ${courseDistance}`,
+      courseDistance,
+    })),
+  }) as unknown as RideSnapshot;
+const snapshot = snapshotAt(50, 100, 150);
+/** What a request says about a checkpoint of that snapshot. */
+const at = (idx: number) => ({ revision: 1, place: { kind: idx ? "ride" : "start", km: idx * 50 } });
 
 function makeRide(id: string, extra: Partial<RideDto> = {}): RideDto {
   return {
     id,
     name: `Ride ${id}`,
-    source_plan_id: null,
+    plan_id: `plan-${id}`,
+    revision: 1,
     checkpoint_count: 4,
     logged_count: 0,
     created_at: "2026-05-31T00:00:00.123456+00:00",
@@ -83,9 +93,20 @@ function find(id: string): RideDto {
 
 const serverNow = () => new Date().toISOString().replace("Z", "000+00:00");
 
-/** Protocol v2: a field changes unless it has a later edit. */
-function saveEdit(id: string, idx: number, edit: CheckinEdit): CheckinDto {
+/** What is needed to log a time without a page. */
+type Edit = Omit<CheckinEdit, "revision" | "place"> & Partial<CheckinEdit>;
+
+/** A field changes unless it has a later edit, or the number is another place now. */
+function saveEdit(id: string, idx: number, edit: Edit): CheckinDto {
   const ride = find(id);
+  const { revision = ride.revision, place } = edit;
+  const there = ride.snapshot.checkpoints[idx];
+  if (
+    revision !== ride.revision &&
+    !(there?.kind === place?.kind && Math.abs(there?.courseDistance - place!.km) <= 1)
+  ) {
+    throw http(409, { code: "ride_changed", revision: ride.revision });
+  }
   const before = ride.checkins.find((c) => c.checkpoint_idx === idx) ?? row(idx, null);
   const after = { ...before };
   const at = Math.min(Date.parse(edit.at), Date.now());
@@ -104,6 +125,18 @@ function saveEdit(id: string, idx: number, edit: CheckinEdit): CheckinDto {
     checkins: rows.filter((c) => c.arrived_at || c.departed_at),
   });
   return after;
+}
+
+/** The plan was saved on another device, and took its ride along. */
+function changePlan(id: string, ...km: number[]) {
+  const ride = onServer(id);
+  server.rides.set(id, {
+    ...ride,
+    snapshot: snapshotAt(...km),
+    checkpoint_count: km.length + 1,
+    revision: ride.revision + 1,
+    updated_at: serverNow(),
+  });
 }
 
 function resetServer() {
@@ -125,7 +158,6 @@ function resetServer() {
     const ride = find(id);
     const next = {
       ...ride,
-      name: patch.name ?? ride.name,
       finished_at:
         patch.finished === undefined
           ? ride.finished_at
@@ -157,7 +189,20 @@ async function openPage() {
   vi.resetModules();
   const store = await import("./rideStore");
   const { useRide } = await import("./useRide");
-  const { useRides } = await import("./useRides");
+  const { usePlanRide } = await import("./usePlanRide");
+
+  /** Every ride, as My Plans and the hook below get to see them. */
+  function useRideList(userId: string | null) {
+    useSyncExternalStore(store.subscribe, store.storeVersion);
+    useEffect(() => (userId ? store.watchRideList(userId) : undefined), [userId]);
+    return {
+      ...store.rideListView(userId ?? ""),
+      refresh: () => void store.refreshRides(userId!),
+      startRide: (planId: string) => store.startRide(userId!, planId, snapshot),
+      setFinished: (id: string, done: boolean) => store.setRideFinished(userId!, id, done),
+      deleteRide: (id: string) => store.removeRide(userId!, id),
+    };
+  }
 
   function mount<T>(useHook: (...args: (string | null)[]) => T, strict = false) {
     const root = createRoot(document.createElement("div"));
@@ -190,8 +235,13 @@ async function openPage() {
       return hook;
     },
     async rides(userId: string | null, strict = false) {
-      const hook = mount<UseRides>((u) => useRides(u), strict);
+      const hook = mount((u) => useRideList(u), strict);
       await hook.show(userId);
+      return hook;
+    },
+    async plan(userId: string | null, planId: string | null) {
+      const hook = mount<UsePlanRide>((u, p) => usePlanRide(u, p));
+      await hook.show(userId, planId);
       return hook;
     },
   };
@@ -241,7 +291,7 @@ describe("logging", () => {
     await settle();
     expect(storedAtSend).toEqual([`${P}u1:unsent:r1:1:arrivedAt`]);
     expect(api.putCheckin).toHaveBeenCalledWith(
-      "r1", 1, { at: NOON, arrived_at: NOON }, { userId: "u1" },
+      "r1", 1, { at: NOON, ...at(1), arrived_at: NOON }, { userId: "u1" },
     );
     expect(ride.now.sync).toEqual({ kind: "synced" });
     expect(ride.now.checkins[1]).toEqual({ arrivedAt: NOON, departedAt: null });
@@ -305,11 +355,12 @@ describe("logging", () => {
 
   it("does not lose a time to an older copy of the ride that arrives late", async () => {
     const page = await openPage();
+    const ride = await page.ride("u1", "r1");
     let answer = () => {};
     api.getRide.mockImplementationOnce(
       () => new Promise((resolve) => { answer = () => resolve(makeRide("r1")); }),
     );
-    const ride = await page.ride("u1", "r1");
+    act(() => ride.now.retry());
     act(() => ride.now.setCheckin(1, { arrivedAt: NOON, departedAt: null }));
     await settle();
     await act(async () => answer());
@@ -339,7 +390,9 @@ describe("fields and edit times", () => {
     await wait(1000);
     act(() => ride.now.setCheckin(1, { arrivedAt: NOON, departedAt: ONE }));
     await settle();
-    expect(api.putCheckin.mock.calls.map((c) => c[2])).toEqual([{ at: "2026-06-01T12:00:02.000Z", departed_at: ONE }]);
+    expect(api.putCheckin.mock.calls.map((c) => c[2])).toEqual([
+      { at: "2026-06-01T12:00:02.000Z", ...at(1), departed_at: ONE },
+    ]);
     // The answer brings the other device's value along.
     expect(ride.now.checkins[1]).toEqual({ arrivedAt: "2026-06-01T11:58:00.000Z", departedAt: ONE });
   });
@@ -829,7 +882,6 @@ describe("loading", () => {
   it("keeps unsent times, but no rides, after an involuntary sign-out", async () => {
     const page = await openPage();
     const ride = await page.ride("u1", "r1");
-    page.store.rememberOpenRide("u1", "r1");
     server.failure = OFFLINE;
     act(() => ride.now.setCheckin(1, { arrivedAt: NOON, departedAt: null }));
     await settle();
@@ -906,7 +958,7 @@ describe("two tabs and remounts", () => {
     const page = await openPage();
     const ride = await page.ride("u1", "r1");
     const key = `${P}u1:unsent:r1:1:arrivedAt`;
-    const newValue = JSON.stringify({ at: T0, value: NOON });
+    const newValue = JSON.stringify({ at: T0, value: NOON, planId: "plan-r1", ...at(1) });
     localStorage.setItem(key, newValue);
     act(() => void window.dispatchEvent(new StorageEvent("storage", { key, newValue })));
     expect(ride.now.checkins[1].arrivedAt).toBe(NOON);
@@ -919,7 +971,7 @@ describe("two tabs and remounts", () => {
     const page = await openPage();
     const ride = await page.ride("u1", "r1");
     api.putCheckin.mockImplementationOnce(async (_id, idx, t) => {
-      localStorage.setItem(`${P}u1:unsent:r1:1:arrivedAt`, JSON.stringify({ at: T0 + 1, value: ONE }));
+      localStorage.setItem(`${P}u1:unsent:r1:1:arrivedAt`, JSON.stringify({ at: T0 + 1, value: ONE, planId: "plan-r1", ...at(1) }));
       return row(idx, t.arrived_at, t.departed_at);
     });
     act(() => ride.now.setCheckin(1, { arrivedAt: NOON, departedAt: null }));
@@ -988,7 +1040,7 @@ describe("storage trouble", () => {
     await settle();
     expect(ride.now.sync).toMatchObject({ memoryOnly: true });
     const key = `${P}u1:unsent:r1:1:arrivedAt`;
-    const theirs = JSON.stringify({ at: Date.now() + 5, value: "2026-06-01T14:00:00.000Z" });
+    const theirs = JSON.stringify({ at: Date.now() + 5, value: "2026-06-01T14:00:00.000Z", planId: "plan-r1", ...at(1) });
     real.setItem(key, theirs);
     full = false;
     await wait(10_000);
@@ -1049,16 +1101,11 @@ describe("ride list", () => {
   it("starts a ride, stores it, and opens it offline", async () => {
     const page = await openPage();
     const list = await page.rides("u1");
-    await act(async () => {
-      const ride = await list.now.startRide({ name: "Big day", sourcePlanId: "p1", snapshot });
-      expect(ride.id).toBe("new");
-    });
-    expect(api.createRide).toHaveBeenCalledWith(
-      { name: "Big day", source_plan_id: "p1", snapshot }, { userId: "u1" },
-    );
+    await act(async () => list.now.startRide("p1"));
+    expect(api.createRide).toHaveBeenCalledWith({ plan_id: "p1", snapshot }, { userId: "u1" });
     expect(list.now.rides?.map((r) => r.id)).toContain("new");
     server.failure = OFFLINE;
-    expect((await page.ride("u1", "new")).now.ride?.name).toBe("Big day");
+    expect((await page.ride("u1", "new")).now.ride?.plan_id).toBe("p1");
   });
 
   it("keeps a ride started while the list was on its way", async () => {
@@ -1066,7 +1113,7 @@ describe("ride list", () => {
     let answer = () => {};
     api.listRides.mockImplementationOnce(() => new Promise((resolve) => { answer = () => resolve([]); }));
     const list = await page.rides("u1");
-    await act(async () => void (await list.now.startRide({ name: "A", sourcePlanId: null, snapshot })));
+    await act(async () => list.now.startRide("p1"));
     await act(async () => answer());
     await settle();
     expect(list.now.rides?.map((r) => r.id)).toEqual(["new"]);
@@ -1125,13 +1172,10 @@ describe("ride list", () => {
     expect(ride.now.ride?.id).toBe("r1");
   });
 
-  it("renames, finishes, reopens and deletes", async () => {
+  it("finishes, reopens and deletes", async () => {
     const page = await openPage();
     const list = await page.rides("u1");
     const ride = await page.ride("u1", "r1");
-    page.store.rememberOpenRide("u1", "r1");
-    await act(async () => list.now.renameRide("r1", "Better"));
-    expect(ride.now.ride?.name).toBe("Better");
     await act(async () => ride.now.setFinished(true));
     expect(ride.now.ride?.finished_at).not.toBeNull();
     expect(ride.now.ride?.snapshot).toEqual(snapshot);
@@ -1141,7 +1185,6 @@ describe("ride list", () => {
     await act(async () => list.now.deleteRide("r1"));
     expect(list.now.rides?.map((r) => r.id)).toEqual(["r2"]);
     expect(ride.now.ride).toBeNull();
-    expect(page.store.lastOpenRide("u1")).toBeNull();
     expect(Object.keys(localStorage).filter((k) => k.includes("r1"))).toEqual([]);
   });
 
@@ -1156,25 +1199,21 @@ describe("ride list", () => {
     };
     const again = "Check your connection and try again.";
     vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
-    expect(await run(() => list.now.renameRide("r1", "B"))).toBe(`Couldn't rename the ride. ${again}`);
     expect(await run(() => list.now.setFinished("r1", true))).toBe(`Couldn't finish the ride. ${again}`);
     expect(await run(() => list.now.deleteRide("r1"))).toBe(`Couldn't delete the ride. ${again}`);
     expect(api.patchRide).not.toHaveBeenCalled();
     vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
     server.failure = http(413, "Ride is too large to save (limit 1 MB).");
-    expect(await run(() => list.now.startRide({ name: "A", sourcePlanId: null, snapshot }))).toBe("Couldn't start the ride: Ride is too large to save (limit 1 MB).");
+    expect(await run(() => list.now.startRide("p1"))).toBe("Couldn't start the ride: Ride is too large to save (limit 1 MB).");
     expect(list.now.rides).toHaveLength(2);
-    const signedOut = await page.rides(null);
-    expect(await run(() => signedOut.now.deleteRide("r1"))).toBe("Sign in to use Realtime.");
   });
 });
 
 describe("starting a ride that fails", () => {
-  const input = { name: "A", sourcePlanId: null, snapshot };
-  async function tryToStart(list: { now: UseRides }) {
+  async function tryToStart(list: { now: { startRide(planId: string): Promise<void> } }) {
     let message = "";
     await act(async () => {
-      await list.now.startRide(input).catch((e: Error) => { message = e.message; });
+      await list.now.startRide("p1").catch((e: Error) => { message = e.message; });
     });
     await settle();
     return message;
@@ -1184,17 +1223,34 @@ describe("starting a ride that fails", () => {
     ["dropped connection", OFFLINE],
     ["timeout", Object.assign(new Error("timeout"), { code: "ECONNABORTED" })],
     ["proxy timeout", http(504)],
-  ])("says it may exist, and reloads the list, after: %s", async (_name, failure) => {
+  ])("looks whether it was created after all, after: %s", async (_name, failure) => {
     const list = await (await openPage()).rides("u1");
+    api.createRide.mockRejectedValueOnce(failure);
+    expect(await tryToStart(list)).toBe(
+      "Couldn't start the ride. The server didn't answer. Try again in a minute.",
+    );
     api.createRide.mockImplementationOnce(async () => {
-      server.rides.set("new", makeRide("new"));
+      server.rides.set("new", makeRide("new", { plan_id: "p1" }));
       throw failure;
     });
-    expect(await tryToStart(list)).toBe(
-      "The server didn't answer, so the ride may have been created anyway. Check your list of rides before trying again.",
-    );
-    expect(api.listRides).toHaveBeenCalledTimes(2);
+    expect(await tryToStart(list)).toBe("");
     expect(list.now.rides?.map((r) => r.id)).toContain("new");
+  });
+
+  it("shows the ride that another device started", async () => {
+    const page = await openPage();
+    const plan = await page.plan("u1", "p1");
+    expect(plan.now).toMatchObject({ ride: null, known: true });
+    server.rides.set("new", makeRide("new", { plan_id: "p1" }));
+    api.createRide.mockRejectedValueOnce(http(409, { code: "ride_exists" }));
+    expect(await tryToStart(await page.rides("u1"))).toContain("already has a ride");
+    expect(plan.now.ride?.id).toBe("new");
+  });
+
+  it("says when the plan is gone", async () => {
+    const list = await (await openPage()).rides("u1");
+    api.createRide.mockRejectedValueOnce(http(404, "Race plan not found"));
+    expect(await tryToStart(list)).toContain("This plan is no longer on the server.");
   });
 
   it("isn't sent while the device is offline", async () => {
@@ -1271,21 +1327,18 @@ describe("what stays on the device", () => {
     expect((await (await openPage()).rides("u1")).now.rides).toBeNull();
   });
 
-  it("remembers the open ride per user, and forgets one user only", async () => {
+  it("forgets one user only", async () => {
     const page = await openPage();
-    (await page.ride("u1", "r1")).close();
+    for (const user of ["u1", "u10"]) (await page.ride(user, "r1")).close();
     server.failure = OFFLINE;
     for (const user of ["u1", "u10"]) {
-      page.store.rememberOpenRide(user, "r1");
       page.store.logCheckin(user, "r1", 1, { arrivedAt: NOON, departedAt: null });
     }
     expect(page.store.unsentCount("u1")).toBe(1);
     page.store.forgetRides("u1");
     expect(page.store.unsentCount("u1")).toBe(0);
-    expect(page.store.lastOpenRide("u1")).toBeNull();
     expect(Object.keys(localStorage).filter((k) => k.startsWith(`${P}u1:`))).toEqual([]);
     expect(page.store.unsentCount("u10")).toBe(1);
-    expect(page.store.lastOpenRide("u10")).toBe("r1");
   });
 
   it("clears the old Realtime tab's keys and nothing else", async () => {
@@ -1294,5 +1347,173 @@ describe("what stays on the device", () => {
     localStorage.setItem("ultra-cycling-planner-form", "x");
     await (await openPage()).rides("u1");
     expect(Object.keys(localStorage)).toEqual(["ultra-cycling-planner-form"]);
+  });
+});
+
+describe("the plan's ride", () => {
+  it("is the one of the plan that is open, and the others are listed", async () => {
+    server.rides.set("done", makeRide("done", { finished_at: NOON }));
+    const page = await openPage();
+    const plan = await page.plan("u1", "plan-r1");
+    expect(plan.now).toMatchObject({ ride: { id: "r1" }, known: true });
+    expect(plan.now.others.map((ride) => ride.id)).toEqual(["r2"]);
+    await plan.show("u1", "plan-done");
+    expect(plan.now.ride?.id).toBe("done");
+    await plan.show("u1", "another");
+    expect(plan.now.ride).toBeNull();
+    await plan.show(null, "plan-r1");
+    expect(plan.now).toMatchObject({ ride: null, known: false, others: [] });
+  });
+
+  it("is known offline from the copy on the device", async () => {
+    const page = await openPage();
+    (await page.ride("u1", "r1")).close();
+    server.failure = OFFLINE;
+    expect((await page.plan("u1", "plan-r1")).now).toMatchObject({ ride: { id: "r1" }, known: false });
+    expect((await page.plan("u1", "plan-r2")).now).toMatchObject({ ride: null, known: false });
+  });
+});
+
+describe("a plan that changes under the ride", () => {
+  /** Logs these checkpoints while offline, then the plan changes. */
+  async function logThenChange(idxs: number[], ...km: number[]) {
+    const page = await openPage();
+    const ride = await page.ride("u1", "r1");
+    server.failure = OFFLINE;
+    act(() => {
+      for (const idx of idxs) ride.now.setCheckin(idx, { arrivedAt: NOON, departedAt: null });
+    });
+    await settle();
+    await wait(1000);
+    server.failure = null;
+    changePlan("r1", ...km);
+    await wait(3_000);
+    return { page, ride };
+  }
+
+  it("moves an unsent time to its place's new number", async () => {
+    const { ride } = await logThenChange([2], 50, 75, 100, 150);
+    expect(onServer("r1").checkins).toMatchObject([{ checkpoint_idx: 3, arrived_at: NOON }]);
+    expect(ride.now.ride?.revision).toBe(2);
+    expect(ride.now.checkins).toEqual({ 3: { arrivedAt: NOON, departedAt: null } });
+    expect(ride.now).toMatchObject({ strays: [], sync: { kind: "synced" } });
+    expect(unsentKeys()).toEqual([]);
+  });
+
+  it("does the same with nobody looking at the ride", async () => {
+    const page = await openPage();
+    (await page.ride("u1", "r1")).close();
+    changePlan("r1", 50, 75, 100, 150);
+    page.store.logCheckin("u1", "r1", 2, { arrivedAt: NOON, departedAt: null });
+    const release = page.store.keepRidesSynced("u1");
+    await settle();
+    expect(onServer("r1").checkins).toMatchObject([{ checkpoint_idx: 3 }]);
+    release();
+  });
+
+  it("moves neighbours without one taking the other's place", async () => {
+    const { ride } = await logThenChange([1, 2], 25, 50, 100, 150);
+    expect(onServer("r1").checkins.map((c) => c.checkpoint_idx)).toEqual([2, 3]);
+    expect(Object.keys(ride.now.checkins)).toEqual(["2", "3"]);
+  });
+
+  it("sets a time aside when its place is gone, and lets the rider use it", async () => {
+    const { page, ride } = await logThenChange([1, 2], 50, 110, 150);
+    expect(onServer("r1").checkins.map((c) => c.checkpoint_idx)).toEqual([1]);
+    expect(ride.now.sync.kind).toBe("synced");
+    expect(ride.now.strays).toMatchObject([
+      { place: { name: "Km 100", km: 100 }, arrivedAt: NOON, nearIdx: 2 },
+    ]);
+    // It isn't on the server, so signing out would lose it.
+    expect(page.store.unsentCount("u1")).toBe(1);
+    act(() => ride.now.takeStray(ride.now.strays[0].key, 2));
+    await settle();
+    expect(ride.now.strays).toEqual([]);
+    expect(onServer("r1").checkins[1]).toMatchObject({ checkpoint_idx: 2, arrived_at: NOON });
+  });
+
+  it("only offers a checkpoint that is close by and not logged", async () => {
+    const { page, ride } = await logThenChange([2], 50, 150);
+    expect(ride.now.strays).toMatchObject([{ nearIdx: null }]);
+    act(() => ride.now.discardStray(ride.now.strays[0].key));
+    expect(ride.now.strays).toEqual([]);
+    expect(page.store.unsentCount("u1")).toBe(0);
+    closeAll();
+    const again = await logThenChange([1, 2], 50, 100, 150);
+    expect(again.ride.now.strays).toEqual([]);
+  });
+
+  it("drops a departure from a place that has become the finish", async () => {
+    const page = await openPage();
+    const ride = await page.ride("u1", "r1");
+    server.failure = OFFLINE;
+    act(() => ride.now.setCheckin(2, { arrivedAt: NOON, departedAt: ONE }));
+    await settle();
+    server.failure = null;
+    await wait(1000);
+    changePlan("r1", 25, 50, 100);
+    await wait(3_000);
+    expect(onServer("r1").checkins).toMatchObject([{ checkpoint_idx: 3, arrived_at: NOON, departed_at: null }]);
+    expect(ride.now.sync.kind).toBe("synced");
+  });
+
+  it("reports a refusal that loading again wouldn't solve", async () => {
+    const page = await openPage();
+    const ride = await page.ride("u1", "r1");
+    api.getRide.mockClear();
+    api.putCheckin.mockRejectedValue(http(409, { code: "ride_changed", revision: 1 }));
+    act(() => ride.now.setCheckin(1, { arrivedAt: NOON, departedAt: null }));
+    await settle();
+    expect(ride.now.sync.kind).toBe("error");
+    expect(api.getRide).not.toHaveBeenCalled();
+  });
+
+  it("keeps the newer plan when an older answer comes in late", async () => {
+    const page = await openPage();
+    const ride = await page.ride("u1", "r1");
+    const old = onServer("r1");
+    await wait(1000);
+    changePlan("r1", 50, 100);
+    act(() => page.store.tookRide("u1", onServer("r1")));
+    act(() => page.store.tookRide("u1", old));
+    expect(ride.now.ride).toMatchObject({ revision: 2, checkpoint_count: 3 });
+  });
+
+  it("loads the ride on screen when the list says that it changed", async () => {
+    const page = await openPage();
+    const ride = await page.ride("u1", "r1");
+    const list = await page.rides("u1");
+    await wait(1000);
+    changePlan("r1", 50, 100);
+    server.rides.set("r2", { ...onServer("r2"), name: "New name" });
+    act(() => list.now.refresh());
+    await settle();
+    expect(ride.now.ride?.snapshot.checkpoints).toHaveLength(3);
+  });
+
+  it("hands times of an erased ride to the plan's new one", async () => {
+    const page = await openPage();
+    const ride = await page.ride("u1", "r1");
+    server.failure = OFFLINE;
+    act(() => ride.now.setCheckin(2, { arrivedAt: NOON, departedAt: ONE }));
+    await settle();
+    await wait(1000);
+    server.failure = null;
+    server.rides.delete("r1");
+    server.rides.set("again", makeRide("again", { plan_id: "plan-r1" }));
+    const plan = await page.plan("u1", "plan-r1");
+    expect(plan.now.ride?.id).toBe("again");
+    const next = await page.ride("u1", "again");
+    expect(next.now.checkins).toEqual({});
+    expect(next.now.strays).toMatchObject([{ arrivedAt: NOON, departedAt: ONE, nearIdx: 2 }]);
+    expect(unsentKeys()).toEqual([]);
+  });
+
+  it("keeps times set aside through an involuntary sign-out", async () => {
+    const { page } = await logThenChange([2], 50, 150);
+    act(() => page.store.forgetRides("u1", { keepUnsent: true }));
+    expect(page.store.unsentCount("u1")).toBe(1);
+    act(() => page.store.forgetRides("u1"));
+    expect(page.store.unsentCount("u1")).toBe(0);
   });
 });

@@ -1,8 +1,9 @@
-"""Realtime rides: access, validation, check-ins and storage.
+"""Realtime rides: access, validation, check-ins, storage, and the tie to plans.
 
 Uses SQLite. To run on Postgres instead, set REALTIME_TEST_DATABASE_URL to a
 scratch database; each test makes its own schema there and drops it.
 """
+import json
 import os
 import re
 import threading
@@ -27,9 +28,11 @@ from pacing.api.database import Base, get_db
 from pacing.api.models import RealtimeCheckin, RealtimeRide, UserFlags
 from pacing.api.models.realtime_ride import as_utc
 from pacing.api.routes.cycling import realtime_rides as rr
+from pacing.api.routes.cycling.ride_snapshot import place_of
 from pacing.api.routes.cycling.race_plan import router as rp
 
 RIDES = rr.router.prefix
+PLANS = rp.router.prefix
 MIGRATION = (
     Path(__file__).resolve().parents[2]
     / "supabase/migrations/20261225_realtime_rides.sql"
@@ -148,20 +151,47 @@ def snapshot(count: int = 4, **extra) -> dict:
         "schemaVersion": 1,
         "unitSystem": "imperial",
         "courseTimezone": "America/Chicago",
-        "checkpoints": [{"name": f"CP {i}"} for i in range(count)],
+        "checkpoints": [
+            {
+                "kind": "ride" if i else "start",
+                "name": f"CP {i}",
+                "courseDistance": i * 10,
+                "plannedDeparture": T1,
+            }
+            for i in range(count)
+        ],
         **extra,
     }
 
 
-def start(client, name="Mishigami", **body) -> dict:
-    r = client.post(RIDES, json={"name": name, "snapshot": snapshot(), **body})
+def make_plan(client, name="Mishigami") -> str:
+    r = client.post(PLANS, json={"name": name, "payload": {"v": 1}})
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
+
+
+def start(client, name="Mishigami", plan_id=None, snap=None) -> dict:
+    """The ride of a new plan, or of the one given."""
+    body = {"plan_id": plan_id or make_plan(client, name), "snapshot": snap or snapshot()}
+    r = client.post(RIDES, json=body)
     assert r.status_code == 201, r.text
     return r.json()
 
 
-def log(client, ride_id, idx, arrived_at=ABSENT, departed_at=ABSENT, at=None):
+def place(idx: int) -> dict:
+    """Checkpoint idx of snapshot(), as a device names it."""
+    return {"kind": "ride" if idx else "start", "km": idx * 10 * 1.609344}
+
+
+def log(client, ride_id, idx, arrived_at=ABSENT, departed_at=ABSENT, at=None, **extra):
     """Send an edit made at `at` (default: now) with only the times given."""
-    body = {"at": at or datetime.now(timezone.utc).isoformat()}
+    body = {
+        "at": at or datetime.now(timezone.utc).isoformat(),
+        "revision": 1,
+        **extra,
+    }
+    if "place" not in body:
+        body["place"] = place(idx)
     if arrived_at is not ABSENT:
         body["arrived_at"] = arrived_at
     if departed_at is not ABSENT:
@@ -190,11 +220,15 @@ def assert_utc(value: str) -> None:
 
 ROUTES = [
     ("GET", "", None),
-    ("POST", "", {"name": "Ride", "snapshot": snapshot()}),
+    ("POST", "", {"plan_id": "nope", "snapshot": snapshot()}),
     ("GET", "/{id}", None),
-    ("PATCH", "/{id}", {"name": "Taken"}),
+    ("PATCH", "/{id}", {"finished": True}),
     ("DELETE", "/{id}", None),
-    ("PUT", "/{id}/checkins/1", {"at": E1, "arrived_at": T2}),
+    (
+        "PUT",
+        "/{id}/checkins/1",
+        {"at": E1, "arrived_at": T2, "revision": 1, "place": place(1)},
+    ),
 ]
 
 
@@ -240,15 +274,13 @@ def test_turning_the_flag_off_cuts_access(client, session_factory):
 
 def test_create_and_get(client):
     snap = snapshot(3, courseTimezone="América")
-    r = client.post(
-        RIDES, json={"name": "  Mishigami ", "source_plan_id": "p1", "snapshot": snap}
-    )
-    assert r.status_code == 201
-    ride = r.json()
+    plan_id = make_plan(client)
+    ride = start(client, plan_id=plan_id, snap=snap)
     assert ride["name"] == "Mishigami"
-    assert ride["source_plan_id"] == "p1"
+    assert ride["plan_id"] == plan_id
     assert ride["checkpoint_count"] == 3
     assert ride["logged_count"] == 0
+    assert ride["revision"] == 1
     assert ride["finished_at"] is None
     assert ride["snapshot"] == snap
     assert ride["checkins"] == []
@@ -257,8 +289,26 @@ def test_create_and_get(client):
     assert client.get(f"{RIDES}/{ride['id']}").json() == ride
 
 
-def test_source_plan_is_optional(client):
-    assert start(client)["source_plan_id"] is None
+def test_a_plan_has_one_ride_at_most(client):
+    plan_id = make_plan(client)
+    ride = start(client, plan_id=plan_id)
+    r = client.post(RIDES, json={"plan_id": plan_id, "snapshot": snapshot(3)})
+    assert r.status_code == 409
+    assert r.json()["detail"] == {"code": "ride_exists"}
+    assert client.get(f"{RIDES}/{ride['id']}").json() == ride
+    # Once it is gone there can be another.
+    client.delete(f"{RIDES}/{ride['id']}")
+    assert start(client, plan_id=plan_id)["id"] != ride["id"]
+
+
+def test_a_ride_needs_a_plan_of_your_own(client, other):
+    theirs = make_plan(other)
+    other.put(f"{PLANS}/{theirs}", json={"is_public": True})
+    for plan_id in (theirs, "nope"):
+        r = client.post(RIDES, json={"plan_id": plan_id, "snapshot": snapshot()})
+        assert r.status_code == 404
+    assert client.post(RIDES, json={"snapshot": snapshot()}).status_code == 422
+    assert client.get(RIDES).json()["items"] == []
 
 
 def test_list_order_counts_and_owner(client, other):
@@ -276,8 +326,8 @@ def test_list_order_counts_and_owner(client, other):
     assert second == items[0]["id"]
     for item in items:
         assert set(item) == {
-            "id", "name", "source_plan_id", "checkpoint_count", "logged_count",
-            "created_at", "updated_at", "finished_at",
+            "id", "name", "plan_id", "checkpoint_count", "revision",
+            "logged_count", "created_at", "updated_at", "finished_at",
         }
         assert_utc(item["created_at"])
         assert_utc(item["updated_at"])
@@ -288,34 +338,18 @@ def test_list_is_one_query_without_snapshots(client, statements):
         log(client, start(client, f"r{i}")["id"], 1, T1)
     statements.clear()
     assert len(client.get(RIDES).json()["items"]) == 3
-    about_rides = [s for s in statements if "realtime_rides" in s]
+    about_rides = [s for s in statements if "realtime_rides" in s or "race_plans" in s]
     assert len(about_rides) == 1
     assert "snapshot" not in about_rides[0]
 
 
-def test_rename_and_checkins_do_not_load_the_snapshot(client, statements):
+def test_finishing_and_checkins_do_not_load_the_snapshot(client, statements):
     ride_id = start(client)["id"]
     statements.clear()
-    client.patch(f"{RIDES}/{ride_id}", json={"name": "New"})
+    client.patch(f"{RIDES}/{ride_id}", json={"finished": True})
     log(client, ride_id, 1, T1)
     assert statements
     assert not [s for s in statements if "snapshot" in s]
-
-
-def test_creating_a_ride_leaves_race_plans_unchanged(client):
-    plan = client.post(rp.router.prefix, json={"name": "Plan", "payload": {"a": 1}})
-    before = client.get(rp.router.prefix).json()
-    assert before["total"] == 1
-    ride = start(client, source_plan_id=plan.json()["id"])
-    log(client, ride["id"], 1, T1)
-    assert client.get(rp.router.prefix).json() == before
-
-
-def test_deleting_the_plan_leaves_the_ride(client):
-    pid = client.post(rp.router.prefix, json={"name": "P", "payload": {}}).json()["id"]
-    ride = start(client, source_plan_id=pid)
-    assert client.delete(f"{rp.router.prefix}/{pid}").status_code == 204
-    assert client.get(f"{RIDES}/{ride['id']}").json() == ride
 
 
 # ── Create: validation ────────────────────────────────────────────────────────
@@ -336,24 +370,30 @@ def test_deleting_the_plan_leaves_the_ride(client):
         snapshot(0),
         snapshot(1),
         {**snapshot(), "checkpoints": [1, 2]},
+        {**snapshot(), "checkpoints": [{"kind": "start"}, {"kind": "ride"}]},
+        {**snapshot(), "checkpoints": [{"courseDistance": 0}, {"courseDistance": 9}]},
+        {**snapshot(), "checkpoints": [{"kind": "ride", "courseDistance": "9"}] * 2},
+        snapshot(unitSystem=None),
     ],
 )
 def test_bad_snapshot_is_refused(client, bad):
-    r = client.post(RIDES, json={"name": "Ride", "snapshot": bad})
+    ride = start(client)
+    body = {"plan_id": make_plan(client), "snapshot": bad}
+    assert client.post(RIDES, json=body).status_code == 422
+    r = save(client, ride, {"id": ride["id"], "action": "update", "snapshot": bad})
     assert r.status_code == 422
+    client.delete(f"{RIDES}/{ride['id']}")
     assert client.get(RIDES).json()["items"] == []
 
 
 def test_missing_snapshot_is_refused(client):
-    assert client.post(RIDES, json={"name": "Ride"}).status_code == 422
+    assert client.post(RIDES, json={"plan_id": make_plan(client)}).status_code == 422
 
 
 @pytest.mark.parametrize("value", ["NaN", "Infinity", '"\\ud800"'])
 def test_snapshot_values_that_cannot_be_stored_are_refused(client, value):
-    body = (
-        '{"name":"Ride","snapshot":{"schemaVersion":1,"checkpoints":[{},{}],"x":%s}}'
-        % value
-    )
+    body = json.dumps({"plan_id": make_plan(client), "snapshot": snapshot(x="?")})
+    body = body.replace('"?"', value)
     r = client.post(RIDES, content=body, headers={"Content-Type": "application/json"})
     assert r.status_code == 422
 
@@ -362,51 +402,33 @@ def test_snapshot_size_limit(client, monkeypatch):
     snap = snapshot(note="é" * 500)
     size = rp.payload_size(snap)
     monkeypatch.setattr(settings, "realtime_ride_max_snapshot_bytes", size)
-    assert client.post(RIDES, json={"name": "R", "snapshot": snap}).status_code == 201
+    start(client, snap=snap)
     monkeypatch.setattr(settings, "realtime_ride_max_snapshot_bytes", size - 1)
-    r = client.post(RIDES, json={"name": "R", "snapshot": snap})
+    r = client.post(RIDES, json={"plan_id": make_plan(client), "snapshot": snap})
     assert r.status_code == 413
     assert "too large" in r.json()["detail"]
 
 
-@pytest.mark.parametrize("name", ["", "   ", "x" * 256, "a\x00b", 5])
-def test_bad_name_is_refused(client, name):
-    r = client.post(RIDES, json={"name": name, "snapshot": snapshot()})
-    assert r.status_code == 422
-    ride = start(client)
-    r = client.patch(f"{RIDES}/{ride['id']}", json={"name": name})
-    assert r.status_code == 422
-    assert client.get(f"{RIDES}/{ride['id']}").json() == ride
-
-
-def test_longest_name_is_accepted(client):
-    assert start(client, "x" * 255)["name"] == "x" * 255
-
-
-def test_overlong_source_plan_id_is_refused(client):
-    body = {"name": "R", "snapshot": snapshot(), "source_plan_id": "x" * 37}
+@pytest.mark.parametrize("plan_id", ["x" * 37, "a\x00b", None, 5])
+def test_bad_plan_id_is_refused(client, plan_id):
+    body = {"plan_id": plan_id, "snapshot": snapshot()}
     assert client.post(RIDES, json=body).status_code == 422
 
 
-# ── Rename, finish, reopen, delete ────────────────────────────────────────────
+# ── Finish, reopen, delete ────────────────────────────────────────────────────
 
-def test_rename_finish_and_reopen(client):
+def test_finish_and_reopen(client):
     ride = start(client)
     url = f"{RIDES}/{ride['id']}"
     log(client, ride["id"], 1, T1)
     log(client, ride["id"], 2, None)  # a clear, so not counted
     tick()
 
-    renamed = client.patch(url, json={"name": " Take two "}).json()
-    assert renamed["name"] == "Take two"
-    assert renamed["logged_count"] == 1
-    assert renamed["finished_at"] is None
-    assert renamed["updated_at"] > ride["updated_at"]
-    assert "snapshot" not in renamed and "checkins" not in renamed
-
     finished = client.patch(url, json={"finished": True}).json()
     assert_utc(finished["finished_at"])
-    assert finished["name"] == "Take two"
+    assert finished["logged_count"] == 1
+    assert finished["updated_at"] > ride["updated_at"]
+    assert "snapshot" not in finished and "checkins" not in finished
     again = client.patch(url, json={"finished": True}).json()
     assert again["finished_at"] == finished["finished_at"]
 
@@ -424,10 +446,10 @@ def test_empty_patch_changes_nothing(client):
     assert client.get(f"{RIDES}/{ride['id']}").json() == ride
 
 
-def test_snapshot_cannot_be_changed(client):
+def test_only_saving_the_plan_changes_the_snapshot(client):
     ride = start(client)
     url = f"{RIDES}/{ride['id']}"
-    client.patch(url, json={"name": "New", "snapshot": snapshot(9), "checkpoint_count": 9})
+    client.patch(url, json={"snapshot": snapshot(9), "checkpoint_count": 9})
     after = client.get(url).json()
     assert after["snapshot"] == ride["snapshot"]
     assert after["checkpoint_count"] == ride["checkpoint_count"]
@@ -523,7 +545,7 @@ def test_edit_time_and_a_field_are_required(client, body):
 def test_index_out_of_range_is_refused(client, idx):
     ride = start(client)
     assert ride["checkpoint_count"] == 4
-    assert log(client, ride["id"], idx, T1).status_code == 422
+    assert log(client, ride["id"], idx, T1, place=place(1)).status_code == 422
 
 
 @pytest.mark.parametrize(
@@ -743,6 +765,301 @@ def test_puts_at_once(postgres_engine, tmp_path, edits, expected, row_exists):
         assert codes == [200, 200]
         assert times(client, ride_id) == expected
     engine.dispose()
+
+
+# ── The plan and its ride ─────────────────────────────────────────────────────
+
+CASES = json.loads(
+    (
+        Path(__file__).resolve().parents[2]
+        / "frontend/src/realtime/ridePlan.cases.json"
+    ).read_text(encoding="utf-8")
+)
+
+
+def expand(compact: dict) -> dict:
+    """The snapshot that a case in ridePlan.cases.json stands for."""
+    checkpoints = [
+        {
+            "kind": kind,
+            "courseDistance": distance,
+            "plannedArrival": arrival,
+            "plannedDeparture": departure,
+            "stop": {"name": stop[0], "address": ""} if stop else None,
+        }
+        for kind, distance, arrival, departure, *stop in compact["cps"]
+    ]
+    return {**snapshot(), "unitSystem": compact["unit"], "checkpoints": checkpoints}
+
+
+def save(client, ride, change=None, **body):
+    """Save the ride's plan with a new payload."""
+    body = {"payload": {"v": 2}, "ride": change, **body}
+    return client.put(f"{PLANS}/{ride['plan_id']}", json=body)
+
+
+def update(client, ride, snap):
+    return save(client, ride, {"id": ride["id"], "action": "update", "snapshot": snap})
+
+
+def payload(client, ride) -> dict:
+    return client.get(f"{PLANS}/{ride['plan_id']}").json()["payload"]
+
+
+@pytest.mark.parametrize("case", CASES, ids=lambda c: c["name"])
+def test_which_plan_changes_fit_the_ride(client, case):
+    old, new = expand(case["old"]), expand(case["new"])
+    ride = start(client, snap=old)
+    url = f"{RIDES}/{ride['id']}"
+    last = case["lastLogged"]
+    if last is not None:
+        km = place_of(old, last)[1]
+        spot = {"kind": old["checkpoints"][last]["kind"], "km": km}
+        field = "departed_at" if last == 0 else "arrived_at"
+        log(client, ride["id"], last, place=spot, **{field: T1})
+    if case["finished"]:
+        client.patch(url, json={"finished": True})
+    before = client.get(url).json()
+
+    r = update(client, ride, new)
+    after = client.get(url).json()
+    if case["reason"]:
+        assert r.status_code == 409
+        assert r.json()["detail"] == {"code": "ride_conflict", "reason": case["reason"]}
+        # Neither is saved.
+        assert after == before
+        assert payload(client, ride) == {"v": 1}
+    else:
+        assert r.status_code == 200, r.text
+        assert r.json()["ride"] == after
+        assert after["snapshot"] == new
+        assert after["checkpoint_count"] == len(new["checkpoints"])
+        assert after["revision"] == (1 if new == old else 2)
+        assert after["checkins"] == before["checkins"]
+        assert payload(client, ride) == {"v": 2}
+
+
+@pytest.mark.parametrize("change", [None, {"id": "another", "action": "erase"}])
+def test_a_new_payload_must_say_what_happens_to_the_ride(client, change):
+    ride = start(client)
+    r = save(client, ride, change)
+    assert r.status_code == 409
+    assert r.json()["detail"]["code"] == "ride_exists"
+    assert payload(client, ride) == {"v": 1}
+    assert client.get(f"{RIDES}/{ride['id']}").json() == ride
+
+
+def test_other_plan_changes_leave_the_ride_alone(client):
+    ride = start(client)
+    url = f"{PLANS}/{ride['plan_id']}"
+    r = client.put(url, json={"name": "Renamed", "is_public": True})
+    assert r.status_code == 200
+    # The ride goes by its plan's name.
+    assert client.get(f"{RIDES}/{ride['id']}").json() == {**ride, "name": "Renamed"}
+
+
+def test_keep_saves_only_the_plan(client):
+    ride = start(client)
+    r = save(client, ride, {"id": ride["id"], "action": "keep"})
+    assert r.status_code == 200
+    assert r.json()["ride"] == ride
+    assert payload(client, ride) == {"v": 2}
+
+
+def test_erase_deletes_the_ride_and_saves_the_plan(client, session_factory):
+    ride = start(client)
+    log(client, ride["id"], 1, T1)
+    r = save(client, ride, {"id": ride["id"], "action": "erase"})
+    assert r.status_code == 200
+    assert r.json()["ride"] is None
+    assert payload(client, ride) == {"v": 2}
+    assert client.get(RIDES).json()["items"] == []
+    with session_factory() as s:
+        assert s.query(RealtimeCheckin).count() == 0
+
+
+def test_a_plan_without_a_ride_saves_as_before(client):
+    plan_id = make_plan(client)
+    # A ride that was erased on another device meanwhile is no obstacle.
+    for change in (None, {"id": "gone", "action": "update", "snapshot": snapshot()}):
+        r = client.put(f"{PLANS}/{plan_id}", json={"payload": {"v": 3}, "ride": change})
+        assert r.status_code == 200
+        assert r.json()["ride"] is None
+
+
+def test_without_the_flag_a_plan_saves_and_its_ride_stays(client, session_factory):
+    ride = start(client)
+    with session_factory() as s:
+        s.get(UserFlags, "u1").enable_realtime_view = False
+        s.commit()
+    r = save(client, ride)
+    assert r.status_code == 200
+    assert r.json()["ride"] is None
+    with session_factory() as s:
+        assert s.query(RealtimeRide).one().revision == 1
+
+
+def test_deleting_a_plan_deletes_its_ride_only(client, session_factory):
+    gone, kept = start(client), start(client)
+    for ride in (gone, kept):
+        log(client, ride["id"], 1, T1)
+    assert client.delete(f"{PLANS}/{gone['plan_id']}").status_code == 204
+    assert client.get(f"{RIDES}/{gone['id']}").status_code == 404
+    with session_factory() as s:
+        assert [c.ride_id for c in s.query(RealtimeCheckin)] == [kept["id"]]
+
+
+def test_only_the_owner_can_change_a_plan_or_its_ride(client, other):
+    ride = start(client)
+    client.put(f"{PLANS}/{ride['plan_id']}", json={"is_public": True})
+    erase = {"id": ride["id"], "action": "erase"}
+    assert save(other, ride, erase).status_code == 403
+    assert other.delete(f"{PLANS}/{ride['plan_id']}").status_code == 403
+    assert "ride" not in other.get(f"{PLANS}/{ride['plan_id']}").json()
+    assert client.get(f"{RIDES}/{ride['id']}").status_code == 200
+
+
+def test_plan_list_shows_each_ride(client, statements):
+    ride = start(client, "with")
+    make_plan(client, "without")
+    log(client, ride["id"], 1, T1)
+    log(client, ride["id"], 2, None)
+    statements.clear()
+    plans = {p["name"]: p["ride"] for p in client.get(PLANS).json()["items"]}
+    assert not [s for s in statements if "snapshot" in s]
+    assert plans["without"] is None
+    assert plans["with"]["id"] == ride["id"]
+    assert plans["with"]["logged_count"] == 1
+    assert plans["with"]["finished_at"] is None
+
+
+# ── Times logged before the plan changed ──────────────────────────────────────
+
+def test_a_time_from_before_the_change_goes_to_the_same_place_only(client):
+    ride = start(client)
+    log(client, ride["id"], 0, None, T1)
+    changed = snapshot()
+    del changed["checkpoints"][2]  # now 0, 10 and 30 miles
+    assert update(client, ride, changed).status_code == 200
+
+    # A phone that hasn't seen the change. Checkpoint 1 is where it was.
+    assert log(client, ride["id"], 1, T1).status_code == 200
+    # 2 is another place now, and there is no 3.
+    for idx in (2, 3):
+        r = log(client, ride["id"], idx, T2)
+        assert r.status_code == 409
+        assert r.json()["detail"] == {"code": "ride_changed", "revision": 2}
+
+
+def test_a_departure_from_what_is_now_the_finish_is_sent_back(client):
+    ride = start(client)
+    changed = snapshot()
+    del changed["checkpoints"][3]  # 2 is the finish now
+    assert update(client, ride, changed).status_code == 200
+    # Not a 422: the phone would take that as final for the arrival too.
+    r = log(client, ride["id"], 2, T1, T2)
+    assert r.status_code == 409
+    assert r.json()["detail"] == {"code": "ride_changed", "revision": 2}
+    assert log(client, ride["id"], 2, T1).status_code == 200
+
+
+def test_a_clear_outlives_a_change_while_its_number_is_the_same_place(client):
+    ride = start(client)
+    first, later = T1, T2
+    for idx in (1, 2):
+        log(client, ride["id"], idx, None, at=later)
+    changed = snapshot()
+    del changed["checkpoints"][2]
+    assert update(client, ride, changed).status_code == 200
+    # Older times that come in late: 1 stays cleared, and 2 starts afresh.
+    log(client, ride["id"], 1, T1, at=first, revision=2)
+    assert times(client, ride["id"], 1) is None
+    log(client, ride["id"], 2, T1, at=first, revision=2, place={"kind": "ride", "km": 30 * 1.609344})
+    assert times(client, ride["id"], 2) is not None
+    # It asks for the ride, and finds the finish at 2.
+    assert log(client, ride["id"], 2, T2, revision=2, place=place(3)).status_code == 200
+    assert times(client, ride["id"], 2) == (T2, None)
+
+
+def test_a_clear_is_forgotten_when_its_number_may_be_another_place(client):
+    ride = start(client)
+    log(client, ride["id"], 1, T1)
+    log(client, ride["id"], 2, T1, at=E1)
+    log(client, ride["id"], 2, None, at=E3)
+    changed = snapshot()
+    changed["checkpoints"][2]["courseDistance"] = 15
+    assert update(client, ride, changed).status_code == 200
+    spot = {"kind": "ride", "km": 15 * 1.609344}
+    log(client, ride["id"], 2, T2, at=E2, revision=2, place=spot)
+    assert times(client, ride["id"], 2) == (T2, None)
+
+
+@pytest.mark.parametrize("bad", [{"revision": None}, {"place": None}, {"place": {"kind": "ride"}}])
+def test_a_time_needs_its_revision_and_place(client, bad):
+    assert log(client, start(client)["id"], 1, T1, **bad).status_code == 422
+
+
+# ── At the same time ──────────────────────────────────────────────────────────
+
+def at_once(engine, held: str, *requests) -> list[int]:
+    """Send requests on separate connections, held until each reaches a
+    statement containing all of `held`. Returns their status codes."""
+    barrier = threading.Barrier(len(requests), timeout=10)
+    codes: list[int] = [0] * len(requests)
+
+    def hold(conn, cursor, sql, *rest):
+        if all(part in sql for part in held.split("|")):
+            barrier.wait()
+
+    def send(i, request):
+        codes[i] = request().status_code
+
+    event.listen(engine, "before_cursor_execute", hold)
+    threads = [threading.Thread(target=send, args=r) for r in enumerate(requests)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(30)
+    event.remove(engine, "before_cursor_execute", hold)
+    return codes
+
+
+def test_two_starts_at_once_make_one_ride(postgres_engine, tmp_path):
+    engine = postgres_engine or create_engine(
+        f"sqlite:///{tmp_path / 'rides.db'}", connect_args={"check_same_thread": False}
+    )
+    app, _ = build_app(engine)
+    held = "race_plans|FOR UPDATE" if postgres_engine else "INSERT INTO realtime_rides"
+    for _ in range(5):
+        body = {"plan_id": make_plan(as_user(app, "u1")), "snapshot": snapshot()}
+        starts = [lambda: as_user(app, "u1").post(RIDES, json=body)] * 2
+        assert sorted(at_once(engine, held, *starts)) == [201, 409]
+    assert len(as_user(app, "u1").get(RIDES).json()["items"]) == 5
+    engine.dispose()
+
+
+def test_a_time_logged_during_a_plan_change(postgres_engine):
+    """Either the time is in first and the change is refused, or the change is
+    in first and the time is: never a time at a place that is gone."""
+    if not postgres_engine:
+        pytest.skip("SQLite has no row locks")
+    app, _ = build_app(postgres_engine)
+    client = as_user(app, "u1")
+    changed = snapshot()
+    del changed["checkpoints"][1]
+    for _ in range(12):
+        ride = start(client)
+        codes = at_once(
+            postgres_engine,
+            "realtime_rides|FOR UPDATE",
+            lambda: update(as_user(app, "u1"), ride, changed),
+            lambda: log(as_user(app, "u1"), ride["id"], 1, T1),
+        )
+        after = client.get(f"{RIDES}/{ride['id']}").json()
+        assert (tuple(codes), after["revision"], after["logged_count"]) in (
+            ((200, 409), 2, 0),
+            ((409, 200), 1, 1),
+        )
 
 
 # ── App and migration ─────────────────────────────────────────────────────────

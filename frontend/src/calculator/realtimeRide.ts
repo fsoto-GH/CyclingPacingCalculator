@@ -1,5 +1,5 @@
 /**
- * Realtime rides: the frozen copy of a plan, and what the logged times mean
+ * Realtime rides: the copy of a plan's checkpoints, and what the logged times mean
  * for the rest of it.
  *
  * Every later time is the planned one moved by the current delay, so sleep,
@@ -32,6 +32,7 @@ import type {
   StopEvaluation,
   StopRef,
 } from "../realtime/types";
+import { interpolateLatLon } from "./gpxParser";
 import { kmPerUnit, locateIntermediateStop } from "./intermediateStop";
 
 /** Within this of the plan counts as on time. */
@@ -68,6 +69,7 @@ function copyStop(stop: RestStopForm | IntermediateRestStopForm): RideStop {
     allDays: { ...stop.allDays },
     perDay: (stop.perDay ?? []).map((d) => ({ ...d })),
     ...(stop.hoursCheckedAt ? { hoursCheckedAt: stop.hoursCheckedAt } : {}),
+    ...(stop.lat != null && stop.lon != null ? { lat: stop.lat, lon: stop.lon } : {}),
   };
 }
 
@@ -101,8 +103,8 @@ function checkpointName(
 }
 
 /**
- * Freeze a plan's checkpoints. `result` must be calculated from this same
- * form. The route is only used to place intermediate stops.
+ * Copy a plan's checkpoints. `result` must be calculated from this same form.
+ * The route is only used to place checkpoints and intermediate stops.
  */
 export function buildRideSnapshot(
   form: CourseForm,
@@ -136,6 +138,7 @@ export function buildRideSnapshot(
       timezone: form.timezone,
       stop: null,
       intermediateStop: null,
+      ...(gpxTrack?.[0] ? { lat: gpxTrack[0].lat, lon: gpxTrack[0].lon } : {}),
     },
   ];
 
@@ -178,6 +181,10 @@ export function buildRideSnapshot(
       };
     }
 
+    const endKm = gpxProfiles?.[segIdx]?.[splitIdx]?.endKm;
+    const end =
+      gpxTrack && endKm != null ? interpolateLatLon(gpxTrack, endKm) : null;
+
     checkpoints.push({
       kind: transit ? "transit" : "ride",
       segIdx,
@@ -197,6 +204,7 @@ export function buildRideSnapshot(
       timezone,
       stop: formSplit?.rest_stop?.enabled ? copyStop(formSplit.rest_stop) : null,
       intermediateStop,
+      ...(end ? { lat: end.lat, lon: end.lon } : {}),
     });
   });
 

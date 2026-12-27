@@ -9,6 +9,11 @@
  * per field. So requests may arrive late, twice or from several tabs, and
  * answers are merged here by `updated_at` rather than in the order they come.
  *
+ * A ride changes with its plan, perhaps on another device, and its checkpoints
+ * are numbered anew. So an edit also carries the place it is about. When a new
+ * copy of the ride comes in, unsent edits move to that place's new number; one
+ * whose place is gone is set aside as a stray, for the rider to decide on.
+ *
  * Everything is keyed by user, and requests name the user they are for, so one
  * account's rides are never shown to, or sent as, another.
  */
@@ -21,6 +26,7 @@ import {
   putCheckin,
   type CheckinEdit,
 } from "../api";
+import { findPlace, placeOf, withPlaceNames, type Place } from "./ridePlan";
 import type {
   Checkin,
   CheckinDto,
@@ -63,6 +69,15 @@ interface StoredRide extends Stored {
 interface StoredEdit extends Stored {
   /** UTC ISO, or null to clear the field. */
   value: string | null;
+  planId: string;
+  /** The ride's revision that the checkpoint's number is from. */
+  revision: number;
+  place: Place;
+}
+
+/** Times logged at a place that isn't in the ride any more. */
+interface StoredStray extends Stored, Checkin {
+  place: Place;
 }
 
 /** What storage couldn't take. */
@@ -139,10 +154,12 @@ function keysWithPrefix(prefix: string): string[] {
 }
 
 const userPrefix = (userId: string) => `${PREFIX}${userId}:`;
-const openKey = (userId: string) => `${userPrefix(userId)}open`;
 const rideKey = (userId: string, rideId: string) =>
   `${userPrefix(userId)}ride:${rideId}`;
 const unsentPrefix = (userId: string) => `${userPrefix(userId)}unsent:`;
+const editKey = (userId: string, rideId: string, idx: number, field: Field) =>
+  `${unsentPrefix(userId)}${rideId}:${idx}:${field}`;
+const strayPrefix = (userId: string) => `${userPrefix(userId)}stray:`;
 
 const time = (iso: string) => Date.parse(iso);
 
@@ -154,6 +171,7 @@ function asRide(value: unknown, rideId?: string): RideDto | null {
   if (
     typeof ride?.id !== "string" ||
     (rideId !== undefined && ride.id !== rideId) ||
+    typeof ride.plan_id !== "string" ||
     ride.snapshot?.schemaVersion !== 1 ||
     !Array.isArray(ride.snapshot.checkpoints) ||
     !Array.isArray(ride.checkins)
@@ -204,6 +222,8 @@ const isNewer = (a: { updated_at: string }, b: { updated_at: string }) =>
  */
 function mergeRide(known: RideDto | undefined, ride: RideDto): RideDto {
   if (!known) return ride;
+  // An answer from before a change of plan that is already known here.
+  if (known.revision > ride.revision) return known;
   const rows = new Map(ride.checkins.map((row) => [row.checkpoint_idx, row]));
   for (const row of known.checkins) {
     if (isNewer(row, rows.get(row.checkpoint_idx) ?? ride)) {
@@ -211,7 +231,21 @@ function mergeRide(known: RideDto | undefined, ride: RideDto): RideDto {
     }
   }
   const summary = isNewer(known, ride) ? summaryOf(known) : ride;
-  return { ...ride, ...summary, checkins: [...rows.values()] };
+  const { revision, checkpoint_count } = ride;
+  return {
+    ...ride,
+    ...summary,
+    revision,
+    checkpoint_count,
+    checkins: [...rows.values()],
+  };
+}
+
+/** Takes in the server's copy of a ride, and moves unsent times with it. */
+function adoptRide(userId: string, ride: RideDto): void {
+  const merged = mergeRide(readRide(userId, ride.id)?.ride, ride);
+  writeRide(userId, merged);
+  moveEdits(userId, merged);
 }
 
 /** Drops finished rides last stored before then, never one with unsent times. */
@@ -224,7 +258,8 @@ function pruneRides(maxAgeMs: number): void {
       stored?.ride.finished_at &&
       stored.at <= cutoff &&
       !users.get(userId)?.channels.get(rideId)?.viewers &&
-      unsentEdits(userId, rideId).length === 0
+      unsentEdits(userId, rideId).length === 0 &&
+      strays(userId, rideId).length === 0
     ) {
       remove(key);
     }
@@ -250,9 +285,15 @@ function unsentEdits(userId: string, rideId?: string): Edit[] {
   for (const key of keysWithPrefix(rideId ? `${prefix}${rideId}:` : prefix)) {
     const [ride, idx, field] = key.slice(prefix.length).split(":");
     const edit = read<StoredEdit>(key);
-    if (edit && field in FIELDS) {
-      const { at, value = null } = edit;
-      edits.push({ key, rideId: ride, idx: Number(idx), field: field as Field, at, value });
+    if (edit?.place && field in FIELDS) {
+      edits.push({
+        ...edit,
+        value: edit.value ?? null,
+        key,
+        rideId: ride,
+        idx: Number(idx),
+        field: field as Field,
+      });
     }
   }
   return edits.sort((a, b) => a.at - b.at);
@@ -270,6 +311,56 @@ function nextEditTime(row: CheckinDto | undefined): number {
   );
   write(CLOCK_KEY, { at });
   return at;
+}
+
+/** Gives unsent edits the numbers that their places have in this ride. */
+function moveEdits(userId: string, { id, revision, snapshot }: RideDto): void {
+  const edits = unsentEdits(userId, id);
+  if (edits.every((edit) => edit.revision === revision)) return;
+  const moved = new Map<string, StoredEdit>();
+  for (const edit of edits) {
+    const { at, value, planId, field } = edit;
+    const idx =
+      edit.revision === revision ? edit.idx : findPlace(snapshot, edit.place, edit.idx);
+    if (idx === null) setAside(userId, id, edit);
+    // A place that has become the finish has no departure.
+    else if (field === "arrivedAt" || idx < snapshot.checkpoints.length - 1) {
+      const place = placeOf(snapshot, idx);
+      moved.set(editKey(userId, id, idx, field), { at, value, planId, revision, place });
+    }
+  }
+  for (const [key, edit] of moved) write(key, edit);
+  for (const { key } of edits) if (!moved.has(key)) remove(key);
+}
+
+// ── Strays: times whose place is gone from the ride ──
+
+interface Stray extends StoredStray {
+  key: string;
+}
+
+function strays(userId: string, rideId?: string): Stray[] {
+  const prefix = strayPrefix(userId);
+  return keysWithPrefix(rideId ? `${prefix}${rideId}:` : prefix)
+    .map((key) => ({ ...read<StoredStray>(key)!, key }))
+    .filter((stray) => stray.place && (stray.arrivedAt || stray.departedAt))
+    .sort((a, b) => a.place.km - b.place.km);
+}
+
+/** Keeps an edit's time with the ride, off the checkpoints. */
+function setAside(userId: string, rideId: string, edit: Edit): void {
+  const { place, field, value, at } = edit;
+  if (!value) return; // It cleared a time that is gone anyway.
+  const key = `${strayPrefix(userId)}${rideId}:${place.kind}@${place.km.toFixed(2)}`;
+  const known = read<StoredStray>(key);
+  const stray: StoredStray = {
+    arrivedAt: known?.arrivedAt ?? null,
+    departedAt: known?.departedAt ?? null,
+    [field]: value,
+    place,
+    at: Math.max(at, known?.at ?? 0),
+  };
+  write(key, stray);
 }
 
 const forgottenAt = () => read(FORGOTTEN_KEY)?.at ?? 0;
@@ -316,6 +407,19 @@ const isUnsent = (err: unknown) =>
 /** Other 404s come from a proxy, or a server without these routes. */
 function isGone(err: unknown): boolean {
   return statusOf(err) === 404 && detailOf(err) === "Ride not found";
+}
+
+/** The `code` in a refusal, e.g. "ride_exists". */
+export function refusalCode(err: unknown): string | null {
+  const detail = detailOf(err) as { code?: unknown } | null | undefined;
+  return statusOf(err) === 409 && typeof detail?.code === "string" ? detail.code : null;
+}
+
+/** The ride changed with its plan, and the checkpoint isn't where it was. */
+function isMoved(err: unknown, revision: number): boolean {
+  const detail = detailOf(err) as { revision?: unknown } | null | undefined;
+  // Only a later one has news. Loading for any other would go round in circles.
+  return refusalCode(err) === "ride_changed" && Number(detail?.revision) > revision;
 }
 
 /** Nothing was decided: no answer, no session, or a server that is struggling. */
@@ -378,6 +482,8 @@ class RideChannel {
   readonly refused = new Map<string, { at: number; message: string }>();
   /** Stays set until a load succeeds, or can't. */
   private needsLoad = false;
+  /** Load even if nobody is looking: unsent times wait for the new numbers. */
+  private mustLoad = false;
   private loading = false;
   /** A time was saved with no copy of the ride here to note it in. */
   private savedUnseen = false;
@@ -418,8 +524,15 @@ class RideChannel {
     this.run();
   }
 
+  /** What is shown has been replaced on the server. */
+  reload(): void {
+    this.needsLoad = true;
+    this.run();
+  }
+
   forget(): void {
     this.stop();
+    this.mustLoad = false;
     this.refused.clear();
     this.loadError = null;
   }
@@ -472,6 +585,10 @@ class RideChannel {
       try {
         await this.put(idx, at, edits);
       } catch (err) {
+        if (isMoved(err, edits[0].revision)) {
+          this.needsLoad = this.mustLoad = true;
+          break;
+        }
         if (!isTemporary(err)) {
           this.refuse(err, edits);
           continue;
@@ -484,12 +601,18 @@ class RideChannel {
     }
     this.sending = false;
     if (failed) this.runLater();
+    if (this.mustLoad) void this.load();
     notify();
   }
 
   private async put(idx: number, at: number, edits: Edit[]): Promise<void> {
     const { user, rideId } = this;
-    const edit: CheckinEdit = { at: new Date(at).toISOString() };
+    const { revision, place } = edits[0];
+    const edit: CheckinEdit = {
+      at: new Date(at).toISOString(),
+      revision,
+      place: { kind: place.kind, km: place.km },
+    };
     for (const { field, value } of edits) edit[FIELDS[field]] = value;
     const row = await putCheckin(rideId, idx, edit, { userId: user.id });
     // A sign-in page or proxy can answer 200 without saving anything.
@@ -522,7 +645,8 @@ class RideChannel {
 
   private async load(): Promise<void> {
     const { user, rideId } = this;
-    if (!this.needsLoad || this.loading || !this.viewers) return;
+    if (!this.needsLoad || this.loading) return;
+    if (!this.viewers && !this.mustLoad) return;
     if (!user.active || user.deleted.has(rideId)) return;
     this.loading = true;
     this.savedUnseen = false;
@@ -534,8 +658,8 @@ class RideChannel {
       const ride = asRide(await getRide(rideId, { userId: user.id }), rideId);
       if (!ride) throw new Error("Unexpected answer for a ride.");
       if (dropped()) return;
-      writeRide(user.id, mergeRide(readRide(user.id, rideId)?.ride, ride));
-      this.needsLoad = false;
+      adoptRide(user.id, ride);
+      this.needsLoad = this.mustLoad = false;
       this.loadError = null;
       this.loadedAt = Date.now();
       this.refused.clear();
@@ -550,6 +674,7 @@ class RideChannel {
       this.loadError = { message, temporary };
       this.needsLoad = temporary;
       if (temporary) this.runLater();
+      else this.mustLoad = false;
     } finally {
       this.loading = false;
       notify();
@@ -565,7 +690,7 @@ class UserSync {
   readonly deleted = new Set<string>();
   list: RideSummaryDto[] | null = null;
   listedAt = 0;
-  listLoading = false;
+  private listing: Promise<void> | null = null;
   listError: unknown = null;
   listViewers = 0;
   /** Mounted hooks and providers. Nothing is sent or timed at zero. */
@@ -628,10 +753,24 @@ class UserSync {
     for (const channel of this.channels.values()) channel.forget();
   }
 
-  async loadList(): Promise<void> {
-    if (this.listLoading || !this.active) return;
-    this.listLoading = true;
-    notify();
+  get listLoading(): boolean {
+    return this.listing !== null;
+  }
+
+  /** Loads the list, or waits for the load that is under way. */
+  loadList(): Promise<void> {
+    if (!this.listing) {
+      if (!this.active) return Promise.resolve();
+      this.listing = this.fetchList().finally(() => {
+        this.listing = null;
+        notify();
+      });
+      notify();
+    }
+    return this.listing;
+  }
+
+  private async fetchList(): Promise<void> {
     const startedAt = Date.now();
     const signedOut = signOutCheck();
     const dropped = () => signedOut() || !this.active;
@@ -647,11 +786,17 @@ class UserSync {
       this.listedAt = startedAt;
       this.listError = null;
       const listed = new Map(rides.map((ride) => [ride.id, ride]));
+      // Times logged in a ride that was erased on another device go to the
+      // plan's new ride, if it has one, for the rider to look at.
+      for (const edit of unsentEdits(this.id)) {
+        const next = rides.find((ride) => ride.plan_id === edit.planId);
+        if (listed.has(edit.rideId) || edit.at >= startedAt || !next) continue;
+        setAside(this.id, next.id, edit);
+        remove(edit.key, edit.at);
+      }
       for (const { ride, at } of storedRides(this.id)) {
         const summary = listed.get(ride.id);
-        if (summary) {
-          if (isNewer(summary, ride)) writeRide(this.id, { ...ride, ...summary });
-        }
+        if (summary) this.take(summary, ride);
         // Deleted on another device. Unsent times and an open ride stay.
         else if (
           at < startedAt &&
@@ -663,9 +808,6 @@ class UserSync {
       }
     } catch (err) {
       if (!dropped()) this.listError = err;
-    } finally {
-      this.listLoading = false;
-      notify();
     }
   }
 
@@ -675,7 +817,21 @@ class UserSync {
       ride.id === summary.id && !isNewer(ride, summary) ? summary : ride;
     this.list = this.list?.map(newest) ?? null;
     const ride = readRide(this.id, summary.id)?.ride;
-    if (ride && !isNewer(ride, summary)) writeRide(this.id, { ...ride, ...summary });
+    if (ride) this.take(summary, ride);
+  }
+
+  private take(summary: RideSummaryDto, ride: RideDto): void {
+    if (isNewer(ride, summary)) return;
+    if (summary.revision !== ride.revision) {
+      // It has other checkpoints now, which a summary doesn't hold.
+      if (this.channels.get(ride.id)?.viewers) this.channel(ride.id).reload();
+    } else if (
+      summary.updated_at !== ride.updated_at ||
+      summary.finished_at !== ride.finished_at ||
+      summary.name !== ride.name
+    ) {
+      writeRide(this.id, { ...ride, ...summary });
+    }
   }
 }
 
@@ -750,9 +906,40 @@ function mergedCheckins(ride: RideDto | undefined, edits: Edit[]): Checkins {
   return checkins;
 }
 
+/** Times logged at a place that isn't in the ride any more. */
+export interface StrayTime extends Checkin {
+  key: string;
+  place: Place;
+  /** A checkpoint close by with no time yet, where the rider can use them. */
+  nearIdx: number | null;
+}
+
+/** Further apart than this, one place's time says nothing about the other. */
+const NEAR_KM = 16;
+
+function nearestUnlogged(
+  { snapshot }: RideDto,
+  checkins: Checkins,
+  stray: Stray,
+): number | null {
+  const last = snapshot.checkpoints.length - 1;
+  let best: number | null = null;
+  let bestKm = NEAR_KM;
+  snapshot.checkpoints.forEach((_, idx) => {
+    const usable =
+      idx === 0
+        ? stray.place.kind === "start"
+        : stray.place.kind !== "start" && (stray.arrivedAt || idx < last);
+    const km = Math.abs(placeOf(snapshot, idx).km - stray.place.km);
+    if (usable && !checkins[idx] && km <= bestKm) [best, bestKm] = [idx, km];
+  });
+  return best;
+}
+
 export interface RideView {
   ride: RideDto | null;
   checkins: Checkins;
+  strays: StrayTime[];
   loading: boolean;
   error: string | null;
   sync: SyncState;
@@ -777,9 +964,16 @@ export function rideView(userId: string, rideId: string): RideView {
   const ride = readRide(userId, rideId)?.ride;
   const edits = unsentEdits(userId, rideId);
   const loadError = channel?.loadError;
+  const checkins = mergedCheckins(ride, edits);
   return {
     ride: ride ?? null,
-    checkins: mergedCheckins(ride, edits),
+    checkins,
+    strays: ride
+      ? strays(userId, rideId).map((stray) => ({
+          ...stray,
+          nearIdx: nearestUnlogged(ride, checkins, stray),
+        }))
+      : [],
     loading: !ride && !loadError,
     // Without a signal the local copy is all there is, and that is fine.
     error: loadError && (!ride || !loadError.temporary) ? loadError.message : null,
@@ -833,6 +1027,32 @@ export function rideListView(userId: string): RideListView {
   };
 }
 
+export interface PlanRideView {
+  /** The plan's ride, or null if it has none, or none is known yet. */
+  ride: RideSummaryDto | null;
+  /** Whether the server has said which rides there are. */
+  known: boolean;
+  /** Unfinished rides of other plans, newest first. */
+  others: RideSummaryDto[];
+  loading: boolean;
+  error: string | null;
+}
+
+/** Which ride belongs to the plan that is open. */
+export function planRideView(userId: string, planId: string | null): PlanRideView {
+  const { rides, loading, error } = rideListView(userId);
+  const listed = new Set(users.get(userId)?.list?.map((ride) => ride.id));
+  // One that was erased elsewhere can linger here while it has unsent times.
+  const mine = rides?.filter((ride) => ride.plan_id === planId) ?? [];
+  return {
+    ride: mine.find((ride) => listed.has(ride.id)) ?? mine[0] ?? null,
+    known: !!users.get(userId)?.list,
+    others: rides?.filter((ride) => ride.plan_id !== planId && !ride.finished_at) ?? [],
+    loading,
+    error,
+  };
+}
+
 // ── Actions ──
 
 /** Sends this user's logged times until released, whatever is on screen. */
@@ -870,10 +1090,34 @@ export function watchRideList(userId: string): () => void {
   };
 }
 
-export function refreshRides(userId: string): void {
+export function refreshRides(userId: string): Promise<void> {
   const user = userSync(userId);
   user.sendAll();
-  void user.loadList();
+  return user.loadList();
+}
+
+/** The ride as it is on the server now, or null if it is gone. */
+export async function fetchRide(
+  userId: string,
+  rideId: string,
+): Promise<RideView | null> {
+  const signedOut = signOutCheck();
+  try {
+    const ride = asRide(await getRide(rideId, { userId }), rideId);
+    if (!ride || signedOut()) throw new Error("Unexpected answer for a ride.");
+    tookRide(userId, ride);
+    return rideView(userId, rideId);
+  } catch (err) {
+    if (isGone(err)) return null;
+    throw err;
+  }
+}
+
+/** The server answered with this ride, e.g. after its plan was saved. */
+export function tookRide(userId: string, ride: RideDto): void {
+  adoptRide(userId, ride);
+  notify();
+  userSync(userId).channel(ride.id).run();
 }
 
 function sameInstant(a: string | null, b: string | null): boolean {
@@ -892,59 +1136,88 @@ export function logCheckin(
 ): void {
   const channel = userSync(userId).channel(rideId);
   const ride = readRide(userId, rideId)?.ride;
+  if (!ride?.snapshot.checkpoints[idx]) return; // It isn't on screen either.
+  const { plan_id: planId, revision, snapshot } = ride;
+  // Named as on screen, in case it has to be shown on its own later.
+  const place = placeOf(withPlaceNames(snapshot), idx);
   const seen = mergedCheckins(ride, unsentEdits(userId, rideId))[idx];
   let at: number | undefined;
   for (const field of Object.keys(FIELDS) as Field[]) {
-    const key = `${unsentPrefix(userId)}${rideId}:${idx}:${field}`;
+    const key = editKey(userId, rideId, idx, field);
     const value = checkin?.[field] || null;
     // Saving a refused time again is a new try.
     channel.refused.delete(key);
     if (sameInstant(value, seen?.[field] ?? null)) continue;
-    at ??= nextEditTime(ride?.checkins.find((row) => row.checkpoint_idx === idx));
-    const edit: StoredEdit = { at, value };
+    at ??= nextEditTime(ride.checkins.find((row) => row.checkpoint_idx === idx));
+    const edit: StoredEdit = { at, value, planId, revision, place };
     write(key, edit);
   }
   notify();
   channel.run();
 }
 
+export function discardStray(key: string): void {
+  remove(key);
+  notify();
+}
+
+/** Uses a stray's times at another checkpoint, which has none. */
+export function takeStray(
+  userId: string,
+  rideId: string,
+  key: string,
+  idx: number,
+): void {
+  const stray = read<StoredStray>(key);
+  const last = (readRide(userId, rideId)?.ride.snapshot.checkpoints.length ?? 0) - 1;
+  if (!stray || idx > last) return;
+  logCheckin(userId, rideId, idx, {
+    arrivedAt: stray.arrivedAt,
+    departedAt: idx === last ? null : stray.departedAt,
+  });
+  discardStray(key);
+}
+
 export function retryRide(userId: string, rideId: string): void {
   userSync(userId).channel(rideId).retry();
 }
 
+/** Starts the plan's ride. Rejects with a message if it has one already. */
 export async function startRide(
   userId: string,
-  input: { name: string; sourcePlanId: string | null; snapshot: RideSnapshot },
-): Promise<RideDto> {
+  planId: string,
+  snapshot: RideSnapshot,
+): Promise<void> {
+  const failed = "Couldn't start the ride";
   const signedOut = signOutCheck();
   if (navigator.onLine === false) {
     throw new Error(
-      "Couldn't start the ride. Starting one needs a connection, and this device is offline.",
+      `${failed}. Starting one needs a connection, and this device is offline.`,
     );
   }
   try {
-    const ride = asRide(
-      await createRide(
-        {
-          name: input.name,
-          source_plan_id: input.sourcePlanId,
-          snapshot: input.snapshot,
-        },
-        { userId },
-      ),
-    );
+    const ride = asRide(await createRide({ plan_id: planId, snapshot }, { userId }));
     if (!ride) throw new Error("Unexpected answer to a new ride.");
     if (!signedOut()) writeRide(userId, ride);
     notify();
-    return ride;
   } catch (err) {
-    if (!mayHaveArrived(err)) {
-      throw new Error(errorMessage(err, "Couldn't start the ride"));
+    const exists = refusalCode(err) === "ride_exists";
+    if (!exists && !mayHaveArrived(err)) {
+      throw new Error(
+        detailOf(err) === "Race plan not found"
+          ? `${failed}. This plan is no longer on the server. Save it again first.`
+          : errorMessage(err, failed),
+      );
     }
-    void userSync(userId).loadList();
-    throw new Error(
-      "The server didn't answer, so the ride may have been created anyway. Check your list of rides before trying again.",
-    );
+    await refreshRides(userId);
+    if (exists) {
+      throw new Error(
+        "This plan already has a ride, perhaps started on another device. Close this to see it.",
+      );
+    }
+    // It may have been created after all.
+    if (planRideView(userId, planId).ride) return;
+    throw new Error(`${failed}. The server didn't answer. Try again in a minute.`);
   }
 }
 
@@ -955,7 +1228,7 @@ function needConnection(failed: string): void {
 async function changeRide(
   userId: string,
   rideId: string,
-  patch: { name?: string; finished?: boolean },
+  finished: boolean,
   failed: string,
 ): Promise<void> {
   needConnection(failed);
@@ -965,7 +1238,7 @@ async function changeRide(
     notify();
   };
   try {
-    const summary = await patchRide(rideId, patch, { userId });
+    const summary = await patchRide(rideId, { finished }, { userId });
     if (summary?.id !== rideId) throw new Error("Unexpected answer for a ride.");
     note(summary);
   } catch (err) {
@@ -979,20 +1252,10 @@ async function changeRide(
       );
     }
     note(summaryOf(ride));
-    const isFinished = ride.finished_at !== null;
-    const { name = ride.name, finished = isFinished } = patch;
-    if (ride.name !== name.trim() || isFinished !== finished) {
+    if ((ride.finished_at !== null) !== finished) {
       throw new Error(`${failed}. The server didn't answer in time. Try again.`);
     }
   }
-}
-
-export function renameRide(
-  userId: string,
-  rideId: string,
-  name: string,
-): Promise<void> {
-  return changeRide(userId, rideId, { name }, "Couldn't rename the ride");
 }
 
 export function setRideFinished(
@@ -1001,7 +1264,7 @@ export function setRideFinished(
   finished: boolean,
 ): Promise<void> {
   const failed = finished ? "Couldn't finish the ride" : "Couldn't reopen the ride";
-  return changeRide(userId, rideId, { finished }, failed);
+  return changeRide(userId, rideId, finished, failed);
 }
 
 /** Deletes the ride on the server, then every trace of it here. */
@@ -1013,6 +1276,11 @@ export async function removeRide(userId: string, rideId: string): Promise<void> 
   } catch (err) {
     if (!isGone(err)) throw new Error(errorMessage(err, failed));
   }
+  droppedRide(userId, rideId);
+}
+
+/** The ride was deleted on the server, e.g. with its plan. */
+export function droppedRide(userId: string, rideId: string): void {
   const user = userSync(userId);
   user.deleted.add(rideId);
   user.channel(rideId).loadError = {
@@ -1020,24 +1288,14 @@ export async function removeRide(userId: string, rideId: string): Promise<void> 
     temporary: false,
   };
   for (const { key } of unsentEdits(userId, rideId)) remove(key);
+  for (const { key } of strays(userId, rideId)) remove(key);
   remove(rideKey(userId, rideId));
-  if (lastOpenRide(userId) === rideId) rememberOpenRide(userId, null);
   notify();
-}
-
-export function rememberOpenRide(userId: string, rideId: string | null): void {
-  const open = { at: Date.now(), rideId };
-  if (rideId) write(openKey(userId), open);
-  else remove(openKey(userId));
-}
-
-export function lastOpenRide(userId: string): string | null {
-  return read<Stored & { rideId: string }>(openKey(userId))?.rideId ?? null;
 }
 
 /** Logged times on this device that the server doesn't have. */
 export function unsentCount(userId: string): number {
-  return unsentEdits(userId).length;
+  return unsentEdits(userId).length + strays(userId).length;
 }
 
 /**
@@ -1051,8 +1309,9 @@ export function forgetRides(
 ): void {
   userSync(userId).forget();
   write(FORGOTTEN_KEY, { at: Math.max(Date.now(), forgottenAt() + 1) });
+  const kept = keepUnsent ? [unsentPrefix(userId), strayPrefix(userId)] : [];
   for (const key of keysWithPrefix(userPrefix(userId))) {
-    if (!keepUnsent || !key.startsWith(unsentPrefix(userId))) remove(key);
+    if (!kept.some((prefix) => key.startsWith(prefix))) remove(key);
   }
   notify();
 }

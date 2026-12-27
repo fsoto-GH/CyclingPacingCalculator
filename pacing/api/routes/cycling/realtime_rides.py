@@ -2,28 +2,29 @@
 Realtime ride routes. Every route needs the enable_realtime_view flag and sees
 only the caller's own rides; another user's ride is a 404.
   GET    /v1/cycling/realtime_rides                      → list rides (no snapshots)
-  POST   /v1/cycling/realtime_rides                      → start a ride from a snapshot
+  POST   /v1/cycling/realtime_rides                      → start a plan's ride
   GET    /v1/cycling/realtime_rides/{id}                 → snapshot and check-ins
-  PATCH  /v1/cycling/realtime_rides/{id}                 → rename, finish, reopen
+  PATCH  /v1/cycling/realtime_rides/{id}                 → finish, reopen
   DELETE /v1/cycling/realtime_rides/{id}                 → delete ride and check-ins
   PUT    /v1/cycling/realtime_rides/{id}/checkins/{idx}  → set or clear a checkpoint's times
+A plan that has a ride is saved together with it: see race_plan/router.py.
 """
-import json
 from datetime import datetime, timezone
 from typing import Annotated, Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import AfterValidator, AwareDatetime, BaseModel, StringConstraints
+from pydantic import AfterValidator, AwareDatetime, BaseModel, Field, StringConstraints
 from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
-from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, joinedload
 
 from pacing.api.auth.deps import CurrentUser, get_realtime_view_user
-from pacing.api.config import settings
 from pacing.api.database import get_db
+from pacing.api.models.race_plan import RacePlan
 from pacing.api.models.realtime_ride import RealtimeCheckin, RealtimeRide, as_utc
-from pacing.api.routes.cycling.race_plan.router import payload_size
+from pacing.api.routes.cycling.ride_snapshot import check_snapshot, place_of, same_place
 
 router = APIRouter(prefix="/v1/cycling/realtime_rides", tags=["realtime-rides"])
 
@@ -42,30 +43,31 @@ UtcDatetime = Annotated[AwareDatetime, AfterValidator(_to_utc)]
 
 # Postgres text can't hold NUL characters.
 _NO_NUL = r"^[^\x00]*$"
-RideName = Annotated[
-    str,
-    StringConstraints(
-        strip_whitespace=True, min_length=1, max_length=255, pattern=_NO_NUL
-    ),
-]
 PlanId = Annotated[str, StringConstraints(max_length=36, pattern=_NO_NUL)]
 
 
 class RideCreate(BaseModel):
-    name: RideName
-    source_plan_id: Optional[PlanId] = None
-    # Checked in _check_snapshot, so an error doesn't echo the whole snapshot.
+    plan_id: PlanId
+    # Checked in check_snapshot, so an error doesn't echo the whole snapshot.
     snapshot: Any
 
 
 class RideUpdate(BaseModel):
-    name: Optional[RideName] = None
     finished: Optional[bool] = None
+
+
+class Place(BaseModel):
+    kind: str
+    km: float = Field(allow_inf_nan=False)  # along the course
 
 
 class CheckinUpdate(BaseModel):
     """Only the times present in the body change; null clears one."""
 
+    # The ride's revision that the checkpoint number is from, and the place the
+    # rider meant. The number may mean another place in a later revision.
+    revision: int
+    place: Place
     at: UtcDatetime  # when the rider made the edit
     arrived_at: Optional[UtcDatetime] = None
     departed_at: Optional[UtcDatetime] = None
@@ -75,33 +77,6 @@ class CheckinUpdate(BaseModel):
 
 def _invalid(detail: str) -> HTTPException:
     return HTTPException(status_code=422, detail=detail)
-
-
-def _check_snapshot(snapshot: Any) -> None:
-    if not isinstance(snapshot, dict):
-        raise _invalid("Snapshot must be an object.")
-    version = snapshot.get("schemaVersion")
-    if type(version) is not int or version != 1:
-        raise _invalid("Snapshot schemaVersion must be 1.")
-    checkpoints = snapshot.get("checkpoints")
-    if (
-        not isinstance(checkpoints, list)
-        or len(checkpoints) < 2
-        or not all(isinstance(c, dict) for c in checkpoints)
-    ):
-        raise _invalid("Snapshot needs a list of at least 2 checkpoints.")
-    try:
-        # NaN, Infinity and broken Unicode parse here but can't be stored.
-        json.dumps(snapshot, allow_nan=False)
-        size = payload_size(snapshot)
-    except ValueError:
-        raise _invalid("Snapshot is not valid JSON.")
-    if size > settings.realtime_ride_max_snapshot_bytes:
-        limit_mb = settings.realtime_ride_max_snapshot_bytes / 1_000_000
-        raise HTTPException(
-            status_code=413,  # Content Too Large
-            detail=f"Ride is too large to save (limit {limit_mb:g} MB).",
-        )
 
 
 def _get_ride_or_404(
@@ -148,6 +123,7 @@ def list_rides(
     )
     rows = (
         db.query(RealtimeRide, logged_count)
+        .options(joinedload(RealtimeRide.plan))
         .filter(RealtimeRide.user_id == current_user.id)
         .order_by(
             RealtimeRide.finished_at.is_not(None),
@@ -165,19 +141,35 @@ def create_ride(
     current_user: CurrentUser = Depends(get_realtime_view_user),
     db: Session = Depends(get_db),
 ):
-    _check_snapshot(body.snapshot)
+    """Start the plan's ride. A plan has one at most, so this is a 409 if it
+    has one already."""
+    check_snapshot(body.snapshot)
+    # Locked, so the plan can't be changed or deleted meanwhile.
+    plan = (
+        db.query(RacePlan)
+        .filter(RacePlan.id == body.plan_id, RacePlan.user_id == current_user.id)
+        .with_for_update()
+        .first()
+    )
+    if not plan:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Race plan not found")
     now = datetime.now(timezone.utc)
     ride = RealtimeRide(
         user_id=current_user.id,
-        source_plan_id=body.source_plan_id,
-        name=body.name,
+        plan=plan,
         snapshot=body.snapshot,
         checkpoint_count=len(body.snapshot["checkpoints"]),
         created_at=now,
         updated_at=now,
     )
     db.add(ride)
-    db.flush()  # sets the id
+    try:
+        db.flush()  # sets the id
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail={"code": "ride_exists"}
+        )
     result = ride.to_dict()
     db.commit()
     return result
@@ -200,8 +192,6 @@ def update_ride(
     db: Session = Depends(get_db),
 ):
     ride = _get_ride_or_404(ride_id, current_user, db, lock=True)
-    if body.name is not None:
-        ride.name = body.name
     if body.finished is False:
         ride.finished_at = None
     elif body.finished and ride.finished_at is None:
@@ -232,16 +222,31 @@ def put_checkin(
     db: Session = Depends(get_db),
 ):
     """Set or clear the times given in the body, unless a newer edit already
-    did. Returns the check-in as it now stands. Safe to repeat."""
+    did. Returns the check-in as it now stands. Safe to repeat.
+
+    A time for a place that this number no longer stands for is a 409
+    ``ride_changed``, so it can't land on another checkpoint."""
     ride = _get_ride_or_404(ride_id, current_user, db, lock=True)
-    if not 0 <= idx < ride.checkpoint_count:
-        raise _invalid(f"Checkpoint must be between 0 and {ride.checkpoint_count - 1}.")
+    last = ride.checkpoint_count - 1
+    if body.revision != ride.revision and not (
+        0 <= idx <= last
+        and same_place(place_of(ride.snapshot, idx), (body.place.kind, body.place.km))
+        # A place that has become the finish: its departure has to go, not the
+        # arrival that comes with it.
+        and not (idx == last and body.departed_at is not None)
+    ):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail={"code": "ride_changed", "revision": ride.revision},
+        )
+    if not 0 <= idx <= last:
+        raise _invalid(f"Checkpoint must be between 0 and {last}.")
     fields = [f for f in ("arrived", "departed") if f"{f}_at" in body.model_fields_set]
     if not fields:
         raise _invalid("Give an arrival or a departure time.")
     if idx == 0 and body.arrived_at is not None:
         raise _invalid("The start has only a departure time.")
-    if idx == ride.checkpoint_count - 1 and body.departed_at is not None:
+    if idx == last and body.departed_at is not None:
         raise _invalid("The finish has only an arrival time.")
 
     # Make sure there is a row before reading it. This write also takes

@@ -1,5 +1,5 @@
--- Realtime rides: a frozen copy of a plan's checkpoints, plus the times the
--- rider logs. Kept apart from race_plans, so source_plan_id has no foreign key.
+-- Realtime rides: a copy of a plan's checkpoints, plus the times the rider
+-- logs. A plan has at most one, and deleting the plan deletes it.
 --
 -- RUN THIS BY HAND. SQLAlchemy's create_all makes both tables on startup but
 -- does not enable row-level security, and without it Supabase's public API
@@ -12,10 +12,11 @@
 create table if not exists public.realtime_rides (
   id                varchar(36)  primary key,
   user_id           varchar(36)  not null,
-  source_plan_id    varchar(36),
-  name              varchar(255) not null,
+  plan_id           varchar(36)  not null unique
+    references public.race_plans (id) on delete cascade,
   snapshot          json         not null,
   checkpoint_count  integer      not null,
+  revision          integer      not null,
   created_at        timestamptz  not null,
   updated_at        timestamptz  not null,
   finished_at       timestamptz

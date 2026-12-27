@@ -1,13 +1,13 @@
 /**
  * Shared types for Realtime rides.
  *
- * A ride is a frozen copy of a plan's checkpoints plus the times the rider
- * logs. It is stored apart from race plans, and editing or deleting the plan
- * never changes it.
+ * A ride belongs to a race plan, which has one at most. It is a copy of the
+ * plan's checkpoints plus the times the rider logs. Saving the plan replaces the
+ * copy, and never touches the times.
  */
 import type { DayHoursEntry, UnitSystem } from "../types";
 
-// ── Snapshot (frozen when the ride starts) ──
+// ── Snapshot (from when the plan was last saved) ──
 
 /** A place to stop, with the opening hours saved in the plan. */
 export interface RideStop {
@@ -20,6 +20,9 @@ export interface RideStop {
   /** Monday first, as in RestStopForm. */
   perDay: DayHoursEntry[];
   hoursCheckedAt?: string;
+  /** The stop itself, which can be off the route. */
+  lat?: number;
+  lon?: number;
 }
 
 /** A stop partway along a split. It can be stocked up at but not logged. */
@@ -58,8 +61,12 @@ export interface RideCheckpoint {
   stop: RideStop | null;
   /** A stop along the split that ends here. */
   intermediateStop: RideIntermediateStop | null;
+  /** Where the split ends on the route, if one was loaded. */
+  lat?: number;
+  lon?: number;
 }
 
+/** A copy of the plan's checkpoints, replaced when the plan is saved. */
 export interface RideSnapshot {
   schemaVersion: 1;
   unitSystem: UnitSystem;
@@ -84,8 +91,12 @@ export type Checkins = Record<number, Checkin>;
 
 export interface RideSummaryDto {
   id: string;
+  /** The plan's name. */
   name: string;
-  source_plan_id: string | null;
+  /** A plan has one ride at most. */
+  plan_id: string;
+  /** Goes up each time the snapshot changes with the plan. */
+  revision: number;
   /** Checkpoints, the start included. */
   checkpoint_count: number;
   /** Checkpoints with at least one logged time. */
