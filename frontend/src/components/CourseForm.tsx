@@ -392,7 +392,16 @@ function stripIntermediateStopDistance(form: CourseFormState): CourseFormState {
 }
 
 function canonicalizePlanForDirtyCheck(form: CourseFormState): string {
-  return stableStringify(stripIntermediateStopDistance(form));
+  return stableStringify(
+    stripIntermediateStopDistance({
+      // loadSavedForm adds these to an older plan, which isn't an edit.
+      sub_split_count: "1",
+      sub_split_distance: "",
+      last_sub_split_threshold: "20",
+      sub_split_distances: "",
+      ...form,
+    }),
+  );
 }
 
 function normalizePlanCleanState(clean: string): string {
@@ -422,18 +431,6 @@ function loadSavedForm(): CourseFormState {
         seg.split_delta = seg.split_decay;
         delete seg.split_decay;
       }
-    }
-
-    // Migrate split_delta sign inversion (positive used to mean slower; now positive = faster)
-    // Detect pre-inversion data by checking for the absence of a sentinel key.
-    if (!parsed.__splitDeltaInverted) {
-      const v = parseFloat(parsed.split_delta);
-      if (!isNaN(v) && v !== 0) parsed.split_delta = String(-v);
-      for (const seg of parsed.segments ?? []) {
-        const sv = parseFloat(seg.split_delta);
-        if (!isNaN(sv) && sv !== 0) seg.split_delta = String(-sv);
-      }
-      parsed.__splitDeltaInverted = true;
     }
 
     // Migrate empty down_time_ratio / split_delta to "0" (was previously required to be non-empty)
