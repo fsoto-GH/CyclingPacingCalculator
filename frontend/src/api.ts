@@ -1,5 +1,11 @@
 import axios from "axios";
 import type { CoursePayload, CourseDetail } from "./types";
+import type {
+  CheckinDto,
+  RideDto,
+  RideSnapshot,
+  RideSummaryDto,
+} from "./realtime/types";
 import { supabase } from "./supabaseClient";
 
 // For split-origin deploys (e.g. GitHub Pages frontend + Render backend),
@@ -366,6 +372,11 @@ export async function getForecast(
 
 // ── Race plans ────────────────────────────────────────────────────────────────
 
+/** What saving a plan does to its ride; see RideChange in race_plan/router.py. */
+export type RideChange =
+  | { id: string; action: "update"; snapshot: RideSnapshot }
+  | { id: string; action: "erase" | "keep" };
+
 export interface RacePlanSummary {
   id: string;
   user_id: string;
@@ -374,6 +385,8 @@ export interface RacePlanSummary {
   is_public: boolean;
   created_at: string;
   updated_at: string;
+  /** Its ride, in the list of plans only. */
+  ride?: RideSummaryDto | null;
 }
 
 export interface RacePlanFull extends RacePlanSummary {
@@ -427,14 +440,17 @@ export async function updateRacePlan(
     description: string | null;
     is_public: boolean;
     payload: unknown;
+    /** Needed with a payload when the plan has a ride. */
+    ride: RideChange;
   }>,
-): Promise<RacePlanFull> {
-  const resp = await axios.put<RacePlanFull>(
+): Promise<{ plan: RacePlanFull; ride: RideDto | null }> {
+  const resp = await axios.put<RacePlanFull & { ride?: RideDto | null }>(
     `/v1/cycling/race_plan/${id}`,
     patch,
     { headers: await authHeader() },
   );
-  return resp.data;
+  const { ride = null, ...plan } = resp.data;
+  return { plan, ride };
 }
 
 export async function deleteRacePlan(id: string): Promise<void> {
@@ -443,13 +459,133 @@ export async function deleteRacePlan(id: string): Promise<void> {
   });
 }
 
-export async function saveRealtimeOverrides(
-  planId: string | null,
-  planName: string,
-  payload: unknown,
-): Promise<RacePlanFull> {
-  if (planId) {
-    return updateRacePlan(planId, { payload });
+// ── Realtime rides ────────────────────────────────────────────────────────────
+
+const RIDES_URL = "/v1/cycling/realtime_rides";
+const RIDE_TIMEOUT_MS = 20_000;
+/** Give a sleeping server time to wake. */
+const CREATE_RIDE_TIMEOUT_MS = 60_000;
+/** Offline with an expired token, Supabase retries for about 30 s before it answers. */
+const RIDE_TOKEN_TIMEOUT_MS = 10_000;
+
+/** No usable session, so the ride request was not sent. */
+export class RideAuthError extends Error {
+  constructor() {
+    super("No session for this ride request.");
+    this.name = "RideAuthError";
   }
-  return createRacePlan(planName, false, null, payload);
+}
+
+export interface RideRequestOptions {
+  /** Only send if this user is still the one signed in. */
+  userId?: string;
+}
+
+async function rideConfig(
+  options: RideRequestOptions | undefined,
+  timeout = RIDE_TIMEOUT_MS,
+) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const gaveUp = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), RIDE_TOKEN_TIMEOUT_MS);
+  });
+  try {
+    const result = await Promise.race([supabase.auth.getSession(), gaveUp]);
+    const session = result?.data.session;
+    if (
+      !session?.access_token ||
+      (options?.userId && session.user.id !== options.userId)
+    ) {
+      throw new RideAuthError();
+    }
+    return {
+      timeout,
+      headers: { Authorization: `Bearer ${session.access_token}` },
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function rideUrl(id: string): string {
+  return `${RIDES_URL}/${encodeURIComponent(id)}`;
+}
+
+export async function listRides(
+  options?: RideRequestOptions,
+): Promise<RideSummaryDto[]> {
+  const resp = await axios.get<{ items: RideSummaryDto[] }>(
+    RIDES_URL,
+    await rideConfig(options),
+  );
+  return resp.data.items;
+}
+
+export async function createRide(
+  ride: { plan_id: string; snapshot: RideSnapshot },
+  options?: RideRequestOptions,
+): Promise<RideDto> {
+  const resp = await axios.post<RideDto>(
+    RIDES_URL,
+    ride,
+    await rideConfig(options, CREATE_RIDE_TIMEOUT_MS),
+  );
+  return resp.data;
+}
+
+export async function getRide(
+  id: string,
+  options?: RideRequestOptions,
+): Promise<RideDto> {
+  const resp = await axios.get<RideDto>(rideUrl(id), await rideConfig(options));
+  return resp.data;
+}
+
+export async function patchRide(
+  id: string,
+  patch: { finished: boolean },
+  options?: RideRequestOptions,
+): Promise<RideSummaryDto> {
+  const resp = await axios.patch<RideSummaryDto>(
+    rideUrl(id),
+    patch,
+    await rideConfig(options),
+  );
+  return resp.data;
+}
+
+export async function deleteRide(
+  id: string,
+  options?: RideRequestOptions,
+): Promise<void> {
+  const resp = await axios.delete(rideUrl(id), await rideConfig(options));
+  // A sign-in page or proxy can answer 200 without deleting anything.
+  if (resp.status !== 204) throw new Error("Unexpected answer to a delete.");
+}
+
+export interface CheckinEdit {
+  /** When the rider made the edit; the server keeps the latest per field. */
+  at: string;
+  /** The ride's revision that the checkpoint's number is from. */
+  revision: number;
+  /** Where the checkpoint is, in case that number is another place by now. */
+  place: { kind: string; km: number };
+  /** Null clears the time; leaving it out keeps it. */
+  arrived_at?: string | null;
+  departed_at?: string | null;
+}
+
+/** Returns the checkpoint as it now stands, which may hold a later edit. */
+export async function putCheckin(
+  id: string,
+  idx: number,
+  edit: CheckinEdit,
+  options?: RideRequestOptions,
+): Promise<CheckinDto> {
+  const resp = await axios.put<CheckinDto>(
+    `${rideUrl(id)}/checkins/${idx}`,
+    edit,
+    await rideConfig(options),
+  );
+  return resp.data;
 }

@@ -43,6 +43,7 @@ import {
   GOOGLE_TILE_LAYER_KEYS,
   tileZoomProps,
 } from "../calculator/mapTileLayers";
+import { useMapStyle } from "./useMapStyle";
 import { getGoogleTileUrlTemplate } from "../calculator/googleTileSession";
 import { useAppSettings } from "../AppSettingsContext";
 import type { SunriseSunsetEntry } from "../calculator/weather";
@@ -534,11 +535,8 @@ export default function CourseMap({
     [markers, showRestStops, showIntermediateStops, showSplitMarkers],
   );
   const [showWindOverlay, setShowWindOverlay] = useState(false);
-  const { enableGoogleMaps, userSettings } = useAppSettings();
-  const [mapStyle, setMapStyle] = useState<MapTileLayerKey>(() => {
-    const def = userSettings.defaultMapStyle ?? "osm";
-    return GOOGLE_TILE_LAYER_KEYS.has(def) && !enableGoogleMaps ? "osm" : def;
-  });
+  const { enableGoogleMaps } = useAppSettings();
+  const [mapStyle, setMapStyle] = useMapStyle();
   const [resolvedGoogleUrl, setResolvedGoogleUrl] = useState<string | null>(
     null,
   );
@@ -597,7 +595,7 @@ export default function CourseMap({
     return () => {
       cancelled = true;
     };
-  }, [mapStyle]);
+  }, [mapStyle, setMapStyle]);
 
   // When a segment is deleted the selected segment index may no longer be
   // valid — reset it so handleClickKm doesn't accumulate stale state.

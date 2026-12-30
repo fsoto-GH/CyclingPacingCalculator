@@ -560,12 +560,46 @@ function generateTableHtml(opts: CueSheetOptions, data: CueSheetData): string {
         notesCell = `<td class="notes-cell">${esc(formSplit.notes?.trim() || "")}</td>`;
       }
 
-      // ── Stops cell: intermediate first, rest stop second ──
+      // ── Stops cell: rest stop first, as on the Course tab and Race Sheet ──
       let stopCell = "";
       if (opts.includeIntermediateStop || opts.includeRestStop) {
         const parts: string[] = [];
 
-        // ① Intermediate stop
+        // ① Rest stop (at split endpoint — mile marker not repeated)
+        const rs = formSplit.rest_stop;
+        if (opts.includeRestStop && rs.enabled) {
+          const rsUrl = stopMapsUrl(rs);
+          let inner = `<span class="stop-label">${stopNameHtml(rs.name || "Rest Stop", rsUrl)}</span>${stopAddressPrintHtml(rs.address)}`;
+          if (opts.restStopIncludeHours) {
+            const entry = hoursEntryForArrival(
+              splitDetail.adjustment_start,
+              splitTz,
+              rs,
+            );
+            inner += `<br><span class="sub-item">Hours: ${esc(hoursLabelForEntry(entry))}</span>`;
+          }
+          if (opts.restStopIncludeEta) {
+            const rsEntry = hoursEntryForArrival(
+              splitDetail.adjustment_start,
+              splitTz,
+              rs,
+            );
+            const rsStatus = checkArrivalVsHoursDetailed(
+              splitDetail.adjustment_start,
+              rsEntry,
+              splitTz,
+              ETA_MARGIN_OPEN,
+              ETA_MARGIN_CLOSE,
+            );
+            const rsEtaClass = rsStatus
+              ? ` class="${etaStatusClass(rsStatus)}"`
+              : "";
+            inner += `<br><span class="sub-item"><span${rsEtaClass}>ETA: ${esc(formatArrivalTimeWithTz(splitDetail.adjustment_start, splitTz))}</span></span>`;
+          }
+          parts.push(`<div class="stop-section">${inner}</div>`);
+        }
+
+        // ② Intermediate stop
         const is = formSplit.intermediate_stop;
         if (opts.includeIntermediateStop && is?.enabled) {
           const { cumKm: intermKm, etaIso: intermEtaIso } =
@@ -613,40 +647,6 @@ function generateTableHtml(opts: CueSheetOptions, data: CueSheetData): string {
               ? ` class="${etaStatusClass(intermStatus)}"`
               : "";
             inner += `<br><span class="sub-item"><span${intermEtaClass}>ETA: ${esc(formatArrivalTimeWithTz(intermEtaIso, splitTz))}</span></span>`;
-          }
-          parts.push(`<div class="stop-section">${inner}</div>`);
-        }
-
-        // ② Rest stop (at split endpoint — mile marker not repeated)
-        const rs = formSplit.rest_stop;
-        if (opts.includeRestStop && rs.enabled) {
-          const rsUrl = stopMapsUrl(rs);
-          let inner = `<span class="stop-label">${stopNameHtml(rs.name || "Rest Stop", rsUrl)}</span>${stopAddressPrintHtml(rs.address)}`;
-          if (opts.restStopIncludeHours) {
-            const entry = hoursEntryForArrival(
-              splitDetail.adjustment_start,
-              splitTz,
-              rs,
-            );
-            inner += `<br><span class="sub-item">Hours: ${esc(hoursLabelForEntry(entry))}</span>`;
-          }
-          if (opts.restStopIncludeEta) {
-            const rsEntry = hoursEntryForArrival(
-              splitDetail.adjustment_start,
-              splitTz,
-              rs,
-            );
-            const rsStatus = checkArrivalVsHoursDetailed(
-              splitDetail.adjustment_start,
-              rsEntry,
-              splitTz,
-              ETA_MARGIN_OPEN,
-              ETA_MARGIN_CLOSE,
-            );
-            const rsEtaClass = rsStatus
-              ? ` class="${etaStatusClass(rsStatus)}"`
-              : "";
-            inner += `<br><span class="sub-item"><span${rsEtaClass}>ETA: ${esc(formatArrivalTimeWithTz(splitDetail.adjustment_start, splitTz))}</span></span>`;
           }
           parts.push(`<div class="stop-section">${inner}</div>`);
         }

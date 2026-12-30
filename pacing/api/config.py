@@ -77,6 +77,10 @@ class Settings(BaseSettings):
     # few hundred KB at most, fueling plans included.
     race_plan_max_payload_bytes: int = 2_000_000
 
+    # Largest realtime ride snapshot accepted, measured the same way. It holds
+    # less than the plan it is made from.
+    realtime_ride_max_snapshot_bytes: int = 2_000_000
+
     # RideWithGPS API key for route search and GPX import.
     ridewithgps_api_key: Optional[str] = None
 

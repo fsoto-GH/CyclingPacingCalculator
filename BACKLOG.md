@@ -17,3 +17,69 @@ Things to look into when it's picked up:
 - An audit trail: `updated_at` exists; maybe add `updated_by`.
 - Whether flag changes should apply without signing in again (flags currently
   arrive only through `/v1/auth/sync`).
+
+## Realtime: time to make up and time banked
+
+A ride's snapshot already stores what this needs (`adjustmentSec` and
+`sleepSec` per checkpoint). Idea: under the ahead/behind status, say where the
+rider can win time back, or how much is in hand.
+
+- Time available is the planned adjustment time still ahead. The current stop
+  counts until a departure is logged; negative adjustments don't count.
+- 5 min behind, with 10 min at B and 20 at C: "Cut 5 min at B or C to get back
+  on plan."
+- 20 min behind, with 5 min at B and 10 at C: 15 min can be won back, so
+  "Skipping both stops gets you to 5 min behind."
+- Ahead: "12 min banked."
+- Sleep is stored apart and never suggested by default.
+
+## Realtime: opening the site with no signal
+
+An open page keeps working offline, but a reload without signal fails. iPhones
+do reload background tabs, so this is the main gap in the first version. It
+needs a service worker that caches the app. Things to look into: how a new
+version replaces the cached one, and Font Awesome, which loads from its own
+site.
+
+## Realtime: training ride
+
+A way to try a ride without touching the plan's own: practise logging, or see
+how the tab behaves, and throw it away afterwards. A plan has one ride at most,
+so this needs a mark on the ride or a place of its own.
+
+## Realtime: map and position
+
+The tab hides the course map. In this order:
+
+1. A small map under the next-stop card, from the last checkpoint to the next,
+   collapsed on the phone. Checkpoints already carry `lat` and `lon`; the line
+   itself comes from the plan's route, which may not be loaded.
+2. The rider's position on it, asked for once and kept on the phone. Where the
+   route overlaps itself, the last logged checkpoint tells which pass it is.
+
+## Realtime: smaller ideas
+
+- A view-only link for the crew.
+- Weather on the next-stop card.
+- ETAs from the rider's actual pace instead of the plan moved by the delay.
+
+## Race Sheet: overnight opening hours
+
+`checkArrivalVsHoursDetailed` (`frontend/src/timeMath.ts`) reads the hours of
+the arrival's own calendar day. After midnight that is the wrong day for a
+place open late: at 1 AM on Saturday, a stop open Friday 6 PM to 2 AM is judged
+by Saturday's hours. It also says "near close" for a few minutes after closing.
+`stopStatusAt` in `frontend/src/calculator/realtimeRide.ts` handles both.
+
+Things to look into when it's picked up:
+
+- The Race Sheet, the Course tab, search results and the cue sheet all use the
+  shared function, so check each one.
+- Whether "near close" just after closing is worth keeping as a hint.
+
+Two smaller faults in the same area, found while building Realtime:
+
+- `buildEtaInfo` (`frontend/src/components/ProjectionsView.tsx`) judges a
+  transit split's stop hours at the start of the leg, not its end.
+- With no route loaded in target-distance mode, an intermediate stop's ETA is
+  wrong on every split after the first.

@@ -9,6 +9,8 @@ import type { RacePlanSummary } from "../api";
 import type { CourseForm as CourseFormState } from "../types";
 import { TitleWithHelp } from "./HelpLink";
 import { deletePlanChats, savedPlanKey } from "../ai/chatStore";
+import { droppedRide } from "../realtime/rideStore";
+import { checkpointCount } from "./realtime/rideFormat";
 
 const PER_PAGE = 10;
 
@@ -19,6 +21,17 @@ interface RacePlanModalProps {
   savedVersion: number;
   /** Called when user loads a saved plan; receives the form and the plan summary. */
   onLoad: (form: CourseFormState, plan: RacePlanSummary) => void;
+  onDeleted: (planId: string) => void;
+  /** Whose rides to show with the plans, or null when Realtime is off. */
+  rideUserId: string | null;
+}
+
+/** "Ride in progress · 3 of 11" or "Ride finished". */
+function rideText(ride: NonNullable<RacePlanSummary["ride"]>): string {
+  if (ride.finished_at) return "Ride finished";
+  // As on the ride's card, the start isn't counted.
+  const logged = Math.max(0, ride.logged_count - 1);
+  return `Ride in progress · ${logged} of ${ride.checkpoint_count - 1}`;
 }
 
 export default function RacePlanModal({
@@ -26,6 +39,8 @@ export default function RacePlanModal({
   onClose,
   savedVersion,
   onLoad,
+  onDeleted,
+  rideUserId,
 }: RacePlanModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [plans, setPlans] = useState<RacePlanSummary[]>([]);
@@ -106,7 +121,7 @@ export default function RacePlanModal({
 
   async function handleTogglePublic(plan: RacePlanSummary) {
     try {
-      const updated = await updateRacePlan(plan.id, {
+      const { plan: updated } = await updateRacePlan(plan.id, {
         is_public: !plan.is_public,
       });
       setPlans((prev) =>
@@ -119,10 +134,17 @@ export default function RacePlanModal({
     }
   }
 
-  async function handleDelete(id: string, name: string) {
-    if (!window.confirm(`Delete "${name}"?`)) return;
+  async function handleDelete({ id, name, ride }: RacePlanSummary) {
+    const withRide = !ride
+      ? ""
+      : ride.logged_count > 0
+        ? ` Its ride, with times logged at ${checkpointCount(ride.logged_count)}, will be deleted too.`
+        : " Its ride will be deleted too.";
+    if (!window.confirm(`Delete "${name}"?${withRide}`)) return;
     try {
       await deleteRacePlan(id);
+      if (ride && rideUserId) droppedRide(rideUserId, ride.id);
+      onDeleted(id);
       // Its saved assistant chats go with it.
       deletePlanChats(savedPlanKey(id));
       // Re-fetch current page (count may have changed)
@@ -241,6 +263,15 @@ export default function RacePlanModal({
                         </>
                       )}
                     </button>
+                    {rideUserId && plan.ride && (
+                      <>
+                        {" · "}
+                        <span>
+                          <i className="fas fa-stopwatch" aria-hidden="true" />{" "}
+                          {rideText(plan.ride)}
+                        </span>
+                      </>
+                    )}
                   </p>
                 </div>
                 <div className="race-plan-actions">
@@ -254,7 +285,7 @@ export default function RacePlanModal({
                   <button
                     type="button"
                     className="ghost-btn race-plan-delete-btn"
-                    onClick={() => handleDelete(plan.id, plan.name)}
+                    onClick={() => handleDelete(plan)}
                     title="Delete plan"
                   >
                     <i className="fas fa-trash" />

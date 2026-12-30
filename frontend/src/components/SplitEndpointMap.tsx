@@ -81,6 +81,7 @@ import {
   GOOGLE_TILE_LAYER_KEYS,
   tileZoomProps,
 } from "../calculator/mapTileLayers";
+import { useMapStyle } from "./useMapStyle";
 import { getGoogleTileUrlTemplate } from "../calculator/googleTileSession";
 import type { NearbyAmenity } from "../calculator/nearbyStops";
 import {
@@ -427,7 +428,6 @@ export default function SplitEndpointMap({
     enableServerFunctions,
     enableGoogleMaps,
     enableGooglePlaces,
-    userSettings,
   } = useAppSettings();
   const [amenities, setAmenities] = useState<NearbyAmenity[] | null>(null);
   // "Show more" for text and along-route searches (Google pages of 20).
@@ -483,10 +483,7 @@ export default function SplitEndpointMap({
   // re-searches (which don't pass new coords) use the same anchor.
   const searchCenterRef = useRef({ lat: endLat, lon: endLon });
   const [showWindOverlay, setShowWindOverlay] = useState(false);
-  const [mapStyle, setMapStyle] = useState<MapTileLayerKey>(() => {
-    const def = userSettings.defaultMapStyle ?? "osm";
-    return GOOGLE_TILE_LAYER_KEYS.has(def) && !enableGoogleMaps ? "osm" : def;
-  });
+  const [mapStyle, setMapStyle] = useMapStyle();
   const [resolvedGoogleUrl, setResolvedGoogleUrl] = useState<string | null>(
     null,
   );
@@ -592,7 +589,7 @@ export default function SplitEndpointMap({
     return () => {
       cancelled = true;
     };
-  }, [mapStyle]);
+  }, [mapStyle, setMapStyle]);
 
   // When the endpoint moves, clear cached results so user re-searches.
   // A move made from a result keeps them, relabelled against the new end,

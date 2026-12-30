@@ -231,6 +231,22 @@ describe("generateCueSheetHtml timing labels", () => {
   });
 });
 
+describe("cue sheet stops", () => {
+  it("lists the rest stop before the intermediate stop", () => {
+    const data = makeData();
+    const [split] = data.form.segments[0].splits;
+    Object.assign(split.rest_stop, { enabled: true, name: "Sunoco" });
+    Object.assign(split.intermediate_stop, { enabled: true, name: "Amoco", distance: "4" });
+    const html = generateCueSheetHtml(
+      { ...makeOptions(false), includeIntermediateStop: true, includeRestStop: true },
+      data,
+    );
+    const cell = html.slice(html.indexOf("stop-section"));
+    expect(cell).toContain("Amoco");
+    expect(cell.indexOf("Sunoco")).toBeLessThan(cell.indexOf("Amoco"));
+  });
+});
+
 describe("race plan export", () => {
   it("renders split/intermediate distance semantics and ETA adjustment in HTML", () => {
     const data = makeData();

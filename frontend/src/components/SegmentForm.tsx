@@ -409,7 +409,11 @@ export default function SegmentFormComponent({
           ],
         });
       }
-    } else if (transitSplit.differentTimezone) {
+    } else if (
+      detectedTransitEndTz === courseTz &&
+      transitSplit.differentTimezone
+    ) {
+      // Not while the zone isn't known: the plan may be open without its route.
       update({
         splits: [
           {
