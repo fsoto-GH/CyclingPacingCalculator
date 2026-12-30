@@ -3,6 +3,7 @@
  * stock-up warning. No React and no calculation, only wording.
  */
 import { hoursCheckNote } from "../../calculator/hoursCheck";
+import { hasPlannedStop, type TimeAdvice } from "../../calculator/realtimeRide";
 import { timezoneAbbreviationAt } from "../../timeMath";
 import type { RideNote } from "../../realtime/planUpdate";
 import type {
@@ -305,15 +306,22 @@ export function staleHoursText(
 // ── Stock-up warning ──
 
 /**
- * What to call a stop in the warning. Chains repeat along a route ("Kwik Trip"
- * twice), so a stop at a checkpoint goes by the checkpoint's name, as in the
- * list, unless that is only a number.
+ * What to call a checkpoint in a sentence. Chains repeat along a route ("Kwik
+ * Trip" twice), so it goes by its own name, as in the list, unless that is
+ * only a number.
  */
+function checkpointPlace(cp: RideCheckpoint): string {
+  return (
+    (/^Split \d+$/.test(cp.name) &&
+      (cp.stop?.name.trim() || cp.stop?.address.trim())) ||
+    cp.name
+  );
+}
+
+/** What to call a stop in the warning. */
 function placeName(ref: StopRef, snapshot: RideSnapshot): string {
   const cp = snapshot.checkpoints[ref.checkpointIdx];
-  return ref.where === "checkpoint" && cp && !/^Split \d+$/.test(cp.name)
-    ? cp.name
-    : ref.name;
+  return ref.where === "checkpoint" && cp ? checkpointPlace(cp) : ref.name;
 }
 
 function nameList(names: string[]): string {
@@ -448,6 +456,90 @@ export function firstUnmentioned(status: RideStatus): string | null {
 export function stopOf(ref: StopRef, snapshot: RideSnapshot): RideStop | null {
   const cp = snapshot.checkpoints[ref.checkpointIdx];
   return (ref.where === "checkpoint" ? cp?.stop : cp?.intermediateStop) ?? null;
+}
+
+// ── Time to make up ──
+
+/**
+ * "Skipping both stops" is only clear when the rider can skip each stop it
+ * means, and there is no other stop ahead that it could mean.
+ */
+function canSaySkipping(
+  { stops }: TimeAdvice,
+  { checkpoints }: RideSnapshot,
+  { latestIdx, warning, checkpoints: rows }: RideStatus,
+): boolean {
+  const stockUpIdx =
+    warning?.stockUpAt?.where === "checkpoint"
+      ? warning.stockUpAt.checkpointIdx
+      : null;
+  const skippable = stops.every(
+    ({ idx }) =>
+      idx !== latestIdx && idx !== stockUpIdx && !checkpoints[idx].sleepSec,
+  );
+  // A single stop is named, so others don't matter.
+  if (!skippable || stops.length === 1) return skippable;
+  const listed = new Set(stops.map((s) => s.idx));
+  return !checkpoints
+    .slice(0, -1)
+    .some(
+      (cp, idx) =>
+        idx > (latestIdx ?? -1) &&
+        (!!rows[idx].intermediateStop ||
+          (!listed.has(idx) && (!!cp.stop || hasPlannedStop(cp)))),
+    );
+}
+
+/** Where to cut planned stop time to get back on plan, or how near it gets. */
+export function timeAdviceText(
+  advice: TimeAdvice,
+  snapshot: RideSnapshot,
+  status: RideStatus,
+): string {
+  const { behindMin: need, stops, ifLeavingNow } = advice;
+  type Stop = (typeof stops)[number];
+  const name = (s: Stop) => checkpointPlace(snapshot.checkpoints[s.idx]);
+  const sum = (list: Stop[]) => list.reduce((min, s) => min + s.minutes, 0);
+  const amountAt = (min: number, list: Stop[]) =>
+    `${minutesText(min)}${list.length > 1 ? " in total" : ""} at ${nameList(list.map(name))}`;
+
+  const total = sum(stops);
+  let text: string;
+  if (total < need) {
+    const skipped =
+      stops.length === 1
+        ? name(stops[0])
+        : stops.length === 2
+          ? "both stops"
+          : `all ${stops.length} stops`;
+    const how = canSaySkipping(advice, snapshot, status)
+      ? `skipping ${skipped}`
+      : `cutting ${amountAt(total, stops)}`;
+    text = `${how} gets you to ${minutesText(need - total)} behind.`;
+  } else {
+    const enough = stops.filter((s) => s.minutes >= need);
+    let where: string;
+    if (enough.length > 0) {
+      const [first, second] = enough.map(name);
+      const places =
+        enough.length === 1
+          ? first
+          : enough.length === 2
+            ? `${first} or ${second}`
+            : `${first}, ${second} or a later stop`;
+      where = `${minutesText(need)} at ${places}`;
+    } else {
+      // As few stops as will do.
+      const used: Stop[] = [];
+      for (const s of [...stops].sort((a, b) => b.minutes - a.minutes))
+        if (sum(used) < need) used.push(s);
+      where = amountAt(need, used.sort((a, b) => a.idx - b.idx));
+    }
+    text = `cut ${where} to get back on plan.`;
+  }
+  return ifLeavingNow
+    ? `If you leave now, ${text}`
+    : text[0].toUpperCase() + text.slice(1);
 }
 
 // ── Early arrival ──

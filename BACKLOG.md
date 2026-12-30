@@ -66,21 +66,6 @@ only on the route already loaded; it can't plan new roads. It also needs two sma
 read-only tools: a short elevation profile for part of the route, and the towns
 and stops along it.
 
-## Realtime: time to make up and time banked
-
-A ride's snapshot already stores what this needs (`adjustmentSec` and
-`sleepSec` per checkpoint). Idea: under the ahead/behind status, say where the
-rider can win time back, or how much is in hand.
-
-- Time available is the planned adjustment time still ahead. The current stop
-  counts until a departure is logged; negative adjustments don't count.
-- 5 min behind, with 10 min at B and 20 at C: "Cut 5 min at B or C to get back
-  on plan."
-- 20 min behind, with 5 min at B and 10 at C: 15 min can be won back, so
-  "Skipping both stops gets you to 5 min behind."
-- Ahead: "12 min banked."
-- Sleep is stored apart and never suggested by default.
-
 ## Home Screen app
 
 The site opens with no signal in a browser tab, but isn't set up to be added to

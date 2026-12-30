@@ -955,6 +955,16 @@ h1 {
   white-space: nowrap;
 }
 
+/* A line of its own under the status. */
+.ride-status-advice {
+  flex: 1 0 100%;
+  margin: 0;
+  color: #c4c4c4;
+  font-size: 0.9rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
 .ride-warning {
   border-color: #7f5b1d;
   background: #332a18;

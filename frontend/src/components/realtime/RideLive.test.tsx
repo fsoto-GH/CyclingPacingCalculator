@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { TimeAdvice } from "../../calculator/realtimeRide";
 import type { StrayTime } from "../../realtime/rideStore";
 import type { Checkins, RideDto, RideStatus, SyncState } from "../../realtime/types";
 import { at, evaluation, ref, ride, snapshot, statusOf } from "./testRide";
@@ -12,6 +13,7 @@ const calc = vi.hoisted(() => ({
   checkinProblem: vi.fn((): string | null => null),
   inferCheckinInstant: vi.fn(),
   leftBeforeArriving: vi.fn(() => false),
+  timeAdvice: vi.fn((): TimeAdvice | null => null),
 }));
 vi.mock("../../calculator/realtimeRide", () => calc);
 const store = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
@@ -99,6 +101,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date(at("20:00")));
   vi.clearAllMocks();
   calc.checkinProblem.mockReturnValue(null);
+  calc.timeAdvice.mockReturnValue(null);
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -309,6 +312,22 @@ describe("warning", () => {
       "ride-warning",
       "ride-card",
     ]);
+  });
+
+  it("is below the line on where to win time back, which isn't read out", () => {
+    calc.timeAdvice.mockReturnValue({
+      behindMin: 18,
+      ifLeavingNow: false,
+      stops: [{ idx: 3, minutes: 30 }],
+    });
+    warn({});
+    expect(host.querySelector(".ride-status")!.lastElementChild!.textContent).toBe(
+      "Cut 18 min at Marinette to get back on plan.",
+    );
+    expect(texts('[role="status"], [aria-live]').join()).not.toContain("Cut 18 min");
+    calc.timeAdvice.mockReturnValue(null);
+    warn({});
+    expect(host.querySelector(".ride-status-advice")).toBeNull();
   });
 
   it("names the place to stock up, the closed stop and the next open one", () => {

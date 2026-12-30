@@ -1011,7 +1011,7 @@ Rides are private to your account, even when the plan is public. **My Plans** sh
         summary:
           "Logging arrivals and departures, and what the status, stop badges and warnings mean.",
         keywords:
-          "realtime ride log arrived left arrival departure behind ahead on time eta delay undo edit time stock up closed badge checkpoint skip finish reopen",
+          "realtime ride log arrived left arrival departure behind ahead on time make up win back cut skip stop adjustment eta delay undo edit time stock up closed badge checkpoint skip finish reopen",
         requires: ["signed-in"],
         body: `
 #### Logging times
@@ -1027,6 +1027,8 @@ If you missed a checkpoint, just log the next one; the one you missed shows as n
 #### Ahead or behind
 
 The big line at the top compares the last time you logged with the plan. Within 5 minutes is **On time**. All later times move by the same amount, so planned stops and sleep keep their length. It doesn't estimate from your actual speed.
+
+When you're behind, a line under it says where you can win time back, such as *Cut 8 min at Manitowoc or Green Bay to get back on plan*. It counts only the **adjustment time** planned at the stops ahead, and at the one you're at until you leave. Planned sleep and down time are never suggested. If there isn't enough, it says how close to the plan you'd get.
 
 If the next checkpoint's time passes with nothing logged, later times keep moving back until you log one.
 
