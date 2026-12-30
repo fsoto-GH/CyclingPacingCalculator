@@ -122,13 +122,14 @@ Under the map: the validation status icon, the course name (click it on the Cour
 
 #### Tabs
 
-Tabs on the left are where you edit; the tab on the right is a read-only view of the results.
+Tabs on the left are where you edit; the Race Sheet on the right is a read-only view of the results.
 
 - **{{icon fas fa-pencil-alt}} Course** — edit the course settings, segments, splits and rest stops.
 - **{{icon fas fa-utensils}} Fueling** — plan bottles, gels, chews and salt for each split against hourly carb, fluid and sodium targets.
 - **{{icon fas fa-file-alt}} Race Sheet** — the calculated results: course summary, every segment and split, ETA badges, weather and charts.
+- **{{icon fas fa-stopwatch}} Realtime** (beta) — log your times during the ride and see how far ahead or behind you are. Shown only when [Realtime](#guide/realtime-start) is on for your account.
 
-The open tab is kept in the URL as \`?tab=course\`, \`?tab=fueling\` or \`?tab=race_sheet\`. Older links using \`?tab=planning\` or \`?tab=projections\` still open the right tab.
+The open tab is kept in the URL as \`?tab=course\`, \`?tab=fueling\`, \`?tab=race_sheet\` or \`?tab=realtime\`. Older links using \`?tab=planning\` or \`?tab=projections\` still open the right tab.
 `,
       },
       {
@@ -969,6 +970,119 @@ totalDifficulty     = clamp(0..100, climb + technicalDescent + variability)
     ],
   },
 
+  // ── Realtime ──────────────────────────────────────────────────────────────
+  {
+    id: "realtime",
+    title: "Realtime (beta)",
+    icon: "fa-solid fa-stopwatch",
+    page: {
+      title: "Follow Your Plan During the Ride",
+      description:
+        "Log your times at each checkpoint, see how far ahead or behind plan you are, and find out which stops will be closed when you get there.",
+    },
+    sections: [
+      {
+        id: "realtime-start",
+        title: "Realtime: Starting a Ride",
+        summary:
+          "What the Realtime tab is for, who has it, and how to start a ride from your plan.",
+        keywords:
+          "realtime live ride race day start track tracking checkpoint beta stopwatch missing tab enable_realtime_view",
+        requires: ["signed-in", "calculated"],
+        body: `
+The **{{icon fas fa-stopwatch}} Realtime** tab is for the ride itself. You log your time at each checkpoint, and it shows how far ahead or behind plan you are, when you'll reach what's left, and which stops will be closed by then. It is a beta, **off by default** and turned on per account (see [Advanced Features & Permissions](#guide/permissions)).
+
+A **ride** belongs to a saved plan, and each plan has at most one. The **checkpoints** are the ends of your splits and transit legs. Intermediate stops are shown on the way, but you don't log times at them.
+
+#### Start a ride
+
+1. Choose **Start ride** on the Race Sheet or the Realtime tab. If the plan isn't saved yet, you save it first. If it's someone else's plan, you save your own copy.
+2. Check the planned start and the number of checkpoints, then choose **Start ride**, or **Save and start** if the plan has unsaved changes.
+3. When you set off, tap **I've started**.
+
+Starting needs a connection and a plan without validation errors. Load the route first if the plan has one: without it, some intermediate stops can't be timed.
+
+Rides are private to your account, even when the plan is public. **My Plans** shows which plans have a ride, and how far along it is.
+`,
+      },
+      {
+        id: "realtime-logging",
+        title: "Realtime: Logging Times & Reading the Card",
+        summary:
+          "Logging arrivals and departures, and what the status, stop badges and warnings mean.",
+        keywords:
+          "realtime ride log arrived left arrival departure behind ahead on time eta delay undo edit time stock up closed badge checkpoint skip finish reopen",
+        requires: ["signed-in"],
+        body: `
+#### Logging times
+
+- **I'm at …** logs your arrival now. At a stop, **I'm leaving** logs your departure. Leaving is optional: **Skip, I've reached …** goes straight to the next checkpoint.
+- **Undo** appears for about 10 seconds after each tap.
+- **Enter a different time** is for a time you didn't log on the spot. To correct or clear a time later, select its checkpoint in the list.
+- Times are in the checkpoint's own timezone. The date is filled in for you, and you can change it.
+- You can't save a leaving time before the arrival. A time in the future, or out of order with other checkpoints, only gets a warning.
+
+If you missed a checkpoint, just log the next one; the one you missed shows as not logged.
+
+#### Ahead or behind
+
+The big line at the top compares the last time you logged with the plan. Within 5 minutes is **On time**. All later times move by the same amount, so planned stops and sleep keep their length. It doesn't estimate from your actual speed.
+
+If the next checkpoint's time passes with nothing logged, later times keep moving back until you log one.
+
+#### The card and the list
+
+The card shows the next checkpoint, when you should get there, how far it is from the last one, and the rest stop there, with any intermediate stop beneath it. At a stop, it shows when to leave.
+
+The list has every checkpoint by day, with planned and logged times. Times marked ~ are estimates. The numbers at the side are minutes ahead (−) or behind (+).
+
+#### Stop badges and warnings
+
+Stops use the same [ETA badges](#guide/rest-stops) as the Race Sheet, checked against your updated arrival times and your *Near open* and *Near close* settings.
+
+When a delay means a stop will be closed, a warning tells you **where to stock up** and how far it is to the next open stop. It's only as good as the hours saved in your plan, so check them before race day.
+
+#### Finishing
+
+After you log the last checkpoint, choose **Finish ride**. You can also finish early. The result shows how you did against the plan, and your biggest gain and loss. **Reopen** lets you keep logging.
+`,
+      },
+      {
+        id: "realtime-plan-signal",
+        title: "Realtime: Plan Changes, Signal & Deleting",
+        summary:
+          "What happens to a ride when you change its plan, lose signal, sign out or delete something.",
+        keywords:
+          "realtime ride update plan change erase copy conflict offline no signal sync synced waiting to send sign out delete reload device phone",
+        requires: ["signed-in"],
+        body: `
+#### Changing the plan during a ride
+
+The ride follows its plan. Choose **Update** after a change, and the rest of the ride changes with it while the times you logged stay.
+
+Some changes don't fit the times you've logged: a new start time, moving or removing a checkpoint you've passed, or changing the times or stops of a finished ride. You then choose:
+
+- **Save as a copy** — keeps the ride with the original plan. The copy has no ride yet.
+- **Erase ride and update** — deletes the ride and its times for good.
+
+#### No signal
+
+Times are saved on your device first, then sent to your account. Without signal the tab shows how many are **waiting to send**, and they go out once you're connected again. **Synced** means everything has been sent.
+
+**Keep the page open.** Logging works without signal, but reloading or reopening the page doesn't. A phone may reload a page left in the background.
+
+Signed in on another device, you see the same ride with the times that have been sent.
+
+#### Deleting
+
+- **Delete ride** deletes the ride and its times, and keeps the plan.
+- Deleting a plan in **My Plans** deletes its ride too.
+- Signing out removes rides from the device but not from your account. If some times haven't been sent, you're warned first, because those would be lost.
+`,
+      },
+    ],
+  },
+
   // ── Fueling ───────────────────────────────────────────────────────────────
   {
     id: "fueling",
@@ -1163,7 +1277,7 @@ Actions: **Download HTML**, **Open for Print / PDF** and **Download TXT**.
           "save update my plans share url link race_plan public private copy make public recipient hidden stop clear clean remove details",
         requires: ["signed-in"],
         body: `
-Signed in, **Save** stores the course in your account, public or private. Once a plan is loaded, **Update** saves changes to it and **Save as…** makes a copy. A dot next to the course name means unsaved changes; a lock shows whether the plan is public. **My Plans** in the top bar lists, loads and deletes your plans.
+Signed in, **Save** stores the course in your account, public or private. Once a plan is loaded, **Update** saves changes to it and **Save as…** makes a copy. A dot next to the course name means unsaved changes; a lock shows whether the plan is public. **My Plans** in the top bar lists, loads and deletes your plans. Deleting a plan also deletes its [ride](#guide/realtime-plan-signal), if it has one.
 
 **Share** copies a link ending in \`?race_plan=<id>\`.
 
@@ -1218,7 +1332,7 @@ Signed out, settings are saved on this device. When you sign in, the newer copy 
         summary:
           "Features that need you to sign in, and why an option might be missing.",
         keywords:
-          "permission gated access sign in account flag enable_google_maps enable_google_places enable_google_geocoding enable_ai_assistant ai assistant beta google maps tiles places search geocoding missing option 403 forbidden",
+          "permission gated access sign in account flag enable_google_maps enable_google_places enable_google_geocoding enable_ai_assistant enable_realtime_view ai assistant realtime ride beta google maps tiles places search geocoding missing option 403 forbidden",
         requires: ["signed-in"],
         body: `
 Some features need you to be **signed in** and are permission-based. They are on by default for signed-in accounts, but can be turned off per account and may be disabled in the future depending on usage:
@@ -1227,7 +1341,7 @@ Some features need you to be **signed in** and are permission-based. They are on
 - **Google Places search** — nearby stops from Google, and text search around a point or along a split.
 - **Server-side geocoding** — city labels through the app's server (Google as a fallback) instead of directly from Nominatim.
 
-The [AI planning assistant](#guide/ai-assistant) (beta) also needs you to be signed in, but it is **off by default** and turned on per account.
+The [AI planning assistant](#guide/ai-assistant) (beta) and the [Realtime tab](#guide/realtime-start) (beta) also need you to be signed in, but they are **off by default** and turned on per account.
 
 Saved plans, sharing, settings sync and RideWithGPS route search also need the app's server; on builds without it, those buttons don't appear. If an option is missing, check that you're signed in; if it's still missing, it's turned off for your account.
 `,

@@ -178,9 +178,17 @@ describe("guide content", () => {
     }
   });
 
-  it("does not mention the Realtime tab", () => {
-    expect(buildGuideMarkdown().toLowerCase()).not.toContain("realtime");
+  it("says that Realtime is a beta, off by default, where it is introduced", () => {
+    const body = (id: string) => sections.find((s) => s.id === id)?.body ?? "";
+    for (const id of ["realtime-start", "permissions"]) {
+      expect(body(id), id).toMatch(/Realtime/);
+      expect(body(id), id).toMatch(/beta/);
+      expect(body(id), id).toMatch(/off by default/);
+    }
+    for (const s of sections.filter((s) => s.id.startsWith("realtime-")))
+      expect(s.requires, s.id).toContain("signed-in");
   });
+
   it("points every in-guide link at a real section or category", () => {
     const targets = sections.flatMap((s) => [...s.body.matchAll(/\]\(#guide\/([\w-]+)\)/g)].map((m) => m[1]));
     expect(targets.length).toBeGreaterThan(0);
