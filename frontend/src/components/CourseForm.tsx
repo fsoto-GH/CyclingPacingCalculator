@@ -143,7 +143,7 @@ import {
   updatePlanWithRide,
 } from "../realtime/planUpdate";
 import { forgetRides, refusalCode, unsentCount } from "../realtime/rideStore";
-import { usePlanHasRide } from "../realtime/usePlanRide";
+import { usePlanRideState } from "../realtime/usePlanRide";
 import { getRwgpsToken, RwgpsError } from "../rwgpsAuth";
 import { useGuideRoute } from "../guide/guideRoute";
 import { forgetAssistantData, useAssistantChats } from "../hooks/useAssistantChats";
@@ -3474,6 +3474,13 @@ export default function CourseForm() {
   }, [isPhone, headerCrowded, activeTab, form.name, activePlan, isPlanDirty]);
 
   // ── AI assistant callbacks ────────────────────────────────────────────────
+  /** The plan's Realtime ride, for the Start ride button and the assistant. */
+  const planRide = usePlanRideState(
+    enableRealtimeView && (activeTab === "race_sheet" || assistantLoaded)
+      ? (user?.id ?? null)
+      : null,
+    activePlan?.id ?? null,
+  );
   const assistantSettings: AssistantSettings = {
     units: form.unitSystem,
     etaMarginOpen: userSettings.etaMarginOpen,
@@ -3485,6 +3492,8 @@ export default function CourseForm() {
     enableServerFunctions: SERVER_FUNCTIONS_ENABLED,
     enableGooglePlaces,
     gpxLoaded: !!gpxTrack,
+    enableRealtime: enableRealtimeView,
+    ...(planRide ? { planRide } : {}),
   };
   /** Field errors (labelled like the status icon list), then calculation errors. */
   const validateForAssistant = (f: CourseFormState): string[] => {
@@ -3516,10 +3525,7 @@ export default function CourseForm() {
   // ── Realtime: the plan's ride ──────────────────────────────────────────────
   const canStartRide =
     activeTab === "race_sheet" && enableRealtimeView && !!user;
-  const planHasRide = usePlanHasRide(
-    canStartRide ? user.id : null,
-    activePlan?.id ?? null,
-  );
+  const planHasRide = planRide === "in_progress" || planRide === "finished";
   const startRideBlocked = !user
     ? "Starting a ride needs a connection"
     : Object.keys(allErrors).length > 0

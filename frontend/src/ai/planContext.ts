@@ -6,6 +6,7 @@
  * from the last CourseDetail. No coordinates, GPX data, stop hours, nutrition
  * or sub-split detail. Indexes `i` are 0-based.
  */
+import type { PlanRideState } from "../realtime/usePlanRide";
 import type {
   CourseDetail,
   CourseForm,
@@ -31,6 +32,13 @@ export interface AssistantSettings {
   enableServerFunctions: boolean;
   enableGooglePlaces: boolean;
   gpxLoaded: boolean;
+  /** The Realtime tab is on for this account. */
+  enableRealtime: boolean;
+  /**
+   * Whether the open plan has a Realtime ride. Left out when Realtime is off.
+   * Its logged times are never sent.
+   */
+  planRide?: PlanRideState;
 }
 
 /** Longest notes text sent per split. */

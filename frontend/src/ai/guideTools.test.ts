@@ -26,6 +26,15 @@ describe("guideIndex", () => {
   });
 });
 
+describe("Realtime in the system prompt", () => {
+  it("says the assistant can't see or change rides, and names the settings it gets", () => {
+    const [{ text }] = buildSystem();
+    expect(text).toContain("you can't see or change a ride");
+    for (const word of ["enableRealtime", "planRide", "in_progress", "finished"])
+      expect(text).toContain(word);
+  });
+});
+
 describe("readGuide", () => {
   it("resolves every id in the index", () => {
     const ids = indexIds();

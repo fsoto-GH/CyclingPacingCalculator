@@ -1369,8 +1369,8 @@ It uses **your own Anthropic API key**. Choose **Set key** in the panel, or open
 
 #### What it sees
 
-- **Sent:** a summary of the plan (course settings, segment and split names, distances, times, stop names and whether they're on, computed ETAs and totals) and a few settings (ETA margins, Quick Setup preferences, stop search preferences, and which features your account can use).
-- **Not sent:** GPX track points, stop coordinates or opening hours, fueling and sweat data, or who you are.
+- **Sent:** a summary of the plan (course settings, segment and split names, distances, times, stop names and whether they're on, computed ETAs and totals) and a few settings (ETA margins, Quick Setup preferences, stop search preferences, which features your account can use, and whether the plan has a [Realtime ride](#guide/realtime-start)).
+- **Not sent:** GPX track points, stop coordinates or opening hours, fueling and sweat data, times logged on a Realtime ride, or who you are.
 - **Kept by Anthropic:** what's sent is handled under Anthropic's terms for your API account, which normally keeps it for up to 30 days.
 
 #### What it can do
@@ -1387,6 +1387,7 @@ Clearing a value makes it inherit: a cleared [down time](#guide/term-down-time-r
 - It can't draw or change the route; it works on the loaded GPX or RideWithGPS route.
 - It can't add or remove segments or splits, or edit stop details, yet.
 - [Transit segments](#guide/transit-segments) are never edited.
+- It can't see or change a [Realtime ride](#guide/realtime-start). An edit you apply to the plan reaches its ride only when you choose **Update**.
 - It can make mistakes: check the preview before you apply.
 `,
       },
