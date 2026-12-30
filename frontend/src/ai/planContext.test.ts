@@ -15,6 +15,7 @@ const settings: AssistantSettings = {
   enableServerFunctions: true,
   enableGooglePlaces: false,
   gpxLoaded: true,
+  enableRealtime: false,
 };
 
 /** Three riding segments of four splits each, with stops, coordinates and notes. */
@@ -105,6 +106,17 @@ describe("buildPlanContext", () => {
     expect(split.down_used_min).toBeGreaterThan(0);
     expect((ctx.totals as Record<string, unknown>).finish).toMatch(/^\w{3} \w{3} \d+ \d{2}:\d{2} \S+$/);
     expect(ctx.settings).toEqual(settings);
+  });
+
+  it("says whether Realtime is on and the plan has a ride", () => {
+    expect(ctx.settings).toMatchObject({ enableRealtime: false });
+    expect(JSON.stringify(ctx.settings)).not.toContain("planRide");
+    const on = buildPlanContext(form, null, {
+      ...settings,
+      enableRealtime: true,
+      planRide: "in_progress",
+    });
+    expect(on.settings).toMatchObject({ enableRealtime: true, planRide: "in_progress" });
   });
 
   it("works before the first calculation", () => {

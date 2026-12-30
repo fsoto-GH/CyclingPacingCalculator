@@ -30,24 +30,11 @@ import {
 } from "../defaults";
 import { HiddenStopHint } from "./HiddenStopHint";
 import {
-  buildDetailedNearDetail,
-  checkArrivalVsHoursDetailed,
-  dayIndexInTimezone,
-  formatArrivalTimeWithTz,
-  hoursLabelForEntry,
   timezoneAbbreviationAt,
 } from "../timeMath";
 import { SteepBadge } from "./GradeTooltip";
 
-interface EtaInfo {
-  status: "open" | "near-open" | "near-close" | "closed";
-  statusWord: string; // e.g. "Open", "Near open", "Near close", "Closed"
-  hoursLabel: string; // e.g. "6:00 AM – 10:00 PM" or "24 hours" or "Closed"
-  nearDetail: string | null; // e.g. "5 min before opening" or "10 min after closing"
-  arrivalTime: string; // e.g. "1:31 PM EDT"
-  timezone?: string;
-}
-
+import { stopEtaInfo, type StopEtaInfo } from "../calculator/openingHours";
 import TimeInput from "./TimeInput";
 import RestStopFormComponent from "./RestStopForm";
 import type { RestStopForm } from "../types";
@@ -447,52 +434,17 @@ export default function SplitFormComponent({
 
   // ETA info for the rest-stop badge — checked against arrival time (adjustment_start),
   // which is before any adjustment padding.
-  const etaInfo: EtaInfo | null = (() => {
+  const etaInfo: StopEtaInfo | null = (() => {
     if (!splitResult || !value.rest_stop.enabled) return null;
     const rs = value.rest_stop;
     const tz = splitEndTz ?? courseTz;
-    const dayIdx = dayIndexInTimezone(splitResult.adjustment_start, tz);
-    const entry = rs.sameHoursEveryDay ? rs.allDays : rs.perDay[dayIdx];
-    const status = checkArrivalVsHoursDetailed(
+    return stopEtaInfo(
+      rs,
       splitResult.adjustment_start,
-      entry,
       tz,
       etaMarginOpen,
       etaMarginClose,
     );
-    if (!status) return null;
-
-    const hoursLabel = hoursLabelForEntry(entry);
-    const nearDetail =
-      status === "near-open" || status === "near-close"
-        ? buildDetailedNearDetail(
-            status,
-            splitResult.adjustment_start,
-            entry,
-            tz,
-          )
-        : null;
-
-    const statusWords: Record<string, string> = {
-      open: "Open",
-      "near-open": "Near open",
-      "near-close": "Near close",
-      closed: "Closed",
-    };
-
-    const arrivalTime = formatArrivalTimeWithTz(
-      splitResult.adjustment_start,
-      tz,
-    );
-
-    return {
-      status,
-      statusWord: statusWords[status],
-      hoursLabel,
-      nearDetail,
-      arrivalTime,
-      timezone: tz,
-    };
   })();
 
   // Timezone badge — shown whenever a split timezone override is active,
@@ -829,37 +781,13 @@ export default function SplitFormComponent({
   const intermHoursInfo = useMemo(() => {
     const is = value.intermediate_stop;
     if (!is?.enabled || !splitResult || !intermediateEtaIso) return null;
-    const tz = intermediateStopTz;
-    const dayIdx = dayIndexInTimezone(intermediateEtaIso, tz);
-    const entry = is.sameHoursEveryDay ? is.allDays : is.perDay[dayIdx];
-    const status = checkArrivalVsHoursDetailed(
+    return stopEtaInfo(
+      is,
       intermediateEtaIso,
-      entry,
-      tz,
+      intermediateStopTz,
       etaMarginOpen,
       etaMarginClose,
     );
-    if (!status) return null;
-    const hoursLabel = hoursLabelForEntry(entry);
-    const nearDetail =
-      status === "near-open" || status === "near-close"
-        ? buildDetailedNearDetail(status, intermediateEtaIso, entry, tz)
-        : null;
-    const statusWords: Record<string, string> = {
-      open: "Open",
-      "near-open": "Near open",
-      "near-close": "Near close",
-      closed: "Closed",
-    };
-    const arrivalTime = formatArrivalTimeWithTz(intermediateEtaIso, tz);
-    return {
-      status,
-      statusWord: statusWords[status],
-      hoursLabel,
-      nearDetail,
-      arrivalTime,
-      timezone: tz,
-    };
   }, [
     value.intermediate_stop,
     splitResult,

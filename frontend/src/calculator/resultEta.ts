@@ -5,17 +5,12 @@
  * at the split's average pace (start to arrival at the end). One elsewhere
  * is a detour from the split end, so it uses the arrival at the end.
  */
-import {
-  buildDetailedNearDetail,
-  checkArrivalVsHoursDetailed,
-  dayIndexInTimezone,
-  formatArrivalTimeWithTz,
-  hoursLabelForEntry,
-} from "../timeMath";
+import { formatArrivalTimeWithTz } from "../timeMath";
 import tzlookup from "tz-lookup";
+import { stopEtaInfo, type StopEtaInfo } from "./openingHours";
 import type { NearbyAmenity } from "./nearbyStops";
 
-export type ResultEtaStatus = "open" | "near-open" | "near-close" | "closed";
+export type ResultEtaStatus = StopEtaInfo["status"];
 
 /** The split's timing, from the calculated plan. */
 export interface ResultEtaContext {
@@ -46,13 +41,6 @@ export interface ResultEta {
   /** e.g. "12 min before closing". */
   nearDetail: string | null;
 }
-
-const STATUS_WORDS: Record<ResultEtaStatus, string> = {
-  open: "Open",
-  "near-open": "Near open",
-  "near-close": "Near close",
-  closed: "Closed",
-};
 
 /** The place's own time zone: its hours are local to it, and a split can
  *  cross a zone boundary, so the split end's zone can be wrong for it. */
@@ -89,25 +77,21 @@ export function resultEta(
   const tz = resultTz(a, ctx.tz);
   const time = formatArrivalTimeWithTz(iso, tz);
 
-  if (!a.hours)
-    return { iso, time, status: null, statusWord: null, hoursLabel: null, nearDetail: null };
-  const entry = a.hours[dayIndexInTimezone(iso, tz)];
-  const status = checkArrivalVsHoursDetailed(
-    iso,
-    entry,
-    tz,
-    ctx.marginOpen,
-    ctx.marginClose,
-  );
+  const info = a.hours
+    ? stopEtaInfo(
+        { sameHoursEveryDay: false, allDays: a.hours[0], perDay: a.hours },
+        iso,
+        tz,
+        ctx.marginOpen,
+        ctx.marginClose,
+      )
+    : null;
   return {
     iso,
     time,
-    status,
-    statusWord: status ? STATUS_WORDS[status] : null,
-    hoursLabel: hoursLabelForEntry(entry),
-    nearDetail:
-      status === "near-open" || status === "near-close"
-        ? buildDetailedNearDetail(status, iso, entry, tz)
-        : null,
+    status: info?.status ?? null,
+    statusWord: info?.statusWord ?? null,
+    hoursLabel: info?.hoursLabel ?? null,
+    nearDetail: info?.nearDetail ?? null,
   };
 }

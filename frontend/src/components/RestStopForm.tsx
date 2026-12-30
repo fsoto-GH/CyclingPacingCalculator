@@ -7,26 +7,18 @@ import { TitleWithHelp } from "./HelpLink";
 import CheckPlaceChanges from "./CheckPlaceChanges";
 import { HiddenStopHint } from "./HiddenStopHint";
 import { cloneRestStop } from "../defaults";
+import type { StopEtaInfo } from "../calculator/openingHours";
 import {
   formatHoursCompact,
   stopWeek,
 } from "../calculator/stopResultFormat";
-
-interface EtaInfo {
-  status: "open" | "near-open" | "near-close" | "closed";
-  statusWord: string;
-  hoursLabel: string;
-  nearDetail: string | null;
-  arrivalTime: string;
-  timezone?: string;
-}
 
 interface RestStopFormProps {
   prefix: string;
   value: RestStopForm;
   onChange: (val: RestStopForm) => void;
   addressLoading?: boolean;
-  etaInfo?: EtaInfo | null;
+  etaInfo?: StopEtaInfo | null;
   /** When true, hides the enable/disable toggle row (for embedded use). */
   hideToggle?: boolean;
   /** Units for distances in "Check for changes". */

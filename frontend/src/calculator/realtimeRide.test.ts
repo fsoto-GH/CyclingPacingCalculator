@@ -32,8 +32,8 @@ import {
   hasPlannedStop,
   inferCheckinInstant,
   ON_TIME_SEC,
-  stopStatusAt,
 } from "./realtimeRide";
+import { stopStatusAt } from "./openingHours";
 
 const CHI = "America/Chicago";
 const margins = { etaMarginOpen: 15, etaMarginClose: 7 };

@@ -27,15 +27,11 @@ import {
   SEGMENT_COLORS,
 } from "../utils";
 import {
-  buildDetailedNearDetail,
   buildSegmentTimezoneSequence,
-  checkArrivalVsHoursDetailed,
-  dayIndexInTimezone,
-  formatArrivalTimeWithTz,
-  hoursLabelForEntry,
 } from "../timeMath";
 import { getTrackPointHighlightIndices } from "../calculator/gpxParser";
 import { cloneIntermediateRestStop, makeDefaultSplit } from "../defaults";
+import { stopEtaInfo, type StopEtaInfo } from "../calculator/openingHours";
 import { hasTransitDroppableIntermediate } from "../calculator/hiddenStops";
 import TimeInput from "./TimeInput";
 import { SteepBadge } from "./GradeTooltip";
@@ -118,14 +114,6 @@ interface SegmentFormProps {
   onZoomToSegment?: () => void;
   onZoomToSplit?: (splitIdx: number) => void;
   rwgpsRouteId?: number | null;
-}
-
-interface EtaInfo {
-  status: "open" | "near-open" | "near-close" | "closed";
-  statusWord: string;
-  hoursLabel: string;
-  nearDetail: string | null;
-  arrivalTime: string;
 }
 
 export default function SegmentFormComponent({
@@ -529,7 +517,7 @@ export default function SegmentFormComponent({
         })()
       : null;
 
-  const transitEtaInfo: EtaInfo | null = (() => {
+  const transitEtaInfo: StopEtaInfo | null = (() => {
     const transitSplitResult = splitResults?.[0] ?? null;
     const transitSplit = value.splits[0];
     if (
@@ -547,47 +535,13 @@ export default function SegmentFormComponent({
       (transitSplit.differentTimezone && transitSplit.timezone
         ? transitSplit.timezone
         : courseTz);
-    const dayIdx = dayIndexInTimezone(transitSplitResult.end_time, tz);
-    const entry = rs.sameHoursEveryDay ? rs.allDays : rs.perDay[dayIdx];
-    const status = checkArrivalVsHoursDetailed(
+    return stopEtaInfo(
+      rs,
       transitSplitResult.end_time,
-      entry,
       tz,
       etaMarginOpen,
       etaMarginClose,
     );
-    if (!status) return null;
-
-    const hoursLabel = hoursLabelForEntry(entry);
-    const nearDetail =
-      status === "near-open" || status === "near-close"
-        ? buildDetailedNearDetail(
-            status,
-            transitSplitResult.end_time,
-            entry,
-            tz,
-          )
-        : null;
-
-    const statusWords: Record<string, string> = {
-      open: "Open",
-      "near-open": "Near open",
-      "near-close": "Near close",
-      closed: "Closed",
-    };
-
-    const arrivalTime = formatArrivalTimeWithTz(
-      transitSplitResult.end_time,
-      tz,
-    );
-
-    return {
-      status,
-      statusWord: statusWords[status],
-      hoursLabel,
-      nearDetail,
-      arrivalTime,
-    };
   })();
 
   return (

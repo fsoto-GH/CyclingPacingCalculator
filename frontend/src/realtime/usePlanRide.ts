@@ -48,13 +48,29 @@ export function usePlanRide(
   return { ...view, refresh };
 }
 
-/** Just whether the plan has a ride, for a page that needn't follow its times. */
-export function usePlanHasRide(userId: string | null, planId: string | null): boolean {
+/** "unknown" until the server, or a ride saved on this device, says. */
+export type PlanRideState = "none" | "in_progress" | "finished" | "unknown";
+
+export function planRideState(
+  { ride, known }: Pick<PlanRideView, "ride" | "known">,
+  planId: string | null,
+): PlanRideState {
+  if (ride) return ride.finished_at ? "finished" : "in_progress";
+  return known || !planId ? "none" : "unknown";
+}
+
+/**
+ * How far the plan's ride is, for a page that needn't follow its times. Null
+ * without a user, e.g. when Realtime is off.
+ */
+export function usePlanRideState(
+  userId: string | null,
+  planId: string | null,
+): PlanRideState | null {
   useEffect(() => {
     if (userId && planId) return watchRideList(userId);
   }, [userId, planId]);
-  return useSyncExternalStore(
-    subscribe,
-    () => !!userId && !!planId && planRideView(userId, planId).ride !== null,
+  return useSyncExternalStore(subscribe, () =>
+    userId ? planRideState(planRideView(userId, planId), planId) : null,
   );
 }

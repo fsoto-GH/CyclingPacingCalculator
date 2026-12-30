@@ -2,9 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { DayHoursEntry, SegmentForm, SplitGpxProfile } from "./types";
 import {
   buildSegmentTimezoneSequence,
-  buildDetailedNearDetail,
-  checkArrivalVsHoursDetailed,
-  checkArrivalVsHoursSimple,
   formatRatioPercent,
   formatRawDualRatio,
   formatRawRatio,
@@ -17,80 +14,6 @@ const hours = (opens: string, closes: string): DayHoursEntry => ({
   mode: "hours",
   opens,
   closes,
-});
-
-describe("checkArrivalVsHoursSimple", () => {
-  it("returns near when inside same-day window close to opening", () => {
-    const status = checkArrivalVsHoursSimple(
-      "2026-01-01T08:05:00Z",
-      hours("08:00", "20:00"),
-      "UTC",
-    );
-    expect(status).toBe("near");
-  });
-
-  it("handles overnight windows with near/open/closed correctly", () => {
-    const entry = hours("22:00", "02:00");
-
-    expect(
-      checkArrivalVsHoursSimple("2026-01-01T21:45:00Z", entry, "UTC"),
-    ).toBe("closed");
-    expect(
-      checkArrivalVsHoursSimple("2026-01-01T22:10:00Z", entry, "UTC"),
-    ).toBe("near");
-    expect(
-      checkArrivalVsHoursSimple("2026-01-02T00:30:00Z", entry, "UTC"),
-    ).toBe("open");
-    expect(
-      checkArrivalVsHoursSimple("2026-01-02T01:45:00Z", entry, "UTC"),
-    ).toBe("near");
-  });
-});
-
-describe("checkArrivalVsHoursDetailed", () => {
-  it("returns near-open just before opening", () => {
-    const status = checkArrivalVsHoursDetailed(
-      "2026-01-01T07:50:00Z",
-      hours("08:00", "20:00"),
-      "UTC",
-      15,
-      7,
-    );
-    expect(status).toBe("near-open");
-  });
-
-  it("returns near-close just after closing for overnight window", () => {
-    const status = checkArrivalVsHoursDetailed(
-      "2026-01-02T02:03:00Z",
-      hours("22:00", "02:00"),
-      "UTC",
-      15,
-      7,
-    );
-    expect(status).toBe("near-close");
-  });
-});
-
-describe("buildDetailedNearDetail", () => {
-  it("reports minutes before opening", () => {
-    const detail = buildDetailedNearDetail(
-      "near-open",
-      "2026-01-01T07:59:00Z",
-      hours("08:00", "20:00"),
-      "UTC",
-    );
-    expect(detail).toBe("1 min before opening");
-  });
-
-  it("reports minutes after closing", () => {
-    const detail = buildDetailedNearDetail(
-      "near-close",
-      "2026-01-02T02:01:00Z",
-      hours("22:00", "02:00"),
-      "UTC",
-    );
-    expect(detail).toBe("1 min after closing");
-  });
 });
 
 describe("ratio and label formatting", () => {
