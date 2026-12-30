@@ -39,6 +39,7 @@ import {
 import { makeDefaultSegment, makeDefaultSplit } from "../defaults";
 import { serializeCourse } from "../serialization";
 import { computeFieldErrors } from "../calculator/fieldErrors";
+import { withLookedUpCoords } from "../calculator/lookedUpCoords";
 import { buildPlanContext, type AssistantSettings } from "../ai/planContext";
 import { createRacePlan, updateRacePlan, getRacePlan } from "../api";
 import {
@@ -412,9 +413,12 @@ function canonicalizePlanForDirtyCheck(form: CourseFormState): string {
   );
 }
 
-function normalizePlanCleanState(clean: string): string {
+/** The saved plan to compare `form` with; a finished address lookup isn't an edit. */
+function normalizePlanCleanState(clean: string, form: CourseFormState): string {
   try {
-    return canonicalizePlanForDirtyCheck(JSON.parse(clean) as CourseFormState);
+    return canonicalizePlanForDirtyCheck(
+      withLookedUpCoords(JSON.parse(clean) as CourseFormState, form),
+    );
   } catch {
     return clean;
   }
@@ -1864,7 +1868,8 @@ export default function CourseForm() {
     const clean = loadPlanCleanState(activePlan.id);
     if (clean === null) return false;
     return (
-      canonicalizePlanForDirtyCheck(form) !== normalizePlanCleanState(clean)
+      canonicalizePlanForDirtyCheck(form) !==
+      normalizePlanCleanState(clean, form)
     );
   }, [activePlan, form]);
 
@@ -3535,7 +3540,9 @@ export default function CourseForm() {
     // Against the plan as last saved, calculated here too, so that a missing
     // route on this device doesn't count as a change.
     const clean = loadPlanCleanState(planId);
-    const before = clean && tryToBuild(JSON.parse(clean) as CourseFormState);
+    const before =
+      clean &&
+      tryToBuild(withLookedUpCoords(JSON.parse(clean) as CourseFormState, toSave));
     const after = tryToBuild(stripIntermediateStopDistance(toSave));
     return {
       snapshot: Object.keys(allErrors).length > 0 ? null : tryToBuild(toSave),
