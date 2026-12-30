@@ -4,6 +4,7 @@ import type {
   CourseForm,
   CoursePayload,
   DayHoursEntry,
+  GpxTrackPoint,
   SegmentForm,
   SplitForm,
 } from "../types";
@@ -244,6 +245,63 @@ describe("cue sheet stops", () => {
     const cell = html.slice(html.indexOf("stop-section"));
     expect(cell).toContain("Amoco");
     expect(cell.indexOf("Sunoco")).toBeLessThan(cell.indexOf("Amoco"));
+  });
+});
+
+describe("intermediate stop ETA", () => {
+  /** The 10 km split takes 1 h riding + 30 min down, then 60 min adjustment. */
+  function dataWithStop(): CueSheetData {
+    const data = makeData();
+    data.splitBoundariesKm = [[[0, 10]]];
+    Object.assign(data.form.segments[0].splits[0].intermediate_stop, {
+      enabled: true,
+      name: "Amoco",
+      distance: "4",
+    });
+    return data;
+  }
+
+  function outputs(data: CueSheetData): [string, string][] {
+    const stopOptions = {
+      includeRestStop: false,
+      includeIntermediateStop: true,
+      intermediateIncludeHours: true,
+      intermediateIncludeEta: true,
+    };
+    return [
+      ["table", generateCueSheetHtml({ ...makeOptions(false), ...stopOptions }, data)],
+      ["compact", generateCueSheetHtml({ ...makeOptions(true), ...stopOptions }, data)],
+      ["race plan HTML", generateRacePlanHtml(makeRacePlanOptions(), data)],
+      ["race plan text", generateRacePlanText(makeRacePlanOptions(), data)],
+    ];
+  }
+
+  it("leaves the split's adjustment time out", () => {
+    // 4 of 10 km at 9 min per km. With the adjustment it would be 1:00 AM.
+    for (const [name, out] of outputs(dataWithStop())) {
+      expect(out, name).toMatch(/ETA: (01\/01 )?12:36 AM UTC/);
+      expect(out, name).not.toContain("1:00 AM");
+    }
+  });
+
+  it("uses the stop's own time zone for its ETA and hours", () => {
+    const data = dataWithStop();
+    // The stop is in Chicago's zone (6 h behind UTC); the split ends in UTC.
+    data.gpxTrack = Array.from(
+      { length: 11 },
+      (_, i): GpxTrackPoint => ({ lat: 41, lon: -87.5 + i * 0.0119, ele: 0, cumDist: i }),
+    );
+    // Open in the evening there; at 12:36 AM UTC it would be closed.
+    const evening: DayHoursEntry = { mode: "hours", opens: "17:00", closes: "20:00" };
+    Object.assign(data.form.segments[0].splits[0].intermediate_stop, {
+      allDays: evening,
+      perDay: everyDay(evening),
+    });
+    const all = outputs(data);
+    for (const [name, out] of all)
+      expect(out, name).toMatch(/ETA: (12\/31 )?6:36 PM CST/);
+    for (const [name, out] of all.slice(0, 2))
+      expect(out, name).toMatch(/class="cs-eta--open">ETA: 6:36 PM/);
   });
 });
 

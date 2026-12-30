@@ -14,7 +14,9 @@ import type {
   GpxWaypoint,
   RestStopForm,
   IntermediateRestStopForm,
+  Mode,
   UnitSystem,
+  SplitDetail,
   SplitGpxProfile,
 } from "../types";
 import {
@@ -23,6 +25,7 @@ import {
   timezoneAbbreviationAt,
 } from "../timeMath";
 import { findNearestTrackPoint } from "./gpxParser";
+import { locateIntermediateStop } from "./intermediateStop";
 import {
   hoursEntryAt,
   stopEtaInfo,
@@ -156,68 +159,28 @@ function etaStatusClass(status: EtaStatus): string {
 }
 
 /**
- * Compute intermediate stop position (cumulative km) and elapsed-pace ETA.
+ * Intermediate stop position (km from the route start), arrival and time
+ * zone, worked out as on the Race Sheet.
  */
-function computeIntermediateStop(
-  is: IntermediateRestStopForm,
-  splitStartIso: string,
-  splitEndIso: string,
-  splitDistUser: number,
-  startKm: number,
-  endKm: number,
-  mode: string,
+function placeIntermediateStop(
+  stop: IntermediateRestStopForm,
+  split: SplitDetail,
+  [startKm, endKm]: [number, number],
+  mode: Mode,
   unitSystem: UnitSystem,
   gpxTrack: GpxTrackPoint[],
-): { cumKm: number | null; etaIso: string | null } {
-  let cumKm: number | null = null;
-
-  if (
-    is.lat != null &&
-    is.lon != null &&
-    Number.isFinite(is.lat) &&
-    Number.isFinite(is.lon) &&
-    gpxTrack.length > 0
-  ) {
-    const snapped = findNearestTrackPoint(
-      gpxTrack,
-      is.lat,
-      is.lon,
-      startKm,
-      endKm,
-    );
-    if (snapped) cumKm = snapped.cumDist;
-  }
-
-  if (cumKm == null && is.distance.trim()) {
-    const d = parseFloat(is.distance);
-    if (Number.isFinite(d)) {
-      const dKm = d * (unitSystem === "imperial" ? KM_PER_MI : 1);
-      cumKm = mode === "target_distance" ? dKm : startKm + dKm;
-    }
-  }
-
-  let etaIso: string | null = null;
-  if (cumKm != null) {
-    const relKm = cumKm - startKm;
-    const relDistUser = unitSystem === "imperial" ? relKm / KM_PER_MI : relKm;
-
-    const startMs = Date.parse(splitStartIso);
-    const endMs = Date.parse(splitEndIso);
-    if (
-      Number.isFinite(startMs) &&
-      Number.isFinite(endMs) &&
-      endMs >= startMs &&
-      splitDistUser > 0
-    ) {
-      const clamped = Math.max(0, Math.min(splitDistUser, relDistUser));
-      const msPerUnit = (endMs - startMs) / splitDistUser;
-      if (Number.isFinite(msPerUnit) && msPerUnit > 0) {
-        etaIso = new Date(startMs + clamped * msPerUnit).toISOString();
-      }
-    }
-  }
-
-  return { cumKm, etaIso };
+  fallbackTimezone: string,
+): { cumKm: number | null; etaIso: string | null; tz: string } {
+  const at = locateIntermediateStop({
+    stop,
+    split,
+    profile: { startKm, endKm },
+    gpxTrack,
+    mode,
+    unitSystem,
+    fallbackTimezone,
+  });
+  return { cumKm: at.km, etaIso: at.etaIso, tz: at.timezone };
 }
 
 function poiCumDist(
@@ -600,18 +563,19 @@ function generateTableHtml(opts: CueSheetOptions, data: CueSheetData): string {
         // ② Intermediate stop
         const is = formSplit.intermediate_stop;
         if (opts.includeIntermediateStop && is?.enabled) {
-          const { cumKm: intermKm, etaIso: intermEtaIso } =
-            computeIntermediateStop(
-              is,
-              splitDetail.start_time,
-              splitDetail.end_time,
-              splitDetail.distance,
-              startKm,
-              endKm,
-              form.mode,
-              opts.unitSystem,
-              gpxTrack,
-            );
+          const {
+            cumKm: intermKm,
+            etaIso: intermEtaIso,
+            tz: intermTz,
+          } = placeIntermediateStop(
+            is,
+            splitDetail,
+            bounds,
+            form.mode,
+            opts.unitSystem,
+            gpxTrack,
+            splitTz,
+          );
 
           const intermMarkerKm =
             intermKm != null
@@ -626,16 +590,16 @@ function generateTableHtml(opts: CueSheetOptions, data: CueSheetData): string {
             inner += ` <span class="unit">@ ${fmtDist(intermMarkerKm, opts.unitSystem)} ${ul}</span>`;
           }
           if (opts.intermediateIncludeHours) {
-            const etaForDay = intermEtaIso ?? splitDetail.end_time;
-            inner += `<br><span class="sub-item">Hours: ${esc(hoursLabelAt(is, etaForDay, splitTz))}</span>`;
+            const etaForDay = intermEtaIso ?? splitDetail.adjustment_start;
+            inner += `<br><span class="sub-item">Hours: ${esc(hoursLabelAt(is, etaForDay, intermTz))}</span>`;
           }
           if (opts.intermediateIncludeEta && intermEtaIso) {
             // Color-code intermediate ETA against intermediate stop hours
-            const intermStatus = etaStatusAt(is, intermEtaIso, splitTz);
+            const intermStatus = etaStatusAt(is, intermEtaIso, intermTz);
             const intermEtaClass = intermStatus
               ? ` class="${etaStatusClass(intermStatus)}"`
               : "";
-            inner += `<br><span class="sub-item"><span${intermEtaClass}>ETA: ${esc(formatArrivalTimeWithTz(intermEtaIso, splitTz))}</span></span>`;
+            inner += `<br><span class="sub-item"><span${intermEtaClass}>ETA: ${esc(formatArrivalTimeWithTz(intermEtaIso, intermTz))}</span></span>`;
           }
           parts.push(`<div class="stop-section">${inner}</div>`);
         }
@@ -810,17 +774,20 @@ function generateCompactHtml(
       const is = formSplit.intermediate_stop;
       let intermKm: number | null = null;
       let rawIntermEtaIso: string | null = null;
+      let intermTz = splitTz;
       if (opts.includeIntermediateStop && is?.enabled) {
-        ({ cumKm: intermKm, etaIso: rawIntermEtaIso } = computeIntermediateStop(
+        ({
+          cumKm: intermKm,
+          etaIso: rawIntermEtaIso,
+          tz: intermTz,
+        } = placeIntermediateStop(
           is,
-          splitDetail.start_time,
-          splitDetail.end_time,
-          splitDetail.distance,
-          startKm,
-          endKm,
+          splitDetail,
+          bounds,
           form.mode,
           opts.unitSystem,
           gpxTrack,
+          splitTz,
         ));
       }
 
@@ -861,11 +828,11 @@ function generateCompactHtml(
           let hoursLabel: string | null = null;
           let etaStatus: EtaStatus = null;
           if (opts.intermediateIncludeHours || rawIntermEtaIso) {
-            const etaForDay = rawIntermEtaIso ?? splitDetail.end_time;
+            const etaForDay = rawIntermEtaIso ?? splitDetail.adjustment_start;
             if (opts.intermediateIncludeHours)
-              hoursLabel = hoursLabelAt(is!, etaForDay, splitTz);
+              hoursLabel = hoursLabelAt(is!, etaForDay, intermTz);
             if (rawIntermEtaIso)
-              etaStatus = etaStatusAt(is!, rawIntermEtaIso, splitTz);
+              etaStatus = etaStatusAt(is!, rawIntermEtaIso, intermTz);
           }
           iCount++;
           entries.push({
@@ -880,7 +847,7 @@ function generateCompactHtml(
             hoursLabel,
             etaIso: opts.intermediateIncludeEta ? rawIntermEtaIso : null,
             departByIso: null,
-            etaTz: splitTz,
+            etaTz: intermTz,
             etaStatus,
             notes: null,
           });
@@ -1189,16 +1156,18 @@ function buildRacePlanModel(
         formSplit.intermediate_stop?.enabled
       ) {
         const is = formSplit.intermediate_stop;
-        const { cumKm: rawIntermKm, etaIso } = computeIntermediateStop(
+        const {
+          cumKm: rawIntermKm,
+          etaIso,
+          tz: intermTz,
+        } = placeIntermediateStop(
           is,
-          splitDetail.start_time,
-          splitDetail.end_time,
-          splitDetail.distance,
-          startKm,
-          endKm,
+          splitDetail,
+          bounds,
           form.mode,
           opts.unitSystem,
           gpxTrack,
+          splitTz,
         );
 
         const intermKm = rawIntermKm ?? endKm;
@@ -1212,8 +1181,8 @@ function buildRacePlanModel(
         const stopName = is.name?.trim() || "Intermediate Stop";
         const stopHoursLabel = hoursLabelAt(
           is,
-          etaIso ?? splitDetail.end_time,
-          splitTz,
+          etaIso ?? splitDetail.adjustment_start,
+          intermTz,
         );
 
         const intermediateLine: RacePlanIntermediateLine = {
@@ -1224,7 +1193,7 @@ function buildRacePlanModel(
           stopUrl: stopMapsUrl(is),
           stopAddress: is.address ?? null,
           etaLine: etaIso
-            ? `ETA: ${formatRacePlanDateTime(etaIso, splitTz)}`
+            ? `ETA: ${formatRacePlanDateTime(etaIso, intermTz)}`
             : null,
           distanceLine:
             `Distance: +${fmtDist(plusKm, opts.unitSystem)} ` +
