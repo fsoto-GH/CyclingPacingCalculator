@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stopStatusAt } from "../../calculator/realtimeRide";
-import { checkArrivalVsHoursDetailed } from "../../timeMath";
+import { stopEtaInfo, stopStatusAt } from "../../calculator/openingHours";
 import type { DayHoursEntry } from "../../types";
 import { withPlaceNames } from "../../realtime/ridePlan";
 import type { Checkins, GapWarning, RideSnapshot } from "../../realtime/types";
@@ -140,10 +139,8 @@ describe("stopBadge", () => {
           const eta = at(clockOf(min));
           const e = stopStatusAt(shop, eta, TZ, { etaMarginOpen, etaMarginClose });
           const { tone } = stopBadge({ ...e, plannedState: "open", changedByDelay: false });
-          const sheet = checkArrivalVsHoursDetailed(eta, allDays, TZ, etaMarginOpen, etaMarginClose);
-          // The one difference: a stop that has just shut is closed.
-          const justShut = (min - close + 1440) % 1440 <= etaMarginClose;
-          expect([min, tone]).toEqual([min, justShut ? "closed" : sheet]);
+          const sheet = stopEtaInfo(shop, eta, TZ, etaMarginOpen, etaMarginClose);
+          expect([min, tone]).toEqual([min, sheet?.status]);
           if (tone === "near-open") nearOpen++;
           if (tone === "near-close") nearClose++;
         }

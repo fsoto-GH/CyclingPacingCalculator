@@ -38,19 +38,22 @@ the results and can suggest fixes through `propose_edits`. Checks:
 
 - Stops closed at their ETA, or near opening or closing by the rider's margins.
 - Split distances that don't add up to the route's length.
-- Long stretches with no open stop.
-- Too little sleep per 24 hours.
+- Long stretches with no open stop: over 3 h is a light note ("worth carrying
+  extra"), over 6 h a warning.
+- More than 24 h without sleep: a warning.
 - Riding at night (`frontend/src/calculator/sun.ts`).
 - Unlikely values, such as a speed of 300 or 10,000 min of down time. These are
   warnings only, never field errors.
 
+Decided:
+
+- The three limits above (3 h, 6 h, 24 h) are defaults. Riders can change them
+  in Settings, and the assistant gets the rider's own values.
+- Opening hours come from `stopEtaInfo` / `stopStatusAt`
+  (`frontend/src/calculator/openingHours.ts`), as everywhere else in the app.
+
 To look into:
 
-- Which limits to use for "long stretch" and "too little sleep", and whether
-  riders can change them.
-- Opening hours: `stopStatusAt` (`frontend/src/calculator/realtimeRide.ts`)
-  handles hours past midnight; the Race Sheet's check doesn't (see "Race Sheet: overnight
-  opening hours" below). The two would disagree until that is fixed.
 - Per-split climbing, grade and surface figures, already worked out from the
   route, could go to the assistant here.
 
@@ -108,23 +111,11 @@ The tab hides the course map. In this order:
 - Weather on the next-stop card.
 - ETAs from the rider's actual pace instead of the plan moved by the delay.
 
-## Race Sheet: overnight opening hours
+## Cue sheet: intermediate stop ETA
 
-`checkArrivalVsHoursDetailed` (`frontend/src/timeMath.ts`) reads the hours of
-the arrival's own calendar day. After midnight that is the wrong day for a
-place open late: at 1 AM on Saturday, a stop open Friday 6 PM to 2 AM is judged
-by Saturday's hours. It also says "near close" for a few minutes after closing.
-`stopStatusAt` in `frontend/src/calculator/realtimeRide.ts` handles both.
-
-Things to look into when it's picked up:
-
-- The Race Sheet, the Course tab, search results and the cue sheet all use the
-  shared function, so check each one.
-- Whether "near close" just after closing is worth keeping as a hint.
-
-Two smaller faults in the same area, found while building Realtime:
-
-- `buildEtaInfo` (`frontend/src/components/ProjectionsView.tsx`) judges a
-  transit split's stop hours at the start of the leg, not its end.
-- With no route loaded in target-distance mode, an intermediate stop's ETA is
-  wrong on every split after the first.
+With adjustment time on a split, the cue sheet's ETA for that split's
+intermediate stop is later than the Race Sheet's. `computeIntermediateStop`
+(`frontend/src/calculator/cueSheetGenerator.ts`) spreads the adjustment along
+the split (it uses `end_time`); the Race Sheet leaves it out
+(`adjustment_start`). `locateIntermediateStop`
+(`frontend/src/calculator/intermediateStop.ts`) could replace it.

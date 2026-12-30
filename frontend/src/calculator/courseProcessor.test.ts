@@ -43,6 +43,17 @@ function splitAt(index = 0) {
 // ── adjustment_start vs end_time ──────────────────────────────────────────────
 
 describe("adjustment_start and end_time semantics", () => {
+  it("a transit leg arrives at its end, not its start", () => {
+    const course = makeCourse([{}]);
+    Object.assign(course.segments[0], {
+      nullified: true,
+      fixed_elapsed_time_seconds: 5400,
+    });
+    const split = processCourse(course).segment_details[0].split_details[0];
+    expect(split.end_time).toBe(addSeconds(split.start_time, 5400));
+    expect(split.adjustment_start).toBe(split.end_time);
+  });
+
   it("adjustment_start equals start_time + moving_time + down_time (no adj)", () => {
     // speed=10, dist=10, dtr=0 → moving = 1 h; adj = 1 h
     // adjustment_start should be start + 1h regardless of adj time

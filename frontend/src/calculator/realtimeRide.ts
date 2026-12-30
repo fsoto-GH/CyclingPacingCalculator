@@ -9,7 +9,6 @@
 import type {
   CourseDetail,
   CourseForm,
-  DayHoursEntry,
   GpxTrackPoint,
   IntermediateRestStopForm,
   RestStopForm,
@@ -29,11 +28,19 @@ import type {
   RideSnapshot,
   RideStatus,
   RideStop,
-  StopEvaluation,
   StopRef,
 } from "../realtime/types";
 import { interpolateLatLon } from "./gpxParser";
 import { kmPerUnit, locateIntermediateStop } from "./intermediateStop";
+import {
+  clockMinutes,
+  localDay,
+  localInstants,
+  MIN_MS,
+  parseMs,
+  toIso,
+} from "./localTime";
+import { stopStatusAt, type StopTiming } from "./openingHours";
 
 /** Within this of the plan counts as on time. */
 export const ON_TIME_SEC = 300;
@@ -41,22 +48,6 @@ export const ON_TIME_SEC = 300;
 /** How long an arrival means "still here" where the plan has no stop time.
  *  A departure is optional, so after this the rider is taken to have left. */
 const PASS_THROUGH_SEC = 1200;
-
-/** Longest time before opening that can count as "not open yet". */
-const NOT_OPEN_YET_MAX_SEC = 12 * 3600;
-
-const MIN_MS = 60_000;
-const DAY_MS = 86_400_000;
-
-function parseMs(iso: string | null | undefined): number | null {
-  if (!iso) return null;
-  const ms = Date.parse(iso);
-  return Number.isNaN(ms) ? null : ms;
-}
-
-function toIso(ms: number): string {
-  return new Date(ms).toISOString();
-}
 
 // ── Snapshot ────────────────────────────────────────────────────────────────
 
@@ -194,8 +185,7 @@ export function buildRideSnapshot(
       segmentName,
       distance: split.distance,
       courseDistance: split.start_distance + split.distance,
-      // adjustment_start is the START of a transit leg, so use its end.
-      plannedArrival: transit ? split.end_time : split.adjustment_start,
+      plannedArrival: split.adjustment_start,
       plannedDeparture: flat[i + 1]?.split.start_time ?? null,
       adjustmentSec: Math.round((split.adjustment_time_hours ?? 0) * 3600),
       sleepSec:
@@ -223,235 +213,6 @@ export function hasPlannedStop(cp: RideCheckpoint): boolean {
   const departure = parseMs(cp.plannedDeparture);
   // A second of slack for the calculator's rounding between splits.
   return arrival != null && departure != null && departure - arrival >= 1000;
-}
-
-// ── Time zones ──────────────────────────────────────────────────────────────
-
-interface ZoneCache {
-  format: Intl.DateTimeFormat;
-  /** Offset by UTC day, or null for a day the clocks change. */
-  days: Map<number, number | null>;
-}
-
-const zones = new Map<string, ZoneCache>();
-
-function zoneCache(tz: string): ZoneCache {
-  let zone = zones.get(tz);
-  if (!zone) {
-    zone = {
-      format: new Intl.DateTimeFormat("en-US", {
-        timeZone: tz,
-        hourCycle: "h23",
-        year: "numeric",
-        month: "numeric",
-        day: "numeric",
-        hour: "numeric",
-        minute: "numeric",
-        second: "numeric",
-      }),
-      days: new Map(),
-    };
-    zones.set(tz, zone);
-  }
-  return zone;
-}
-
-function readOffset(zone: ZoneCache, ms: number): number {
-  const p: Record<string, number> = {};
-  for (const { type, value } of zone.format.formatToParts(ms))
-    p[type] = Number(value);
-  const local = Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute, p.second);
-  return local - Math.floor(ms / 1000) * 1000;
-}
-
-/** Local time minus UTC, in ms. Formatting is slow on a phone, so a day
- *  whose two ends agree is read once. */
-function offsetAt(ms: number, tz: string): number {
-  const zone = zoneCache(tz);
-  const day = Math.floor(ms / DAY_MS);
-  let offset = zone.days.get(day);
-  if (offset === undefined) {
-    const start = readOffset(zone, day * DAY_MS);
-    offset = start === readOffset(zone, (day + 1) * DAY_MS) ? start : null;
-    zone.days.set(day, offset);
-  }
-  return offset ?? readOffset(zone, ms);
-}
-
-/** Days since 1970-01-01 on the local calendar. */
-function localDay(ms: number, tz: string): number {
-  return Math.floor((ms + offsetAt(ms, tz)) / DAY_MS);
-}
-
-/**
- * Instants when local clocks read `minutes` past midnight on `day`: usually
- * one, two (earliest first) when the hour repeats in autumn. A time skipped
- * in spring gives the instant that many minutes after the change, as phones do.
- */
-function localInstants(day: number, minutes: number, tz: string): number[] {
-  const wall = day * DAY_MS + minutes * MIN_MS;
-  const before = offsetAt(wall - DAY_MS, tz);
-  const after = offsetAt(wall + DAY_MS, tz);
-  if (before === after) return [wall - before];
-  const valid = [before, after]
-    .filter((offset) => offsetAt(wall - offset, tz) === offset)
-    .map((offset) => wall - offset)
-    .sort((a, b) => a - b);
-  return valid.length > 0 ? valid : [wall - before];
-}
-
-// ── Opening hours ───────────────────────────────────────────────────────────
-
-interface Interval {
-  start: number;
-  end: number;
-}
-
-/** "9:30" → 570; "24:00" → 1440. Null when it isn't a time. */
-function clockMinutes(text: string): number | null {
-  const m = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(text.trim());
-  if (!m) return null;
-  const minutes = Number(m[1]) * 60 + Number(m[2]);
-  return Number(m[2]) < 60 && minutes <= 1440 ? minutes : null;
-}
-
-function entryForDay(stop: RideStop, day: number): DayHoursEntry | undefined {
-  // 1970-01-01 was a Thursday, index 3 with Monday first.
-  return stop.sameHoursEveryDay
-    ? stop.allDays
-    : stop.perDay[(((day + 3) % 7) + 7) % 7];
-}
-
-/**
- * Real opening periods for the local days `from` to `to`, touching ones
- * merged. Hours that close at or before they open run into the next day, so
- * equal times mean a full 24 hours. Null when a day's hours can't be read.
- */
-function openIntervals(
-  stop: RideStop,
-  from: number,
-  to: number,
-  tz: string,
-): Interval[] | null {
-  const merged: Interval[] = [];
-  for (let day = from; day <= to; day++) {
-    const entry = entryForDay(stop, day);
-    if (!entry) return null;
-    if (entry.mode === "closed") continue;
-    let opens = 0;
-    let closes = 1440;
-    if (entry.mode === "hours") {
-      const o = clockMinutes(entry.opens);
-      const c = clockMinutes(entry.closes);
-      if (o == null || c == null) return null;
-      opens = o;
-      closes = c > o ? c : c + 1440;
-    }
-    const start = localInstants(day, opens, tz)[0];
-    const end = localInstants(
-      day + Math.floor(closes / 1440),
-      closes % 1440,
-      tz,
-    )[0];
-    const last = merged[merged.length - 1];
-    // A minute's gap is not a closure: time pickers can't enter 24:00, so
-    // "open to midnight" is often saved as 23:59.
-    if (last && start - last.end <= MIN_MS)
-      last.end = Math.max(last.end, end);
-    else if (end > start) merged.push({ start, end });
-  }
-  return merged;
-}
-
-type StopTiming = Omit<StopEvaluation, "plannedState" | "changedByDelay">;
-
-/**
- * Whether a stop is open at `etaIso`, and how far that is from closing or
- * opening. Arriving exactly at closing time is closed.
- */
-export function stopStatusAt(
-  stop: RideStop,
-  etaIso: string | null,
-  timezone: string,
-  margins: RideMargins,
-): StopTiming {
-  const base: StopTiming = {
-    state: "unknown",
-    nearOpen: false,
-    eta: etaIso,
-    timezone,
-    spareSec: null,
-    closedForSec: null,
-    opensInSec: null,
-    closesAt: null,
-    opensAt: null,
-  };
-  const at = parseMs(etaIso);
-  if (at == null) return { ...base, eta: null };
-
-  const today = localDay(at, timezone);
-  // Nearby days settle nearly every stop; a week each way settles the rest.
-  for (const span of [2, 8]) {
-    const intervals = openIntervals(
-      stop,
-      // One more day back: its overnight hours can end inside the span.
-      today - span - 1,
-      today + span,
-      timezone,
-    );
-    if (!intervals) return base;
-
-    const current = intervals.find((i) => i.start <= at && at < i.end);
-    if (current) {
-      // Up against the last day built, so it may run on into the next.
-      const reachesEdge =
-        localDay(current.end + MIN_MS, timezone) > today + span;
-      if (reachesEdge) {
-        if (span < 8) continue;
-        return { ...base, state: "open" }; // Never closes.
-      }
-      const spareSec = Math.round((current.end - at) / 1000);
-      // Whole minutes, as the Race Sheet counts them.
-      const nearOpen =
-        Math.floor((at - current.start) / MIN_MS) <= margins.etaMarginOpen;
-      return {
-        ...base,
-        state:
-          spareSec <= margins.etaMarginClose * 60 ? "closing-soon" : "open",
-        nearOpen,
-        spareSec,
-        closesAt: toIso(current.end),
-        opensAt: nearOpen ? toIso(current.start) : null,
-      };
-    }
-
-    const next = intervals.find((i) => i.start > at);
-    const previous = intervals.filter((i) => i.end <= at).pop();
-    const settled =
-      next && previous && localDay(previous.end, timezone) >= today - span;
-    if (!settled && span < 8) continue;
-
-    const closedForSec = previous
-      ? Math.round((at - previous.end) / 1000)
-      : null;
-    const opensInSec = next ? Math.round((next.start - at) / 1000) : null;
-    // Nearer to opening than to the last closing means the rider is early;
-    // otherwise they are late, even if it opens again within 12 hours.
-    const early =
-      opensInSec != null &&
-      opensInSec <= NOT_OPEN_YET_MAX_SEC &&
-      (closedForSec == null || opensInSec <= closedForSec);
-    return {
-      ...base,
-      state: early ? "not-open-yet" : "closed",
-      nearOpen: opensInSec != null && opensInSec <= margins.etaMarginOpen * 60,
-      closedForSec,
-      opensInSec,
-      closesAt: previous ? toIso(previous.end) : null,
-      opensAt: next ? toIso(next.start) : null,
-    };
-  }
-  return base;
 }
 
 const NO_USE = 3;

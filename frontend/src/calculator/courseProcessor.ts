@@ -425,7 +425,8 @@ function computeSegmentDetail(
       down_time_hours: 0,
       active_time_hours: msToHours(activeMs),
       sub_splits: [],
-      adjustment_start: new Date(startTimeMs).toISOString(),
+      // The arrival, as on a ridden split: a leg has no adjustment after it.
+      adjustment_start: new Date(endTimeMs).toISOString(),
       adjustment_time: secondsToString(0),
       adjustment_time_hours: 0,
       rest_stop: null,

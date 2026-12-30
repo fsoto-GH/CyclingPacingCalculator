@@ -339,10 +339,12 @@ Hours are checked against your **arrival time (ETA)**, before any adjustment tim
 
 - {{color #4ade80 Open}} — open when you arrive.
 - {{color #facc15 Near open}} — arrival is within 15 min of opening time.
-- {{color #facc15 Near close}} — arrival is within 7 min of closing time. This applies on either side, so arriving just after closing still shows Near close.
-- {{color #f87171 Closed}} — closed when you arrive.
+- {{color #facc15 Near close}} — arrival is within 7 min before closing time.
+- {{color #f87171 Closed}} — closed when you arrive, including exactly at closing time. If you miss it by up to 7 min, the details say so, such as *3 min after closing*.
 
-Change the two windows in **Settings → Rest stops**. Exported cue sheets always use 15 and 7 minutes.
+Hours that run past midnight count from the evening they start: a stop open Friday 6 PM – 2 AM is open at 1 AM on Saturday, and that Friday line is what's shown.
+
+The 15 and 7 minutes are the defaults: change them in **Settings → Rest stops**. Exported cue sheets always use 15 and 7 minutes.
 `,
       },
       {

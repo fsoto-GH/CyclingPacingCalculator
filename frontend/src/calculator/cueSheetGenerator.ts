@@ -14,18 +14,21 @@ import type {
   GpxWaypoint,
   RestStopForm,
   IntermediateRestStopForm,
-  DayHoursEntry,
   UnitSystem,
   SplitGpxProfile,
 } from "../types";
 import {
   formatArrivalTimeWithTz,
-  dayIndexInTimezone,
   hoursLabelForEntry,
-  checkArrivalVsHoursDetailed,
   timezoneAbbreviationAt,
 } from "../timeMath";
 import { findNearestTrackPoint } from "./gpxParser";
+import {
+  hoursEntryAt,
+  stopEtaInfo,
+  type StopEtaInfo,
+  type StopHours,
+} from "./openingHours";
 
 const KM_PER_MI = 1.60934;
 
@@ -99,7 +102,7 @@ export interface RacePlanOptions {
 // Internal types
 // ---------------------------------------------------------------------------
 
-type EtaStatus = "open" | "near-open" | "near-close" | "closed" | null;
+type EtaStatus = StopEtaInfo["status"] | null;
 
 // ---------------------------------------------------------------------------
 // Shared helpers
@@ -128,14 +131,21 @@ function unitLabel(unitSystem: UnitSystem): string {
   return unitSystem === "imperial" ? "mi" : "km";
 }
 
-function hoursEntryForArrival(
+function hoursLabelAt(stop: StopHours, arrivalIso: string, tz: string): string {
+  return hoursLabelForEntry(
+    hoursEntryAt(stop, arrivalIso, tz, ETA_MARGIN_OPEN, ETA_MARGIN_CLOSE),
+  );
+}
+
+function etaStatusAt(
+  stop: StopHours,
   arrivalIso: string,
   tz: string,
-  stop: RestStopForm | IntermediateRestStopForm,
-): DayHoursEntry {
-  if (stop.sameHoursEveryDay) return stop.allDays;
-  const dayIdx = dayIndexInTimezone(arrivalIso, tz);
-  return stop.perDay[dayIdx];
+): EtaStatus {
+  return (
+    stopEtaInfo(stop, arrivalIso, tz, ETA_MARGIN_OPEN, ETA_MARGIN_CLOSE)
+      ?.status ?? null
+  );
 }
 
 function etaStatusClass(status: EtaStatus): string {
@@ -571,25 +581,13 @@ function generateTableHtml(opts: CueSheetOptions, data: CueSheetData): string {
           const rsUrl = stopMapsUrl(rs);
           let inner = `<span class="stop-label">${stopNameHtml(rs.name || "Rest Stop", rsUrl)}</span>${stopAddressPrintHtml(rs.address)}`;
           if (opts.restStopIncludeHours) {
-            const entry = hoursEntryForArrival(
-              splitDetail.adjustment_start,
-              splitTz,
-              rs,
-            );
-            inner += `<br><span class="sub-item">Hours: ${esc(hoursLabelForEntry(entry))}</span>`;
+            inner += `<br><span class="sub-item">Hours: ${esc(hoursLabelAt(rs, splitDetail.adjustment_start, splitTz))}</span>`;
           }
           if (opts.restStopIncludeEta) {
-            const rsEntry = hoursEntryForArrival(
-              splitDetail.adjustment_start,
-              splitTz,
+            const rsStatus = etaStatusAt(
               rs,
-            );
-            const rsStatus = checkArrivalVsHoursDetailed(
               splitDetail.adjustment_start,
-              rsEntry,
               splitTz,
-              ETA_MARGIN_OPEN,
-              ETA_MARGIN_CLOSE,
             );
             const rsEtaClass = rsStatus
               ? ` class="${etaStatusClass(rsStatus)}"`
@@ -629,20 +627,11 @@ function generateTableHtml(opts: CueSheetOptions, data: CueSheetData): string {
           }
           if (opts.intermediateIncludeHours) {
             const etaForDay = intermEtaIso ?? splitDetail.end_time;
-            const entry = hoursEntryForArrival(etaForDay, splitTz, is);
-            inner += `<br><span class="sub-item">Hours: ${esc(hoursLabelForEntry(entry))}</span>`;
+            inner += `<br><span class="sub-item">Hours: ${esc(hoursLabelAt(is, etaForDay, splitTz))}</span>`;
           }
           if (opts.intermediateIncludeEta && intermEtaIso) {
             // Color-code intermediate ETA against intermediate stop hours
-            const etaForDay = intermEtaIso;
-            const entry = hoursEntryForArrival(etaForDay, splitTz, is);
-            const intermStatus = checkArrivalVsHoursDetailed(
-              intermEtaIso,
-              entry,
-              splitTz,
-              ETA_MARGIN_OPEN,
-              ETA_MARGIN_CLOSE,
-            );
+            const intermStatus = etaStatusAt(is, intermEtaIso, splitTz);
             const intermEtaClass = intermStatus
               ? ` class="${etaStatusClass(intermStatus)}"`
               : "";
@@ -873,18 +862,10 @@ function generateCompactHtml(
           let etaStatus: EtaStatus = null;
           if (opts.intermediateIncludeHours || rawIntermEtaIso) {
             const etaForDay = rawIntermEtaIso ?? splitDetail.end_time;
-            const entry = hoursEntryForArrival(etaForDay, splitTz, is!);
             if (opts.intermediateIncludeHours)
-              hoursLabel = hoursLabelForEntry(entry);
+              hoursLabel = hoursLabelAt(is!, etaForDay, splitTz);
             if (rawIntermEtaIso)
-              etaStatus =
-                checkArrivalVsHoursDetailed(
-                  rawIntermEtaIso,
-                  entry,
-                  splitTz,
-                  ETA_MARGIN_OPEN,
-                  ETA_MARGIN_CLOSE,
-                ) ?? null;
+              etaStatus = etaStatusAt(is!, rawIntermEtaIso, splitTz);
           }
           iCount++;
           entries.push({
@@ -942,22 +923,10 @@ function generateCompactHtml(
         stopName = rs.name || "Rest Stop";
         stopUrl = stopMapsUrl(rs);
         stopAddress = rs.address ?? null;
-        const rsEntry = hoursEntryForArrival(
-          splitDetail.adjustment_start,
-          splitTz,
-          rs,
-        );
         if (opts.restStopIncludeHours) {
-          hoursLabel = hoursLabelForEntry(rsEntry);
+          hoursLabel = hoursLabelAt(rs, splitDetail.adjustment_start, splitTz);
         }
-        etaStatus =
-          checkArrivalVsHoursDetailed(
-            splitDetail.adjustment_start,
-            rsEntry,
-            splitTz,
-            ETA_MARGIN_OPEN,
-            ETA_MARGIN_CLOSE,
-          ) ?? null;
+        etaStatus = etaStatusAt(rs, splitDetail.adjustment_start, splitTz);
       }
 
       entries.push({
@@ -1180,13 +1149,12 @@ function buildRacePlanModel(
       let restStopAddress: string | null = null;
       if (opts.includeRestStopDetails && formSplit.rest_stop?.enabled) {
         const rs = formSplit.rest_stop;
-        const entry = hoursEntryForArrival(
+        restStopName = rs.name?.trim() || "Rest Stop";
+        restStopHoursLabel = hoursLabelAt(
+          rs,
           splitDetail.adjustment_start,
           splitTz,
-          rs,
         );
-        restStopName = rs.name?.trim() || "Rest Stop";
-        restStopHoursLabel = hoursLabelForEntry(entry);
         restStopUrl = stopMapsUrl(rs);
         restStopAddress = rs.address ?? null;
       }
@@ -1241,13 +1209,12 @@ function buildRacePlanModel(
         const plusKm = Math.max(0, intermKm - startKm);
         const minusKm = Math.max(0, endKm - intermKm);
         const remainingKm = Math.max(0, totalMarkerKm - intermKm);
-        const stopEntry = hoursEntryForArrival(
+        const stopName = is.name?.trim() || "Intermediate Stop";
+        const stopHoursLabel = hoursLabelAt(
+          is,
           etaIso ?? splitDetail.end_time,
           splitTz,
-          is,
         );
-        const stopName = is.name?.trim() || "Intermediate Stop";
-        const stopHoursLabel = hoursLabelForEntry(stopEntry);
 
         const intermediateLine: RacePlanIntermediateLine = {
           markerKm,

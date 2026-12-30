@@ -6,11 +6,13 @@ import type {
 } from "../types";
 import { distanceLabel, formatHours } from "../utils";
 import {
-  checkArrivalVsHoursSimple,
-  dayIndexInTimezone,
   getSegmentTimezoneAbbreviationShifts,
   timezoneAbbreviationAt,
 } from "../timeMath";
+import { stopEtaInfo } from "../calculator/openingHours";
+
+/** The summary warns earlier than the badges do. */
+const NEAR_MARGIN_MIN = 30;
 
 function getStopStatus(
   split: SplitDetail,
@@ -24,13 +26,20 @@ function getStopStatus(
 
   const rs = formSplit.rest_stop;
   const tz =
-    formSplit.differentTimezone && formSplit.timezone
+    split.end_timezone ||
+    (formSplit.differentTimezone && formSplit.timezone
       ? formSplit.timezone
-      : courseTz;
+      : courseTz);
 
-  const dayIdx = dayIndexInTimezone(split.end_time, tz);
-  const entry = rs.sameHoursEveryDay ? rs.allDays : rs.perDay[dayIdx];
-  return checkArrivalVsHoursSimple(split.end_time, entry, tz);
+  const status = stopEtaInfo(
+    rs,
+    split.adjustment_start,
+    tz,
+    NEAR_MARGIN_MIN,
+    NEAR_MARGIN_MIN,
+  )?.status;
+  if (!status) return null;
+  return status === "open" || status === "closed" ? status : "near";
 }
 
 // ── List formatting ───────────────────────────────────────────────────────
