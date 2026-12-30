@@ -333,6 +333,7 @@ describe("buildRideSnapshot", () => {
     form.segments[0].splits[0].rest_stop.allDays.closes = "10:00";
     form.segments[0].splits[0].rest_stop.perDay[0].mode = "24h";
     expect(s.checkpoints[1].stop).toEqual({
+      googlePlaceId: "abc",
       lat: 1,
       lon: 2,
       name: "Cafe",
@@ -806,6 +807,7 @@ describe("stopStatusAt", () => {
   it("open, with time to spare", () => {
     expect(status(day, t("Fri 12:00"))).toEqual({
       state: "open",
+      nearOpen: false,
       eta: t("Fri 12:00"),
       timezone: CHI,
       spareSec: 10 * 3600,
@@ -828,6 +830,21 @@ describe("stopStatusAt", () => {
     ).toBe("closing-soon");
   });
 
+  it("near open within the Near open margin, before and after the opening", () => {
+    const near = (time: string, etaMarginOpen: number) =>
+      stopStatusAt(day, t(time), CHI, { etaMarginOpen, etaMarginClose: 7 });
+    expect(near("Fri 05:44", 15).nearOpen).toBe(false);
+    expect(near("Fri 05:45", 15)).toMatchObject({ state: "not-open-yet", nearOpen: true });
+    expect(near("Fri 06:15:40", 15)).toMatchObject({
+      state: "open",
+      nearOpen: true,
+      opensAt: t("Fri 06:00"),
+    });
+    expect(near("Fri 06:16", 15)).toMatchObject({ nearOpen: false, opensAt: null });
+    expect(near("Fri 05:15", 45).nearOpen).toBe(true);
+    expect(near("Fri 05:59", 0).nearOpen).toBe(false);
+  });
+
   it("closed at closing time and three minutes after", () => {
     expect(status(day, t("Fri 22:00"))).toMatchObject({
       state: "closed",
@@ -835,6 +852,7 @@ describe("stopStatusAt", () => {
     });
     expect(status(day, t("Fri 22:03"))).toEqual({
       state: "closed",
+      nearOpen: false,
       eta: t("Fri 22:03"),
       timezone: CHI,
       spareSec: null,

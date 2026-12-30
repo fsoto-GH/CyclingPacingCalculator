@@ -87,6 +87,39 @@ export function clockFrom(iso: string, tz: string, refIso: string): string {
 
 export const zoneAbbr = timezoneAbbreviationAt;
 
+/** "Tue, Dec 29", with the year when it isn't the same one as `refIso`. */
+export function dateText(iso: string, tz: string, refIso: string): string {
+  const otherYear =
+    localDate(iso, tz).slice(0, 4) !== localDate(refIso, tz).slice(0, 4);
+  return new Date(iso).toLocaleDateString("en-US", {
+    timeZone: tz,
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    ...(otherYear ? { year: "numeric" as const } : {}),
+  });
+}
+
+/**
+ * "Day 2": which day of the ride `iso` falls on, by local dates. The day it
+ * started, or is planned to, is day 1. Null before that.
+ */
+export function rideDayText(
+  iso: string,
+  tz: string,
+  snapshot: RideSnapshot,
+  checkins: Checkins,
+): string | null {
+  const start = snapshot.checkpoints[0];
+  const startIso = checkins[0]?.departedAt ?? start.plannedDeparture;
+  if (!startIso) return null;
+  const days =
+    (Date.parse(localDate(iso, tz)) -
+      Date.parse(localDate(startIso, start.timezone))) /
+    86_400_000;
+  return days >= 0 ? `Day ${days + 1}` : null;
+}
+
 // ── Durations and distances ──
 
 /** Whole minutes to "18 min", "1 h 5 min" or "2 h". */
@@ -122,19 +155,21 @@ export function shownMinutesBetween(fromIso: string, toIso: string): number {
   );
 }
 
-/** Logged minus planned at one checkpoint, in shown minutes; positive is behind. */
-export function deltaMinutes(
-  cp: RideCheckpoint,
-  st: CheckpointStatus,
-): number | null {
-  const c = st.checkin;
-  if (!c) return null;
-  if (c.departedAt && cp.plannedDeparture)
-    return shownMinutesBetween(cp.plannedDeparture, c.departedAt);
-  if (c.arrivedAt && cp.plannedArrival)
-    return shownMinutesBetween(cp.plannedArrival, c.arrivedAt);
-  return null;
-}
+const minutesOff = (planned: string | null, logged: string | null | undefined) =>
+  planned && logged ? shownMinutesBetween(planned, logged) : null;
+
+/** Logged minus planned arrival, in shown minutes; positive is behind. */
+export const arrivalDelta = (cp: RideCheckpoint, st: CheckpointStatus) =>
+  minutesOff(cp.plannedArrival, st.checkin?.arrivedAt);
+
+/** The same for the departure. */
+export const departureDelta = (cp: RideCheckpoint, st: CheckpointStatus) =>
+  minutesOff(cp.plannedDeparture, st.checkin?.departedAt);
+
+/** How far off the plan the rider was on moving on from a checkpoint: by the
+ *  departure if it's logged, else by the arrival. */
+export const deltaMinutes = (cp: RideCheckpoint, st: CheckpointStatus) =>
+  departureDelta(cp, st) ?? arrivalDelta(cp, st);
 
 /** "+18", "−12", "0" or "+1h05". */
 export function deltaShort(min: number): string {
@@ -192,47 +227,66 @@ const waitText = (e: StopEvaluation) =>
 const closedText = (e: StopEvaluation) =>
   `${minutesText(Math.floor((e.closedForSec ?? 0) / 60))} before you arrive`;
 
-/**
- * Text for a stop at its expected arrival. Never relies on colour. `here` is
- * for the stop the rider is at, which is judged at the current time.
- */
-export function stopText(
-  e: StopEvaluation,
-  { here, departure }: { here?: boolean; departure?: string | null } = {},
-): string {
-  const { timezone: tz, eta } = e;
-  const at = (iso: string) => (eta ? clockFrom(iso, tz, eta) : clock(iso, tz));
-  if (e.opensAt && opensBeforeLeaving(e, departure))
-    return `Opens ${at(e.opensAt)}, before you leave`;
-  switch (e.state) {
-    case "unknown":
-      return "ETA unknown";
-    case "open":
-      return e.spareSec === null || !e.closesAt
-        ? "Open 24 h"
-        : `Open until ${at(e.closesAt)}`;
-    case "closing-soon":
-      return `Closes ${e.closesAt ? at(e.closesAt) : "soon"}, ${spareText(e)}`;
-    case "not-open-yet":
-      return `Opens ${e.opensAt ? at(e.opensAt) : "later"}, ${waitText(e)} wait`;
-    case "closed": {
-      const text = here
-        ? "Closed now"
-        : closedRecently(e)
-          ? `Closes ${closedText(e)}`
-          : "Closed when you arrive";
-      return e.opensAt ? `${text}, opens ${at(e.opensAt)}` : text;
-    }
-  }
+export interface StopBadge {
+  /** Named as the Race Sheet's badges are, so the colours are the same. */
+  tone: "open" | "near-open" | "near-close" | "closed" | "unknown";
+  label: string;
+  /** What to know beside the badge, or "". */
+  detail: string;
 }
 
-export const STOP_ICON: Record<StopEvaluation["state"], string> = {
-  open: "fa-circle-check",
-  "closing-soon": "fa-triangle-exclamation",
-  "not-open-yet": "fa-clock",
-  closed: "fa-circle-xmark",
-  unknown: "fa-circle-question",
-};
+/**
+ * A stop at its expected arrival, as the Race Sheet's badges put it: Near open
+ * and Near close follow the rider's own margins. `here` is for the stop the
+ * rider is at, which is judged at the current time.
+ */
+export function stopBadge(
+  e: StopEvaluation,
+  { here, departure }: { here?: boolean; departure?: string | null } = {},
+): StopBadge {
+  const { timezone: tz, eta } = e;
+  const at = (iso: string) => (eta ? clockFrom(iso, tz, eta) : clock(iso, tz));
+  if (e.state === "unknown")
+    return { tone: "unknown", label: eta ? "Hours unknown" : "ETA unknown", detail: "" };
+  if (e.state === "closing-soon")
+    return {
+      tone: "near-close",
+      label: "Near close",
+      detail: `closes ${e.closesAt ? at(e.closesAt) : "soon"}, ${spareText(e)}`,
+    };
+  if (e.state === "open") {
+    // Once there, that it has only just opened doesn't matter.
+    if (e.nearOpen && !here && e.opensAt && eta) {
+      const min = shownMinutesBetween(e.opensAt, eta);
+      return {
+        tone: "near-open",
+        label: "Near open",
+        detail: `opens ${at(e.opensAt)}, ${min === 0 ? "as" : `${minutesText(min)} before`} you arrive`,
+      };
+    }
+    return e.spareSec === null || !e.closesAt
+      ? { tone: "open", label: "24/7", detail: "" }
+      : { tone: "open", label: "Open", detail: `until ${at(e.closesAt)}` };
+  }
+
+  const inTime = opensBeforeLeaving(e, departure);
+  const details: string[] = [];
+  if (inTime) details.push(`opens ${at(e.opensAt!)}, before you leave`);
+  else if (e.opensAt && (e.nearOpen || e.state === "not-open-yet"))
+    details.push(`opens ${at(e.opensAt)}, ${waitText(e)} wait`);
+  else {
+    const justClosed = !here && !!e.closesAt && closedRecently(e);
+    if (justClosed) details.push(`closes ${at(e.closesAt!)}, ${closedText(e)}`);
+    if (e.opensAt && (!justClosed || (e.opensInSec ?? Infinity) <= 3 * 3600))
+      details.push(`opens ${at(e.opensAt)}`);
+  }
+  if (e.nearOpen)
+    return { tone: "near-open", label: "Near open", detail: details.join(", ") };
+  // Shut on the plan too: known since the start, so nothing to act on.
+  if (isShut({ state: e.plannedState }) && !e.changedByDelay && !inTime)
+    details.push("closed on plan too");
+  return { tone: "closed", label: "Closed", detail: details.join(", ") };
+}
 
 /** "Hours last checked 4 mo ago" for the stop checked longest ago, if stale. */
 export function staleHoursText(

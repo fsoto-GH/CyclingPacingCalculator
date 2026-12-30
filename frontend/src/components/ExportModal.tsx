@@ -638,64 +638,6 @@ export default function ExportModal({
                   </label>
                 </div>
 
-                {/* ── Intermediate Stop accordion (before rest stop) ── */}
-                <div className="export-accordion">
-                  <div className="export-accordion-header">
-                    <label className="export-toggle-label">
-                      <input
-                        type="checkbox"
-                        checked={includeIntermediateStop}
-                        onChange={(e) => {
-                          setIncludeIntermediateStop(e.target.checked);
-                          if (e.target.checked) setIntermediateExpanded(true);
-                        }}
-                      />
-                      Intermediate Stop
-                    </label>
-                    {includeIntermediateStop && (
-                      <button
-                        type="button"
-                        className="export-accordion-toggle"
-                        onClick={() => setIntermediateExpanded((v) => !v)}
-                        aria-label={
-                          intermediateExpanded ? "Collapse" : "Expand"
-                        }
-                      >
-                        <i
-                          className={`fas fa-chevron-${intermediateExpanded ? "up" : "down"}`}
-                        />
-                      </button>
-                    )}
-                  </div>
-                  {includeIntermediateStop && intermediateExpanded && (
-                    <div className="export-accordion-body">
-                      <p className="export-accordion-note">
-                        Mile marker and name are always included.
-                      </p>
-                      <label className="export-toggle-label">
-                        <input
-                          type="checkbox"
-                          checked={intermediateIncludeHours}
-                          onChange={(e) =>
-                            setIntermediateIncludeHours(e.target.checked)
-                          }
-                        />
-                        Hours for ETA day
-                      </label>
-                      <label className="export-toggle-label">
-                        <input
-                          type="checkbox"
-                          checked={intermediateIncludeEta}
-                          onChange={(e) =>
-                            setIntermediateIncludeEta(e.target.checked)
-                          }
-                        />
-                        ETA
-                      </label>
-                    </div>
-                  )}
-                </div>
-
                 {/* ── Rest Stop accordion ── */}
                 <div className="export-accordion">
                   <div className="export-accordion-header">
@@ -745,6 +687,64 @@ export default function ExportModal({
                           checked={restStopIncludeEta}
                           onChange={(e) =>
                             setRestStopIncludeEta(e.target.checked)
+                          }
+                        />
+                        ETA
+                      </label>
+                    </div>
+                  )}
+                </div>
+
+                {/* ── Intermediate Stop accordion ── */}
+                <div className="export-accordion">
+                  <div className="export-accordion-header">
+                    <label className="export-toggle-label">
+                      <input
+                        type="checkbox"
+                        checked={includeIntermediateStop}
+                        onChange={(e) => {
+                          setIncludeIntermediateStop(e.target.checked);
+                          if (e.target.checked) setIntermediateExpanded(true);
+                        }}
+                      />
+                      Intermediate Stop
+                    </label>
+                    {includeIntermediateStop && (
+                      <button
+                        type="button"
+                        className="export-accordion-toggle"
+                        onClick={() => setIntermediateExpanded((v) => !v)}
+                        aria-label={
+                          intermediateExpanded ? "Collapse" : "Expand"
+                        }
+                      >
+                        <i
+                          className={`fas fa-chevron-${intermediateExpanded ? "up" : "down"}`}
+                        />
+                      </button>
+                    )}
+                  </div>
+                  {includeIntermediateStop && intermediateExpanded && (
+                    <div className="export-accordion-body">
+                      <p className="export-accordion-note">
+                        Mile marker and name are always included.
+                      </p>
+                      <label className="export-toggle-label">
+                        <input
+                          type="checkbox"
+                          checked={intermediateIncludeHours}
+                          onChange={(e) =>
+                            setIntermediateIncludeHours(e.target.checked)
+                          }
+                        />
+                        Hours for ETA day
+                      </label>
+                      <label className="export-toggle-label">
+                        <input
+                          type="checkbox"
+                          checked={intermediateIncludeEta}
+                          onChange={(e) =>
+                            setIntermediateIncludeEta(e.target.checked)
                           }
                         />
                         ETA
@@ -1013,24 +1013,24 @@ export default function ExportModal({
                   <label className="export-toggle-label">
                     <input
                       type="checkbox"
-                      checked={racePlanIncludeIntermediateStops}
-                      onChange={(e) =>
-                        setRacePlanIncludeIntermediateStops(e.target.checked)
-                      }
-                    />
-                    Intermediate Stops
-                  </label>
-                </div>
-                <div className="export-option-row">
-                  <label className="export-toggle-label">
-                    <input
-                      type="checkbox"
                       checked={racePlanIncludeRestStopDetails}
                       onChange={(e) =>
                         setRacePlanIncludeRestStopDetails(e.target.checked)
                       }
                     />
                     Rest Stop Details
+                  </label>
+                </div>
+                <div className="export-option-row">
+                  <label className="export-toggle-label">
+                    <input
+                      type="checkbox"
+                      checked={racePlanIncludeIntermediateStops}
+                      onChange={(e) =>
+                        setRacePlanIncludeIntermediateStops(e.target.checked)
+                      }
+                    />
+                    Intermediate Stops
                   </label>
                 </div>
                 <div className="export-option-row">

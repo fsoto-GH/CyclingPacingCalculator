@@ -3041,6 +3041,61 @@ function ProjectionSplit({
                   </span>
                 </div>
 
+                {hasRest && (
+                  <div className="split-results-stop-row">
+                    <div className="split-results-stop-icon split-results-stop-icon--rest">
+                      <i
+                        className="fa-solid fa-location-dot"
+                        aria-hidden="true"
+                      />
+                    </div>
+                    <div className="split-results-stop-body">
+                      <span
+                        className={`split-results-rs-badge${etaInfo ? ` split-results-rs-badge--status-${etaInfo.status}` : ""}`}
+                      >
+                        Rest Stop
+                      </span>
+                      {(formSplit.rest_stop.name ||
+                        formSplit.rest_stop.alt) && (
+                        <div className="split-results-rs-name">
+                          {formSplit.rest_stop.alt ? (
+                            <a
+                              href={formSplit.rest_stop.alt}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              {formSplit.rest_stop.name ||
+                                formSplit.rest_stop.alt}
+                            </a>
+                          ) : (
+                            formSplit.rest_stop.name
+                          )}
+                        </div>
+                      )}
+                      {formSplit.rest_stop.address && (
+                        <div className="split-results-rs-address">
+                          {formSplit.rest_stop.address}
+                        </div>
+                      )}
+                      <HoursCheckedNote stop={formSplit.rest_stop} />
+                    </div>
+                    {etaInfo && (
+                      <div
+                        className={`split-results-stop-hours split-results-stop-hours--${etaInfo.status}`}
+                      >
+                        <span className="split-results-stop-dot" />
+                        <span>{etaInfo.hoursLabel}</span>
+                        <span>&mdash;{`ETA ${etaInfo.arrivalTime}`}</span>
+                        {etaInfo.nearDetail && (
+                          <span className="split-results-stop-near">
+                            {etaInfo.nearDetail}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {hasInterm && (
                   <div className="split-results-stop-row">
                     <div className="split-results-stop-icon split-results-stop-icon--interm">
@@ -3108,61 +3163,6 @@ function ProjectionSplit({
                         {intermHoursInfo.nearDetail && (
                           <span className="split-results-stop-near">
                             {intermHoursInfo.nearDetail}
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {hasRest && (
-                  <div className="split-results-stop-row">
-                    <div className="split-results-stop-icon split-results-stop-icon--rest">
-                      <i
-                        className="fa-solid fa-location-dot"
-                        aria-hidden="true"
-                      />
-                    </div>
-                    <div className="split-results-stop-body">
-                      <span
-                        className={`split-results-rs-badge${etaInfo ? ` split-results-rs-badge--status-${etaInfo.status}` : ""}`}
-                      >
-                        Rest Stop
-                      </span>
-                      {(formSplit.rest_stop.name ||
-                        formSplit.rest_stop.alt) && (
-                        <div className="split-results-rs-name">
-                          {formSplit.rest_stop.alt ? (
-                            <a
-                              href={formSplit.rest_stop.alt}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >
-                              {formSplit.rest_stop.name ||
-                                formSplit.rest_stop.alt}
-                            </a>
-                          ) : (
-                            formSplit.rest_stop.name
-                          )}
-                        </div>
-                      )}
-                      {formSplit.rest_stop.address && (
-                        <div className="split-results-rs-address">
-                          {formSplit.rest_stop.address}
-                        </div>
-                      )}
-                      <HoursCheckedNote stop={formSplit.rest_stop} />
-                    </div>
-                    {etaInfo && (
-                      <div
-                        className={`split-results-stop-hours split-results-stop-hours--${etaInfo.status}`}
-                      >
-                        <span className="split-results-stop-dot" />
-                        <span>{etaInfo.hoursLabel}</span>
-                        <span>&mdash;{`ETA ${etaInfo.arrivalTime}`}</span>
-                        {etaInfo.nearDetail && (
-                          <span className="split-results-stop-near">
-                            {etaInfo.nearDetail}
                           </span>
                         )}
                       </div>

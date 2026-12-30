@@ -73,6 +73,7 @@ export const snapshot: RideSnapshot = {
 
 export const evaluation = (e: Partial<StopEvaluation> = {}): StopEvaluation => ({
   state: "open",
+  nearOpen: false,
   plannedState: "open",
   changedByDelay: false,
   eta: at("22:53"),

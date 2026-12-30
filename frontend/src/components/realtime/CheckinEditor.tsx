@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   checkinProblem,
   inferCheckinInstant,
+  leftBeforeArriving,
 } from "../../calculator/realtimeRide";
 import type {
   Checkin,
@@ -135,9 +136,11 @@ export default function CheckinEditor({
 
   const draft: Checkin = { arrivedAt, departedAt };
   const empty = !arrivedAt && !departedAt;
+  const impossible = leftBeforeArriving(draft);
   const blocked =
     unfinished(arrival, arrivedAt) ||
     unfinished(departure, departedAt) ||
+    impossible ||
     (empty && !saved);
 
   const submit = (e: React.FormEvent) => {
@@ -213,7 +216,11 @@ export default function CheckinEditor({
           </button>
         </div>
         {problem && (
-          <p className="ride-note" id={`${id}-problem`} role="status">
+          <p
+            className={`ride-note${impossible ? " ride-note--error" : ""}`}
+            id={`${id}-problem`}
+            role="status"
+          >
             <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />{" "}
             {problem}
           </p>

@@ -11,6 +11,7 @@ const calc = vi.hoisted(() => ({
   hasPlannedStop: vi.fn(() => true),
   checkinProblem: vi.fn((): string | null => null),
   inferCheckinInstant: vi.fn(),
+  leftBeforeArriving: vi.fn(() => false),
 }));
 vi.mock("../../calculator/realtimeRide", () => calc);
 const store = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
@@ -77,10 +78,9 @@ const button = (label: string, selector = "button") =>
     b.textContent!.replace(/\s+/g, " ").includes(label),
   )!;
 const click = (el: Element) => act(() => (el as HTMLElement).click());
-const rows = () =>
-  [...host.querySelectorAll(".ride-list li")].map((li) =>
-    li.textContent!.replace(/\s+/g, " "),
-  );
+const texts = (selector: string) =>
+  [...host.querySelectorAll(selector)].map((el) => el.textContent!.replace(/\s+/g, " ").trim());
+const rows = () => texts(".ride-leg");
 
 const LATE: Checkins = { 1: { arrivedAt: at("19:38"), departedAt: null } };
 const late = (over: Partial<RideStatus> = {}, r = {}) =>
@@ -114,7 +114,8 @@ describe("phases", () => {
     vi.setSystemTime(new Date(at("06:30")));
     show(statusOf({ phase: "not-started" }));
     expect(text()).toContain("Not started");
-    expect(text()).toContain("Planned start Sun 7:00 AM CDT");
+    expect(texts(".ride-figures > div")).toEqual(["7:00 AM CDT planned start"]);
+    expect(texts(".ride-today")).toEqual(["Sun, Jun 14 · Day 1 6:30 AM CDT"]);
     expect(main().textContent).toBe("I've started");
     vi.setSystemTime(new Date("2026-06-14T12:04:31.250Z"));
     click(main());
@@ -137,9 +138,13 @@ describe("phases", () => {
     expect(host.querySelector(".ride-headline")!.textContent).toContain("18 min behind");
     expect(text()).toContain("arrived Manitowoc 7:38 PM");
     expect(text()).toContain("Next · 2 of 4");
-    expect(text()).toContain("42 mi from Manitowoc");
-    expect(text()).toContain("Plan 10:35 PM → now 10:53 PM CDT");
-    expect(text()).toContain("Closes 11:00 PM, 7 min to spare");
+    expect(texts(".ride-figures > div")).toEqual([
+      "10:53 PM CDT plan 10:35 PM",
+      "42 mi from Manitowoc",
+    ]);
+    expect(texts(".ride-main-stop")).toEqual([
+      "Kwik TripNear closecloses 11:00 PM, 7 min to spare",
+    ]);
     expect(main().textContent).toBe("I'm at Green Bay");
     vi.setSystemTime(new Date(at("22:50")));
     click(main());
@@ -152,9 +157,11 @@ describe("phases", () => {
   it("stopped: when to leave, and both ways on", () => {
     vi.setSystemTime(new Date(at("19:39")));
     show(late({ phase: "stopped" }), { checkins: LATE });
-    expect(text()).toContain("20 min stop planned");
-    expect(text()).toContain("Leave by 7:40 PM CDT to be on plan");
-    expect(text()).toContain("or 7:58 PM to hold 18 min behind");
+    expect(text()).toContain("Stopped · 20 min planned");
+    expect(texts(".ride-figures > div")).toEqual([
+      "7:40 PM CDT leave by, to be on plan",
+      "7:58 PM CDT to stay 18 min behind",
+    ]);
     expect(main().textContent).toBe("I'm leaving");
     click(main());
     // The arrival is kept.
@@ -168,10 +175,31 @@ describe("phases", () => {
     expect(setCheckin.mock.lastCall![1].departedAt).toBeNull();
   });
 
-  it("stopped past both times: says what leaving now means", () => {
+  it("stopped past the plan's time, then past both: says what can still be done", () => {
+    vi.setSystemTime(new Date(at("19:50")));
     show(late({ phase: "stopped" }), { checkins: LATE });
-    expect(text()).toContain("The plan was to leave by 7:40 PM CDT.");
-    expect(text()).toContain("Leaving now puts you 20 min behind.");
+    expect(texts(".ride-figures > div")).toEqual([
+      "7:58 PM CDT leave by, to stay 18 min behind",
+      "7:40 PM CDT was the plan",
+    ]);
+    act(() => vi.advanceTimersByTime(10 * 60_000));
+    expect(texts(".ride-figures > div")).toEqual([
+      "20 min behind if you leave now",
+      "7:40 PM CDT was the plan",
+    ]);
+  });
+
+  it("dates the next checkpoint when it's on another day", () => {
+    show(statusOf({ latestIdx: 2, pace: "on-time", delaySec: 0 }), {
+      checkins: { 2: { arrivedAt: at("22:35"), departedAt: null } },
+    });
+    expect(texts(".ride-today")).toEqual(["Sun, Jun 14 · Day 1 8:00 PM CDT"]);
+    expect(texts(".ride-figures > div")[0]).toBe("Mon, Jun 15 · Day 2 12:50 AM CDT on plan");
+    // Its own stop first, then the smaller one on the way.
+    expect(texts(".ride-card > .ride-main-stop, .ride-card > .ride-way-stop")).toEqual([
+      "ShellOpenuntil 11:00 PM",
+      "On the way: Oconto BarOpen28 mi in, ~Sun 10:53 PMuntil 11:00 PM",
+    ]);
   });
 
   it("overdue: asks for the time, or whether they are still at the last stop", () => {
@@ -202,7 +230,7 @@ describe("phases", () => {
     const now = at("20:00", 14).replace("2026-06", "2026-12");
     vi.setSystemTime(new Date(now));
     show(late({ overdue: true }, { 2: { arrival: now } }), { checkins: LATE });
-    expect(text()).toContain("Plan Sun, Jun 14, 10:35 PM CDT → now 7:00 PM CST");
+    expect(text()).toContain("7:00 PM CST plan Sun, Jun 14, 10:35 PM CDT");
   });
 
   it("arrived: offers Finish, with no second Finish button", async () => {
@@ -422,7 +450,7 @@ describe("clock", () => {
 });
 
 describe("checkpoint list", () => {
-  it("shows the day on a change of date, the zone once, and states in words", () => {
+  it("puts checkpoints under their day, names the zone once, and states in words", () => {
     const checkins = { ...LATE };
     show(
       late({}, {
@@ -438,19 +466,66 @@ describe("checkpoint list", () => {
       }),
       { checkins },
     );
-    const [start, manitowoc, greenBay, oconto, marinette, finish] = rows();
-    expect(start).toMatch(/Not logged: Start, plan 7:00 AMSun CDT ?not logged/);
+    const [start, manitowoc, greenBay, marinette, finish] = rows();
+    expect(start).toMatch(/Not logged: Start, plan 7:00 AMCDT ?not logged/);
     expect(manitowoc).toContain("Logged: Manitowoc, plan 7:20 PM, logged 7:38 PM");
     expect(manitowoc).toContain("18 min behind");
     expect(greenBay).toContain("Next: Green Bay");
     expect(greenBay).toContain("~10:53 PM");
     expect(greenBay).not.toContain("CDT");
-    expect(oconto).toContain("Oconto Bar");
-    expect(host.querySelectorAll(".ride-row--mid button")).toHaveLength(0);
-    expect(marinette).toContain("12:50 AMMon");
-    expect(marinette).toContain("(closed on plan too)");
-    expect(finish).not.toContain("Mon");
+    expect(marinette).toContain("~12:50 AM");
+    expect(marinette + finish).not.toContain("Mon");
+    expect(texts(".ride-date")).toEqual(["Sun, Jun 14 Day 1", "Mon, Jun 15 Day 2"]);
+    expect([...host.querySelectorAll(".ride-list ol")].map((ol) => ol.children.length)).toEqual([3, 2]);
+    // The checkpoint's own stop comes first, named in its badge.
+    expect(texts(".ride-leg-stop")).toEqual([
+      "Kwik Trip—Openuntil 11:00 PM",
+      "Shell—Closedcloses Sun 11:00 PM, 2 h 8 min before you arrive, closed on plan too",
+      "On the way: Oconto BarOpenSun ~10:53 PM",
+    ]);
   });
+
+  it("holds an arrival against the planned arrival, and leaving against leaving", () => {
+    const checkins: Checkins = { 1: { arrivedAt: at("19:24"), departedAt: at("19:45") } };
+    show(statusOf({ latestIdx: 1, pace: "on-time", delaySec: 300 }, checkins), { checkins });
+    expect(texts(".ride-leg")[1]).toMatch(/logged 7:24 PMleft 7:45 PM\+4, 4 min behind\+5, 5 min behind$/);
+    expect(texts(".ride-status-detail")).toEqual(["5 min behind left Manitowoc 7:45 PM"]);
+  });
+
+  it("names the plan's day when a delay has pushed it past midnight", () => {
+    show(late({}, { 2: { arrival: at("00:10", 15) } }), { checkins: LATE });
+    expect(texts(".ride-date")).toEqual(["Sun, Jun 14 Day 1", "Mon, Jun 15 Day 2"]);
+    expect(rows()[2]).toContain("plan 10:35 PMSun, expected ~12:10 AM");
+  });
+
+  it("marks hours that are due a recheck, as the Race Sheet does", () => {
+    const old = ride();
+    old.snapshot = structuredClone(old.snapshot);
+    old.snapshot.checkpoints[2].stop!.hoursCheckedAt = "2026-01-01T00:00:00Z";
+    old.snapshot.checkpoints[3].stop!.googlePlaceId = "g1";
+    show(late(), { checkins: LATE, ride: old });
+    const stale = [...host.querySelectorAll(".eta-badge--unverified")];
+    expect(stale.map((b) => b.textContent)).toEqual(["Open", "Kwik Trip—Open", "Shell—Open"]);
+    expect(stale[0].getAttribute("title")).toContain("Hours checked 5 mo ago");
+  });
+
+  it("has no stops under checkpoints that are done", () => {
+    const checkins: Checkins = { 3: { arrivedAt: at("00:50", 15), departedAt: null } };
+    show(statusOf({ latestIdx: 3 }, checkins), { checkins });
+    expect(host.querySelectorAll(".ride-leg-stop")).toHaveLength(0);
+  });
+});
+
+it("leaving before the logged arrival opens the editor instead of logging it", () => {
+  calc.leftBeforeArriving.mockReturnValueOnce(true);
+  vi.setSystemTime(new Date(at("19:30")));
+  show(late({ phase: "stopped" }), { checkins: LATE });
+  click(main());
+  expect(setCheckin).not.toHaveBeenCalled();
+  expect(host.querySelector("[role=alert]")!.textContent).toContain(
+    "You can't leave Manitowoc yet: its arrival is set to 7:38 PM.",
+  );
+  expect(document.querySelector("dialog[open] h2")!.textContent).toBe("Manitowoc");
 });
 
 describe("editor", () => {

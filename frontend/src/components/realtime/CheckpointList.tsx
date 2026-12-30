@@ -1,20 +1,25 @@
-import { forwardRef, Fragment } from "react";
+import { forwardRef } from "react";
 import type {
+  Checkins,
   CheckpointStatus,
   RideSnapshot,
   StopEvaluation,
 } from "../../realtime/types";
 import {
+  arrivalDelta,
   clock,
-  dayText,
-  deltaMinutes,
+  clockFrom,
+  dateText,
   deltaShort,
   deltaWords,
+  departureDelta,
   localDate,
+  rideDayText,
   stopKey,
+  weekday,
   zoneAbbr,
 } from "./rideFormat";
-import { StopState } from "./StopStatus";
+import { MainStopLine, WayStopLine } from "./StopStatus";
 
 const STATE: Record<CheckpointStatus["state"], { icon: string; text: string }> = {
   logged: { icon: "fa-check", text: "Logged" },
@@ -23,88 +28,234 @@ const STATE: Record<CheckpointStatus["state"], { icon: string; text: string }> =
   upcoming: { icon: "", text: "Ahead" },
 };
 
-/** A clock time with the weekday and zone in small print when they matter. */
+interface Row {
+  st: CheckpointStatus;
+  plan: string | null;
+  /** Logged, or expected when it's still ahead. */
+  actual: string | null;
+  /** Logged departure, when there is an arrival to show first. */
+  left: string | null;
+  /** The zone to name beside the planned and the actual time, or null. */
+  planZone: string | null;
+  actualZone: string | null;
+}
+
+interface Day {
+  /** Local calendar date, "2026-12-29". */
+  date: string;
+  iso: string;
+  tz: string;
+  rows: Row[];
+}
+
+/** The rows under the day each was, or will be, reached. */
+function byDay(snapshot: RideSnapshot, checkpoints: CheckpointStatus[]): Day[] {
+  const days: Day[] = [];
+  let zone = "";
+  for (const st of checkpoints) {
+    const cp = snapshot.checkpoints[st.idx];
+    const tz = cp.timezone;
+    const { arrivedAt = null, departedAt = null } = st.checkin ?? {};
+    // With only a departure logged, that is what the plan is held against.
+    const plan =
+      (departedAt && !arrivedAt ? cp.plannedDeparture : null) ??
+      cp.plannedArrival ??
+      cp.plannedDeparture;
+    const actual =
+      st.state === "logged"
+        ? (arrivedAt ?? departedAt)
+        : st.state === "skipped"
+          ? null
+          : (st.arrival ?? st.departure);
+
+    // Named on a change only, and beside both when the clocks change between.
+    const planAbbr = plan ? zoneAbbr(plan, tz) : null;
+    const actualAbbr = actual ? zoneAbbr(actual, tz) : planAbbr;
+    const planZone = planAbbr !== zone || actualAbbr !== planAbbr ? planAbbr : null;
+    const actualZone = actualAbbr !== planAbbr ? actualAbbr : null;
+    zone = actualAbbr ?? zone;
+
+    const iso = actual ?? plan;
+    const date = iso ? localDate(iso, tz) : "";
+    const last = days[days.length - 1];
+    const row: Row = {
+      st,
+      plan,
+      actual,
+      left: arrivedAt ? departedAt : null,
+      planZone,
+      actualZone,
+    };
+    // Never back a day: a checkpoint that was skipped only has its plan's.
+    if (iso && (!last || date > last.date)) days.push({ date, iso, tz, rows: [row] });
+    else last?.rows.push(row);
+  }
+  return days;
+}
+
+/** A clock time, with the weekday when it isn't on the day it's listed under. */
 function Time({
   iso,
   tz,
-  day,
+  date,
   zone,
   approx,
 }: {
   iso: string;
   tz: string;
-  /** The day to name, or false. */
-  day: string | false;
-  zone: boolean;
+  date: string;
+  zone: string | null;
   approx?: boolean;
 }) {
+  const sub = [localDate(iso, tz) !== date && weekday(iso, tz), zone].filter(Boolean);
   return (
     <>
       <span className="ride-time">
         {approx && "~"}
         {clock(iso, tz)}
       </span>
-      {(day || zone) && (
-        <span className="ride-time-sub">
-          {[day, zone && zoneAbbr(iso, tz)]
-            .filter(Boolean)
-            .join(" ")}
-        </span>
-      )}
+      {sub.length > 0 && <span className="ride-time-sub">{sub.join(" ")}</span>}
     </>
   );
 }
 
-function affected(e: StopEvaluation | null): string {
-  return e?.changedByDelay ? " ride-row--affected" : "";
+function Delta({ min, sub }: { min: number | null; sub?: boolean }) {
+  if (min === null) return null;
+  const tone = min === 0 ? "" : min > 0 ? " ride-behind" : " ride-ahead";
+  return (
+    <span className={`${sub ? "ride-time-sub" : "ride-time"}${tone}`}>
+      <span aria-hidden="true">{deltaShort(min)}</span>
+      <span className="sr-only">, {deltaWords(min)}</span>
+    </span>
+  );
 }
 
+const affected = (e: StopEvaluation) =>
+  e.changedByDelay ? " ride-leg-stop--affected" : "";
+
 /**
- * Every checkpoint with its planned and logged (or expected) time. A row
- * opens the editor; stops along the way are listed in riding order but
- * can't be logged. `ref` is the list, for scrolling to it.
+ * Every checkpoint by day, with its planned and logged (or expected) time. A
+ * row opens the editor. Under each one still ahead are its stops: its own
+ * first, then the one on the way there. `ref` is the list, for scrolling to it.
  */
 const CheckpointList = forwardRef<
-  HTMLOListElement,
+  HTMLDivElement,
   {
     snapshot: RideSnapshot;
+    checkins: Checkins;
     checkpoints: CheckpointStatus[];
     nowMs: number;
     onEdit: (idx: number) => void;
   }
->(function CheckpointList({ snapshot, checkpoints, nowMs, onEdit }, ref) {
-  // What the row above showed, to name the day and zone only on a change.
-  let planDay = "";
-  let actualDay = "";
-  let zone = "";
+>(function CheckpointList({ snapshot, checkins, checkpoints, nowMs, onEdit }, ref) {
   const nowIso = new Date(nowMs).toISOString();
-  /** What to name beside a row's times, then remembers them for the next. */
-  const changes = (plan: string | null, actual: string | null, tz: string) => {
-    const pDay = plan ? localDate(plan, tz) : planDay;
-    const aDay = actual ? localDate(actual, tz) : actualDay;
-    const planZone = plan ? zoneAbbr(plan, tz) : zone;
-    const abbr = actual ? zoneAbbr(actual, tz) : planZone;
-    const out = {
-      planDay: !!plan && pDay !== planDay && dayText(plan, tz, nowIso),
-      // Also when a delay pushes it past midnight, away from the plan's day.
-      actualDay:
-        !!actual &&
-        (aDay !== actualDay || aDay !== pDay) &&
-        dayText(actual, tz, nowIso),
-      // Or when the clocks change between the two.
-      zone: abbr !== zone || planZone !== abbr,
-    };
-    planDay = pDay;
-    actualDay = aDay;
-    zone = abbr;
-    return out;
+
+  const row = ({ st, plan, actual, left, planZone, actualZone }: Row, date: string) => {
+    const cp = snapshot.checkpoints[st.idx];
+    const tz = cp.timezone;
+    const mid = cp.intermediateStop;
+    const midState = st.intermediateStop;
+    const isAhead = st.state === "next" || st.state === "upcoming";
+    const arrived = arrivalDelta(cp, st);
+    const departed = departureDelta(cp, st);
+    return (
+      <li key={st.idx} className={`ride-leg ride-leg--${st.state}`}>
+        <button
+          type="button"
+          className="ride-row"
+          aria-current={st.state === "next" ? "step" : undefined}
+          onClick={() => onEdit(st.idx)}
+        >
+          <span className="ride-row-icon">
+            {STATE[st.state].icon && (
+              <i className={`fa-solid ${STATE[st.state].icon}`} aria-hidden="true" />
+            )}
+            <span className="sr-only">{STATE[st.state].text}: </span>
+          </span>
+          <span className="ride-row-title" title={cp.name}>
+            {cp.name}
+          </span>
+          <span className="ride-row-plan">
+            <span className="sr-only">, plan </span>
+            {plan && <Time iso={plan} tz={tz} date={date} zone={planZone} />}
+          </span>
+          <span className="ride-row-actual">
+            {actual ? (
+              <>
+                <span className="sr-only">
+                  {st.state === "logged" ? ", logged " : ", expected "}
+                </span>
+                <Time
+                  iso={actual}
+                  tz={tz}
+                  date={date}
+                  zone={actualZone}
+                  approx={st.state !== "logged"}
+                />
+                {left && (
+                  <span className="ride-time-sub">left {clockFrom(left, tz, actual)}</span>
+                )}
+              </>
+            ) : (
+              <span className="ride-muted">not logged</span>
+            )}
+          </span>
+          <span className="ride-row-delta">
+            <Delta min={arrived ?? departed} />
+            {arrived !== null && <Delta min={departed} sub />}
+          </span>
+        </button>
+        {isAhead && ((cp.stop && st.stop) || (mid && midState)) && (
+          <ul className="ride-leg-stops">
+            {cp.stop && st.stop && (
+              <li
+                className={`ride-leg-stop${affected(st.stop)}`}
+                data-stop={stopKey(st.idx, "checkpoint")}
+                tabIndex={-1}
+              >
+                <MainStopLine
+                  stop={cp.stop}
+                  evaluation={st.stop}
+                  departure={st.departure}
+                />
+              </li>
+            )}
+            {mid && midState && (
+              <li
+                className={`ride-leg-stop ride-leg-stop--way${affected(midState)}`}
+                data-stop={stopKey(st.idx, "intermediate")}
+                tabIndex={-1}
+              >
+                <WayStopLine
+                  stop={mid}
+                  evaluation={midState}
+                  time={
+                    midState.eta &&
+                    [
+                      localDate(midState.eta, mid.timezone) !== date &&
+                        weekday(midState.eta, mid.timezone),
+                      `~${clock(midState.eta, mid.timezone)}`,
+                      actual &&
+                        zoneAbbr(midState.eta, mid.timezone) !== zoneAbbr(actual, tz) &&
+                        zoneAbbr(midState.eta, mid.timezone),
+                    ]
+                      .filter(Boolean)
+                      .join(" ")
+                  }
+                />
+              </li>
+            )}
+          </ul>
+        )}
+      </li>
+    );
   };
 
   return (
     <section className="ride-list" aria-labelledby="ride-list-title">
       <div className="ride-list-head">
         <h3 id="ride-list-title">Checkpoints</h3>
-        <span className="ride-muted">Select one to edit or clear it</span>
+        <span className="ride-muted">Select one to edit its time</span>
       </div>
       <div className="ride-row ride-row--head" aria-hidden="true">
         <span />
@@ -113,129 +264,17 @@ const CheckpointList = forwardRef<
         <span>Actual</span>
         <span />
       </div>
-      <ol ref={ref}>
-        {checkpoints.map((st) => {
-          const cp = snapshot.checkpoints[st.idx];
-          const tz = cp.timezone;
-          const plan = cp.plannedArrival ?? cp.plannedDeparture;
-          const actual =
-            st.state === "logged"
-              ? (st.checkin?.arrivedAt ?? st.checkin?.departedAt ?? null)
-              : st.state === "skipped"
-                ? null
-                : (st.arrival ?? st.departure);
-          const left =
-            st.checkin?.arrivedAt && st.checkin.departedAt
-              ? st.checkin.departedAt
-              : null;
-
-          const mid = cp.intermediateStop;
-          const midEta = st.intermediateStop?.eta ?? null;
-          const midShow = mid && changes(mid.plannedEta, midEta, mid.timezone);
-          const show = changes(plan, actual, tz);
-
-          const delta = deltaMinutes(cp, st);
-          const tone =
-            delta === null || delta === 0 ? "" : delta > 0 ? " ride-behind" : " ride-ahead";
-          const isAhead = st.state === "next" || st.state === "upcoming";
-          return (
-            <Fragment key={st.idx}>
-              {mid && midShow && (
-                <li
-                  className={`ride-row ride-row--mid${affected(st.intermediateStop)}`}
-                  data-stop={stopKey(st.idx, "intermediate")}
-                  tabIndex={-1}
-                >
-                  <span />
-                  <span className="ride-row-name">
-                    <span className="ride-row-title">{mid.name || "Stop on the way"}</span>
-                  </span>
-                  <span className="ride-row-plan">
-                    {mid.plannedEta && (
-                      <Time
-                        iso={mid.plannedEta}
-                        tz={mid.timezone}
-                        day={midShow.planDay}
-                        zone={midShow.zone}
-                      />
-                    )}
-                  </span>
-                  <span className="ride-row-actual">
-                    {midEta && (
-                      <Time
-                        iso={midEta}
-                        tz={mid.timezone}
-                        day={midShow.actualDay}
-                        zone={midShow.zone}
-                        approx
-                      />
-                    )}
-                  </span>
-                  <span />
-                  {st.intermediateStop && <StopState evaluation={st.intermediateStop} />}
-                </li>
-              )}
-              <li>
-                <button
-                  type="button"
-                  className={`ride-row ride-row--${st.state}${isAhead ? affected(st.stop) : ""}`}
-                  data-stop={stopKey(st.idx, "checkpoint")}
-                  aria-current={st.state === "next" ? "step" : undefined}
-                  onClick={() => onEdit(st.idx)}
-                >
-                  <span className="ride-row-icon">
-                    {STATE[st.state].icon && (
-                      <i className={`fa-solid ${STATE[st.state].icon}`} aria-hidden="true" />
-                    )}
-                    <span className="sr-only">{STATE[st.state].text}: </span>
-                  </span>
-                  <span className="ride-row-name">
-                    <span className="ride-row-title" title={cp.name}>
-                      {cp.name}
-                    </span>
-                  </span>
-                  <span className="ride-row-plan">
-                    <span className="sr-only">, plan </span>
-                    {plan && <Time iso={plan} tz={tz} day={show.planDay} zone={show.zone} />}
-                  </span>
-                  <span className="ride-row-actual">
-                    {actual ? (
-                      <>
-                        <span className="sr-only">
-                          {st.state === "logged" ? ", logged " : ", expected "}
-                        </span>
-                        <Time
-                          iso={actual}
-                          tz={tz}
-                          day={show.actualDay}
-                          zone={show.zone}
-                          approx={st.state !== "logged"}
-                        />
-                        {left && (
-                          <span className="ride-time-sub">left {clock(left, tz)}</span>
-                        )}
-                      </>
-                    ) : (
-                      <span className="ride-muted">not logged</span>
-                    )}
-                  </span>
-                  <span className={`ride-row-delta${tone}`}>
-                    {delta !== null && (
-                      <>
-                        <span aria-hidden="true">{deltaShort(delta)}</span>
-                        <span className="sr-only">, {deltaWords(delta)}</span>
-                      </>
-                    )}
-                  </span>
-                  {st.stop && isAhead && (
-                    <StopState evaluation={st.stop} departure={st.departure} />
-                  )}
-                </button>
-              </li>
-            </Fragment>
-          );
-        })}
-      </ol>
+      <div ref={ref}>
+        {byDay(snapshot, checkpoints).map(({ date, iso, tz, rows }) => (
+          <div key={date}>
+            <h4 className="ride-date">
+              {dateText(iso, tz, nowIso)}{" "}
+              <span>{rideDayText(iso, tz, snapshot, checkins)}</span>
+            </h4>
+            <ol>{rows.map((r) => row(r, date))}</ol>
+          </div>
+        ))}
+      </div>
     </section>
   );
 });

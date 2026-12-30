@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState } from "react";
-import { computeRideStatus } from "../../calculator/realtimeRide";
+import { useMemo, useRef, useState, type ReactNode } from "react";
+import { computeRideStatus, leftBeforeArriving } from "../../calculator/realtimeRide";
 import { findPlace, placeOf, withPlaceNames } from "../../realtime/ridePlan";
 import { useRide } from "../../realtime/useRide";
 import type {
@@ -22,12 +22,13 @@ import {
   checkpointCount,
   clock,
   clockFrom,
-  dayClock,
+  dateText,
   deltaMinutes,
   deltaWords,
   earlyArrival,
   firstUnmentioned,
   paceHeadline,
+  rideDayText,
   syncText,
   warningText,
   zoneAbbr,
@@ -117,7 +118,7 @@ function RideBoard({
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const lastTapRef = useRef(-Infinity);
-  const listRef = useRef<HTMLOListElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   const finished = ride.finished_at !== null;
 
@@ -198,11 +199,20 @@ function RideBoard({
   const log = ({ idx, field }: CardAction & { kind: "log" }, iso: string) => {
     const cp = snapshot.checkpoints[idx];
     const before = checkins[idx] ?? null;
-    save(idx, {
+    const after = {
       arrivedAt: before?.arrivedAt ?? null,
       departedAt: before?.departedAt ?? null,
       [field]: iso,
-    });
+    };
+    if (leftBeforeArriving(after)) {
+      // The arrival was typed in, for later than now.
+      setActionError(
+        `You can't leave ${cp.name} yet: its arrival is set to ${clockFrom(after.arrivedAt!, cp.timezone, iso)}. Correct that first.`,
+      );
+      setEditing({ idx, focus: "arrivedAt" });
+      return;
+    }
+    save(idx, after);
     const what =
       idx === 0 ? "Started" : field === "departedAt" ? `Left ${cp.name}` : `Arrived ${cp.name}`;
     setTap({ idx, before, text: `${what}, ${clock(iso, cp.timezone)}` });
@@ -227,11 +237,25 @@ function RideBoard({
     .filter(Boolean)
     .join(". ");
 
+  // The day and time where the rider last was, not where the phone thinks it is.
+  const nowIso = new Date(nowMs).toISOString();
+  const nowTz = snapshot.checkpoints[status.latestIdx ?? 0].timezone;
+
   return (
     <div className="ride-tab">
-      <div className="ride-head">
+      <div className={`ride-head${finished ? " ride-head--finished" : ""}`}>
         {onBack && <BackButton onBack={onBack} />}
         <h2 className="ride-name">{ride.name}</h2>
+        {!finished && (
+          <p className="ride-today">
+            {[dateText(nowIso, nowTz, nowIso), rideDayText(nowIso, nowTz, snapshot, checkins)]
+              .filter(Boolean)
+              .join(" · ")}{" "}
+            <small>
+              {clock(nowIso, nowTz)} {zoneAbbr(nowIso, nowTz)}
+            </small>
+          </p>
+        )}
         <SyncStatus sync={sync} onRetry={retry} />
       </div>
       <div className="sr-only" aria-live="polite">
@@ -286,6 +310,7 @@ function RideBoard({
                 checkins={checkins}
                 status={status}
                 nowMs={nowMs}
+                nowTz={nowTz}
                 busy={busy}
                 onAction={act}
                 onEdit={(idx, focus) => setEditing({ idx, focus })}
@@ -297,6 +322,7 @@ function RideBoard({
           <CheckpointList
             ref={listRef}
             snapshot={snapshot}
+            checkins={checkins}
             checkpoints={rows}
             nowMs={nowMs}
             onEdit={(idx) => setEditing({ idx })}
@@ -388,24 +414,22 @@ function PaceStatus({
 }) {
   const nowIso = new Date(nowMs).toISOString();
   const { latestIdx, pace } = status;
-  let detail = "";
-  if (latestIdx === null) {
-    const start = snapshot.checkpoints[0];
-    if (start.plannedDeparture)
-      detail = `Planned start ${dayClock(start.plannedDeparture, start.timezone, nowIso)} ${zoneAbbr(start.plannedDeparture, start.timezone)}`;
-  } else {
+  let offPlan = "";
+  let detail: ReactNode = null;
+  if (latestIdx !== null) {
     const cp = snapshot.checkpoints[latestIdx];
     const st = status.checkpoints[latestIdx];
     const c = st.checkin;
     const at = c?.departedAt ?? c?.arrivedAt;
     const verb = latestIdx === 0 ? "started" : c?.departedAt ? `left ${cp.name}` : `arrived ${cp.name}`;
     const delta = deltaMinutes(cp, st);
-    detail = [
-      pace === "on-time" && delta !== null && delta !== 0 && deltaWords(delta),
-      at && `${verb} ${clockFrom(at, cp.timezone, nowIso)}`,
-    ]
-      .filter(Boolean)
-      .join(", ");
+    if (pace === "on-time" && delta) offPlan = deltaWords(delta);
+    if (at)
+      detail = (
+        <>
+          {verb} <span className="ride-status-time">{clockFrom(at, cp.timezone, nowIso)}</span>
+        </>
+      );
   }
   const icon =
     pace === "behind" ? "fa-arrow-down" : pace === "ahead" ? "fa-arrow-up" : pace === "on-time" ? "fa-check" : "fa-flag";
@@ -415,7 +439,11 @@ function PaceStatus({
         <i className={`fa-solid ${icon}`} aria-hidden="true" />{" "}
         {paceHeadline(status, snapshot)}
       </div>
-      {detail && <div className="ride-status-detail">{detail}</div>}
+      {detail && (
+        <div className="ride-status-detail">
+          {offPlan && <strong>{offPlan}</strong>} <span>{detail}</span>
+        </div>
+      )}
     </section>
   );
 }

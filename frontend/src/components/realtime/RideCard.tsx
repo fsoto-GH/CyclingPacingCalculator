@@ -2,15 +2,19 @@ import type { ReactNode } from "react";
 import { hasPlannedStop } from "../../calculator/realtimeRide";
 import type { Checkins, RideSnapshot, RideStatus } from "../../realtime/types";
 import {
+  clock,
   clockFrom,
+  dateText,
   deltaMinutes,
   deltaWords,
   distanceText,
+  localDate,
   minutesText,
+  rideDayText,
   shownMinutesBetween,
   zoneAbbr,
 } from "./rideFormat";
-import { StopDetails } from "./StopStatus";
+import { MainStop, WayStop } from "./StopStatus";
 
 export type CardAction =
   | { kind: "log"; idx: number; field: "arrivedAt" | "departedAt" }
@@ -21,9 +25,52 @@ interface RideCardProps {
   checkins: Checkins;
   status: RideStatus;
   nowMs: number;
+  /** Where the rider is, for which day it is there. */
+  nowTz: string;
   busy: boolean;
   onAction: (action: CardAction) => void;
   onEdit: (idx: number, field: "arrivedAt" | "departedAt") => void;
+}
+
+/** One of the two large figures on the card, and what it is. */
+interface Figure {
+  value: string;
+  unit?: string;
+  label: string;
+  /** "Wed, Dec 30 · Day 3", when it isn't today. */
+  date?: string | null;
+}
+
+function Figures({ items }: { items: (Figure | false | null)[] }) {
+  const shown = items.filter((f): f is Figure => !!f);
+  if (shown.length === 0) return null;
+  return (
+    <div className="ride-figures">
+      {shown.map((f) => (
+        <div key={f.label}>
+          {f.date && <span className="ride-figure-date">{f.date}</span>}{" "}
+          <strong>
+            {f.value}
+            {f.unit && <small> {f.unit}</small>}
+          </strong>{" "}
+          <span>{f.label}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The date to put with a time, unless it is today where the rider is. */
+function otherDay(
+  iso: string,
+  tz: string,
+  { snapshot, checkins, nowMs, nowTz }: RideCardProps,
+): string | null {
+  const nowIso = new Date(nowMs).toISOString();
+  if (localDate(iso, tz) === localDate(nowIso, nowTz)) return null;
+  return [dateText(iso, tz, nowIso), rideDayText(iso, tz, snapshot, checkins)]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 interface CardParts {
@@ -69,14 +116,11 @@ export default function RideCard(props: RideCardProps) {
   );
 }
 
-function nextParts(
-  { snapshot, checkins, status, nowMs, busy, onAction, onEdit }: RideCardProps,
-  idx: number,
-): CardParts {
+function nextParts(props: RideCardProps, idx: number): CardParts {
+  const { snapshot, checkins, status, busy, onAction, onEdit } = props;
   const cp = snapshot.checkpoints[idx];
   const st = status.checkpoints[idx];
   const tz = cp.timezone;
-  const nowIso = new Date(nowMs).toISOString();
   const isStart = idx === 0;
   const field = isStart ? "departedAt" : "arrivedAt";
   const plan = isStart ? cp.plannedDeparture : cp.plannedArrival;
@@ -88,6 +132,15 @@ function nextParts(
   const last = checkins[status.latestIdx ?? -1];
   const maybeStillThere =
     hasPlannedStop(from) && !!last?.arrivedAt && !last.departedAt;
+  const time = eta ?? plan;
+  const planLabel = () => {
+    if (isStart || !plan || !time) return isStart ? "planned start" : "expected";
+    if (!moved) return "on plan";
+    const zone = zoneAbbr(plan, tz);
+    return `plan ${clockFrom(plan, tz, time)}${zone === zoneAbbr(time, tz) ? "" : ` ${zone}`}`;
+  };
+  const mid = cp.intermediateStop;
+  const midState = st.intermediateStop;
 
   return {
     kicker: isStart
@@ -96,35 +149,38 @@ function nextParts(
     title: cp.name,
     body: (
       <>
-        {!isStart && (
-          <p className="ride-muted">
-            {distanceText(cp.courseDistance - from.courseDistance, snapshot.unitSystem)}{" "}
-            from {from.name}
-          </p>
-        )}
-        {plan && (
-          <p className="ride-card-time">
-            Plan {clockFrom(plan, tz, nowIso)}
-            {(!moved || zoneAbbr(plan, tz) !== zoneAbbr(eta, tz)) &&
-              ` ${zoneAbbr(plan, tz)}`}
-            {moved && (
-              <>
-                {" "}
-                → now <strong>{clockFrom(eta, tz, nowIso)}</strong>{" "}
-                {zoneAbbr(eta, tz)}
-              </>
-            )}
-          </p>
-        )}
-        {st.intermediateStop && cp.intermediateStop && (
-          <StopDetails
-            label="On the way"
-            stop={cp.intermediateStop}
-            evaluation={st.intermediateStop}
-          />
-        )}
+        <Figures
+          items={[
+            !!time && {
+              value: clock(time, tz),
+              unit: zoneAbbr(time, tz),
+              label: planLabel(),
+              date: otherDay(time, tz, props),
+            },
+            !isStart && {
+              value: distanceText(
+                cp.courseDistance - from.courseDistance,
+                snapshot.unitSystem,
+              ),
+              label: `from ${from.name}`,
+            },
+          ]}
+        />
         {cp.stop && (
-          <StopDetails stop={cp.stop} evaluation={st.stop} departure={st.departure} />
+          <MainStop stop={cp.stop} evaluation={st.stop} departure={st.departure} />
+        )}
+        {mid && midState && (
+          <WayStop
+            stop={mid}
+            evaluation={midState}
+            where={[
+              mid.courseDistance !== null &&
+                `${distanceText(mid.courseDistance - from.courseDistance, snapshot.unitSystem)} in`,
+              midState.eta && `~${clockFrom(midState.eta, mid.timezone, time ?? midState.eta)}`,
+            ]
+              .filter(Boolean)
+              .join(", ")}
+          />
         )}
         {status.overdue && (
           <p className="ride-note">
@@ -165,32 +221,34 @@ function nextParts(
 }
 
 function stoppedParts(
-  { snapshot, status, nowMs, onAction, onEdit, busy }: RideCardProps,
+  props: RideCardProps,
   idx: number,
   nextIdx: number,
 ): CardParts {
+  const { snapshot, status, onAction, onEdit, busy } = props;
   const cp = snapshot.checkpoints[idx];
   const next = snapshot.checkpoints[nextIdx];
-  const tz = cp.timezone;
   const planned =
     hasPlannedStop(cp) && cp.plannedArrival && cp.plannedDeparture
       ? shownMinutesBetween(cp.plannedArrival, cp.plannedDeparture)
       : 0;
   return {
-    kicker: `At this checkpoint${planned > 0 ? ` · ${minutesText(planned)} stop planned` : ""}`,
+    kicker: `Stopped${planned > 0 ? ` · ${minutesText(planned)} planned` : ""}`,
     title: cp.name,
     body: (
       <>
         {cp.plannedDeparture && (
-          <LeaveBy
-            plannedIso={cp.plannedDeparture}
-            delayMin={deltaMinutes(cp, status.checkpoints[idx]) ?? 0}
-            tz={tz}
-            nowMs={nowMs}
+          <Figures
+            items={leaveFigures(
+              cp.plannedDeparture,
+              deltaMinutes(cp, status.checkpoints[idx]) ?? 0,
+              cp.timezone,
+              props,
+            )}
           />
         )}
         {cp.stop && (
-          <StopDetails
+          <MainStop
             stop={cp.stop}
             evaluation={status.checkpoints[idx].stop}
             departure={status.checkpoints[idx].departure}
@@ -223,57 +281,44 @@ function stoppedParts(
   };
 }
 
-/** When to leave to be on plan, and to keep the delay (or lead) as it is. */
-function LeaveBy({
-  plannedIso,
-  delayMin,
-  tz,
-  nowMs,
-}: {
-  plannedIso: string;
-  delayMin: number;
-  tz: string;
-  nowMs: number;
-}) {
-  const nowIso = new Date(nowMs).toISOString();
+/** When to leave to be on plan, and to keep the delay (or lead) as it is. Once
+ *  both have passed, what leaving now means. */
+function leaveFigures(
+  plannedIso: string,
+  delayMin: number,
+  tz: string,
+  props: RideCardProps,
+): Figure[] {
+  const nowIso = new Date(props.nowMs).toISOString();
   const holdIso = new Date(Date.parse(plannedIso) + delayMin * 60_000).toISOString();
-  const at = (iso: string) => `${clockFrom(iso, tz, nowIso)}`;
   const past = (iso: string) => shownMinutesBetween(iso, nowIso) > 0;
-  const zone = zoneAbbr(plannedIso, tz);
+  const at = (iso: string, label: string): Figure => ({
+    value: clock(iso, tz),
+    unit: zoneAbbr(iso, tz),
+    label,
+    date: otherDay(iso, tz, props),
+  });
+  const plan = at(plannedIso, past(plannedIso) ? "was the plan" : "leave by, to be on plan");
   const hold =
-    delayMin > 0
-      ? `hold ${minutesText(delayMin)} behind`
-      : `stay ${minutesText(delayMin)} ahead`;
-
-  // The plan's time is always listed first. For a rider who is ahead, the hold
-  // time is the earlier of the two and so passes first.
-  const planPast = past(plannedIso);
-  const holdPast = past(holdIso);
-  return (
-    <div className="ride-leave">
-      {planPast ? (
-        <p>
-          The plan was to leave by {at(plannedIso)} {zone}.
-        </p>
-      ) : (
-        <p>
-          Leave by <strong>{at(plannedIso)}</strong> {zone} to be on plan
-        </p>
-      )}
-      {delayMin !== 0 && !holdPast && (
-        <p>
-          {planPast ? "Leave by" : "or"} <strong>{at(holdIso)}</strong>{" "}
-          {zoneAbbr(holdIso, tz) !== zone && `${zoneAbbr(holdIso, tz)} `}to {hold}
-        </p>
-      )}
-      {planPast && (delayMin === 0 || holdPast) && (
-        <p>
-          Leaving now puts you{" "}
-          <strong>{deltaWords(shownMinutesBetween(plannedIso, nowIso))}</strong>.
-        </p>
-      )}
-    </div>
-  );
+    delayMin !== 0 &&
+    !past(holdIso) &&
+    at(
+      holdIso,
+      `${past(plannedIso) ? "leave by, " : ""}to stay ${minutesText(delayMin)} ${delayMin > 0 ? "behind" : "ahead"}`,
+    );
+  // What can still be done goes first.
+  if (!past(plannedIso)) return hold ? [plan, hold] : [plan];
+  if (hold) return [hold, plan];
+  const late = deltaWords(shownMinutesBetween(plannedIso, nowIso));
+  const split = late.lastIndexOf(" ");
+  return [
+    {
+      value: late.slice(0, split),
+      unit: late.slice(split + 1),
+      label: "if you leave now",
+    },
+    plan,
+  ];
 }
 
 function arrivedParts({

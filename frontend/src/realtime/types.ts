@@ -20,6 +20,8 @@ export interface RideStop {
   /** Monday first, as in RestStopForm. */
   perDay: DayHoursEntry[];
   hoursCheckedAt?: string;
+  /** Set when the stop came from Google, as its hours then can be checked. */
+  googlePlaceId?: string;
   /** The stop itself, which can be off the route. */
   lat?: number;
   lon?: number;
@@ -133,6 +135,9 @@ export type StopState =
 
 export interface StopEvaluation {
   state: StopState;
+  /** Arrival is within the rider's Near open margin of an opening, before or
+   *  after it, as on the Race Sheet. The stop can be open or closed. */
+  nearOpen: boolean;
   /** State at the planned arrival. */
   plannedState: StopState;
   /** The delay (or lead) made this stop less useful than planned. A stop that
@@ -149,6 +154,7 @@ export interface StopEvaluation {
   opensInSec: number | null;
   /** UTC ISO of the closing or opening those refer to. */
   closesAt: string | null;
+  /** For an open stop, when it opened, and only if `nearOpen`. */
   opensAt: string | null;
 }
 

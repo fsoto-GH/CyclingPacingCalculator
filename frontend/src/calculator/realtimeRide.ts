@@ -69,6 +69,7 @@ function copyStop(stop: RestStopForm | IntermediateRestStopForm): RideStop {
     allDays: { ...stop.allDays },
     perDay: (stop.perDay ?? []).map((d) => ({ ...d })),
     ...(stop.hoursCheckedAt ? { hoursCheckedAt: stop.hoursCheckedAt } : {}),
+    ...(stop.googlePlaceId ? { googlePlaceId: stop.googlePlaceId } : {}),
     ...(stop.lat != null && stop.lon != null ? { lat: stop.lat, lon: stop.lon } : {}),
   };
 }
@@ -376,6 +377,7 @@ export function stopStatusAt(
 ): StopTiming {
   const base: StopTiming = {
     state: "unknown",
+    nearOpen: false,
     eta: etaIso,
     timezone,
     spareSec: null,
@@ -409,12 +411,17 @@ export function stopStatusAt(
         return { ...base, state: "open" }; // Never closes.
       }
       const spareSec = Math.round((current.end - at) / 1000);
+      // Whole minutes, as the Race Sheet counts them.
+      const nearOpen =
+        Math.floor((at - current.start) / MIN_MS) <= margins.etaMarginOpen;
       return {
         ...base,
         state:
           spareSec <= margins.etaMarginClose * 60 ? "closing-soon" : "open",
+        nearOpen,
         spareSec,
         closesAt: toIso(current.end),
+        opensAt: nearOpen ? toIso(current.start) : null,
       };
     }
 
@@ -437,6 +444,7 @@ export function stopStatusAt(
     return {
       ...base,
       state: early ? "not-open-yet" : "closed",
+      nearOpen: opensInSec != null && opensInSec <= margins.etaMarginOpen * 60,
       closedForSec,
       opensInSec,
       closesAt: previous ? toIso(previous.end) : null,
@@ -886,10 +894,21 @@ function describeTime(ms: number, besideMs: number, timezone: string): string {
   }).format(ms);
 }
 
+/** Times are compared by the minute: typed ones have no seconds, while the
+ *  "now" buttons store them. */
+const isMinuteBefore = (a: number, b: number) =>
+  Math.floor(a / MIN_MS) < Math.floor(b / MIN_MS);
+
+/** The rider can't have left before arriving, so this can't be saved. */
+export function leftBeforeArriving(checkin: Checkin): boolean {
+  const arrived = parseMs(checkin.arrivedAt);
+  const departed = parseMs(checkin.departedAt);
+  return arrived != null && departed != null && isMinuteBefore(departed, arrived);
+}
+
 /**
- * A warning about a time entered at checkpoint `idx`, or null. It never
- * blocks saving. Times are compared by the minute: typed ones have no
- * seconds, while the "now" buttons store them.
+ * What looks wrong with a time entered at checkpoint `idx`, or null. Only
+ * `leftBeforeArriving` stops it from being saved.
  */
 export function checkinProblem(
   snapshot: RideSnapshot,
@@ -901,28 +920,25 @@ export function checkinProblem(
 ): string | null {
   const value = parseMs(valueIso);
   if (value == null) return "Enter a valid time.";
-  const minute = (ms: number) => Math.floor(ms / MIN_MS);
-  const isBefore = (a: number, b: number) => minute(a) < minute(b);
   const cps = snapshot.checkpoints;
   // In this checkpoint's zone, like the time being entered.
   const show = (ms: number) =>
     describeTime(ms, value, cps[idx]?.timezone ?? snapshot.courseTimezone);
 
-  if (isBefore(nowMs, value)) return "This time is in the future.";
-
   const own = checkins[idx];
   const arrived = parseMs(own?.arrivedAt);
   const departed = parseMs(own?.departedAt);
-  if (field === "departedAt" && arrived != null && isBefore(value, arrived))
+  if (field === "departedAt" && arrived != null && isMinuteBefore(value, arrived))
     return `This is before you arrived here (${show(arrived)}).`;
-  if (field === "arrivedAt" && departed != null && isBefore(departed, value))
+  if (field === "arrivedAt" && departed != null && isMinuteBefore(departed, value))
     return `This is after you left here (${show(departed)}).`;
+  if (isMinuteBefore(nowMs, value)) return "This time is in the future.";
 
   for (let i = idx - 1; i >= 0; i--) {
     const c = checkins[i];
     const t = parseMs(c?.departedAt) ?? parseMs(c?.arrivedAt);
     if (t == null) continue;
-    if (isBefore(value, t))
+    if (isMinuteBefore(value, t))
       return `This is before the time logged at ${cps[i].name} (${show(t)}).`;
     break;
   }
@@ -930,7 +946,7 @@ export function checkinProblem(
     const c = checkins[i];
     const t = parseMs(c?.arrivedAt) ?? parseMs(c?.departedAt);
     if (t == null) continue;
-    if (isBefore(t, value))
+    if (isMinuteBefore(t, value))
       return `This is after the time logged at ${cps[i].name} (${show(t)}).`;
     break;
   }

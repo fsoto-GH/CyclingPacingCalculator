@@ -105,6 +105,25 @@ it("doesn't go back a day past a time already logged", () => {
   expect(field("ride-departedAt-date").value).toBe("2026-06-14");
 });
 
+it("can't save leaving before arriving, and always says why", () => {
+  vi.setSystemTime(new Date(at("23:30")));
+  show(2);
+  type("ride-arrivedAt", "22:50");
+  type("ride-departedAt", "22:40");
+  type("ride-departedAt-date", "2026-06-14");
+  expect(document.body.textContent).toContain("This is before you arrived here (10:50 PM).");
+  expect(save().disabled).toBe(true);
+  // Even with both in the future.
+  vi.setSystemTime(new Date(at("22:30")));
+  type("ride-departedAt", "22:45");
+  expect(document.body.textContent).toContain("This is before you arrived here");
+  expect(save().disabled).toBe(true);
+  // The same minute is fine, and so is a warning about something else.
+  type("ride-departedAt", "22:50");
+  expect(document.body.textContent).toContain("This time is in the future.");
+  expect(save().disabled).toBe(false);
+});
+
 it("keeps an edited time on the day it was logged", () => {
   vi.setSystemTime(new Date(at("12:00", 17)));
   show(2, { checkins: { 2: { arrivedAt: at("09:00", 16), departedAt: null } } });

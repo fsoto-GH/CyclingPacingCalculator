@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
+import { stopStatusAt } from "../../calculator/realtimeRide";
+import { checkArrivalVsHoursDetailed } from "../../timeMath";
+import type { DayHoursEntry } from "../../types";
 import { withPlaceNames } from "../../realtime/ridePlan";
 import type { Checkins, GapWarning, RideSnapshot } from "../../realtime/types";
 import {
   biggestChanges,
   clockFrom,
+  dateText,
   firstUnmentioned,
-  stopText,
+  rideDayText,
+  stopBadge,
   warningText,
 } from "./rideFormat";
 import { at, evaluation, ref, snapshot, statusOf, TZ } from "./testRide";
@@ -42,16 +47,116 @@ it("clockFrom names the date once it is over 6 days away", () => {
   expect(clockFrom(at("07:00"), TZ, "2027-06-14T12:00:00Z")).toBe("Sun, Jun 14, 2026, 7:00 AM");
 });
 
-it("a stop that opens before the rider leaves isn't called closed", () => {
-  const e = evaluation({
-    state: "closed",
+it("counts the ride's days by local date, from the start that was logged", () => {
+  expect(dateText(at("07:00"), TZ, at("20:00"))).toBe("Sun, Jun 14");
+  expect(dateText(at("07:00"), TZ, "2027-06-14T12:00:00Z")).toBe("Sun, Jun 14, 2026");
+  const day = (iso: string, checkins: Checkins = {}) => rideDayText(iso, TZ, snapshot, checkins);
+  expect(day(at("23:59", 13))).toBeNull();
+  expect(day(at("00:01"))).toBe("Day 1");
+  expect(day(at("00:01", 15))).toBe("Day 2");
+  const early = { 0: { arrivedAt: null, departedAt: at("23:30", 13) } };
+  expect(day(at("00:01", 15), early)).toBe("Day 3");
+});
+
+describe("stopBadge", () => {
+  const badge = (
+    e: Parameters<typeof evaluation>[0],
+    opts?: Parameters<typeof stopBadge>[1],
+  ) => {
+    const { tone, label, detail } = stopBadge(evaluation(e), opts);
+    return [tone, label, detail];
+  };
+  const shut = {
+    state: "closed" as const,
     eta: at("05:00", 15),
+    spareSec: null,
     closedForSec: 6 * 3600,
     opensInSec: 3600,
+    closesAt: at("23:00"),
     opensAt: at("06:00", 15),
+  };
+
+  it("open: around the clock, or until when", () => {
+    expect(badge({ spareSec: null, closesAt: null })).toEqual(["open", "24/7", ""]);
+    expect(badge({})).toEqual(["open", "Open", "until 11:00 PM"]);
+    expect(badge({ closesAt: at("02:00", 15) })).toEqual(["open", "Open", "until Mon 2:00 AM"]);
   });
-  expect(stopText(e, { departure: at("07:00", 15) })).toBe("Opens 6:00 AM, before you leave");
-  expect(stopText(e, { departure: at("05:30", 15) })).toBe("Closed when you arrive, opens 6:00 AM");
+
+  it("near close, with the time to spare", () => {
+    expect(badge({ state: "closing-soon", spareSec: 420 })).toEqual([
+      "near-close",
+      "Near close",
+      "closes 11:00 PM, 7 min to spare",
+    ]);
+  });
+
+  it("near open, before the opening and after it", () => {
+    expect(badge({ ...shut, state: "not-open-yet", nearOpen: true, opensInSec: 600 })).toEqual([
+      "near-open",
+      "Near open",
+      "opens 6:00 AM, 10 min wait",
+    ]);
+    const after = { nearOpen: true, eta: at("06:05"), opensAt: at("06:00") };
+    expect(badge(after)).toEqual([
+      "near-open",
+      "Near open",
+      "opens 6:00 AM, 5 min before you arrive",
+    ]);
+    // The rider is there already, and it is open.
+    expect(badge(after, { here: true })[1]).toBe("Open");
+  });
+
+  it("not open yet beyond the margin is closed, with the wait", () => {
+    expect(badge({ ...shut, state: "not-open-yet" })).toEqual([
+      "closed",
+      "Closed",
+      "opens 6:00 AM, 1 h wait",
+    ]);
+  });
+
+  it("closed: just before arriving, long before, or on the plan too", () => {
+    const late = { ...shut, eta: at("23:09"), closedForSec: 540, opensInSec: 6.85 * 3600 };
+    expect(badge(late)[2]).toBe("closes 11:00 PM, 9 min before you arrive");
+    expect(badge(late, { here: true })[2]).toBe("opens Mon 6:00 AM");
+    expect(badge(shut)[2]).toBe("opens 6:00 AM");
+    expect(badge({ ...shut, plannedState: "closed" })[2]).toBe("opens 6:00 AM, closed on plan too");
+  });
+
+  it("says when a closed stop opens before the rider leaves", () => {
+    expect(badge(shut, { departure: at("07:00", 15) })[2]).toBe("opens 6:00 AM, before you leave");
+    expect(badge(shut, { departure: at("05:30", 15) })[2]).toBe("opens 6:00 AM");
+  });
+
+  it("gives the Race Sheet's badge for any Near open and Near close setting", () => {
+    const clockOf = (min: number) =>
+      `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+    let nearOpen = 0;
+    let nearClose = 0;
+    for (const [open, close] of [[360, 1320], [1080, 120]])
+      for (const [etaMarginOpen, etaMarginClose] of [[0, 0], [15, 7], [45, 30], [90, 60]]) {
+        const allDays: DayHoursEntry = { mode: "hours", opens: clockOf(open), closes: clockOf(close) };
+        const shop = { ...snapshot.checkpoints[2].stop!, allDays };
+        for (let min = 0; min < 1440; min++) {
+          const eta = at(clockOf(min));
+          const e = stopStatusAt(shop, eta, TZ, { etaMarginOpen, etaMarginClose });
+          const { tone } = stopBadge({ ...e, plannedState: "open", changedByDelay: false });
+          const sheet = checkArrivalVsHoursDetailed(eta, allDays, TZ, etaMarginOpen, etaMarginClose);
+          // The one difference: a stop that has just shut is closed.
+          const justShut = (min - close + 1440) % 1440 <= etaMarginClose;
+          expect([min, tone]).toEqual([min, justShut ? "closed" : sheet]);
+          if (tone === "near-open") nearOpen++;
+          if (tone === "near-close") nearClose++;
+        }
+      }
+    // Minutes either side of opening, and before closing, for both shops.
+    expect(nearOpen).toBe(2 * (1 + 31 + 91 + 181));
+    expect(nearClose).toBe(2 * (0 + 7 + 30 + 60));
+  });
+
+  it("unknown", () => {
+    expect(badge({ state: "unknown", eta: null })[1]).toBe("ETA unknown");
+    expect(badge({ state: "unknown" })[1]).toBe("Hours unknown");
+  });
 });
 
 describe("warningText", () => {

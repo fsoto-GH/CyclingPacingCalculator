@@ -1110,7 +1110,7 @@ The **Cue Sheet** tab of Export builds a self-contained HTML file.
 - **Split Distance**, **ETA**, **Split Notes**.
 - **Controls** — RideWithGPS checkpoints. Compact mode lists them as {{color #7c3aed C1, C2, …}} at their position; table mode puts them in the cues column. No ETA is shown for controls.
 - **Split Elevation** — gain ({{color #16a34a ↑}}) and loss ({{color #ef4444 ↓}}) per split. Table mode; needs a GPX.
-- **Intermediate Stop** and **Rest Stop Details** — name, and optionally hours and ETA.
+- **Rest Stop Details** and **Intermediate Stop** — name, and optionally hours and ETA. The table lists the rest stop first; compact mode keeps the order of the route.
 - **Course Points (Cues)** and **Points of Interest** — from a RideWithGPS route, filtered by type. Table mode only.
 
 #### Colours
@@ -1137,7 +1137,7 @@ Stop names link to Google Maps when a place, location or address is known.
 The **Race Plan Export** tab builds a plain split-by-split list with a live preview.
 
 - **Mile marker** — from the start or from the end.
-- Include **Transit Splits**, **Intermediate Stops**, **Rest Stop Details** and **Split Notes**.
+- Include **Transit Splits**, **Rest Stop Details**, **Intermediate Stops** and **Split Notes**. Stops are listed in the order of the route.
 - **Restrict Print Width** — in inches or centimetres, with presets of 6, 7 and 8.5 in and 15, 18 and 21 cm.
 
 Actions: **Download HTML**, **Open for Print / PDF** and **Download TXT**.

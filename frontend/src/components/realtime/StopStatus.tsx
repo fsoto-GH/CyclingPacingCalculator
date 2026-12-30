@@ -1,75 +1,142 @@
+import { staleHoursTip } from "../../calculator/hoursCheck";
 import type { RideStop, StopEvaluation } from "../../realtime/types";
-import {
-  isShut,
-  opensBeforeLeaving,
-  staleHoursText,
-  STOP_ICON,
-  stopText,
-} from "./rideFormat";
+import { stopBadge } from "./rideFormat";
 
-/** Colour of a stop's state, always next to an icon and text. */
-const TONE: Record<StopEvaluation["state"], string> = {
-  open: "open",
-  "closing-soon": "warn",
-  "not-open-yet": "warn",
-  closed: "closed",
-  unknown: "muted",
-};
-
-interface StopStateProps {
+interface StopProps {
+  stop: RideStop;
   evaluation: StopEvaluation;
   /** When the rider is due to leave: a stop that opens by then is fine. */
   departure?: string | null;
-  /** The rider is at this stop. */
-  here?: boolean;
 }
 
-/** "✕ Closes 8 min before you arrive": a stop's state when the rider gets there. */
-export function StopState({ evaluation: e, departure, here }: StopStateProps) {
-  const inTime = opensBeforeLeaving(e, departure);
-  // Shut on the plan too: known since the start, so nothing to act on.
-  const onPlanToo =
-    isShut(e) && isShut({ state: e.plannedState }) && !e.changedByDelay && !inTime;
-  const tone = onPlanToo ? "muted" : inTime ? "warn" : TONE[e.state];
+/** The Race Sheet's badge: open, near open, near close or closed. A dashed
+ *  outline and an hourglass mean the hours are due a recheck. */
+function Badge({
+  stop,
+  tone,
+  children,
+}: {
+  stop: RideStop;
+  tone: string;
+  children: string;
+}) {
+  const stale = staleHoursTip(stop);
   return (
-    <span className={`ride-stop-state ride-stop-state--${tone}`}>
-      <i
-        className={`fa-solid ${STOP_ICON[inTime ? "not-open-yet" : e.state]}`}
-        aria-hidden="true"
-      />{" "}
-      {stopText(e, { here, departure })}
-      {onPlanToo && ` (${e.plannedState === "closed" ? "closed" : "not open"} on plan too)`}
+    <span
+      className={`eta-badge eta-${tone}${stale ? " eta-badge--unverified" : ""}`}
+      title={stale ?? undefined}
+    >
+      {children}
+      {stale && (
+        <i
+          className="fa-solid fa-hourglass-half eta-badge-stale-icon"
+          role="img"
+          aria-label="Hours due a recheck"
+        />
+      )}
     </span>
   );
 }
 
-/** The stop on the main card: name, address and state. */
-export function StopDetails({
+function StopName({ stop, fallback }: { stop: RideStop; fallback: string }) {
+  const name = stop.name || fallback;
+  return stop.alt ? (
+    <a className="ride-stop-name" href={stop.alt} target="_blank" rel="noopener noreferrer">
+      {name}
+    </a>
+  ) : (
+    <span className="ride-stop-name">{name}</span>
+  );
+}
+
+/** On the card, the stop at the checkpoint: the one to look for. */
+export function MainStop({
   stop,
   evaluation,
-  label,
-  ...state
-}: Omit<StopStateProps, "evaluation"> & {
-  stop: RideStop;
+  departure,
+  here,
+}: Omit<StopProps, "evaluation"> & {
   evaluation: StopEvaluation | null;
-  label?: string;
+  /** The rider is at this stop. */
+  here?: boolean;
 }) {
-  const stale = staleHoursText([stop]);
+  const badge = evaluation && stopBadge(evaluation, { here, departure });
   return (
-    <div className="ride-stop">
-      <div className="ride-stop-name">
-        {label && <span className="ride-kicker">{label} </span>}
-        {stop.alt ? (
-          <a href={stop.alt} target="_blank" rel="noopener noreferrer">
-            {stop.name || "Stop"}
-          </a>
-        ) : (
-          stop.name || "Stop"
-        )}
-      </div>
-      {stop.address && <div className="ride-stop-address">{stop.address}</div>}
-      {evaluation && <StopState evaluation={evaluation} {...state} />}
-      {stale && <div className="ride-stale">{stale}</div>}
+    <div className="ride-main-stop">
+      <span
+        className="split-results-stop-icon split-results-stop-icon--rest"
+        aria-hidden="true"
+      >
+        <i className="fa-solid fa-location-dot" />
+      </span>
+      <StopName stop={stop} fallback="Stop" />
+      {badge && (
+        <Badge stop={stop} tone={badge.tone}>
+          {badge.label}
+        </Badge>
+      )}
+      {stop.address && <span className="ride-stop-line">{stop.address}</span>}
+      {badge?.detail && (
+        <span className="ride-stop-line ride-stop-detail">{badge.detail}</span>
+      )}
     </div>
+  );
+}
+
+/** On the card, a stop partway there: smaller, and below the main one. */
+export function WayStop({
+  stop,
+  evaluation,
+  where,
+}: StopProps & {
+  /** "6 mi in, ~8:21 AM" */
+  where: string;
+}) {
+  const badge = stopBadge(evaluation);
+  return (
+    <div className="ride-way-stop">
+      <span className="sr-only">On the way: </span>
+      <StopName stop={stop} fallback="Stop on the way" />
+      <Badge stop={stop} tone={badge.tone}>
+        {badge.label}
+      </Badge>
+      {where && <span>{where}</span>}
+      {badge.detail && <span className="ride-stop-detail">{badge.detail}</span>}
+    </div>
+  );
+}
+
+/** In the list, the checkpoint's own stop: name and state in one badge, as in
+ *  the Race Sheet's split headers. */
+export function MainStopLine({ stop, evaluation, departure }: StopProps) {
+  const badge = stopBadge(evaluation, { departure });
+  return (
+    <>
+      <Badge stop={stop} tone={badge.tone}>
+        {stop.name ? `${stop.name}—${badge.label}` : badge.label}
+      </Badge>
+      {badge.detail && <span>{badge.detail}</span>}
+    </>
+  );
+}
+
+/** In the list, a stop partway there. */
+export function WayStopLine({
+  stop,
+  evaluation,
+  time,
+}: StopProps & { time: string | null }) {
+  const badge = stopBadge(evaluation);
+  return (
+    <>
+      <span className="sr-only">On the way: </span>
+      <span>{stop.name || "Stop on the way"}</span>
+      <Badge stop={stop} tone={badge.tone}>
+        {badge.label}
+      </Badge>
+      {time && <span>{time}</span>}
+      {/* Open until later is the usual case, and needs no words here. */}
+      {badge.detail && badge.tone !== "open" && <span>{badge.detail}</span>}
+    </>
   );
 }
