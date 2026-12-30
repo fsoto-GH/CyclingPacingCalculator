@@ -1053,7 +1053,7 @@ After you log the last checkpoint, choose **Finish ride**. You can also finish e
         summary:
           "What happens to a ride when you change its plan, lose signal, sign out or delete something.",
         keywords:
-          "realtime ride update plan change erase copy conflict offline no signal sync synced waiting to send sign out delete reload device phone",
+          "realtime ride update plan change erase copy conflict offline no signal reopen new version ready update reload sync synced waiting to send sign out delete reload device phone",
         requires: ["signed-in"],
         body: `
 #### Changing the plan during a ride
@@ -1069,7 +1069,14 @@ Some changes don't fit the times you've logged: a new start time, moving or remo
 
 Times are saved on your device first, then sent to your account. Without signal the tab shows how many are **waiting to send**, and they go out once you're connected again. **Synced** means everything has been sent.
 
-**Keep the page open.** Logging works without signal, but reloading or reopening the page doesn't. A phone may reload a page left in the background.
+You can also reload or reopen the page without signal: the browser keeps a copy of the app. Before you set off, with signal, on the phone and in the browser you'll use:
+
+1. Sign in and leave the page open for a minute, so the app and your unfinished rides are stored.
+2. Open the ride once, so it has the latest times logged on your other devices.
+
+Each browser keeps its own copy, and so does an icon added to the Home Screen, so prepare the one you'll ride with. Clearing the site's data removes the copy, and a browser may do so itself if you don't visit for a while. Maps, weather, searches and running the fueling planner still need a connection.
+
+**New version ready**, on the other tabs, means an update has been downloaded. Choose **Reload** to switch to it; your plan and logged times stay. With no ride in progress, the app switches by itself just after you open it.
 
 Signed in on another device, you see the same ride with the times that have been sent.
 
@@ -1704,7 +1711,7 @@ Hours entries are \`{ "mode": "hours" | "24h" | "closed", "opens": "HH:MM", "clo
         title: "Browser Storage",
         summary: "What the app keeps in this browser, and under which keys.",
         keywords:
-          "localstorage indexeddb sessionstorage keys clear cache privacy",
+          "localstorage indexeddb sessionstorage cache storage service worker offline keys clear cache privacy",
         body: `
 | Where | Key | Holds |
 | --- | --- | --- |
@@ -1721,6 +1728,7 @@ Hours entries are \`{ "mode": "hours" | "24h" | "closed", "opens": "HH:MM", "clo
 | localStorage | \`cpc-assistant-local-plan\` | Which saved chat belongs to the unsaved plan in the form |
 | IndexedDB | \`ultra-cycling-planner-gpx\` | GPX files, by file name and as \`current\` |
 | sessionStorage | \`om-*\` | Cached weather (1 hour) |
+| Cache Storage | \`workbox-precache-…\` | The app's own files, so it [opens with no signal](#guide/realtime-plan-signal) |
 
 Clearing this site's data in the browser removes all of it.
 `,

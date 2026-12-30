@@ -2,7 +2,7 @@
 import os
 
 from fastapi import FastAPI
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 
 
 def resolve_static_file(static_dir: str, path: str) -> str | None:
@@ -22,7 +22,9 @@ def resolve_static_file(static_dir: str, path: str) -> str | None:
 
 def add_spa_fallback(app: FastAPI, static_dir: str) -> None:
     """Adds the catch-all route. Call it last: it matches every GET path."""
-    assets_prefix = os.path.join(os.path.realpath(static_dir), "assets", "")
+    root = os.path.realpath(static_dir)
+    assets_prefix = os.path.join(root, "assets", "")
+    service_worker = os.path.join(root, "sw.js")
 
     @app.get("/{full_path:path}")
     async def serve_spa(full_path: str):
@@ -32,7 +34,17 @@ def add_spa_fallback(app: FastAPI, static_dir: str) -> None:
             # Hashed assets (JS/CSS) can be cached indefinitely
             if file_path.startswith(assets_prefix):
                 response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+            # The service worker's name never changes, so check for a new one
+            # every time: it decides which build an installed site runs.
+            elif file_path == service_worker:
+                response.headers["Cache-Control"] = "no-cache"
             return response
+        # A missing script must fail. Answering with index.html would let a
+        # service worker store the page as if it were the script.
+        if full_path == "sw.js" or full_path.startswith("assets/"):
+            return PlainTextResponse(
+                "Not found", status_code=404, headers={"Cache-Control": "no-store"}
+            )
         # SPA fallback — always return index.html uncached so the browser
         # picks up new builds immediately
         response = FileResponse(os.path.join(static_dir, "index.html"))

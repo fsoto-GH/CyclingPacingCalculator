@@ -1324,7 +1324,8 @@ describe("what stays on the device", () => {
     expect(list.now.rides?.map((r) => r.id)).toEqual(["r2"]);
     closeAll();
     server.failure = OFFLINE;
-    expect((await (await openPage()).rides("u1")).now.rides).toBeNull();
+    const offline = await (await openPage()).rides("u1");
+    expect(offline.now.rides?.map((r) => r.id)).toEqual(["r2"]);
   });
 
   it("forgets one user only", async () => {
@@ -1342,6 +1343,7 @@ describe("what stays on the device", () => {
   });
 
   it("clears the old Realtime tab's keys and nothing else", async () => {
+    server.rides.clear();
     localStorage.setItem("ultra-cycling-planner-realtime-plan-id", "x");
     localStorage.setItem("ultra-cycling-planner-realtime-abc", "x");
     localStorage.setItem("ultra-cycling-planner-form", "x");
@@ -1515,5 +1517,327 @@ describe("a plan that changes under the ride", () => {
     expect(page.store.unsentCount("u1")).toBe(1);
     act(() => page.store.forgetRides("u1"));
     expect(page.store.unsentCount("u1")).toBe(0);
+  });
+});
+
+describe("loading unfinished rides ahead", () => {
+  const rideKeys = () => Object.keys(localStorage).filter((k) => k.includes(":ride:")).sort();
+  const fetched = () => api.getRide.mock.calls.map((call) => call[0]);
+  /** Holds back the next answer for a ride until the returned function is called. */
+  function holdRide(outcome: () => RideDto) {
+    let answer = () => {};
+    api.getRide.mockImplementationOnce(
+      () =>
+        new Promise((resolve, reject) => {
+          answer = () => {
+            try {
+              resolve(outcome());
+            } catch (err) {
+              reject(err);
+            }
+          };
+        }),
+    );
+    return () => act(async () => answer());
+  }
+  /** Storage that takes this many characters more, then is full. */
+  function limitStorage(room: number) {
+    const real = localStorage;
+    const size = () =>
+      Object.keys(real).reduce((sum, k) => sum + k.length + real.getItem(k)!.length, 0);
+    const limit = size() + room;
+    vi.stubGlobal("localStorage", {
+      get length() { return real.length; },
+      key: (i: number) => real.key(i),
+      getItem: (k: string) => real.getItem(k),
+      removeItem: (k: string) => real.removeItem(k),
+      setItem(k: string, v: string) {
+        const before = real.getItem(k);
+        const others = size() - (before === null ? 0 : k.length + before.length);
+        if (others + k.length + v.length > limit) {
+          throw new DOMException("full", "QuotaExceededError");
+        }
+        real.setItem(k, v);
+      },
+    });
+    return real;
+  }
+
+  it("opens a ride offline that was never opened on this device", async () => {
+    server.rides.set("done", makeRide("done", { finished_at: NOON }));
+    server.rides.set("r1", makeRide("r1", { checkins: [row(1, NOON)] }));
+    (await (await openPage()).rides("u1")).close();
+    expect(fetched().sort()).toEqual(["r1", "r2"]);
+    expect(api.getRide).toHaveBeenCalledWith("r1", { userId: "u1" });
+    server.failure = OFFLINE;
+    const ride = await (await openPage()).ride("u1", "r1");
+    expect(ride.now).toMatchObject({ ride: { snapshot }, loading: false, error: null });
+    expect(ride.now.checkins[1].arrivedAt).toBe(NOON);
+  });
+
+  it("happens at app start and on coming back, with no list or ride on screen", async () => {
+    const page = await openPage();
+    const release = page.store.keepRidesSynced("u1");
+    await settle();
+    expect(api.listRides).not.toHaveBeenCalled();
+    await wait(2_000);
+    expect(rideKeys()).toEqual([`${P}u1:ride:r1`, `${P}u1:ride:r2`]);
+    server.rides.set("r3", makeRide("r3"));
+    await wait(60_000);
+    expect(api.listRides).toHaveBeenCalledTimes(1);
+    act(() => void window.dispatchEvent(new Event("online")));
+    await wait(2_000);
+    expect(api.listRides).toHaveBeenCalledTimes(2);
+    expect(fetched()).toEqual(["r1", "r2", "r3"]);
+    release();
+    act(() => void window.dispatchEvent(new Event("online")));
+    await wait(60_000);
+    expect(api.listRides).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not start when released, or signed out, before the list was due", async () => {
+    const page = await openPage();
+    page.store.keepRidesSynced("u1")();
+    const release = page.store.keepRidesSynced("u2");
+    page.store.forgetRides("u2");
+    await wait(60_000);
+    expect(api.listRides).not.toHaveBeenCalled();
+    act(() => page.store.wakeRides("u2"));
+    await wait(2_000);
+    expect(api.listRides).toHaveBeenCalledTimes(1);
+    release();
+  });
+
+  it("loads again only what has other checkpoints now", async () => {
+    const page = await openPage();
+    const list = await page.rides("u1");
+    api.getRide.mockClear();
+    await wait(1000);
+    changePlan("r2", 50, 100);
+    server.rides.set("r1", { ...onServer("r1"), name: "New name", updated_at: serverNow() });
+    act(() => list.now.refresh());
+    await settle();
+    expect(fetched()).toEqual(["r2"]);
+    expect(page.store.rideView("u1", "r2").ride).toMatchObject({ revision: 2, checkpoint_count: 3 });
+    expect(page.store.rideView("u1", "r1").ride?.name).toBe("New name");
+  });
+
+  it("loads one at a time", async () => {
+    server.rides.set("r3", makeRide("r3"));
+    let running = 0;
+    let most = 0;
+    api.getRide.mockImplementation(async (id: string) => {
+      most = Math.max(most, ++running);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      running--;
+      return find(id);
+    });
+    const list = await (await openPage()).rides("u1");
+    act(() => list.now.refresh());
+    await wait(1000);
+    expect(most).toBe(1);
+    expect(fetched()).toEqual(["r1", "r2", "r3"]);
+  });
+
+  it("skips a ride that was finished or deleted before its turn", async () => {
+    server.rides.set("r3", makeRide("r3"));
+    const answer = holdRide(() => makeRide("r1"));
+    const list = await (await openPage()).rides("u1");
+    await act(async () => list.now.setFinished("r2", true));
+    await act(async () => list.now.deleteRide("r3"));
+    await answer();
+    await settle();
+    expect(fetched()).toEqual(["r1"]);
+  });
+
+  it("does not bring back a ride deleted while it was loading", async () => {
+    server.rides.delete("r2");
+    const answer = holdRide(() => makeRide("r1"));
+    const list = await (await openPage()).rides("u1");
+    await act(async () => list.now.deleteRide("r1"));
+    await answer();
+    await settle();
+    expect(rideKeys()).toEqual([]);
+    expect(list.now.rides).toEqual([]);
+  });
+
+  it("fails silently, goes on with the others, and waits for the next list", async () => {
+    api.getRide.mockImplementation(async (id: string) => {
+      if (id === "r1") throw http(500);
+      return find(id);
+    });
+    const page = await openPage();
+    const list = await page.rides("u1");
+    expect(list.now).toMatchObject({ rides: [{ id: "r1" }, { id: "r2" }], loading: false, error: null });
+    expect(rideKeys()).toEqual([`${P}u1:ride:r2`]);
+    await wait(600_000);
+    expect(fetched()).toEqual(["r1", "r2"]);
+    expect(page.store.rideView("u1", "r1").error).toBeNull();
+    act(() => list.now.refresh());
+    await settle();
+    expect(fetched()).toEqual(["r1", "r2", "r1"]);
+  });
+
+  it("says nothing about a list that only this asked for", async () => {
+    server.failure = OFFLINE;
+    const page = await openPage();
+    const release = page.store.keepRidesSynced("u1");
+    await wait(600_000);
+    expect(api.listRides).toHaveBeenCalledTimes(1);
+    expect(page.store.rideListView("u1")).toMatchObject({ loading: false, error: null });
+    expect((await page.rides("u1")).now.error).toMatch(/^Couldn't load your rides/);
+    release();
+  });
+
+  it("stores nothing after a sign-out, and loads no more", async () => {
+    const page = await openPage();
+    const answer = holdRide(() => makeRide("r1"));
+    await page.rides("u1");
+    act(() => page.store.forgetRides("u1"));
+    await answer();
+    await settle();
+    expect(fetched()).toEqual(["r1"]);
+    expect(userKeys()).toEqual([]);
+  });
+
+  it("stores nothing once another user has taken over", async () => {
+    const page = await openPage();
+    const answer = holdRide(() => makeRide("r1"));
+    const list = await page.rides("u1");
+    api.listRides.mockResolvedValue([]);
+    await list.show("u2");
+    await answer();
+    await settle();
+    expect(fetched()).toEqual(["r1"]);
+    expect(userKeys()).toEqual([]);
+  });
+
+  it("shares its request with a ride that is opened meanwhile", async () => {
+    server.rides.delete("r2");
+    const page = await openPage();
+    const answer = holdRide(() => makeRide("r1"));
+    await page.rides("u1");
+    const ride = await page.ride("u1", "r1");
+    expect(ride.now).toMatchObject({ ride: null, loading: true });
+    await answer();
+    await settle();
+    expect(ride.now.ride?.id).toBe("r1");
+    expect(fetched()).toEqual(["r1"]);
+  });
+
+  it("does not load a ride that is already being opened", async () => {
+    server.rides.delete("r2");
+    const page = await openPage();
+    const answer = holdRide(() => makeRide("r1"));
+    const ride = await page.ride("u1", "r1");
+    await page.rides("u1");
+    expect(fetched()).toEqual(["r1"]);
+    await answer();
+    expect(ride.now.ride?.id).toBe("r1");
+  });
+
+  it("shows the failure, and tries again, once the ride has been opened", async () => {
+    server.rides.delete("r2");
+    const page = await openPage();
+    const answer = holdRide(() => { throw OFFLINE; });
+    await page.rides("u1");
+    const ride = await page.ride("u1", "r1");
+    await answer();
+    expect(ride.now.error).toMatch(/^Couldn't load this ride/);
+    await wait(3_000);
+    expect(ride.now).toMatchObject({ ride: { id: "r1" }, error: null });
+  });
+
+  it("keeps unsent times, under their place's new number", async () => {
+    const page = await openPage();
+    (await page.ride("u1", "r1")).close();
+    api.putCheckin.mockRejectedValue(OFFLINE);
+    page.store.logCheckin("u1", "r1", 2, { arrivedAt: NOON, departedAt: null });
+    await wait(1000);
+    changePlan("r1", 50, 75, 100, 150);
+    await page.rides("u1");
+    expect(page.store.rideView("u1", "r1")).toMatchObject({
+      ride: { revision: 2 },
+      checkins: { 3: { arrivedAt: NOON, departedAt: null } },
+    });
+    expect(unsentKeys()).toEqual([`${P}u1:unsent:r1:3:arrivedAt`]);
+  });
+
+  it("does not replace a newer copy that came in meanwhile", async () => {
+    server.rides.delete("r2");
+    const page = await openPage();
+    const answer = holdRide(() => makeRide("r1"));
+    await page.rides("u1");
+    await wait(1000);
+    changePlan("r1", 50, 100);
+    act(() => page.store.tookRide("u1", onServer("r1")));
+    await answer();
+    expect(page.store.rideView("u1", "r1").ride).toMatchObject({ revision: 2, checkpoint_count: 3 });
+  });
+
+  it("tries again if a time was saved while the ride was on its way", async () => {
+    server.rides.delete("r2");
+    const page = await openPage();
+    (await page.ride("u1", "r1")).close();
+    // Sent once something is on screen again.
+    page.store.logCheckin("u1", "r1", 1, { arrivedAt: NOON, departedAt: null });
+    let save = () => {};
+    api.putCheckin.mockImplementationOnce(
+      (id, idx, edit) => new Promise((resolve) => { save = () => resolve(saveEdit(id, idx, edit)); }),
+    );
+    // Back after a sign-out that nobody asked for: the time is here, the ride isn't.
+    page.store.forgetRides("u1", { keepUnsent: true });
+    page.store.wakeRides("u1");
+    const old = onServer("r1");
+    const answer = holdRide(() => old);
+    api.getRide.mockClear();
+    await page.rides("u1");
+    await act(async () => save());
+    expect(unsentKeys()).toEqual([]);
+    await answer();
+    await settle();
+    expect(fetched()).toEqual(["r1", "r1"]);
+    expect(page.store.rideView("u1", "r1").checkins[1].arrivedAt).toBe(NOON);
+  });
+
+  it("gives up nothing for a ride that doesn't fit, and leaves room for times", async () => {
+    const page = await openPage();
+    server.rides.set("done", makeRide("done", { finished_at: NOON }));
+    (await page.ride("u1", "done")).close();
+    (await page.ride("u1", "r1")).close();
+    api.putCheckin.mockRejectedValue(OFFLINE);
+    page.store.logCheckin("u1", "r1", 1, { arrivedAt: NOON, departedAt: null });
+    await settle();
+    const before = userKeys().sort();
+    // The ride itself would fit.
+    const real = limitStorage(10_000);
+    const list = await page.rides("u1");
+    expect(fetched()).toContain("r2");
+    expect(list.now).toMatchObject({ error: null });
+    expect(list.now.rides).toHaveLength(3);
+    expect(Object.keys(real).filter((k) => k.includes(":")).sort()).toEqual(before);
+    expect(real.getItem(`${P}room`)).toBeNull();
+    act(() => page.store.logCheckin("u1", "r1", 2, { arrivedAt: ONE, departedAt: null }));
+    await settle();
+    expect(page.store.rideView("u1", "r1").sync).not.toHaveProperty("memoryOnly");
+    // Opening it is another matter.
+    expect((await page.ride("u1", "r2")).now.ride?.id).toBe("r2");
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("hasUnfinishedRide", () => {
+  it("is true only while an unfinished ride is on this device", async () => {
+    server.rides.clear();
+    const page = await openPage();
+    expect(page.store.hasUnfinishedRide()).toBe(false);
+    server.rides.set("done", makeRide("done", { finished_at: NOON }));
+    (await page.ride("u1", "done")).close();
+    expect(page.store.hasUnfinishedRide()).toBe(false);
+    server.rides.set("r1", makeRide("r1"));
+    (await page.ride("u1", "r1")).close();
+    expect(page.store.hasUnfinishedRide()).toBe(true);
+    page.store.forgetRides("u1");
+    expect(page.store.hasUnfinishedRide()).toBe(false);
   });
 });
