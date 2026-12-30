@@ -24,6 +24,7 @@ import {
   sanitizeQuickSetupPrefs,
   type QuickSetupPrefs,
 } from "./calculator/quickSetupPrefs";
+import { isEffort, isModelKey, type Effort, type ModelKey } from "./ai/models";
 
 export const SETTINGS_VERSION = 1;
 
@@ -58,6 +59,9 @@ export interface UserSettings {
   sweatTests?: SweatTest[];
   /** Quick Setup's last-used choices; saved when the rider builds, not from Settings. */
   quickSetup?: QuickSetupPrefs;
+  /** AI assistant: the model and effort new chats start with. Undefined = Opus, low. */
+  aiModel?: ModelKey;
+  aiEffort?: Effort;
   /** When the rider last changed a setting (ISO time); absent until they do. */
   updatedAt?: string;
 }
@@ -92,6 +96,8 @@ export function normalizeUserSettings(settings: StoredUserSettings): UserSetting
     cueShow: normalizeCueShow(settings.cueShow),
     climbMinCat: normalizeClimbMinCat(settings.climbMinCat),
     climbSteepPct: normalizeClimbSteepPct(settings.climbSteepPct),
+    aiModel: isModelKey(settings.aiModel) ? settings.aiModel : undefined,
+    aiEffort: isEffort(settings.aiEffort) ? settings.aiEffort : undefined,
     updatedAt: typeof settings.updatedAt === "string" ? settings.updatedAt : undefined,
     settingsVersion: SETTINGS_VERSION,
   };

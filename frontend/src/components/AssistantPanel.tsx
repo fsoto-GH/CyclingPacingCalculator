@@ -15,23 +15,26 @@ import {
   useEffect,
   useRef,
   useState,
-  type FormEvent,
+  useSyncExternalStore,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import type { CourseForm } from "../types";
-import { runTurn, type MessageParam } from "../ai/agentLoop";
+import { effortChange, effortInForce, runTurn, type MessageParam } from "../ai/agentLoop";
 import {
-  clearChats,
   loadChat,
   saveChat,
   type CacheInfo,
   type ChatItem,
+  type ChatSettings,
   type SaveResult,
 } from "../ai/chatStore";
-import { clearKey, describeError, hasKey, isAbortError, setKey } from "../ai/client";
+import { describeError, isAbortError } from "../ai/client";
+import { hasKey, subscribeKey } from "../ai/keyStore";
+import { DEFAULT_EFFORT, DEFAULT_MODEL, formatCost, requestCost, type ModelKey } from "../ai/models";
 import { applyEditOps, type Change, type ProposeEditsInput } from "../ai/editOps";
 import GuideMarkdown from "../guide/GuideMarkdown";
+import { ModelChip, type ModelChoice } from "./AssistantModelPicker";
 import { HelpLink } from "./HelpLink";
 import { useAutoGrowTextarea } from "../hooks/useAutoGrowTextarea";
 
@@ -57,6 +60,10 @@ export interface AssistantPanelProps {
   summarize: (f: CourseForm) => unknown;
   /** Commits an applied edit (with an undo snapshot). */
   onApply: (next: CourseForm, summary: string) => void;
+  /** The model and effort new chats start with (Settings). */
+  defaults?: ModelChoice;
+  /** Opens Settings on the Assistant tab, where the key is set. */
+  onOpenSettings: () => void;
   /** True while the last applied edit can still be undone. */
   canUndo?: boolean;
   /** Restores the plan as it was before the last applied edit. */
@@ -72,7 +79,7 @@ const CACHE_TTL_MS = 5 * 60_000;
  * The prompt cache's state, under the chat box: whether the next message can
  * re-read the instructions and earlier turns cheaply, and for how long.
  */
-function CacheStatus({ cache }: { cache: CacheInfo | null }) {
+function CacheStatus({ cache, model }: { cache: CacheInfo | null; model: ModelKey }) {
   const [now, setNow] = useState(() => Date.now());
   const expiresAt = cache ? cache.startedAt + CACHE_TTL_MS : 0;
   useEffect(() => {
@@ -90,7 +97,9 @@ function CacheStatus({ cache }: { cache: CacheInfo | null }) {
   let text = "Cache cold: the next message is sent at full price.";
   let state = "cold";
   let timer: { short: string; exact: string; label: string } | null = null;
-  if (cache && cache.read + cache.written === 0) {
+  if (cache?.model && cache.model !== model) {
+    text = "Cache cold: this model hasn't read the chat yet, so the next message is full price.";
+  } else if (cache && cache.read + cache.written === 0) {
     text = "The last request didn't use the cache.";
   } else if (cache && now < expiresAt) {
     const left = Math.ceil((expiresAt - now) / 1000);
@@ -189,12 +198,14 @@ function applyDockWidth(width: number) {
 
 interface PendingProposal {
   input: ProposeEditsInput;
+  /** The plan the preview was built from. */
+  base: CourseForm;
+  /** The plan changed under the preview, which was rebuilt: confirm again. */
+  refreshed?: boolean;
   next: CourseForm;
   changes: Change[];
   resolve: (result: unknown) => void;
 }
-
-const KEY_URL = "https://platform.claude.com/";
 
 const FIELD_LABELS: Record<string, string> = {
   down_time: "Down time",
@@ -211,12 +222,18 @@ const FIELD_LABELS: Record<string, string> = {
   rest_stop: "Rest stop",
 };
 
-/** Fields where blank means "none" (0 or empty) rather than an inherited value. */
+/** Fields where blank means 0 or empty rather than an inherited value. */
 const BLANK_IS_NONE = new Set(["adjustment_time", "sleep_time", "notes"]);
 
-function shown(field: string, value: string): string {
-  if (value !== "") return value;
-  return BLANK_IS_NONE.has(field) ? "none" : "inherit";
+function shownFrom(c: Change): string {
+  if (c.from !== "") return c.from;
+  return BLANK_IS_NONE.has(c.field) ? "none" : "inherited";
+}
+
+/** "20", or for an emptied field "cleared (uses 10% of moving time)". */
+function shownTo(c: Change): string {
+  if (c.to !== "") return c.to;
+  return c.note ? `cleared (${c.note})` : "cleared";
 }
 
 function unitOf(path: string, n: number): string {
@@ -229,20 +246,22 @@ interface ChangeGroup {
   changes: Change[];
 }
 
-/** "Down time → inherit: 14 splits", keeping first-seen order. */
+/** "Down time → cleared (uses 10% of moving time): 14 splits", in first-seen order. */
 function groupChanges(changes: Change[]): ChangeGroup[] {
   const groups = new Map<string, ChangeGroup>();
   for (const c of changes) {
-    const key = `${c.field}\u0000${c.to}`;
+    const key = `${c.field}\u0000${shownTo(c)}`;
     let g = groups.get(key);
     if (!g) {
-      g = { label: `${FIELD_LABELS[c.field] ?? c.field} → ${shown(c.field, c.to)}`, changes: [] };
+      g = { label: `${FIELD_LABELS[c.field] ?? c.field} → ${shownTo(c)}`, changes: [] };
       groups.set(key, g);
     }
     g.changes.push(c);
   }
   return [...groups.values()];
 }
+
+const DEFAULT_CHOICE: ModelChoice = { model: DEFAULT_MODEL, effort: DEFAULT_EFFORT };
 
 export default function AssistantPanel({
   open,
@@ -256,21 +275,35 @@ export default function AssistantPanel({
   validate,
   summarize,
   onApply,
+  defaults = DEFAULT_CHOICE,
+  onOpenSettings,
   canUndo = false,
   onUndo,
   turnRunner = runTurn,
 }: AssistantPanelProps) {
-  const [keySaved, setKeySaved] = useState(() => hasKey(userId));
-  const [keyDraft, setKeyDraft] = useState("");
+  const keySaved = useSyncExternalStore(subscribeKey, () => hasKey(userId));
   /** The chat saved for this rider and plan, read once when the panel mounts. */
   const [saved] = useState(() => loadChat(userId, planKey));
   const [items, setItems] = useState<ChatItem[]>(() => saved?.items ?? []);
   const [cache, setCache] = useState<CacheInfo | null>(() => saved?.cache ?? null);
   const [saveResult, setSaveResult] = useState<SaveResult>("saved");
+  /**
+   * What this chat uses, once it has started or the rider picked something;
+   * null follows Settings. Chats from before the choice ran on the defaults.
+   */
+  const [settings, setSettings] = useState<ChatSettings | null>(
+    () =>
+      saved?.settings ??
+      (saved?.history.length
+        ? { ...DEFAULT_CHOICE, baseEffort: DEFAULT_EFFORT }
+        : null),
+  );
+  /** Estimated USD so far; undefined until known (older chats weren't counted). */
+  const [cost, setCost] = useState<number | undefined>(() => saved?.cost);
+  const choice: ModelChoice = settings ?? defaults;
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingProposal | null>(null);
   /** The width the rider chose; the window may hold less (see clampDock). */
   const [dockWidth, setDockWidth] = useState(readStoredWidth);
@@ -309,7 +342,7 @@ export default function AssistantPanel({
       list.scrollTop = list.scrollHeight;
     }
   });
-  const keyInputRef = useRef<HTMLInputElement>(null);
+  const setKeyRef = useRef<HTMLButtonElement>(null);
 
   const push = useCallback(
     (item: ChatItem) => {
@@ -345,8 +378,10 @@ export default function AssistantPanel({
   // Save the chat after every change. The history (a ref) changes during a
   // turn too; a reload mid-turn is repaired when the chat is loaded.
   useEffect(() => {
-    setSaveResult(saveChat(userId, planKey, { items, history: historyRef.current, cache }));
-  }, [userId, planKey, items, busy, pending, cache]);
+    setSaveResult(
+      saveChat(userId, planKey, { items, history: historyRef.current, cache, settings, cost }),
+    );
+  }, [userId, planKey, items, busy, pending, cache, settings, cost]);
 
   // Apply the docked width now and whenever the window resizes.
   useEffect(() => {
@@ -419,24 +454,25 @@ export default function AssistantPanel({
   // Focus the input when the panel opens.
   useEffect(() => {
     if (!open) return;
-    (keySaved ? inputRef.current : keyInputRef.current)?.focus();
+    (keySaved ? inputRef.current : setKeyRef.current)?.focus();
   }, [open, keySaved]);
 
   // Keep the newest message in view (only the message list scrolls).
   useEffect(() => {
     const el = listRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [open, items, pending, status, error]);
+  }, [open, items, pending, status]);
 
   const onProposal = useCallback(
     (proposal: ProposeEditsInput) =>
       new Promise<unknown>((resolve) => {
-        const r = applyEditOps(formRef.current, proposal.ops, validateRef.current);
+        const base = formRef.current;
+        const r = applyEditOps(base, proposal.ops, validateRef.current);
         if (!r.ok) {
           resolve({ status: "invalid", errors: r.errors });
           return;
         }
-        const p: PendingProposal = { input: proposal, next: r.form, changes: r.changes, resolve };
+        const p: PendingProposal = { input: proposal, base, next: r.form, changes: r.changes, resolve };
         pendingRef.current = p;
         setPending(p);
         notify();
@@ -449,9 +485,18 @@ export default function AssistantPanel({
     if (!text || busyRef.current) return;
     busyRef.current = true;
     setInput("");
-    setError(null);
     push({ kind: "user", text });
     setBusy(true);
+    // The first message fixes the chat's effort; later changes go in the history.
+    const started = historyRef.current.length > 0;
+    const use: ChatSettings = {
+      ...choice,
+      baseEffort: started && settings ? settings.baseEffort : choice.effort,
+    };
+    setSettings(use);
+    if (started && effortInForce(historyRef.current, use.baseEffort) !== use.effort) {
+      historyRef.current.push(effortChange(use.effort));
+    }
     const ctrl = new AbortController();
     ctrlRef.current = ctrl;
     const gen = ++genRef.current;
@@ -472,8 +517,12 @@ export default function AssistantPanel({
             read: u.cache_read_input_tokens ?? 0,
             written: u.cache_creation_input_tokens ?? 0,
             uncached: u.input_tokens,
+            model: use.model,
           });
+          setCost((c) => (c ?? 0) + requestCost(use.model, u));
         },
+        model: use.model,
+        effort: use.baseEffort,
         signal: ctrl.signal,
       });
       if (gen !== genRef.current) return;
@@ -490,20 +539,39 @@ export default function AssistantPanel({
         setStatus("");
       }
     }
-  }, [input, push, turnRunner, onProposal, notify]);
+  }, [input, choice, settings, push, turnRunner, onProposal, notify]);
 
   const applyPending = () => {
     const p = pendingRef.current;
     if (!p) return;
-    onApply(p.next, p.input.summary);
-    formRef.current = p.next;
+    let next = p.next;
+    // The rider may have edited the plan while the preview waited: build the
+    // edit again from the plan as it is now, so those edits are kept.
+    const base = formRef.current;
+    if (base !== p.base) {
+      const r = applyEditOps(base, p.input.ops, validateRef.current);
+      if (!r.ok) {
+        push({ kind: "notice", text: "Not applied: the plan changed, and this edit no longer fits it." });
+        settle({ status: "invalid", reason: "the rider changed the plan meanwhile", errors: r.errors });
+        return;
+      }
+      if (JSON.stringify(r.changes) !== JSON.stringify(p.changes)) {
+        const updated: PendingProposal = { ...p, base, next: r.form, changes: r.changes, refreshed: true };
+        pendingRef.current = updated;
+        setPending(updated);
+        return;
+      }
+      next = r.form;
+    }
+    onApply(next, p.input.summary);
+    formRef.current = next;
     push({
       kind: "notice",
       text: `Applied: ${p.input.summary} (${p.changes.length} change${p.changes.length === 1 ? "" : "s"}).`,
     });
     let result: unknown = null;
     try {
-      result = summarize(p.next);
+      result = summarize(next);
     } catch {
       result = null;
     }
@@ -517,43 +585,36 @@ export default function AssistantPanel({
   };
 
   /** Empties the chat; the save effect then deletes the saved copy. */
-  const resetChat = () => {
+  const resetChat = useCallback(() => {
     abortTurn();
     genRef.current++;
     historyRef.current = [];
     setItems([]);
     setCache(null);
-    setError(null);
+    setSettings(null);
+    setCost(undefined);
     setInput("");
-  };
+  }, [abortTurn]);
+
+  // The key was cleared (Settings, or another tab), and the saved chats with
+  // it: empty this one too, or it would be saved again.
+  const hadKeyRef = useRef(keySaved);
+  useEffect(() => {
+    if (hadKeyRef.current && !keySaved) resetChat();
+    hadKeyRef.current = keySaved;
+  }, [keySaved, resetChat]);
 
   const newChat = () => {
     resetChat();
     inputRef.current?.focus();
   };
 
-  const saveKey = (e: FormEvent) => {
-    e.preventDefault();
-    const k = keyDraft.trim();
-    if (!k) return;
-    try {
-      setKey(k, userId);
-    } catch {
-      setError("Couldn't save the key: this browser's storage is unavailable.");
-      return;
-    }
-    setKeyDraft("");
-    setError(null);
-    setKeySaved(true);
-  };
-
-  /** Forgets the key and, for privacy, every saved chat on this device. */
-  const forgetKey = () => {
-    resetChat();
-    clearKey();
-    clearChats();
-    setKeySaved(false);
-  };
+  const pickModel = (next: ModelChoice) =>
+    setSettings((s) => ({
+      ...next,
+      // Before the first message there is nothing cached to protect.
+      baseEffort: s && historyRef.current.length > 0 ? s.baseEffort : next.effort,
+    }));
 
   if (!open) return null;
 
@@ -622,10 +683,10 @@ export default function AssistantPanel({
           <button
             type="button"
             className="legend-guide-btn"
-            onClick={forgetKey}
-            title="Remove your API key and every saved chat from this browser"
+            onClick={onOpenSettings}
+            title="API key, model and effort"
           >
-            <i className="fa-solid fa-key" aria-hidden="true" /> Clear key
+            <i className="fa-solid fa-gear" aria-hidden="true" /> Settings
           </button>
         </div>
       )}
@@ -644,36 +705,18 @@ export default function AssistantPanel({
               sent to Anthropic with each request. GPX data is not.
             </li>
             <li>A typical bulk edit costs a few cents.</li>
-            <li>The key is kept in this browser only. Clear it here at any time.</li>
+            <li>The key is kept in this browser only. Clear it in Settings at any time.</li>
           </ul>
-          <form onSubmit={saveKey}>
-            <div className="field">
-              <label htmlFor="assistant-key">Anthropic API key</label>
-              <input
-                id="assistant-key"
-                ref={keyInputRef}
-                type="password"
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="sk-ant-…"
-                value={keyDraft}
-                onChange={(e) => setKeyDraft(e.target.value)}
-              />
-            </div>
-            {error && (
-              <p className="fnm-validation-error" role="alert">
-                {error}
-              </p>
-            )}
-            <div className="confirm-modal__actions">
-              <a className="ghost-btn" href={KEY_URL} target="_blank" rel="noopener noreferrer">
-                Get a key <i className="fa-solid fa-arrow-up-right-from-square" aria-hidden="true" />
-              </a>
-              <button type="submit" className="action-btn action-btn-export" disabled={!keyDraft.trim()}>
-                Save
-              </button>
-            </div>
-          </form>
+          <div className="confirm-modal__actions">
+            <button
+              type="button"
+              ref={setKeyRef}
+              className="action-btn action-btn-export"
+              onClick={onOpenSettings}
+            >
+              <i className="fa-solid fa-key" aria-hidden="true" /> Set key
+            </button>
+          </div>
         </div>
       ) : (
         <>
@@ -708,6 +751,12 @@ export default function AssistantPanel({
                     {pending.changes.length} change{pending.changes.length === 1 ? "" : "s"}
                   </span>
                 </div>
+                {pending.refreshed && (
+                  <p className="assistant-proposal-refreshed" role="alert">
+                    You changed the plan after this was proposed, so the changes below
+                    were updated. Check them, then press Apply again.
+                  </p>
+                )}
                 <ul className="assistant-proposal-groups">
                   {groups.map((g) => (
                     <li key={g.label}>
@@ -718,7 +767,7 @@ export default function AssistantPanel({
                         <ul className="assistant-proposal-changes">
                           {g.changes.map((c) => (
                             <li key={c.path}>
-                              {c.path}: {shown(c.field, c.from)} → {shown(c.field, c.to)}
+                              {c.path}: {shownFrom(c)} → {shownTo(c)}
                             </li>
                           ))}
                         </ul>
@@ -794,7 +843,23 @@ export default function AssistantPanel({
                   : "This browser couldn't save the chat, so it lasts only until you reload."}
               </p>
             )}
-            <CacheStatus cache={cache} />
+            <CacheStatus cache={cache} model={choice.model} />
+            <div className="assistant-footer-row">
+              <ModelChip
+                {...choice}
+                onChange={pickModel}
+                disabled={busy}
+                started={items.length > 0}
+              />
+              {cost !== undefined && (
+                <span
+                  className="assistant-cost"
+                  title="Estimated from Anthropic's list prices. Your bill is in the Claude Console."
+                >
+                  This chat {cost < 0.01 ? "" : "≈ "}{formatCost(cost)}
+                </span>
+              )}
+            </div>
           </div>
         </>
       )}

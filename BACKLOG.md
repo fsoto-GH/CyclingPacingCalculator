@@ -18,6 +18,51 @@ Things to look into when it's picked up:
 - Whether flag changes should apply without signing in again (flags currently
   arrive only through `/v1/auth/sync`).
 
+## AI assistant: next phases
+
+Phase 0 (validation) and Phase 1 (bulk edits, guide answers, saved chats, model
+and effort choice) are done. The full plan covers Phases 0 to 3, including how it all works. It is on
+the developer's machine, not in this repo:
+`~/.claude/plans/i-d-like-to-work-agile-island-of-ab39d38d-b38d-4cde-ad17-54e47426ba5b.md`.
+Its line numbers are from before Phase 1.
+
+Rules that carry over: the rider's own key, called straight from the browser;
+every edit previewed with Apply/Discard and Undo; never send raw GPX points;
+keep the system prompt and tool list identical between requests so they stay
+cached; update the guide with each phase.
+
+### Phase 2: plan review
+
+A read-only `check_plan` tool runs fixed checks in code. The assistant explains
+the results and can suggest fixes through `propose_edits`. Checks:
+
+- Stops closed at their ETA, or near opening or closing by the rider's margins.
+- Split distances that don't add up to the route's length.
+- Long stretches with no open stop.
+- Too little sleep per 24 hours.
+- Riding at night (`frontend/src/calculator/sun.ts`).
+- Unlikely values, such as a speed of 300 or 10,000 min of down time. These are
+  warnings only, never field errors.
+
+To look into:
+
+- Which limits to use for "long stretch" and "too little sleep", and whether
+  riders can change them.
+- Opening hours: `stopStatusAt` (`frontend/src/calculator/realtimeRide.ts`)
+  handles hours past midnight; the Race Sheet's check doesn't (see "Race Sheet: overnight
+  opening hours" below). The two would disagree until that is fixed.
+- Per-split climbing, grade and surface figures, already worked out from the
+  route, could go to the assistant here.
+
+### Phase 3: plan builder
+
+The assistant asks the essentials (split length, stop time, sleep), then builds
+a draft with a new `replace_plan_structure` edit, using `planQuickSetup` and
+`buildQuickSetupSegments` (`frontend/src/calculator/quickSetup.ts`). It works
+only on the route already loaded; it can't plan new roads. It also needs two small
+read-only tools: a short elevation profile for part of the route, and the towns
+and stops along it.
+
 ## Realtime: time to make up and time banked
 
 A ride's snapshot already stores what this needs (`adjustmentSec` and

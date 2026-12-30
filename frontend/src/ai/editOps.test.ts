@@ -102,6 +102,7 @@ describe("applyEditOps", () => {
       field: "down_time",
       from: "15",
       to: "",
+      note: "uses 10% of moving time",
     });
     // The input form is untouched.
     expect(form.segments[0].splits[0].down_time).toBe("15");
@@ -341,4 +342,65 @@ describe("parseProposeEditsInput", () => {
       expect(r.ok).toBe(false);
     }
   });
+});
+
+describe("first and last", () => {
+  const set = (segment: unknown, split: unknown) =>
+    applyEditOps(
+      makeForm(),
+      [{ op: "set_split_fields", where: { segment, split }, fields: { down_time: "0" } } as EditOp],
+      noValidate,
+    );
+  const paths = (r: ReturnType<typeof set>) => (r.ok ? r.changes.map((c) => c.path) : r.errors);
+
+  it("picks the last split of every riding segment", () => {
+    const got = paths(set("all", "last"));
+    expect(got).toHaveLength(2);
+    expect(got[0]).toMatch(/^Seg 1 .*Split 3/);
+    expect(got[1]).toMatch(/^Seg 3 .*Split 2/);
+  });
+
+  it("picks the first or last riding segment, skipping transit", () => {
+    const form = makeForm();
+    form.segments.push(form.segments.splice(1, 1)[0]); // the ferry is now last
+    const r = applyEditOps(
+      form,
+      [{ op: "set_split_fields", where: { segment: "last", split: "last" }, fields: { down_time: "0" } }],
+      noValidate,
+    );
+    expect(r.ok && r.changes.map((c) => c.path)).toEqual([expect.stringMatching(/^Seg 2 .*Split 2/)]);
+  });
+
+  it("follows the plan: after a split is added, last is the new one", () => {
+    const form = makeForm();
+    form.segments[0].splits.push({ ...makeDefaultSplit(), distance: "20", down_time: "15" });
+    const r = applyEditOps(
+      form,
+      [{ op: "set_split_fields", where: { segment: 0, split: "last" }, fields: { down_time: "0" } }],
+      noValidate,
+    );
+    expect(r.ok && r.changes[0].path).toMatch(/Split 4/);
+  });
+
+  it("accepts them in the tool input", () => {
+    const op = { op: "set_rest_stop", where: { segment: "first", split: "last" }, fields: { enabled: true } };
+    expect(parseProposeEditsInput({ summary: "x", ops: [op] }).ok).toBe(true);
+  });
+});
+
+it("says what applies where a value was cleared", () => {
+  const form = makeForm();
+  form.segments[2].down_time_ratio = "0.15";
+  form.segments.forEach((s) => { s.include_end_down_time = true; });
+  const r = applyEditOps(
+    form,
+    [{ op: "set_split_fields", where: { segment: "all", split: "first" }, fields: { down_time: "", adjustment_time: "" } }],
+    noValidate,
+  );
+  expect(r.ok && r.changes.map((c) => c.note)).toEqual([
+    "uses 10% of moving time",
+    "0 min",
+    "uses 15% of moving time",
+    "0 min",
+  ]);
 });

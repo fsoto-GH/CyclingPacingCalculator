@@ -14978,6 +14978,120 @@ html.assistant-resizing * {
   color: #8b95a5;
 }
 
+.assistant-footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+
+.assistant-cost {
+  font-size: 0.72rem;
+  color: #8b95a5;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Model and effort: the chip under the chat box, and its menu. */
+.assistant-chip-wrap {
+  position: relative;
+}
+
+.assistant-chip:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.assistant-chip-menu {
+  position: absolute;
+  bottom: calc(100% + 0.35rem);
+  left: 0;
+  z-index: 2;
+  width: 18.5rem;
+  max-width: calc(100vw - 1.5rem);
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 0.6rem 0.75rem;
+  background: #222222;
+  border: 1px solid #3a3a3a;
+  border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+
+.assistant-choices {
+  margin: 0 0 0.6rem;
+  padding: 0;
+  border: none;
+}
+
+.assistant-choices legend {
+  padding: 0;
+  margin-bottom: 0.25rem;
+  font-size: 0.72rem;
+  color: #8b95a5;
+}
+
+.assistant-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+  font-size: 0.8rem;
+  color: #e2e8f0;
+  cursor: pointer;
+}
+
+.assistant-choice input {
+  flex: none;
+  margin: 0.2rem 0 0;
+}
+
+.assistant-choice-tier {
+  margin-left: 0.4rem;
+  font-size: 0.7rem;
+  color: #60a5fa;
+}
+
+.assistant-choice-blurb {
+  display: block;
+  font-size: 0.72rem;
+  color: #8b95a5;
+}
+
+.assistant-choice-note {
+  margin: 0;
+  font-size: 0.7rem;
+  color: #8b95a5;
+}
+
+.assistant-key-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+
+.assistant-key-row code {
+  align-self: center;
+  font-size: 0.8rem;
+  color: #e2e8f0;
+}
+
+.assistant-key-row .field {
+  flex: 1 1 14rem;
+}
+
+.assistant-key-row .field input {
+  width: 100%;
+}
+
+.assistant-proposal-refreshed {
+  margin: 0.3rem 0;
+  font-size: 0.76rem;
+  color: #fbbf24;
+}
+
 .assistant-cache-text {
   flex: 1 1 auto;
   min-width: 0;
@@ -15423,7 +15537,7 @@ html.assistant-resizing * {
     padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
   }
 
-  .assistant-panel .field input[type="password"],
+  .assistant-key-row .field input[type="password"],
   .assistant-input.split-notes-textarea {
     font-size: 16px;
   }

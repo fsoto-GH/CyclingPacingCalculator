@@ -128,6 +128,8 @@ const GpxSearchModal = lazy(() => import("./GpxSearchModal"));
 const GpxExportModal = lazy(() => import("./GpxExportModal"));
 const ExportModal = lazy(() => import("./ExportModal"));
 const UserSettingsModal = lazy(() => import("./UserSettingsModal"));
+import type { SettingsTab } from "./UserSettingsModal";
+import { DEFAULT_EFFORT, DEFAULT_MODEL } from "../ai/models";
 const RacePlanModal = lazy(() => import("./RacePlanModal"));
 import { EXAMPLES } from "../examples";
 import TimezoneSelect, { browserTimezone } from "./TimezoneSelect";
@@ -837,6 +839,8 @@ export default function CourseForm() {
     null,
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // Set when the assistant opens Settings on its own tab.
+  const [settingsTab, setSettingsTab] = useState<SettingsTab | undefined>();
   const [startRideOpen, setStartRideOpen] = useState(false);
   // Saving a new plan goes on to start its ride.
   const [startAfterSave, setStartAfterSave] = useState(false);
@@ -1448,6 +1452,14 @@ export default function CourseForm() {
       setAiUndo(null);
     }
   }, [enableAiAssistant]);
+  /** What new assistant chats start with. */
+  const assistantDefaults = useMemo(
+    () => ({
+      model: userSettings.aiModel ?? DEFAULT_MODEL,
+      effort: userSettings.aiEffort ?? DEFAULT_EFFORT,
+    }),
+    [userSettings.aiModel, userSettings.aiEffort],
+  );
   const openAssistant = () => {
     setAssistantLoaded(true);
     setAssistantOpen(true);
@@ -4947,6 +4959,11 @@ export default function CourseForm() {
                     setAiUndo({ before: form, after: next });
                     setForm(next);
                   }}
+                  defaults={assistantDefaults}
+                  onOpenSettings={() => {
+                    setSettingsTab("assistant");
+                    setSettingsOpen(true);
+                  }}
                   canUndo={aiUndo !== null && aiUndo.after === form}
                   onUndo={() => {
                     if (aiUndo && aiUndo.after === form) setForm(aiUndo.before);
@@ -4974,8 +4991,12 @@ export default function CourseForm() {
               )}
               <UserSettingsModal
                 open={settingsOpen}
-                onClose={() => setSettingsOpen(false)}
+                onClose={() => {
+                  setSettingsOpen(false);
+                  setSettingsTab(undefined);
+                }}
                 unitSystem={form.unitSystem}
+                initialTab={settingsTab}
               />
               <ConfirmModal
                 open={confirmExampleOpen}

@@ -10,6 +10,22 @@ export const KEY_STORAGE = "cpc-anthropic-key";
 /** The account id that saved the key. */
 export const KEY_OWNER_STORAGE = "cpc-anthropic-key-owner";
 
+const listeners = new Set<() => void>();
+const changed = () => listeners.forEach((f) => f());
+
+/** Calls `f` when the key changes, here or in another tab. */
+export function subscribeKey(f: () => void): () => void {
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === null || e.key === KEY_STORAGE || e.key === KEY_OWNER_STORAGE) f();
+  };
+  listeners.add(f);
+  window.addEventListener("storage", onStorage);
+  return () => {
+    listeners.delete(f);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
 /** The stored key, whoever saved it (getClient; the panel checks the owner first). */
 export function getKey(): string | null {
   try {
@@ -37,6 +53,7 @@ export function hasKey(userId: string): boolean {
 export function setKey(key: string, userId: string): void {
   localStorage.setItem(KEY_STORAGE, key.trim());
   localStorage.setItem(KEY_OWNER_STORAGE, userId);
+  changed();
 }
 
 export function clearKey(): void {
@@ -46,6 +63,7 @@ export function clearKey(): void {
   } catch {
     /* storage unavailable: nothing to clear */
   }
+  changed();
 }
 
 /** Deletes a key saved by anyone but this rider (or by no known account). */
