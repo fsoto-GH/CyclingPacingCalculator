@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CourseForm } from "../types";
 import { makeDefaultSegment, makeDefaultSplit } from "../defaults";
 import type { runTurn } from "../ai/agentLoop";
-import { KEY_OWNER_STORAGE, KEY_STORAGE, setKey } from "../ai/keyStore";
-import { CHAT_PREFIX, loadChat, saveChat } from "../ai/chatStore";
+import { clearKey, setKey } from "../ai/keyStore";
+import { loadChat, saveChat } from "../ai/chatStore";
 import AssistantPanel from "./AssistantPanel";
 
 let host: HTMLDivElement;
@@ -71,6 +71,7 @@ function renderPanel(overrides: Partial<Parameters<typeof AssistantPanel>[0]> = 
     validate: () => [],
     summarize: () => ({ finish: "Fri Jul 10 18:00" }),
     onApply: vi.fn(),
+    onOpenSettings: vi.fn(),
     ...overrides,
   };
   act(() => root.render(<AssistantPanel {...props} />));
@@ -78,25 +79,22 @@ function renderPanel(overrides: Partial<Parameters<typeof AssistantPanel>[0]> = 
 }
 
 describe("AssistantPanel", () => {
-  it("asks for a key when none is saved, and saves it", () => {
-    renderPanel();
-    const input = q<HTMLInputElement>("#assistant-key")!;
-    expect(input).not.toBeNull();
-    expect(input.type).toBe("password");
-    expect(q<HTMLAnchorElement>("a.ghost-btn")!.href).toBe("https://platform.claude.com/");
-    expect(q("#assistant-input")).toBeNull();
+  const setKeyButton = () =>
+    [...host.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Set key");
 
-    act(() => type(input, "  sk-ant-test  "));
-    act(() => q<HTMLButtonElement>("button[type=submit]")!.click());
-    expect(localStorage.getItem(KEY_STORAGE)).toBe("sk-ant-test");
-    expect(localStorage.getItem(KEY_OWNER_STORAGE)).toBe("alice");
+  it("without a key, opens Settings to set one, and starts once it's saved", () => {
+    const props = renderPanel();
+    expect(q("#assistant-input")).toBeNull();
+    act(() => setKeyButton()!.click());
+    expect(props.onOpenSettings).toHaveBeenCalled();
+    act(() => setKey("sk-ant-test", "alice"));
     expect(q("#assistant-input")).not.toBeNull();
   });
 
   it("never uses a key another account saved", () => {
     setKey("sk-ant-bobs", "bob");
     renderPanel();
-    expect(q("#assistant-key")).not.toBeNull();
+    expect(setKeyButton()).toBeDefined();
     expect(q("#assistant-input")).toBeNull();
   });
 
@@ -126,7 +124,7 @@ describe("AssistantPanel", () => {
     expect(card).not.toBeNull();
     expect(card.textContent).toContain("Clear down time on all splits");
     expect(card.textContent).toContain("2 changes");
-    expect(card.textContent).toContain("Down time → inherit: 2 splits");
+    expect(card.textContent).toContain("Down time → cleared (uses 10% of moving time): 1 split");
 
     const apply = [...card.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Apply")!;
     act(() => apply.click());
@@ -139,6 +137,53 @@ describe("AssistantPanel", () => {
     expect(toolResult).toEqual({ status: "applied", changed: 2, result: { finish: "Fri Jul 10 18:00" } });
     expect(q(".assistant-proposal")).toBeNull();
     expect(host.textContent).toContain("Done.");
+  });
+
+  describe("when the plan changes while a preview waits", () => {
+    const clearDown = (split: "all" | "last") =>
+      (async (_history, _text, h) => {
+        await h.onProposal({
+          summary: "Clear down time",
+          ops: [{ op: "set_split_fields", where: { segment: "all", split }, fields: { down_time: "" } }],
+        });
+        return { text: "Done.", stopReason: "end_turn" };
+      }) as typeof runTurn;
+    const apply = () =>
+      act(() =>
+        [...host.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Apply")!.click(),
+      );
+    const ask = async (turnRunner: typeof runTurn) => {
+      setKey("sk-ant-test", "alice");
+      const props = renderPanel({ turnRunner });
+      act(() => type(q<HTMLTextAreaElement>("#assistant-input")!, "go"));
+      act(() => q<HTMLButtonElement>(".assistant-input-row button[type=submit]")!.click());
+      await flush();
+      return props;
+    };
+
+    it("keeps the rider's own edits", async () => {
+      const props = await ask(clearDown("all"));
+      const edited = structuredClone(props.form);
+      edited.segments[0].splits[0].distance = "77";
+      act(() => root.render(<AssistantPanel {...props} form={edited} />));
+      apply();
+      const next = (props.onApply as ReturnType<typeof vi.fn>).mock.calls[0][0] as CourseForm;
+      expect(next.segments[0].splits[0]).toMatchObject({ distance: "77", down_time: "" });
+    });
+
+    it("shows the new changes and asks again when they differ", async () => {
+      const props = await ask(clearDown("last"));
+      const edited = structuredClone(props.form);
+      edited.segments[0].splits.push({ ...makeDefaultSplit(), distance: "20", down_time: "30" });
+      act(() => root.render(<AssistantPanel {...props} form={edited} />));
+      apply();
+      expect(props.onApply).not.toHaveBeenCalled();
+      expect(q(".assistant-proposal")!.textContent).toContain("Split 3");
+      expect(q(".assistant-proposal-refreshed")).not.toBeNull();
+      apply();
+      const next = (props.onApply as ReturnType<typeof vi.fn>).mock.calls[0][0] as CourseForm;
+      expect(next.segments[0].splits.map((s) => s.down_time)).toEqual(["15", "15", ""]);
+    });
   });
 
   it("returns invalid proposals to the loop without showing a card", async () => {
@@ -446,7 +491,7 @@ describe("AssistantPanel", () => {
       expect(seen).toEqual([2]);
     });
 
-    it("New chat deletes this plan's saved chat; Clear key deletes every chat", async () => {
+    it("New chat deletes this plan's saved chat; clearing the key empties the chat", async () => {
       setKey("sk-ant-test", "alice");
       saveChat("alice", "plan:2", {
         items: [{ kind: "user", text: "other plan" }],
@@ -467,9 +512,45 @@ describe("AssistantPanel", () => {
       expect(loadChat("alice", "plan:2")).not.toBeNull();
 
       await send("again");
-      act(() => toolbarButton("Clear key").click());
-      expect(localStorage.getItem(KEY_STORAGE)).toBeNull();
-      expect(Object.keys(localStorage).filter((k) => k.startsWith(CHAT_PREFIX))).toEqual([]);
+      act(() => clearKey());
+      expect(loadChat("alice", "plan:1")).toBeNull();
+      act(() => setKey("sk-ant-new", "alice"));
+      expect(shownTexts()).toEqual([]);
+    });
+
+    it("keeps the model and effort per chat; a later effort goes in the history", async () => {
+      setKey("sk-ant-test", "alice");
+      const used: unknown[] = [];
+      const turnRunner = (async (history: unknown[], text: string, h: Parameters<typeof runTurn>[2]) => {
+        used.push([h.model, h.effort]);
+        history.push({ role: "user", content: text });
+        h.onUsage?.({ input_tokens: 500_000, output_tokens: 0 } as Parameters<NonNullable<typeof h.onUsage>>[0], Date.now());
+        history.push({ role: "assistant", content: [{ type: "text", text: "ok" }] });
+        return { text: "ok", stopReason: "end_turn" };
+      }) as unknown as typeof runTurn;
+      renderPanel({ turnRunner, defaults: { model: "sonnet", effort: "low" } });
+      expect(q(".assistant-chip")!.textContent).toContain("Sonnet 5.6 · Low");
+      await send("one");
+      expect(q(".assistant-cost")!.textContent).toContain("$1.00");
+
+      act(() => q<HTMLButtonElement>(".assistant-chip")!.click());
+      const pick = (label: string) =>
+        act(() =>
+          [...host.querySelectorAll<HTMLLabelElement>(".assistant-choice")]
+            .find((l) => l.textContent?.startsWith(label))!
+            .querySelector("input")!
+            .click(),
+        );
+      pick("High");
+      await send("two");
+      expect(used).toEqual([["sonnet", "low"], ["sonnet", "low"]]);
+      const chat = loadChat("alice", "plan:1")!;
+      expect(chat.settings).toEqual({ model: "sonnet", baseEffort: "low", effort: "high" });
+      expect(chat.history[2]).toEqual({ role: "system", content: [], output_config: { effort: "high" } });
+      expect(chat.cost).toBeCloseTo(2);
+
+      pick("Opus");
+      expect(q(".assistant-cache")!.textContent).toMatch(/this model hasn't read the chat/);
     });
 
     it("notes in the chat when Close stops a reply", async () => {

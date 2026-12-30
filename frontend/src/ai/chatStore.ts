@@ -11,6 +11,7 @@
  * loading the assistant.
  */
 import type { MessageParam } from "./agentLoop";
+import type { Effort, ModelKey } from "./models";
 
 /** One entry in the chat as the rider sees it. */
 export type ChatItem =
@@ -29,6 +30,17 @@ export interface CacheInfo {
   written: number;
   /** Tokens sent without the cache. */
   uncached: number;
+  /** The model that wrote the cache: another model can't read it. */
+  model?: ModelKey;
+}
+
+/** The model and effort a chat is using. */
+export interface ChatSettings {
+  model: ModelKey;
+  /** Sent with every request; fixed once the chat has started. */
+  baseEffort: Effort;
+  /** The effort in force now (changes after the start are in the history). */
+  effort: Effort;
 }
 
 export interface SavedChat {
@@ -38,6 +50,10 @@ export interface SavedChat {
   /** The conversation as sent to the API, thinking blocks included. */
   history: MessageParam[];
   cache: CacheInfo | null;
+  /** Absent in chats saved before riders could choose. */
+  settings?: ChatSettings | null;
+  /** Estimated cost of this chat so far, USD. */
+  cost?: number;
 }
 
 export const CHAT_PREFIX = "cpc-assistant-chat:";
@@ -178,7 +194,7 @@ export type SaveResult = "saved" | "too-large" | "failed";
 export function saveChat(
   userId: string,
   planKey: string,
-  chat: Pick<SavedChat, "items" | "history" | "cache">,
+  chat: Pick<SavedChat, "items" | "history" | "cache" | "settings" | "cost">,
 ): SaveResult {
   const key = storageKey(userId, planKey);
   if (chat.items.length === 0 && chat.history.length === 0) {
@@ -187,7 +203,8 @@ export function saveChat(
   }
   // savedAt near the start of the text, so pruning can read it without
   // parsing the whole chat.
-  const saved: SavedChat = { v: 1, savedAt: Date.now(), items: chat.items, history: chat.history, cache: chat.cache };
+  const { items, history, cache, settings, cost } = chat;
+  const saved: SavedChat = { v: 1, savedAt: Date.now(), items, history, cache, settings, cost };
   const text = JSON.stringify(saved);
   if (text.length > CHAT_MAX_CHARS) return "too-large";
   try {

@@ -26,6 +26,8 @@ import {
   type ClimbMinCat,
 } from "../calculator/climbs";
 import { StopTypeChecks } from "./StopTypeChecks";
+import AssistantSettings from "./AssistantSettings";
+import { DEFAULT_EFFORT, DEFAULT_MODEL } from "../ai/models";
 
 const SweatLogModal = lazy(() => import("./SweatLogModal"));
 
@@ -115,14 +117,15 @@ const IMPERIAL_FIELD_TEXT: Partial<Record<keyof NutritionSettingsDraft, Pick<Nut
 
 // ── Tabs ─────────────────────────────────────────────────────────────────────
 
-type SettingsTab = "stops" | "map" | "raceSheet" | "fueling" | "sweat";
+export type SettingsTab = "stops" | "map" | "raceSheet" | "fueling" | "sweat" | "assistant";
 
-const SETTINGS_TABS: { id: SettingsTab; label: string; icon: string; hint: string; help: string }[] = [
+const ALL_TABS: { id: SettingsTab; label: string; icon: string; hint: string; help: string }[] = [
   { id: "stops", label: "Rest stops", icon: "fa-store", hint: "How rest stops are found along the course, and when their ETA badges warn you.", help: "nearby-stops" },
   { id: "map", label: "Map", icon: "fa-map", hint: "Applied as the starting map style for all map views.", help: "course-map" },
   { id: "raceSheet", label: "Race Sheet", icon: "fa-file-alt", hint: "Which climbs count, and what each split's course cues list.", help: "course-cues" },
   { id: "fueling", label: "Fueling", icon: "fa-bottle-water", hint: "Defaults for new fueling plans. Plans you already made keep their own values.", help: "nutrition-settings" },
   { id: "sweat", label: "Sweat", icon: "fa-droplet", hint: "Your sweat test and sweat log set the fluid and sodium that new plans start from.", help: "sweat-log" },
+  { id: "assistant", label: "Assistant", icon: "fa-comments", hint: "Your API key, and how much thinking (and money) each answer takes.", help: "ai-assistant-models" },
 ];
 
 // ── Course cue cut-off (stored in km, typed in the course unit) ─────────────
@@ -198,12 +201,15 @@ interface UserSettingsModalProps {
   open: boolean;
   onClose: () => void;
   unitSystem: UnitSystem;
+  /** The tab to open on; otherwise the one last shown. */
+  initialTab?: SettingsTab;
 }
 
 export default function UserSettingsModal({
   open,
   onClose,
   unitSystem,
+  initialTab,
 }: UserSettingsModalProps) {
   const {
     user,
@@ -212,6 +218,7 @@ export default function UserSettingsModal({
     updateUserSettings,
     enableGoogleMaps,
     enableGooglePlaces,
+    enableAiAssistant,
   } = useAppSettings();
   const {
     selectedTypes,
@@ -259,7 +266,15 @@ export default function UserSettingsModal({
   );
 
   // The tab shown; kept across opens, since the dialog stays mounted.
-  const [tab, setTab] = useState<SettingsTab>("stops");
+  const [chosenTab, setTab] = useState<SettingsTab>("stops");
+  // The Assistant tab needs the account flag, which can go away.
+  const showAssistant = enableAiAssistant && user != null;
+  const SETTINGS_TABS = ALL_TABS.filter((t) => t.id !== "assistant" || showAssistant);
+  const tab = chosenTab === "assistant" && !showAssistant ? "stops" : chosenTab;
+  const [aiChoice, setAiChoice] = useState({
+    model: userSettings.aiModel ?? DEFAULT_MODEL,
+    effort: userSettings.aiEffort ?? DEFAULT_EFFORT,
+  });
   const tabRefs = useRef<Partial<Record<SettingsTab, HTMLButtonElement | null>>>({});
   const bodyRef = useRef<HTMLDivElement>(null);
   const [sweatLogOpen, setSweatLogOpen] = useState(false);
@@ -281,6 +296,11 @@ export default function UserSettingsModal({
         ? def
         : "osm",
     );
+    setAiChoice({
+      model: userSettings.aiModel ?? DEFAULT_MODEL,
+      effort: userSettings.aiEffort ?? DEFAULT_EFFORT,
+    });
+    if (initialTab) setTab(initialTab);
     setValidationError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -297,6 +317,11 @@ export default function UserSettingsModal({
     if (open && !el.open) el.showModal();
     else if (!open && el.open) el.close();
   }, [open]);
+
+  // On a phone the tabs scroll sideways: keep the chosen one in view.
+  useEffect(() => {
+    if (open) tabRefs.current[tab]?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [open, tab]);
 
 
   function handleSelectAll() {
@@ -376,6 +401,7 @@ export default function UserSettingsModal({
         climbMinCat,
         climbSteepPct: steepOn ? steepN : null,
         nutrition: nutrition.settings,
+        ...(showAssistant ? { aiModel: aiChoice.model, aiEffort: aiChoice.effort } : {}),
       });
       onClose();
     } catch (error) {
@@ -430,6 +456,9 @@ export default function UserSettingsModal({
   };
 
   const panels: Record<SettingsTab, ReactNode> = {
+    assistant: user && (
+      <AssistantSettings userId={user.id} choice={aiChoice} onChoice={setAiChoice} />
+    ),
     stops: (
       <>
         <section className="nutrition-settings-group" aria-label="Search">

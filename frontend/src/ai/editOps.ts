@@ -11,8 +11,8 @@ import { isNumeric } from "../calculator/validators";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
-/** A 0-based index, or every (non-transit) item. */
-export type Selector = number | "all";
+/** A 0-based index, every item, or the first or last one (transit segments skipped). */
+export type Selector = number | "all" | "first" | "last";
 
 /** New value: a string, or "" / null to clear it so the inherited value applies. */
 export type FieldValue = string | null;
@@ -78,6 +78,8 @@ export interface Change {
   field: string;
   from: string;
   to: string;
+  /** For a cleared value: what applies now, e.g. "uses 10% of moving time". */
+  note?: string;
 }
 
 export type ApplyResult =
@@ -192,7 +194,7 @@ function isIndex(x: unknown): x is number {
 }
 
 function isSelector(x: unknown): x is Selector {
-  return x === "all" || isIndex(x);
+  return x === "all" || x === "first" || x === "last" || isIndex(x);
 }
 
 /** Segments an op targets: "all" skips transit; naming a transit one is an error. */
@@ -202,8 +204,10 @@ function selectSegments(
   errors: string[],
 ): number[] {
   const n = form.segments.length;
-  if (sel === "all") {
-    return form.segments.flatMap((s, i) => (s.nullified ? [] : [i]));
+  if (sel === "all" || sel === "first" || sel === "last") {
+    const riding = form.segments.flatMap((s, i) => (s.nullified ? [] : [i]));
+    if (sel === "all") return riding;
+    return sel === "first" ? riding.slice(0, 1) : riding.slice(-1);
   }
   if (!isIndex(sel) || sel >= n) {
     errors.push(
@@ -232,6 +236,8 @@ function selectSplits(
     const m = seg.splits.length;
     if (where.split === "all") {
       seg.splits.forEach((_, pi) => out.push([si, pi]));
+    } else if (where.split === "first" || where.split === "last") {
+      if (m > 0) out.push([si, where.split === "first" ? 0 : m - 1]);
     } else if (!isIndex(where.split) || where.split >= m) {
       errors.push(
         `Split index ${JSON.stringify(where.split)} is out of range in ${segPath(si, seg)} (index ${si}): it has ${m} split${m === 1 ? "" : "s"} (0-based indexes 0–${m - 1}).`,
@@ -285,7 +291,7 @@ export function parseProposeEditsInput(
       if (!isPlainObject(where) || !isSelector(where.segment)) {
         return {
           ok: false,
-          error: `ops[${k}]: \`where.segment\` must be a 0-based integer index or "all".`,
+          error: `ops[${k}]: \`where.segment\` must be a 0-based integer index, "all", "first" or "last".`,
         };
       }
       if (
@@ -294,7 +300,7 @@ export function parseProposeEditsInput(
       ) {
         return {
           ok: false,
-          error: `ops[${k}]: \`where.split\` must be a 0-based integer index or "all".`,
+          error: `ops[${k}]: \`where.split\` must be a 0-based integer index, "all", "first" or "last".`,
         };
       }
     }
@@ -322,6 +328,37 @@ class ChangeLog {
 }
 
 const onOff = (b: boolean) => (b ? "on" : "off");
+
+/** Says what applies where a value was cleared, from the edited form. */
+function addClearedNotes(form: CourseForm, changes: Change[]): void {
+  const notes = new Map<string, string>();
+  const ratio = (r: string) => (r.trim() ? `${Math.round(Number(r) * 1000) / 10}%` : "the down-time ratio");
+  form.segments.forEach((seg, si) => {
+    const path = segPath(si, seg);
+    notes.set(`${path}\u0000sleep_time`, "no sleep");
+    notes.set(`${path}\u0000down_time_ratio`, `uses the course's ${ratio(form.down_time_ratio)}`);
+    notes.set(`${path}\u0000split_delta`, `uses the course's ${form.split_delta || "0"}`);
+    notes.set(`${path}\u0000moving_speed`, "follows the course pace");
+    notes.set(`${path}\u0000min_moving_speed`, `uses the course's ${form.min_moving_speed}`);
+    seg.splits.forEach((split, pi) => {
+      const at = splitPath(si, seg, pi, split);
+      const noEndDown = pi === seg.splits.length - 1 && !seg.include_end_down_time;
+      notes.set(
+        `${at}\u0000down_time`,
+        noEndDown
+          ? "no down time at the segment's end"
+          : `uses ${ratio(seg.down_time_ratio || form.down_time_ratio)} of moving time`,
+      );
+      notes.set(`${at}\u0000adjustment_time`, "0 min");
+      notes.set(`${at}\u0000moving_speed`, "uses the calculated pace");
+    });
+  });
+  for (const c of changes) {
+    if (c.to !== "") continue;
+    const note = notes.get(`${c.path}\u0000${c.field}`);
+    if (note) c.note = note;
+  }
+}
 
 /** Unknown keys in `fields`: reported so the model notices a typo. */
 function unknownFields(
@@ -454,6 +491,7 @@ export function applyEditOps(
   if (errors.length > 0) return { ok: false, errors };
 
   const changes = log.list();
+  addClearedNotes(next, changes);
   if (changes.length === 0) {
     return {
       ok: false,

@@ -10,7 +10,7 @@
  * - Clearing uses "" rather than null, so value fields need no union type.
  *   Making each field nullable would add 15 unions and break the limit.
  *   (applyEditOps still accepts null as "clear", for robustness.)
- * - Unions: the ops item anyOf (1) and the int-or-"all" selectors (5) = 6.
+ * - Unions: the ops item anyOf (1) and the int-or-name selectors (5) = 6.
  * applyEditOps re-validates everything anyway: strict guarantees shape only.
  */
 import type Anthropic from "@anthropic-ai/sdk";
@@ -19,8 +19,11 @@ type Tool = Anthropic.Beta.BetaTool;
 type Schema = Record<string, unknown>;
 
 const selector = (what: string): Schema => ({
-  description: `0-based ${what} index, or "all" (skips transit segments).`,
-  anyOf: [{ type: "integer" }, { type: "string", enum: ["all"] }],
+  description:
+    what === "segment"
+      ? '0-based segment index, "all", "first" or "last" (all, first and last skip transit segments).'
+      : '0-based split index, "all", or "first" / "last" split of each selected segment.',
+  anyOf: [{ type: "integer" }, { type: "string", enum: ["all", "first", "last"] }],
 });
 
 const value = (description: string): Schema => ({

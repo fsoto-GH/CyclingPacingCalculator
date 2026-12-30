@@ -9,6 +9,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { getClient } from "./client";
 import { parseProposeEditsInput, type ProposeEditsInput } from "./editOps";
+import { DEFAULT_EFFORT, DEFAULT_MODEL, MODELS, type Effort, type ModelKey } from "./models";
 import { readGuide } from "./guideTools";
 import { buildSystem } from "./systemPrompt";
 import { TOOLS } from "./tools";
@@ -22,7 +23,6 @@ export type StreamParams = Parameters<
   Anthropic["beta"]["messages"]["stream"]
 >[0];
 
-export const MODEL = "claude-opus-5-5";
 export const MAX_TOKENS = 16000;
 /** A safety cap on requests per rider message, not a target. */
 export const MAX_ITERATIONS = 8;
@@ -48,6 +48,13 @@ export interface TurnHandlers {
   onStatus?(status: string): void;
   /** Each request's token use, with the time it started (for the cache status). */
   onUsage?(usage: Message["usage"], startedAt: number): void;
+  /** The model for this turn. */
+  model?: ModelKey;
+  /**
+   * The effort the chat started with. A later change goes in the history
+   * (effortChange), which keeps the cached prefix.
+   */
+  effort?: Effort;
   signal?: AbortSignal;
 }
 
@@ -65,21 +72,48 @@ export class TurnAbortedError extends Error {
   }
 }
 
-export function buildParams(history: MessageParam[]): StreamParams {
+/** A history entry that changes effort from the next reply on. */
+export function effortChange(effort: Effort): MessageParam {
+  return { role: "system", content: [], output_config: { effort } };
+}
+
+/** The effort the next request would run at: the last change, else the base. */
+export function effortInForce(history: MessageParam[], base: Effort): Effort {
+  for (let i = history.length - 1; i >= 0; i--) {
+    const m = history[i];
+    if (m.role === "system" && m.output_config?.effort) return m.output_config.effort as Effort;
+  }
+  return base;
+}
+
+export function buildParams(
+  history: MessageParam[],
+  model: ModelKey = DEFAULT_MODEL,
+  effort: Effort = DEFAULT_EFFORT,
+): StreamParams {
+  const m = MODELS[model];
   return {
-    model: MODEL,
+    model: m.id,
     max_tokens: MAX_TOKENS,
     system: buildSystem(),
     tools: TOOLS,
     // A copy: the request must not see messages pushed after it was sent.
     messages: [...history],
-    // Thinking is always adaptive on this model: no `thinking` param.
-    output_config: { effort: "low" },
+    // A saved chat can outlive an app update that changes the prompt or the
+    // tools. Its old thinking blocks no longer match then: drop them rather
+    // than fail the request.
+    thinking: { type: "adaptive", block_binding: { prefix_mismatch_behavior: "drop_block" } },
+    output_config: { effort },
     // The system prompt has its own breakpoint; this one caches the growing
     // conversation, so each request re-reads earlier turns at the cache price.
     cache_control: { type: "ephemeral" },
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
+    betas: [
+      // Also needed to replay a `fallback` block on a model without fallback.
+      "server-side-fallback-2026-07-01",
+      "thinking-binding-controls-2026-08-01",
+      "mid-conversation-output-config-2026-07-01",
+    ],
+    ...(m.serverFallback ? { fallbacks: "default" as const } : {}),
   };
 }
 
@@ -177,7 +211,7 @@ export async function runTurn(
     checkAbort();
     h.onStatus?.("Thinking…");
     const startedAt = Date.now();
-    const msg = await send(buildParams(history), { signal });
+    const msg = await send(buildParams(history, h.model, h.effort), { signal });
     checkAbort();
     h.onUsage?.(msg.usage, startedAt);
     const text = textOf(msg.content);
@@ -188,6 +222,14 @@ export async function runTurn(
       return {
         text: text || "Claude declined this request. Try rephrasing it.",
         stopReason: "refusal",
+      };
+    }
+
+    if (msg.stop_reason === "schema_enforcement_failed") {
+      // Not appended: its tool calls may be cut short and must not run.
+      return {
+        text: "Claude couldn't build a valid edit for that. Send it again, or word it differently.",
+        stopReason: "schema_enforcement_failed",
       };
     }
 

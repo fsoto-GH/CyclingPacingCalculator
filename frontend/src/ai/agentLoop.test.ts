@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import type Anthropic from "@anthropic-ai/sdk";
 import {
+  buildParams,
+  effortChange,
+  effortInForce,
   MAX_ITERATIONS,
-  MODEL,
   runTurn,
   TurnAbortedError,
   type Message,
@@ -11,6 +13,7 @@ import {
   type StreamParams,
 } from "./agentLoop";
 import { TOOLS } from "./tools";
+import { MODELS } from "./models";
 
 type Block = Anthropic.Beta.BetaContentBlock;
 
@@ -19,7 +22,7 @@ function message(content: Block[], stop_reason: Message["stop_reason"]): Message
     id: `msg_${Math.random()}`,
     type: "message",
     role: "assistant",
-    model: MODEL,
+    model: MODELS.opus.id,
     content,
     stop_reason,
     stop_sequence: null,
@@ -100,10 +103,10 @@ describe("runTurn", () => {
     expect(requests[0].messages).toHaveLength(1);
     expect(requests[2].messages).toHaveLength(5);
     expect(requests[0]).toMatchObject({
-      model: "claude-opus-5-5",
+      model: "claude-opus-5-6",
       max_tokens: 16000,
       output_config: { effort: "low" },
-      betas: ["server-side-fallback-2026-07-01"],
+      betas: expect.arrayContaining(["server-side-fallback-2026-07-01"]),
       fallbacks: "default",
       // Automatic caching for the conversation (the system prompt has its own).
       cache_control: { type: "ephemeral" },
@@ -113,7 +116,6 @@ describe("runTurn", () => {
     expect(onUsage.mock.calls[0][0]).toEqual({ input_tokens: 1, output_tokens: 1 });
     expect(onUsage.mock.calls[0][1]).toBeGreaterThanOrEqual(before);
     expect(requests[0].tools).toEqual(TOOLS);
-    expect(requests[0]).not.toHaveProperty("thinking");
     expect(requests[0]).not.toHaveProperty("tool_choice");
   });
 
@@ -184,5 +186,44 @@ describe("runTurn", () => {
     ).rejects.toBeInstanceOf(TurnAbortedError);
     // The tool call still has its result, so the history stays valid.
     expect(history.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
+  });
+});
+
+describe("model and effort", () => {
+  it("sends the chosen model and effort, with fallbacks only where the model has them", () => {
+    const opus = buildParams([], "opus", "low");
+    expect(opus).toMatchObject({ model: "claude-opus-5-6", output_config: { effort: "low" }, fallbacks: "default" });
+    const haiku = buildParams([], "haiku", "high");
+    expect(haiku).toMatchObject({ model: "claude-haiku-5-5", output_config: { effort: "high" } });
+    expect("fallbacks" in haiku).toBe(false);
+  });
+
+  it("drops thinking blocks that no longer match instead of failing an old chat", () => {
+    const p = buildParams([]);
+    expect(p.thinking).toEqual({
+      type: "adaptive",
+      block_binding: { prefix_mismatch_behavior: "drop_block" },
+    });
+    expect(p.betas).toContain("thinking-binding-controls-2026-08-01");
+  });
+
+  it("reads the effort in force from the history", () => {
+    const history: MessageParam[] = [{ role: "user", content: "a" }];
+    expect(effortInForce(history, "low")).toBe("low");
+    history.push(effortChange("high"), { role: "user", content: "b" });
+    expect(effortInForce(history, "low")).toBe("high");
+  });
+
+  it("discards a reply that never matched the schema, and runs none of its tools", async () => {
+    const { send } = scripted([
+      message([toolUse("t1", "propose_edits", { summary: "x" })], "schema_enforcement_failed"),
+    ]);
+    const history: MessageParam[] = [];
+    const onProposal = vi.fn();
+    const res = await runTurn(history, "do it", { getPlan: () => ({}), onProposal }, send);
+    expect(res.stopReason).toBe("schema_enforcement_failed");
+    expect(res.text).toMatch(/Send it again/);
+    expect(onProposal).not.toHaveBeenCalled();
+    expect(history).toHaveLength(1);
   });
 });
