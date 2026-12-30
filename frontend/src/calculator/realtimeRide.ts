@@ -363,16 +363,27 @@ function isLogged(checkin: Checkin | undefined): checkin is Checkin {
   );
 }
 
-/** Logged minus planned, in ms: the departure when logged, else the arrival. */
-function deltaMs(cp: RideCheckpoint, checkin: Checkin): number | null {
+/** The two times a delay is measured between, in ms: the departure when
+ *  logged, else the arrival. */
+function measured(
+  cp: RideCheckpoint,
+  checkin: Checkin,
+): { logged: number; planned: number } | null {
   const departed = parseMs(checkin.departedAt);
   const plannedDeparture = parseMs(cp.plannedDeparture);
   if (departed != null && plannedDeparture != null)
-    return departed - plannedDeparture;
+    return { logged: departed, planned: plannedDeparture };
   const arrived = parseMs(checkin.arrivedAt);
   const plannedArrival = parseMs(cp.plannedArrival);
-  if (arrived != null && plannedArrival != null) return arrived - plannedArrival;
+  if (arrived != null && plannedArrival != null)
+    return { logged: arrived, planned: plannedArrival };
   return null;
+}
+
+/** Logged minus planned, in ms. */
+function deltaMs(cp: RideCheckpoint, checkin: Checkin): number | null {
+  const times = measured(cp, checkin);
+  return times && times.logged - times.planned;
 }
 
 function shiftBy(iso: string | null, by: number): number | null {
@@ -616,6 +627,69 @@ export function computeRideStatus(
   };
 }
 
+// ── Time to make up ─────────────────────────────────────────────────────────
+
+/** The minute a time is shown as: times are shown without their seconds. */
+const shownMinute = (ms: number) => Math.floor(ms / MIN_MS);
+
+export interface TimeAdvice {
+  /** Minutes behind plan, as the status line or the stop's card shows them. */
+  behindMin: number;
+  /** The rider has stayed past the time that keeps their delay as it is, so
+   *  `behindMin` is what leaving now would make it. */
+  ifLeavingNow: boolean;
+  /** Adjustment time that can still be cut, in riding order. Never empty. */
+  stops: { idx: number; minutes: number }[];
+}
+
+/**
+ * Where a rider who is behind can win time back: the adjustment time the plan
+ * still has before the finish. Planned sleep is never offered. Null when they
+ * aren't behind, when there is nothing to cut, or when the next checkpoint is
+ * overdue, as the delay isn't known then.
+ */
+export function timeAdvice(
+  snapshot: RideSnapshot,
+  status: RideStatus,
+  nowMs: number,
+): TimeAdvice | null {
+  const { phase, latestIdx, pace, overdue } = status;
+  if (latestIdx == null || pace == null || overdue) return null;
+  if (phase !== "riding" && phase !== "stopped") return null;
+
+  const cps = snapshot.checkpoints;
+  const latest = cps[latestIdx];
+  const checkin = status.checkpoints[latestIdx].checkin;
+  const times = checkin && measured(latest, checkin);
+  if (!times) return null;
+  const delay = shownMinute(times.logged) - shownMinute(times.planned);
+
+  // At a stop, leaving by `holdUntil` keeps the delay as it is.
+  const now = shownMinute(nowMs);
+  const arrived = parseMs(checkin.arrivedAt);
+  const plannedDeparture = parseMs(latest.plannedDeparture);
+  const here =
+    phase === "stopped" && arrived != null && plannedDeparture != null
+      ? { arrived, holdUntil: shownMinute(plannedDeparture) + delay }
+      : null;
+  const over = here ? Math.max(0, now - here.holdUntil) : 0;
+  const behindMin = delay + over;
+  if (over > 0 ? behindMin * 60 <= ON_TIME_SEC : pace !== "behind") return null;
+
+  const stops: TimeAdvice["stops"] = [];
+  for (let idx = here ? latestIdx : latestIdx + 1; idx < cps.length - 1; idx++) {
+    // An old snapshot may lack these fields.
+    let minutes = Math.floor(Math.max(0, cps[idx].adjustmentSec ?? 0) / 60);
+    if (here && idx === latestIdx) {
+      const sleptBy =
+        shownMinute(here.arrived) + Math.ceil((latest.sleepSec ?? 0) / 60);
+      minutes = Math.min(minutes, here.holdUntil - Math.max(now, sleptBy));
+    }
+    if (minutes >= 1) stops.push({ idx, minutes });
+  }
+  return stops.length > 0 ? { behindMin, ifLeavingNow: over > 0, stops } : null;
+}
+
 // ── Typed times ─────────────────────────────────────────────────────────────
 
 /**
@@ -658,7 +732,7 @@ function describeTime(ms: number, besideMs: number, timezone: string): string {
 /** Times are compared by the minute: typed ones have no seconds, while the
  *  "now" buttons store them. */
 const isMinuteBefore = (a: number, b: number) =>
-  Math.floor(a / MIN_MS) < Math.floor(b / MIN_MS);
+  shownMinute(a) < shownMinute(b);
 
 /** The rider can't have left before arriving, so this can't be saved. */
 export function leftBeforeArriving(checkin: Checkin): boolean {

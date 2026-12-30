@@ -32,6 +32,7 @@ import {
   hasPlannedStop,
   inferCheckinInstant,
   ON_TIME_SEC,
+  timeAdvice,
 } from "./realtimeRide";
 import { stopStatusAt } from "./openingHours";
 
@@ -796,6 +797,131 @@ describe("computeRideStatus: delay and later times", () => {
     const byDeparture = run(s, { 1: left("Fri 10:00") }, "Fri 10:01");
     expect(byDeparture.delaySec).toBe(600);
     expect(byDeparture.checkpoints[2].arrival).toBe(t("Fri 13:00"));
+  });
+});
+
+describe("timeAdvice", () => {
+  /** A at 10:00, B at 13:00, C at 16:00 the next day, with minutes of adjustment and sleep. */
+  const plan = (b: number, c: number, { sleep = 0, finish = 0 } = {}) => {
+    const after = (text: string, min: number) => ({
+      plannedDeparture: new Date(ms(text) + min * MIN).toISOString(),
+    });
+    return ride(
+      cp("Start", 0, null, "Fri 07:00"),
+      cp("A", 50, "Fri 10:00", "Fri 10:00"),
+      cp("B", 100, "Fri 13:00", null, {
+        ...after("Fri 13:00", b + sleep),
+        adjustmentSec: b * 60,
+        sleepSec: sleep * 60,
+      }),
+      cp("C", 150, "Sat 16:00", null, {
+        ...after("Sat 16:00", c),
+        adjustmentSec: c * 60,
+      }),
+      cp("Finish", 200, "Sat 19:00", null, { adjustmentSec: finish * 60 }),
+    );
+  };
+  const advice = (s: RideSnapshot, c: Record<number, Checkin>, now: string) =>
+    timeAdvice(s, run(s, c, now), ms(now));
+  /** Riding on from A, logged at `text`. */
+  const fromA = (s: RideSnapshot, text: string) => advice(s, { 1: left(text) }, "Fri 10:40");
+  const B = (minutes: number) => ({ idx: 2, minutes });
+  const C = (minutes: number) => ({ idx: 3, minutes });
+
+  it("lists the adjustment time ahead, in riding order", () => {
+    expect(fromA(plan(10, 20), "Fri 10:06")).toEqual({
+      behindMin: 6,
+      ifLeavingNow: false,
+      stops: [B(10), C(20)],
+    });
+    // Time the plan makes up is not time to cut.
+    expect(fromA(plan(-10, 10), "Fri 10:07")?.stops).toEqual([C(10)]);
+  });
+
+  it("is only for a rider who is behind by more than counts as on time", () => {
+    const s = plan(10, 20);
+    expect(fromA(s, "Fri 09:40")).toBeNull();
+    expect(fromA(s, "Fri 10:00")).toBeNull();
+    expect(fromA(s, "Fri 10:05")).toBeNull();
+    // Behind, and shown as 5 min.
+    expect(fromA(s, "Fri 10:05:01")?.behindMin).toBe(5);
+    expect(advice(s, {}, "Fri 07:20")).toBeNull();
+    expect(advice(s, { 4: arrived("Sat 19:30") }, "Sat 19:31")).toBeNull();
+  });
+
+  it("counts minutes as they are shown, without seconds", () => {
+    const s = plan(10, 20);
+    s.checkpoints[1].plannedDeparture = t("Fri 10:00:50");
+    // 17 min 20 s.
+    expect(fromA(s, "Fri 10:18:10")?.behindMin).toBe(18);
+  });
+
+  it("offers what is left of the stop the rider is at, until they leave", () => {
+    const s = plan(10, 20);
+    const c = { 2: arrived("Fri 13:06") };
+    expect(advice(s, c, "Fri 13:06")?.stops).toEqual([B(10), C(20)]);
+    expect(advice(s, c, "Fri 13:09")?.stops).toEqual([B(7), C(20)]);
+    expect(advice(s, c, "Fri 13:13")?.stops).toEqual([B(3), C(20)]);
+    expect(advice(s, c, "Fri 13:16")).toEqual({
+      behindMin: 6,
+      ifLeavingNow: false,
+      stops: [C(20)],
+    });
+    const gone = { 2: { arrivedAt: t("Fri 13:06"), departedAt: t("Fri 13:16") } };
+    expect(advice(s, gone, "Fri 13:17")).toEqual({
+      behindMin: 6,
+      ifLeavingNow: false,
+      stops: [C(20)],
+    });
+  });
+
+  it("adds the time stayed too long, as if leaving now", () => {
+    const s = plan(30, 20);
+    const c = { 2: arrived("Fri 13:18") };
+    expect(advice(s, c, "Fri 13:48")).toMatchObject({ behindMin: 18, ifLeavingNow: false });
+    // Planned to leave at 13:30.
+    expect(advice(s, c, "Fri 13:58")).toEqual({
+      behindMin: 28,
+      ifLeavingNow: true,
+      stops: [C(20)],
+    });
+    // On time or ahead on arrival, the stay alone can put them behind.
+    const early = { 2: arrived("Fri 12:50") };
+    expect(advice(s, early, "Fri 13:35")).toBeNull();
+    expect(advice(s, early, "Fri 13:36")).toMatchObject({ behindMin: 6, ifLeavingNow: true });
+  });
+
+  it("never cuts into planned sleep", () => {
+    const s = plan(30, 0, { sleep: 480 });
+    const c = { 2: arrived("Fri 13:20") };
+    expect(advice(s, c, "Fri 14:20")?.stops).toEqual([B(30)]);
+    expect(advice(s, c, "Fri 21:30")?.stops).toEqual([B(20)]);
+    expect(advice(s, c, "Fri 21:50")).toBeNull();
+    // A plan that takes 10 minutes off the sleep has none to cut.
+    expect(advice(plan(-10, 0, { sleep: 480 }), c, "Fri 14:20")).toBeNull();
+  });
+
+  it("is null with only sleep, a transit leg or the finish's adjustment ahead", () => {
+    const s = plan(0, 0, { sleep: 480, finish: 30 });
+    s.checkpoints[3].kind = "transit";
+    expect(fromA(s, "Fri 10:20")).toBeNull();
+  });
+
+  it("is null once the next checkpoint is overdue", () => {
+    const s = plan(10, 20);
+    const c = { 1: left("Fri 10:20") };
+    expect(advice(s, c, "Fri 13:20")).not.toBeNull();
+    expect(advice(s, c, "Fri 13:21")).toBeNull();
+  });
+
+  it("is null for an old snapshot without the fields", () => {
+    const s = plan(10, 20);
+    for (const c of s.checkpoints) {
+      delete (c as Partial<RideCheckpoint>).adjustmentSec;
+      delete (c as Partial<RideCheckpoint>).sleepSec;
+    }
+    expect(fromA(s, "Fri 10:20")).toBeNull();
+    expect(advice(s, { 2: arrived("Fri 13:20") }, "Fri 13:21")).toBeNull();
   });
 });
 

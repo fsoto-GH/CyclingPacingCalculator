@@ -1,5 +1,9 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { computeRideStatus, leftBeforeArriving } from "../../calculator/realtimeRide";
+import {
+  computeRideStatus,
+  leftBeforeArriving,
+  timeAdvice,
+} from "../../calculator/realtimeRide";
 import { findPlace, placeOf, withPlaceNames } from "../../realtime/ridePlan";
 import { useRide } from "../../realtime/useRide";
 import type {
@@ -30,6 +34,7 @@ import {
   paceHeadline,
   rideDayText,
   syncText,
+  timeAdviceText,
   warningText,
   zoneAbbr,
 } from "./rideFormat";
@@ -431,6 +436,7 @@ function PaceStatus({
         </>
       );
   }
+  const advice = timeAdvice(snapshot, status, nowMs);
   const icon =
     pace === "behind" ? "fa-arrow-down" : pace === "ahead" ? "fa-arrow-up" : pace === "on-time" ? "fa-check" : "fa-flag";
   return (
@@ -443,6 +449,9 @@ function PaceStatus({
         <div className="ride-status-detail">
           {offPlan && <strong>{offPlan}</strong>} <span>{detail}</span>
         </div>
+      )}
+      {advice && (
+        <p className="ride-status-advice">{timeAdviceText(advice, snapshot, status)}</p>
       )}
     </section>
   );

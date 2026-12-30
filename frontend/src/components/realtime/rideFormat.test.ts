@@ -1,15 +1,24 @@
 import { describe, expect, it } from "vitest";
+import { computeRideStatus, timeAdvice } from "../../calculator/realtimeRide";
 import { stopEtaInfo, stopStatusAt } from "../../calculator/openingHours";
 import type { DayHoursEntry } from "../../types";
 import { withPlaceNames } from "../../realtime/ridePlan";
-import type { Checkins, GapWarning, RideSnapshot } from "../../realtime/types";
+import type {
+  Checkins,
+  GapWarning,
+  RideCheckpoint,
+  RideSnapshot,
+} from "../../realtime/types";
 import {
   biggestChanges,
   clockFrom,
   dateText,
+  deltaMinutes,
   firstUnmentioned,
   rideDayText,
+  shownMinutesBetween,
   stopBadge,
+  timeAdviceText,
   warningText,
 } from "./rideFormat";
 import { at, evaluation, ref, snapshot, statusOf, TZ } from "./testRide";
@@ -209,6 +218,166 @@ describe("warningText", () => {
     const stockUpAt = ref(1, "Kwik Trip", shut);
     expect(w({ stockUpAt })).toContain("Manitowoc opens 7:50 PM, before you leave.");
     expect(w({ stockUpAt, atStockUpNow: true })).toContain("Manitowoc opens 7:50 PM, in 12 min.");
+  });
+});
+
+describe("timeAdviceText", () => {
+  type Extra = Partial<RideCheckpoint>;
+  const later = (iso: string, min: number) =>
+    new Date(Date.parse(iso) + min * 60_000).toISOString();
+  /** Start 07:00, A at 10:00, then B, C, D… from 13:00, an hour apart. Each
+   *  has the minutes of adjustment given. */
+  const plan = (minutes: number[], extra: Record<string, Extra> = {}): RideSnapshot => {
+    const [start, , , , finish] = snapshot.checkpoints;
+    const point = (name: string, arrival: string, min: number): RideCheckpoint => ({
+      ...finish,
+      name,
+      plannedArrival: arrival,
+      plannedDeparture: later(arrival, min + (extra[name]?.sleepSec ?? 0) / 60),
+      adjustmentSec: min * 60,
+      ...extra[name],
+    });
+    return {
+      ...snapshot,
+      checkpoints: [
+        start,
+        point("A", at("10:00"), 0),
+        ...minutes.map((min, i) =>
+          point(String.fromCharCode(66 + i), later(at("13:00"), i * 60), min),
+        ),
+        { ...finish, plannedArrival: at("23:00") },
+      ],
+    };
+  };
+  const margins = { etaMarginOpen: 15, etaMarginClose: 7 };
+  const say = (
+    s: RideSnapshot,
+    checkins: Checkins,
+    now: string,
+    warning: GapWarning | null = null,
+  ) => {
+    const status = { ...computeRideStatus(s, checkins, Date.parse(now), margins), warning };
+    const advice = timeAdvice(s, status, Date.parse(now));
+    return advice && timeAdviceText(advice, s, status);
+  };
+  /** Riding on from A, `min` behind. */
+  const behind = (
+    min: number,
+    minutes: number[],
+    extra?: Record<string, Extra>,
+    warning?: GapWarning,
+  ) => {
+    const leftA = { 1: { arrivedAt: null, departedAt: later(at("10:00"), min) } };
+    return say(plan(minutes, extra), leftA, later(at("10:00"), min + 1), warning);
+  };
+  const arrivedB = (time: string, departed: string | null = null) => ({
+    2: { arrivedAt: at(time), departedAt: departed && at(departed) },
+  });
+  const shop = snapshot.checkpoints[2].stop!;
+
+  it("names the stops that are each enough", () => {
+    expect(behind(6, [10, 20])).toBe("Cut 6 min at B or C to get back on plan.");
+    expect(behind(10, [6, 7, 20])).toBe("Cut 10 min at D to get back on plan.");
+    expect(behind(7, [-10, 10])).toBe("Cut 7 min at C to get back on plan.");
+    expect(behind(6, [10, 20, 30])).toBe(
+      "Cut 6 min at B, C or a later stop to get back on plan.",
+    );
+    expect(behind(65, [90])).toBe("Cut 1 h 5 min at B to get back on plan.");
+  });
+
+  it("is absent when on time or ahead", () => {
+    expect(behind(5, [10, 20])).toBeNull();
+    expect(behind(-20, [10, 20])).toBeNull();
+  });
+
+  it("adds up as few stops as will do", () => {
+    expect(behind(25, [10, 20])).toBe("Cut 25 min in total at B and C to get back on plan.");
+    expect(behind(25, [15, 5, 20])).toBe("Cut 25 min in total at B and D to get back on plan.");
+    expect(behind(38, [10, 10, 10, 10])).toBe(
+      "Cut 38 min in total at B, C and 2 more to get back on plan.",
+    );
+  });
+
+  it("says how near skipping them all gets", () => {
+    expect(behind(20, [15])).toBe("Skipping B gets you to 5 min behind.");
+    expect(behind(20, [5, 10])).toBe("Skipping both stops gets you to 5 min behind.");
+    expect(behind(18, [5, 10])).toBe("Skipping both stops gets you to 3 min behind.");
+    expect(behind(120, [5, 10, 15, 20])).toBe(
+      "Skipping all 4 stops gets you to 1 h 10 min behind.",
+    );
+  });
+
+  it("says cutting where the rider can't skip the stop", () => {
+    const cut = "Cutting 15 min in total at B and C gets you to 5 min behind.";
+    expect(behind(20, [5, 10], { B: { sleepSec: 28800 } })).toBe(cut);
+    expect(behind(20, [15], { B: { sleepSec: 28800 } })).toBe(
+      "Cutting 15 min at B gets you to 5 min behind.",
+    );
+    const stockUp = (where: "checkpoint" | "intermediate"): GapWarning => ({
+      kind: "stock-up",
+      stockUpAt: ref(3, "Shop", {}, where),
+      atStockUpNow: false,
+      assumesLeavingNow: false,
+      closed: [ref(4, "Bar")],
+      nextOpen: null,
+      distance: 50,
+      durationSec: 3600,
+    });
+    expect(behind(20, [5, 10], {}, stockUp("checkpoint"))).toBe(cut);
+    expect(behind(20, [5, 10], {}, stockUp("intermediate"))).toMatch(/^Skipping both/);
+    // At B, with all of its 5 minutes left.
+    expect(say(plan([5, 10]), arrivedB("13:20"), at("13:20"))).toBe(cut);
+  });
+
+  it("says cutting where 'both' could mean another stop ahead", () => {
+    const cut = "Cutting 15 min in total at B and C gets you to 5 min behind.";
+    expect(behind(20, [5, 10, 0])).toMatch(/^Skipping both/);
+    expect(behind(20, [5, 10, 0], { D: { stop: shop } })).toBe(cut);
+    expect(behind(20, [5, 10, 0], { D: { sleepSec: 28800 } })).toBe(cut);
+    const kiosk = { ...shop, courseDistance: 1, plannedEta: at("12:00"), timezone: TZ };
+    expect(behind(20, [5, 10], { B: { intermediateStop: kiosk } })).toBe(cut);
+    // One stop is named, so it is clear.
+    expect(behind(20, [15, 0], { C: { stop: shop } })).toBe(
+      "Skipping B gets you to 5 min behind.",
+    );
+  });
+
+  it("follows the stop the rider is at", () => {
+    const s = plan([10, 20]);
+    const orC = "Cut 6 min at B or C to get back on plan.";
+    const onlyC = "Cut 6 min at C to get back on plan.";
+    expect(say(s, arrivedB("13:06"), at("13:09"))).toBe(orC);
+    expect(say(s, arrivedB("13:06"), at("13:13"))).toBe(onlyC);
+    expect(say(s, arrivedB("13:06", "13:16"), at("13:17"))).toBe(onlyC);
+  });
+
+  it("starts with 'If you leave now' after staying too long", () => {
+    // A stop of 30 minutes at A, planned to 10:30.
+    const s = plan([10, 20], { A: { adjustmentSec: 1800, plannedDeparture: at("10:30") } });
+    const checkins = { 1: { arrivedAt: at("10:18"), departedAt: null } };
+    expect(say(s, checkins, at("10:58"))).toBe(
+      "If you leave now, cut 28 min in total at B and C to get back on plan.",
+    );
+    expect(say(s, checkins, at("11:10"))).toBe(
+      "If you leave now, skipping both stops gets you to 10 min behind.",
+    );
+    // The same minutes as the headline, then as the stop's card.
+    const advice = (now: string) => {
+      const status = computeRideStatus(s, checkins, Date.parse(now), margins);
+      return [timeAdvice(s, status, Date.parse(now))?.behindMin, status] as const;
+    };
+    const [before, status] = advice(at("10:48"));
+    expect(before).toBe(deltaMinutes(s.checkpoints[1], status.checkpoints[1]));
+    expect(advice(at("10:58"))[0]).toBe(shownMinutesBetween(at("10:30"), at("10:58")));
+  });
+
+  it("goes by the stop where a checkpoint is only a number", () => {
+    const named = (stop: Partial<typeof shop> | null) =>
+      behind(6, [10], { B: { name: "Split 3", stop: stop && { ...shop, ...stop } } });
+    expect(named({})).toBe("Cut 6 min at Kwik Trip to get back on plan.");
+    expect(named({ name: " ", address: "1 Main St" })).toContain("at 1 Main St to");
+    expect(named({ name: "" })).toContain("at Split 3 to");
+    expect(named(null)).toContain("at Split 3 to");
   });
 });
 
