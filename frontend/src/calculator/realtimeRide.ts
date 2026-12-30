@@ -215,7 +215,8 @@ export function hasPlannedStop(cp: RideCheckpoint): boolean {
   return arrival != null && departure != null && departure - arrival >= 1000;
 }
 
-const NO_USE = 3;
+/** `severity` at or above this: the rider can't buy anything there. */
+export const NO_USE = 3;
 
 /**
  * How little use a stop is on arrival: 0 open, 1 closing soon, 2 opens after
@@ -226,7 +227,7 @@ const NO_USE = 3;
  * than the rider's Near open margin is worth it, so it still counts as a
  * place to buy. Any longer wait is the same as closed.
  */
-function severity(
+export function severity(
   t: StopTiming,
   departureMs: number | null,
   margins: RideMargins,

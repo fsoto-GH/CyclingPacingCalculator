@@ -41,6 +41,8 @@ export const defaultSend: SendFn = (params, options) =>
 export interface TurnHandlers {
   /** The get_plan result (plan context + settings). */
   getPlan(): unknown;
+  /** The check_plan result (see planChecks.ts). */
+  checkPlan(): unknown;
   /** Shows a proposal; resolves on Apply/Discard, or at once when invalid. */
   onProposal(input: ProposeEditsInput): Promise<unknown>;
   /** Text Claude writes alongside tool calls, before the final answer. */
@@ -149,6 +151,13 @@ async function runTool(
           tool_use_id: call.id,
           content: json(h.getPlan()),
         };
+      case "check_plan":
+        h.onStatus?.("Checking the plan…");
+        return {
+          type: "tool_result",
+          tool_use_id: call.id,
+          content: json(h.checkPlan()),
+        };
       case "read_guide": {
         const ids = (call.input as { section_ids?: unknown } | null)
           ?.section_ids;
@@ -180,7 +189,7 @@ async function runTool(
       default:
         return errorResult(
           call.id,
-          `Unknown tool "${call.name}". Available: get_plan, read_guide, propose_edits.`,
+          `Unknown tool "${call.name}". Available: ${TOOLS.map((t) => t.name).join(", ")}.`,
         );
     }
   } catch (err) {

@@ -40,7 +40,9 @@ import { makeDefaultSegment, makeDefaultSplit } from "../defaults";
 import { serializeCourse } from "../serialization";
 import { computeFieldErrors } from "../calculator/fieldErrors";
 import { withLookedUpCoords } from "../calculator/lookedUpCoords";
+import { buildPlanCheck, type PlanCheck } from "../ai/planChecks";
 import { buildPlanContext, type AssistantSettings } from "../ai/planContext";
+import { REVIEW_LIMIT_DEFAULTS } from "../ai/reviewLimits";
 import { createRacePlan, updateRacePlan, getRacePlan } from "../api";
 import {
   clearHiddenStops,
@@ -157,6 +159,7 @@ import {
   planContents,
   planEnd,
 } from "../calculator/quickSetup";
+import { routeDistances } from "../calculator/routeDistance";
 import { AutoNameOutdatedBadge, AutoNameUndoToast } from "./AutoNameNotice";
 import DraftTextarea from "./DraftTextarea";
 import { usePhoneScreen } from "./useExpandedMap";
@@ -2669,66 +2672,8 @@ export default function CourseForm() {
   // "over"       → this split's cumulative distance exceeds the GPX total (red)
   // "under-last" → last split/segment and total hasn't reached GPX total (yellow)
   // null         → no GPX loaded or within range
-  const splitGpxStatuses = useMemo<Array<Array<"over" | "under-last" | null>>>(
-    () => {
-      const makeNull = () =>
-        form.segments.map((s) =>
-          s.splits.map((): "over" | "under-last" | null => null),
-        );
-      if (!gpxTrack) return makeNull();
-
-      const gpxTotalKm = gpxTrack[gpxTrack.length - 1].cumDist;
-      const gpxTotal =
-        form.unitSystem === "imperial"
-          ? Math.round((gpxTotalKm / 1.60934) * 10) / 10
-          : Math.round(gpxTotalKm * 10) / 10;
-
-      // Build cumulative distance from course start (in user units) for each split.
-      let offset = 0;
-      const cumDists: number[][] = [];
-      for (const seg of form.segments) {
-        const segCums: number[] = [];
-        if (form.mode === "target_distance") {
-          // In target_distance mode the distance field is already an absolute
-          // cumulative course marker (same as tdOffset logic in splitDistances).
-          // Do NOT add segOffset — the value IS the cumulative distance.
-          for (const split of seg.splits) {
-            const d = parseFloat(split.distance);
-            segCums.push(isNaN(d) ? 0 : d);
-          }
-          const lastD = parseFloat(
-            seg.splits[seg.splits.length - 1]?.distance ?? "0",
-          );
-          // Track where this segment ends (mirrors tdOffset = raw[last])
-          offset = isNaN(lastD) ? offset : lastD;
-        } else {
-          for (const split of seg.splits) {
-            const d = parseFloat(split.distance);
-            offset += isNaN(d) ? 0 : d;
-            segCums.push(offset);
-          }
-        }
-        cumDists.push(segCums);
-      }
-
-      const lastSegIdx = form.segments.length - 1;
-      const lastSplitIdx = (form.segments[lastSegIdx]?.splits.length ?? 1) - 1;
-      const totalConfigured = cumDists[lastSegIdx]?.[lastSplitIdx] ?? 0;
-
-      return form.segments.map((seg, i) =>
-        seg.splits.map((_, j): "over" | "under-last" | null => {
-          const cum = cumDists[i]?.[j] ?? 0;
-          if (cum > gpxTotal + 0.05) return "over";
-          if (
-            i === lastSegIdx &&
-            j === lastSplitIdx &&
-            totalConfigured < gpxTotal - 0.05
-          )
-            return "under-last";
-          return null;
-        }),
-      );
-    },
+  const splitGpxStatuses = useMemo(
+    () => routeDistances(form, gpxTrack).statuses,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [gpxTrack, form.unitSystem, form.mode, splitDistancesKey, form.segments],
   );
@@ -3510,6 +3455,23 @@ export default function CourseForm() {
         return err.validationErrors;
       return [err instanceof Error ? err.message : String(err)];
     }
+  };
+  /** The plan review. Recalculates, because `result` lags behind edits. */
+  const checkPlanForAssistant = (): PlanCheck => {
+    const errors = validateForAssistant(form);
+    return buildPlanCheck({
+      form,
+      result: errors.length > 0 ? null : processCourse(serializeCourse(form, gpxProfiles)),
+      errors,
+      gpxProfiles,
+      gpxTrack,
+      routeLoading: gpxLoading || profilesPending,
+      margins: {
+        etaMarginOpen: userSettings.etaMarginOpen,
+        etaMarginClose: userSettings.etaMarginClose,
+      },
+      limits: userSettings.reviewLimits ?? REVIEW_LIMIT_DEFAULTS,
+    });
   };
   const summarizeForAssistant = (f: CourseFormState): unknown => {
     try {
@@ -4961,6 +4923,7 @@ export default function CourseForm() {
                   getPlanContext={() =>
                     buildPlanContext(form, result, assistantSettings)
                   }
+                  checkPlan={checkPlanForAssistant}
                   validate={validateForAssistant}
                   summarize={summarizeForAssistant}
                   onApply={(next) => {
