@@ -81,13 +81,12 @@ rider can win time back, or how much is in hand.
 - Ahead: "12 min banked."
 - Sleep is stored apart and never suggested by default.
 
-## Realtime: opening the site with no signal
+## Home Screen app
 
-An open page keeps working offline, but a reload without signal fails. iPhones
-do reload background tabs, so this is the main gap in the first version. It
-needs a service worker that caches the app. Things to look into: how a new
-version replaces the cached one, and Font Awesome, which loads from its own
-site.
+The site opens with no signal in a browser tab, but isn't set up to be added to
+the Home Screen: it has no web app manifest, and signing in from there is
+untested. On an iPhone such an icon probably keeps its own storage, so the
+rider would sign in and open the ride there separately.
 
 ## Realtime: training ride
 

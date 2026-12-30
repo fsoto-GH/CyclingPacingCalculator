@@ -14,6 +14,9 @@
  * copy of the ride comes in, unsent edits move to that place's new number; one
  * whose place is gone is set aside as a stray, for the rider to decide on.
  *
+ * Unfinished rides are also loaded ahead whenever the list is, so that one
+ * started on another device opens here without a signal.
+ *
  * Everything is keyed by user, and requests name the user they are for, so one
  * account's rides are never shown to, or sent as, another.
  */
@@ -44,11 +47,17 @@ const OLD_PREFIX = "ultra-cycling-planner-realtime-";
 const CLOCK_KEY = `${PREFIX}clock`;
 /** When rides were last forgotten, so an answer already on its way is dropped. */
 const FORGOTTEN_KEY = `${PREFIX}forgotten`;
+/** Written for a moment to see how much still fits. */
+const ROOM_KEY = `${PREFIX}room`;
 
 /** Waits between tries while the page stays open; the last one repeats. */
 const RETRY_DELAYS_MS = [3_000, 10_000, 30_000, 60_000, 120_000];
 /** Coming back to the page reloads what is showing if it is older than this. */
 const REFRESH_AFTER_MS = 30_000;
+/** Lets the app start, or a session settle, before the list loads unasked. */
+const LIST_DELAY_MS = 2_000;
+/** Room that a ride loaded ahead has to leave for logged times, in characters. */
+const SPARE_ROOM = 50_000;
 const KEEP_FINISHED_MS = 30 * 24 * 60 * 60 * 1000;
 
 const GONE_MESSAGE =
@@ -140,6 +149,19 @@ function remove(key: string, upTo = Infinity): void {
 function saveMemory(): void {
   for (const [key, value] of [...memory]) {
     if (read(key) === value) tryWrite(key, value);
+  }
+}
+
+/** Whether this many characters fit in storage with room to spare. */
+function hasRoom(length: number): boolean {
+  saveMemory();
+  try {
+    localStorage.setItem(ROOM_KEY, " ".repeat(length + SPARE_ROOM));
+    return true;
+  } catch {
+    return false;
+  } finally {
+    remove(ROOM_KEY);
   }
 }
 
@@ -530,6 +552,14 @@ class RideChannel {
     this.run();
   }
 
+  /**
+   * Loads the ride though nobody asked for it. One try, and a failure shows
+   * nowhere unless the ride was opened meanwhile.
+   */
+  loadAhead(): Promise<void> {
+    return this.load(true);
+  }
+
   forget(): void {
     this.stop();
     this.mustLoad = false;
@@ -643,10 +673,14 @@ class RideChannel {
     notify();
   }
 
-  private async load(): Promise<void> {
+  /** Someone is looking, or unsent times wait for it. */
+  private get wanted(): boolean {
+    return this.needsLoad && (this.viewers > 0 || this.mustLoad);
+  }
+
+  private async load(ahead = false): Promise<void> {
     const { user, rideId } = this;
-    if (!this.needsLoad || this.loading) return;
-    if (!this.viewers && !this.mustLoad) return;
+    if (this.loading || !(ahead || this.wanted)) return;
     if (!user.active || user.deleted.has(rideId)) return;
     this.loading = true;
     this.savedUnseen = false;
@@ -658,6 +692,14 @@ class RideChannel {
       const ride = asRide(await getRide(rideId, { userId: user.id }), rideId);
       if (!ride) throw new Error("Unexpected answer for a ride.");
       if (dropped()) return;
+      // Nothing is given up for a ride that nobody has opened.
+      if (
+        !this.wanted &&
+        !readRide(user.id, rideId) &&
+        !hasRoom(JSON.stringify(ride).length)
+      ) {
+        return;
+      }
       adoptRide(user.id, ride);
       this.needsLoad = this.mustLoad = false;
       this.loadError = null;
@@ -665,7 +707,7 @@ class RideChannel {
       this.refused.clear();
       void this.send();
     } catch (err) {
-      if (dropped()) return;
+      if (dropped() || !this.wanted) return;
       const temporary = isTemporary(err);
       const message =
         isGone(err) && readRide(user.id, rideId)
@@ -679,7 +721,7 @@ class RideChannel {
       this.loading = false;
       notify();
       // Dropped, but still wanted.
-      if (this.needsLoad && dropped()) void this.load();
+      if ((this.needsLoad || ahead) && dropped()) await this.load(ahead);
     }
   }
 }
@@ -693,6 +735,12 @@ class UserSync {
   private listing: Promise<void> | null = null;
   listError: unknown = null;
   listViewers = 0;
+  /** Nobody waits for the load that is under way, so its failure isn't shown. */
+  private listingQuietly = false;
+  private listTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Providers that keep rides in sync while no ride or list is on screen. */
+  private keepers = 0;
+  private loadingAhead = false;
   /** Mounted hooks and providers. Nothing is sent or timed at zero. */
   private holds = 0;
   /** forgottenAt for this session. A sign-out in any tab moves it on, and
@@ -715,6 +763,20 @@ class UserSync {
     };
   }
 
+  /** A hold that also keeps the list, and copies of unfinished rides, fresh. */
+  keep(): () => void {
+    const release = this.hold();
+    this.keepers++;
+    this.loadListSoon();
+    return () => {
+      if (--this.keepers === 0) {
+        clearTimeout(this.listTimer);
+        this.listTimer = undefined;
+      }
+      release();
+    };
+  }
+
   channel(rideId: string): RideChannel {
     let channel = this.channels.get(rideId);
     if (!channel) {
@@ -732,12 +794,22 @@ class UserSync {
   wake(): void {
     this.sendAll();
     for (const channel of this.channels.values()) channel.wake();
-    if (
-      this.listViewers > 0 &&
-      (this.listError || Date.now() - this.listedAt > REFRESH_AFTER_MS)
-    ) {
-      void this.loadList();
-    }
+    if (this.listViewers === 0) this.loadListSoon();
+    else if (this.listIsOld) void this.loadList();
+  }
+
+  private get listIsOld(): boolean {
+    return (
+      !this.list || !!this.listError || Date.now() - this.listedAt > REFRESH_AFTER_MS
+    );
+  }
+
+  private loadListSoon(): void {
+    if (this.keepers === 0 || this.listTimer !== undefined) return;
+    this.listTimer = setTimeout(() => {
+      this.listTimer = undefined;
+      if (this.listIsOld) void this.loadList(true);
+    }, LIST_DELAY_MS);
   }
 
   /** There is a session, or an answer about access. */
@@ -758,9 +830,11 @@ class UserSync {
   }
 
   /** Loads the list, or waits for the load that is under way. */
-  loadList(): Promise<void> {
+  loadList(quietly = false): Promise<void> {
+    if (!quietly) this.listingQuietly = false;
     if (!this.listing) {
       if (!this.active) return Promise.resolve();
+      this.listingQuietly = quietly;
       this.listing = this.fetchList().finally(() => {
         this.listing = null;
         notify();
@@ -806,9 +880,34 @@ class UserSync {
           remove(rideKey(this.id, ride.id));
         }
       }
+      void this.loadAhead();
     } catch (err) {
-      if (!dropped()) this.listError = err;
+      if (!dropped() && !this.listingQuietly) this.listError = err;
     }
+  }
+
+  /**
+   * Loads unfinished rides that aren't on this device, or have other
+   * checkpoints by now, one after the other. What fails waits for the next list.
+   */
+  private async loadAhead(): Promise<void> {
+    if (this.loadingAhead) return;
+    this.loadingAhead = true;
+    const tried = new Set<string>();
+    while (this.active) {
+      // Looked up each time, as a ride may be finished or opened meanwhile.
+      const next = this.list?.find(
+        ({ id, finished_at, revision }) =>
+          !tried.has(id) &&
+          !finished_at &&
+          !this.deleted.has(id) &&
+          (readRide(this.id, id)?.ride.revision ?? -1) < revision,
+      );
+      if (!next) break;
+      tried.add(next.id);
+      await this.channel(next.id).loadAhead();
+    }
+    this.loadingAhead = false;
   }
 
   /** Takes in a ride's name and finish time, if they are news. */
@@ -1055,9 +1154,12 @@ export function planRideView(userId: string, planId: string | null): PlanRideVie
 
 // ── Actions ──
 
-/** Sends this user's logged times until released, whatever is on screen. */
+/**
+ * Sends this user's logged times until released, whatever is on screen, and
+ * keeps copies of unfinished rides here for when there is no signal.
+ */
 export function keepRidesSynced(userId: string): () => void {
-  return userSync(userId).hold();
+  return userSync(userId).keep();
 }
 
 /**
@@ -1291,6 +1393,16 @@ export function droppedRide(userId: string, rideId: string): void {
   for (const { key } of strays(userId, rideId)) remove(key);
   remove(rideKey(userId, rideId));
   notify();
+}
+
+/** Whether this device holds an unfinished ride of any account. The page asks
+ *  as it opens, before the user is known. */
+export function hasUnfinishedRide(): boolean {
+  return keysWithPrefix(PREFIX).some((key) => {
+    if (!key.includes(":ride:")) return false;
+    const ride = asRide(read<StoredRide>(key)?.ride);
+    return ride !== null && !ride.finished_at;
+  });
 }
 
 /** Logged times on this device that the server doesn't have. */

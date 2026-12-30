@@ -42,11 +42,43 @@ def test_other_files_are_not_cached_for_good(client, path):
     assert "immutable" not in response.headers.get("cache-control", "")
 
 
-@pytest.mark.parametrize("path", ["/", "/some/app/route", "/assets", "/assets/missing.js"])
+@pytest.mark.parametrize("path", ["/", "/some/app/route", "/assets", "/some/sw.js"])
 def test_other_paths_get_the_app(client, path):
     response = client.get(path)
     assert response.text == "INDEX"
     assert "no-store" in response.headers["cache-control"]
+
+
+def assert_not_found(response):
+    assert response.status_code == 404
+    assert response.text == "Not found"
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["content-type"].startswith("text/plain")
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/assets/missing.js",
+        "/assets/missing.css?v=1",
+        "/assets/nested/missing.js",
+        "/assets/",
+        "/assets/a%00b",
+    ],
+)
+def test_missing_assets_are_not_found(client, path):
+    assert_not_found(client.get(path))
+
+
+def test_service_worker_is_always_checked_for_a_new_version(client, site):
+    (site / "sw.js").write_text("WORKER")
+    response = client.get("/sw.js")
+    assert response.text == "WORKER"
+    assert response.headers["cache-control"] == "no-cache"
+
+
+def test_missing_service_worker_is_not_found(client):
+    assert_not_found(client.get("/sw.js"))
 
 
 @pytest.mark.parametrize(
@@ -54,13 +86,24 @@ def test_other_paths_get_the_app(client, path):
     [
         "/%2e%2e/secret.txt",
         "/..%2fsecret.txt",
-        "/assets/%2e%2e/%2e%2e/secret.txt",
         "/%2e%2e/static-private/secret.txt",
         "/a%00b",
     ],
 )
 def test_paths_outside_the_static_folder_get_the_app(client, path):
     assert client.get(path).text == "INDEX"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/assets/%2e%2e/%2e%2e/secret.txt",
+        "/assets/..%2f..%2fsecret.txt",
+        "/assets/%2e%2e/%2e%2e/static-private/secret.txt",
+    ],
+)
+def test_paths_that_leave_the_static_folder_through_assets_are_not_found(client, path):
+    assert_not_found(client.get(path))
 
 
 def test_absolute_paths_get_the_app(client, site):

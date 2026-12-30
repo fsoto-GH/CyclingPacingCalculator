@@ -1,0 +1,69 @@
+/*
+ * The text and icon fonts, served with the app so it opens with no signal.
+ * Only the weights and character sets in use are listed: every file named here
+ * is stored on the rider's phone. A new weight needs an import here, or the
+ * browser fakes it from the nearest one. Keep latin after latin-ext: both
+ * claim the space, and the later one wins.
+ */
+@import "@fontsource/barlow/latin-ext-400.css";
+@import "@fontsource/barlow/latin-ext-500.css";
+@import "@fontsource/barlow-condensed/latin-ext-400.css";
+@import "@fontsource/barlow-condensed/latin-ext-600.css";
+@import "@fontsource/barlow-condensed/latin-ext-700.css";
+@import "@fontsource/barlow/latin-400.css";
+@import "@fontsource/barlow/latin-500.css";
+@import "@fontsource/barlow-condensed/latin-400.css";
+@import "@fontsource/barlow-condensed/latin-600.css";
+@import "@fontsource/barlow-condensed/latin-700.css";
+@import "@fortawesome/fontawesome-free/css/fontawesome.min.css";
+
+/*
+ * Font Awesome's solid and regular styles, written out instead of importing
+ * its solid.css and regular.css: those also name .ttf copies (about 500 KB)
+ * that no supported browser needs. No brand icons are used.
+ */
+@font-face {
+  font-family: "Font Awesome 6 Free";
+  font-style: normal;
+  font-weight: 900;
+  font-display: block;
+  src: url("@fortawesome/fontawesome-free/webfonts/fa-solid-900.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Font Awesome 6 Free";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url("@fortawesome/fontawesome-free/webfonts/fa-regular-400.woff2") format("woff2");
+}
+
+.fas,
+.fa-solid {
+  font-weight: 900;
+}
+
+.far,
+.fa-regular {
+  font-weight: 400;
+}
+
+/*
+ * Icons are decoration: give them empty alternative text, so a screen reader
+ * doesn't read out the glyph. One with a title is read as that title.
+ */
+@supports (content: "x" / attr(title)) {
+  .fas::before,
+  .fa-solid::before,
+  .far::before,
+  .fa-regular::before {
+    content: var(--fa) / "";
+  }
+
+  i.fas[title]::before,
+  i.fa-solid[title]::before,
+  i.far[title]::before,
+  i.fa-regular[title]::before {
+    content: var(--fa) / attr(title);
+  }
+}

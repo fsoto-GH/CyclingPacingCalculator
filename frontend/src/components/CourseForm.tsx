@@ -116,6 +116,7 @@ const FuelingPlannerModal = lazy(() => import("./FuelingPlannerModal"));
 // Not lazy: needed on the road, where a chunk may not load any more.
 import ConfirmModal from "./ConfirmModal";
 import LazyRealtimeTab from "./realtime/LazyRealtimeTab";
+import UpdateNotice from "./UpdateNotice";
 import { loadRealtimeTab } from "./realtime/loadRealtimeTab";
 import RideConflictDialog from "./realtime/RideConflictDialog";
 import { rideNoteText } from "./realtime/rideFormat";
@@ -4245,6 +4246,7 @@ export default function CourseForm() {
             calculator projects arrival times, checks them against business
             hours, and supports timezone-aware scheduling across regions.
           </p>
+          {activeTab !== "realtime" && <UpdateNotice />}
           {/* API error */}
           {apiError && (
             <div className="error-banner">

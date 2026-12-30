@@ -142,8 +142,7 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
     changeRealtimeUser(null);
   }, [changeRealtimeUser]);
 
-  // Called by the app itself, so null here is an explicit sign-out. (With no
-  // signal, Supabase can fail to sign out and then sends no SIGNED_OUT.)
+  // Called by the app itself, so null here is an explicit sign-out.
   const setUser = useCallback(
     (next: AuthUser | null) => {
       setUserState(next);
