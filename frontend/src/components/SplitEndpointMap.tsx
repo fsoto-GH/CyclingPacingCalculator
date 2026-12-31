@@ -72,8 +72,6 @@ import {
   distanceLabelIcon,
   fmtDist,
   MapVisibilityInvalidator,
-  useRestStopGeocode,
-  useIntermediateStopGeocode,
 } from "../calculator/mapUtils";
 import {
   MAP_TILE_LAYERS,
@@ -503,8 +501,8 @@ export default function SplitEndpointMap({
   } = useSearchBarLayout(canvasRef);
 
 
-  // Rest stop coordinates come from form state (set by Overpass selection or
-  // the forward-geocode effect below). Reads are passive — writes happen via
+  // Rest stop coordinates come from form state (set by picking a place, or by
+  // CourseForm looking up the address). Reads are passive — writes happen via
   // onSelectStop so state stays in the parent.
   const restStopCoords = useMemo(() => {
     if (restStop?.enabled && restStop?.lat != null && restStop?.lon != null) {
@@ -515,10 +513,10 @@ export default function SplitEndpointMap({
   const restStopIcon = useMemo(() => makeRestStopIcon(), []);
   const intermediateStopIcon = useMemo(() => makeIntermediateStopIcon(), []);
 
-  // Intermediate stop coordinates: prefer stored lat/lon (set by geocoder or
-  // map-click coordinate parse) so that changing the address field moves the
+  // Intermediate stop coordinates: prefer stored lat/lon (set by CourseForm's
+  // address lookup, a picked place or a map click) so that changing the address field moves the
   // pin immediately. Fall back to track-derived position only when lat/lon
-  // haven't been set yet (e.g. distance edited manually before map is opened).
+  // haven't been set yet.
   const intermediateStopCoords = useMemo(() => {
     if (!intermediateStop?.enabled) return null;
     if (intermediateStop.lat != null && intermediateStop.lon != null) {
@@ -544,12 +542,6 @@ export default function SplitEndpointMap({
     if (intermediateStopCoords) pins.push(intermediateStopCoords);
     return pins;
   }, [endLat, endLon, restStopCoords, intermediateStopCoords]);
-
-  // Geocode the rest stop address when the map mounts or the address changes,
-  // but only when coords are not already set. This keeps the logic local to the
-  // map so it only runs when the user actually opens the split's map panel.
-  useRestStopGeocode(restStop, onSelectStop);
-  useIntermediateStopGeocode(intermediateStop, onSelectIntermediateStop);
 
   const isFirstEndpointRender = useRef(true);
   // Set by "Move split end here": the next endpoint move keeps the results.

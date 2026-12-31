@@ -1,5 +1,4 @@
 import type { CourseForm as CourseFormState } from "../types";
-import { parseHighPrecisionCoordinateAddress } from "./geocode";
 
 const STOP_KINDS = ["rest_stop", "intermediate_stop"] as const;
 
@@ -23,7 +22,6 @@ export function stopsToLookUp(form: CourseFormState): StopToLookUp[] {
         const address = stop?.address?.trim();
         if (!stop?.enabled || !address) continue;
         if (stop.lat != null || stop.lon != null) continue;
-        if (parseHighPrecisionCoordinateAddress(address)) continue;
         found.push({ si, sj, kind, address });
       }
     });

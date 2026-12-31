@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
 import type { CourseForm as CourseFormState } from "../types";
 import {
@@ -74,6 +73,7 @@ describe("looking up stops", () => {
     expect(stopsToLookUp(plan)).toEqual([
       { si: 0, sj: 0, kind: "rest_stop", address: "1 Main St" },
       { si: 0, sj: 0, kind: "intermediate_stop", address: "2 Main St" },
+      { si: 0, sj: 2, kind: "rest_stop", address: "44.12345, -85.12345" },
       { si: 0, sj: 3, kind: "rest_stop", address: "5 Main St" },
     ]);
   });

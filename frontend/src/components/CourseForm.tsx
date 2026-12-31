@@ -88,6 +88,7 @@ import {
   getCachedGeocode,
   reverseGeocode,
   forwardGeocode,
+  parseHighPrecisionCoordinateAddress,
 } from "../calculator/geocode";
 import { saveGpx, loadGpx, clearGpx } from "../gpxStore";
 import SegmentFormComponent from "./SegmentForm";
@@ -1039,7 +1040,8 @@ export default function CourseForm() {
   // ── Auto-geocode stop addresses that are missing coordinates ───────────────
   // Build a stable key from the subset of stops that need geocoding.  When
   // the key changes we fire a sequential forward-geocode loop (respects the
-  // built-in 1100 ms rate limiter in forwardGeocode).
+  // built-in 1100 ms rate limiter in forwardGeocode).  This is the only place
+  // that does it: a stop that already has coordinates is never moved.
   const geocodeQueueKey = useMemo(
     () =>
       stopsToLookUp(form)
@@ -1054,7 +1056,9 @@ export default function CourseForm() {
     (async () => {
       for (const stop of stopsToLookUp(form)) {
         if (cancelled) break;
-        const result = await forwardGeocode(stop.address);
+        const result =
+          parseHighPrecisionCoordinateAddress(stop.address) ??
+          (await forwardGeocode(stop.address));
         if (cancelled || !result) continue;
         setForm((prev) => withFoundCoords(prev, stop, result));
       }

@@ -4,10 +4,8 @@
  * MapContainer are also exported here.
  */
 
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { useMap } from "react-leaflet";
-import type { RestStopForm, IntermediateRestStopForm } from "../types";
-import { forwardGeocode, parseHighPrecisionCoordinateAddress } from "./geocode";
 import { divIcon } from "leaflet";
 import type { DivIcon, Map as LeafletMap } from "leaflet";
 import type { GpxTrackPoint, UnitSystem } from "../types";
@@ -113,105 +111,6 @@ export function makeRestStopIcon() {
 }
 
 // ── Map sub-components (must render inside a MapContainer) ───────────────────
-/**
- * Fires a forward-geocode whenever the rest-stop address changes and the stop
- * does not yet have lat/lon coords.  Calls `onSelectStop` with the resolved
- * coordinates.  Shared by SplitEndpointMap and TransitSegmentMap.
- */
-export function useRestStopGeocode(
-  restStop: RestStopForm | null | undefined,
-  onSelectStop: ((patch: Partial<RestStopForm>) => void) | undefined,
-): void {
-  const abortRef = useRef<AbortController | null>(null);
-
-  useEffect(() => {
-    const rs = restStop;
-    if (!rs?.enabled || !rs.address?.trim()) return;
-    if (!onSelectStop) return;
-
-    const parsed = parseHighPrecisionCoordinateAddress(rs.address);
-    if (parsed) {
-      abortRef.current?.abort();
-      if (rs.lat === parsed.lat && rs.lon === parsed.lon) return;
-      onSelectStop({ lat: parsed.lat, lon: parsed.lon });
-      return;
-    }
-
-    if (rs.lat != null && rs.lon != null) return;
-
-    abortRef.current?.abort();
-    const ctrl = new AbortController();
-    abortRef.current = ctrl;
-
-    const address = rs.address.trim();
-    const query = address; // Don't include the name in the geocoding query since it often confuses the geocoder and makes results worse.
-
-    forwardGeocode(query, ctrl.signal).then((result) => {
-      if (ctrl.signal.aborted || !result) return;
-      onSelectStop({ lat: result.lat, lon: result.lon });
-    });
-
-    return () => ctrl.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [restStop?.enabled, restStop?.address, restStop?.name, onSelectStop]);
-}
-
-/**
- * Fires a forward-geocode whenever the intermediate stop address changes.
- * Unlike useRestStopGeocode, this re-geocodes even when lat/lon are already
- * set — the user may have clicked the map to place the stop, then updated the
- * address to a named location, and we must move the pin to match.
- * A ref tracks the last successfully geocoded address so we don't re-fire on
- * every render (which would cause an infinite loop).
- */
-export function useIntermediateStopGeocode(
-  intermediateStop: IntermediateRestStopForm | null | undefined,
-  onSelectStop:
-    | ((patch: Partial<IntermediateRestStopForm>) => void)
-    | undefined,
-): void {
-  const abortRef = useRef<AbortController | null>(null);
-  const lastGeocodedAddressRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    const rs = intermediateStop;
-    if (!rs?.enabled || !rs.address?.trim()) return;
-    if (!onSelectStop) return;
-
-    const trimmed = rs.address.trim();
-
-    const parsed = parseHighPrecisionCoordinateAddress(trimmed);
-    if (parsed) {
-      abortRef.current?.abort();
-      if (rs.lat === parsed.lat && rs.lon === parsed.lon) return;
-      onSelectStop({ lat: parsed.lat, lon: parsed.lon });
-      lastGeocodedAddressRef.current = trimmed;
-      return;
-    }
-
-    // Skip if we already geocoded this exact address and coords are set.
-    if (
-      rs.lat != null &&
-      rs.lon != null &&
-      lastGeocodedAddressRef.current === trimmed
-    )
-      return;
-
-    abortRef.current?.abort();
-    const ctrl = new AbortController();
-    abortRef.current = ctrl;
-
-    forwardGeocode(trimmed, ctrl.signal).then((result) => {
-      if (ctrl.signal.aborted || !result) return;
-      lastGeocodedAddressRef.current = trimmed;
-      onSelectStop({ lat: result.lat, lon: result.lon });
-    });
-
-    return () => ctrl.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [intermediateStop?.enabled, intermediateStop?.address, onSelectStop]);
-}
-
 /** Safely invalidates a Leaflet map only when its container is actually visible. */
 export function safeInvalidateMap(map: LeafletMap | null | undefined): void {
   if (!map) return;
