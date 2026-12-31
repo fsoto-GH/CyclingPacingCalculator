@@ -20,8 +20,9 @@ Things to look into when it's picked up:
 
 ## AI assistant: next phases
 
-Phase 0 (validation) and Phase 1 (bulk edits, guide answers, saved chats, model
-and effort choice) are done. The full plan covers Phases 0 to 3, including how it all works. It is on
+Phase 0 (validation), Phase 1 (bulk edits, guide answers, saved chats, model
+and effort choice) and Phase 2 (plan review: `check_plan`, in
+`frontend/src/ai/planChecks.ts`) are done. The full plan covers Phases 0 to 3, including how it all works. It is on
 the developer's machine, not in this repo:
 `~/.claude/plans/i-d-like-to-work-agile-island-of-ab39d38d-b38d-4cde-ad17-54e47426ba5b.md`.
 Its line numbers are from before Phase 1.
@@ -31,31 +32,12 @@ every edit previewed with Apply/Discard and Undo; never send raw GPX points;
 keep the system prompt and tool list identical between requests so they stay
 cached; update the guide with each phase.
 
-### Phase 2: plan review
+### More for plan reviews
 
-A read-only `check_plan` tool runs fixed checks in code. The assistant explains
-the results and can suggest fixes through `propose_edits`. Checks:
-
-- Stops closed at their ETA, or near opening or closing by the rider's margins.
-- Split distances that don't add up to the route's length.
-- Long stretches with no open stop: over 3 h is a light note ("worth carrying
-  extra"), over 6 h a warning.
-- More than 24 h without sleep: a warning.
-- Riding at night (`frontend/src/calculator/sun.ts`).
-- Unlikely values, such as a speed of 300 or 10,000 min of down time. These are
-  warnings only, never field errors.
-
-Decided:
-
-- The three limits above (3 h, 6 h, 24 h) are defaults. Riders can change them
-  in Settings, and the assistant gets the rider's own values.
-- Opening hours come from `stopEtaInfo` / `stopStatusAt`
-  (`frontend/src/calculator/openingHours.ts`), as everywhere else in the app.
-
-To look into:
-
-- Per-split climbing, grade and surface figures, already worked out from the
-  route, could go to the assistant here.
+Per-split climbing, grade and surface figures, already worked out from the
+route, could go to the assistant with the plan (`get_plan`), so it can judge
+whether a split's speed and stop time suit the terrain. Look at how much each
+request would grow first.
 
 ### Phase 3: plan builder
 

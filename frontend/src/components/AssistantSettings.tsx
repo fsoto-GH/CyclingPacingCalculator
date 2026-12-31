@@ -1,12 +1,13 @@
 /**
  * Settings → Assistant: the rider's API key (saved at once, on this device
- * only) and the model and effort new chats start with (saved with the rest
- * of Settings).
+ * only), and the model and effort new chats start with and the plan review's
+ * limits (both saved with the rest of Settings).
  */
 import { useState, useSyncExternalStore, type FormEvent } from "react";
 import { clearChats } from "../ai/chatStore";
 import { clearKey, getKey, hasKey, setKey, subscribeKey } from "../ai/keyStore";
 import { MODELS } from "../ai/models";
+import { REVIEW_LIMIT_DEFAULTS, type ReviewLimits } from "../ai/reviewLimits";
 import { ModelPicker, type ModelChoice } from "./AssistantModelPicker";
 
 const KEY_URL = "https://platform.claude.com/";
@@ -16,13 +17,32 @@ function maskKey(key: string): string {
   return key.length > 16 ? `${key.slice(0, 7)}…${key.slice(-4)}` : "…";
 }
 
+/** The plan review's limits as typed. */
+export type ReviewLimitsDraft = Record<keyof ReviewLimits, string>;
+
+const REVIEW_FIELDS: { key: keyof ReviewLimits; label: string }[] = [
+  { key: "gapNoteHours", label: "No open stop: note after (h)" },
+  { key: "gapWarnHours", label: "No open stop: warn after (h)" },
+  { key: "noSleepHours", label: "No sleep: warn after (h)" },
+];
+
 interface Props {
   userId: string;
   choice: ModelChoice;
   onChoice: (next: ModelChoice) => void;
+  reviewLimits: ReviewLimitsDraft;
+  reviewErrors: Partial<ReviewLimitsDraft>;
+  onReviewLimits: (next: ReviewLimitsDraft) => void;
 }
 
-export default function AssistantSettings({ userId, choice, onChoice }: Props) {
+export default function AssistantSettings({
+  userId,
+  choice,
+  onChoice,
+  reviewLimits,
+  reviewErrors,
+  onReviewLimits,
+}: Props) {
   const masked = useSyncExternalStore(subscribeKey, () =>
     hasKey(userId) ? maskKey(getKey()!) : null,
   );
@@ -138,6 +158,42 @@ export default function AssistantSettings({ userId, choice, onChoice }: Props) {
           Change it for one chat with the button under the chat box.
         </p>
         <ModelPicker model={choice.model} effort={choice.effort} onChange={onChoice} />
+      </section>
+      <section className="nutrition-settings-group" aria-label="Plan review">
+        <h4 className="nutrition-settings-heading">Plan review</h4>
+        <p className="nutrition-setting-description" id="usm-review-help">
+          When the assistant reviews a plan, it points out stretches longer than
+          these without an open stop or sleep. Planned sleep isn&rsquo;t counted in
+          the no-open-stop time. Blank uses the default.
+        </p>
+        <div className="fields-grid fields-grid--2col">
+          {REVIEW_FIELDS.map(({ key, label }) => {
+            const id = `usm-review-${key}`;
+            const problem = reviewErrors[key];
+            return (
+              <div className="field" key={key}>
+                <label htmlFor={id}>{label}</label>
+                {/* Text, not number: a number input reports junk as blank, which means the default here. */}
+                <input
+                  id={id}
+                  type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={reviewLimits[key]}
+                  placeholder={String(REVIEW_LIMIT_DEFAULTS[key])}
+                  aria-invalid={problem ? true : undefined}
+                  aria-describedby={problem ? `${id}-error usm-review-help` : "usm-review-help"}
+                  onChange={(e) => onReviewLimits({ ...reviewLimits, [key]: e.target.value })}
+                />
+                {problem && (
+                  <span className="field-error" id={`${id}-error`}>
+                    {problem}
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </section>
     </>
   );

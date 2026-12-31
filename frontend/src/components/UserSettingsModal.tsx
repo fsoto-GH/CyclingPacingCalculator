@@ -26,8 +26,13 @@ import {
   type ClimbMinCat,
 } from "../calculator/climbs";
 import { StopTypeChecks } from "./StopTypeChecks";
-import AssistantSettings from "./AssistantSettings";
+import AssistantSettings, { type ReviewLimitsDraft } from "./AssistantSettings";
 import { DEFAULT_EFFORT, DEFAULT_MODEL } from "../ai/models";
+import {
+  REVIEW_LIMIT_DEFAULTS,
+  REVIEW_LIMIT_RANGES,
+  type ReviewLimits,
+} from "../ai/reviewLimits";
 
 const SweatLogModal = lazy(() => import("./SweatLogModal"));
 
@@ -125,7 +130,7 @@ const ALL_TABS: { id: SettingsTab; label: string; icon: string; hint: string; he
   { id: "raceSheet", label: "Race Sheet", icon: "fa-file-alt", hint: "Which climbs count, and what each split's course cues list.", help: "course-cues" },
   { id: "fueling", label: "Fueling", icon: "fa-bottle-water", hint: "Defaults for new fueling plans. Plans you already made keep their own values.", help: "nutrition-settings" },
   { id: "sweat", label: "Sweat", icon: "fa-droplet", hint: "Your sweat test and sweat log set the fluid and sodium that new plans start from.", help: "sweat-log" },
-  { id: "assistant", label: "Assistant", icon: "fa-comments", hint: "Your API key, and how much thinking (and money) each answer takes.", help: "ai-assistant-models" },
+  { id: "assistant", label: "Assistant", icon: "fa-comments", hint: "Your API key, how much thinking (and money) each answer takes, and when plan reviews speak up.", help: "ai-assistant-models" },
 ];
 
 // ── Course cue cut-off (stored in km, typed in the course unit) ─────────────
@@ -154,6 +159,44 @@ function parseCueMin(text: string, unitSystem: UnitSystem): number | null {
   const [lo, hi] = CUE_UNPAVED_MIN_KM_RANGE;
   // The shown bounds are rounded, so allow a hair either side.
   return km >= lo - 0.02 && km <= hi + 0.02 ? Math.min(hi, Math.max(lo, km)) : null;
+}
+
+// ── Plan review limits (hours; blank = the default) ─────────────────────────
+
+const REVIEW_LIMIT_NAMES: Record<keyof ReviewLimits, string> = {
+  gapNoteHours: "no-open-stop note",
+  gapWarnHours: "no-open-stop warning",
+  noSleepHours: "no-sleep warning",
+};
+
+function reviewLimitsDraft(limits: ReviewLimits = REVIEW_LIMIT_DEFAULTS): ReviewLimitsDraft {
+  return {
+    gapNoteHours: String(limits.gapNoteHours),
+    gapWarnHours: String(limits.gapWarnHours),
+    noSleepHours: String(limits.noSleepHours),
+  };
+}
+
+/** The typed limits, and what's wrong with each one that can't be used. */
+function parseReviewLimits(draft: ReviewLimitsDraft): {
+  limits: ReviewLimits;
+  errors: Partial<ReviewLimitsDraft>;
+} {
+  const limits = { ...REVIEW_LIMIT_DEFAULTS };
+  const errors: Partial<ReviewLimitsDraft> = {};
+  for (const key of Object.keys(limits) as (keyof ReviewLimits)[]) {
+    // Some phones' decimal pads have a comma instead of a point.
+    const text = draft[key].trim().replace(",", ".");
+    if (text === "") continue;
+    const [lo, hi] = REVIEW_LIMIT_RANGES[key];
+    const n = Number(text);
+    if (n >= lo && n <= hi) limits[key] = n;
+    else errors[key] = `Must be between ${lo} and ${hi} hours`;
+  }
+  if (!errors.gapNoteHours && !errors.gapWarnHours && limits.gapWarnHours <= limits.gapNoteHours) {
+    errors.gapWarnHours = `Must be more than the note's ${limits.gapNoteHours} hours`;
+  }
+  return { limits, errors };
 }
 
 /** The tab holding the field a nutrition error is about. */
@@ -275,6 +318,10 @@ export default function UserSettingsModal({
     model: userSettings.aiModel ?? DEFAULT_MODEL,
     effort: userSettings.aiEffort ?? DEFAULT_EFFORT,
   });
+  const [reviewDraft, setReviewDraft] = useState(() =>
+    reviewLimitsDraft(userSettings.reviewLimits),
+  );
+  const review = parseReviewLimits(reviewDraft);
   const tabRefs = useRef<Partial<Record<SettingsTab, HTMLButtonElement | null>>>({});
   const bodyRef = useRef<HTMLDivElement>(null);
   const [sweatLogOpen, setSweatLogOpen] = useState(false);
@@ -300,6 +347,7 @@ export default function UserSettingsModal({
       model: userSettings.aiModel ?? DEFAULT_MODEL,
       effort: userSettings.aiEffort ?? DEFAULT_EFFORT,
     });
+    setReviewDraft(reviewLimitsDraft(userSettings.reviewLimits));
     if (initialTab) setTab(initialTab);
     setValidationError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -385,6 +433,17 @@ export default function UserSettingsModal({
       return;
     }
 
+    const badLimit = (Object.keys(REVIEW_LIMIT_NAMES) as (keyof ReviewLimits)[]).find(
+      (key) => review.errors[key],
+    );
+    if (showAssistant && badLimit) {
+      setTab("assistant");
+      setValidationError(
+        `The ${REVIEW_LIMIT_NAMES[badLimit]} ${review.errors[badLimit]!.replace("Must", "must")}.`,
+      );
+      return;
+    }
+
     setValidationError(null);
     const currentRadiusM = steps[sliderIndex];
     setRadiusM(currentRadiusM);
@@ -401,7 +460,9 @@ export default function UserSettingsModal({
         climbMinCat,
         climbSteepPct: steepOn ? steepN : null,
         nutrition: nutrition.settings,
-        ...(showAssistant ? { aiModel: aiChoice.model, aiEffort: aiChoice.effort } : {}),
+        ...(showAssistant
+          ? { aiModel: aiChoice.model, aiEffort: aiChoice.effort, reviewLimits: review.limits }
+          : {}),
       });
       onClose();
     } catch (error) {
@@ -457,7 +518,14 @@ export default function UserSettingsModal({
 
   const panels: Record<SettingsTab, ReactNode> = {
     assistant: user && (
-      <AssistantSettings userId={user.id} choice={aiChoice} onChoice={setAiChoice} />
+      <AssistantSettings
+        userId={user.id}
+        choice={aiChoice}
+        onChoice={setAiChoice}
+        reviewLimits={reviewDraft}
+        reviewErrors={review.errors}
+        onReviewLimits={setReviewDraft}
+      />
     ),
     stops: (
       <>

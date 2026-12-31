@@ -2,7 +2,7 @@
  * Tool definitions for the planning assistant. Kept as one constant array so
  * the bytes are identical on every request (tools sit in the cached prefix).
  *
- * Strict mode (`strict: true`) is on for all three tools. Its grammar limits,
+ * Strict mode (`strict: true`) is on for every tool. Its grammar limits,
  * summed over every strict tool in a request (Claude 5.5 and earlier):
  * at most 24 optional properties and 16 properties using a union (`anyOf` or
  * a type array such as ["string","null"]).
@@ -146,6 +146,22 @@ export const TOOLS: Tool[] = [
       "Return the rider's current plan: course settings, segments and splits " +
       "(0-based indexes), calculated arrival times and totals, and the rider's " +
       "settings and what features they can use. Read-only.",
+    strict: true,
+    input_schema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {},
+    },
+  },
+  {
+    name: "check_plan",
+    description:
+      "Run the app's fixed checks on the rider's current plan: stops closed or " +
+      "close to opening or closing on arrival, split distances against the " +
+      "loaded route, long stretches with no open stop, time without sleep, " +
+      "night riding and unlikely values. The limits used are the rider's own " +
+      "and come back in the result. Indexes are 0-based. A check that was " +
+      "skipped says why. Read-only.",
     strict: true,
     input_schema: {
       type: "object",

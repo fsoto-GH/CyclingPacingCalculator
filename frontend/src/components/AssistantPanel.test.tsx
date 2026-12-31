@@ -68,6 +68,7 @@ function renderPanel(overrides: Partial<Parameters<typeof AssistantPanel>[0]> = 
     onUnread: vi.fn(),
     form: makeForm(),
     getPlanContext: () => ({}),
+    checkPlan: () => ({}),
     validate: () => [],
     summarize: () => ({ finish: "Fri Jul 10 18:00" }),
     onApply: vi.fn(),

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { DayHoursEntry } from "../types";
-import { hoursEntryAt, stopEtaInfo, type StopHours } from "./openingHours";
+import {
+  closedAllWeek,
+  hoursEntryAt,
+  stopEtaInfo,
+  type StopHours,
+} from "./openingHours";
 
 const hours = (opens: string, closes: string): DayHoursEntry => ({
   mode: "hours",
@@ -171,5 +176,14 @@ describe("hoursEntryAt", () => {
     const stop = week({ [SAT]: hours("09:00", "17:00") });
     expect(hoursEntryAt(stop, at(10, "12:00"), "UTC")).toBe(closed);
     expect(hoursEntryAt(stop, at(11, "20:00"), "UTC").opens).toBe("09:00");
+  });
+});
+
+describe("closedAllWeek", () => {
+  it("looks only at the hours in use", () => {
+    expect(closedAllWeek(daily(closed))).toBe(true);
+    expect(closedAllWeek({ ...daily(closed), allDays: allDay })).toBe(false);
+    expect(closedAllWeek({ ...week({}), allDays: allDay })).toBe(true);
+    expect(closedAllWeek(week({ [SAT]: hours("09:00", "17:00") }))).toBe(false);
   });
 });

@@ -25,6 +25,7 @@ import {
   type QuickSetupPrefs,
 } from "./calculator/quickSetupPrefs";
 import { isEffort, isModelKey, type Effort, type ModelKey } from "./ai/models";
+import { normalizeReviewLimits, type ReviewLimits } from "./ai/reviewLimits";
 
 export const SETTINGS_VERSION = 1;
 
@@ -62,6 +63,8 @@ export interface UserSettings {
   /** AI assistant: the model and effort new chats start with. Undefined = Opus, low. */
   aiModel?: ModelKey;
   aiEffort?: Effort;
+  /** AI assistant: when its plan review speaks up. Undefined = REVIEW_LIMIT_DEFAULTS. */
+  reviewLimits?: ReviewLimits;
   /** When the rider last changed a setting (ISO time); absent until they do. */
   updatedAt?: string;
 }
@@ -98,6 +101,7 @@ export function normalizeUserSettings(settings: StoredUserSettings): UserSetting
     climbSteepPct: normalizeClimbSteepPct(settings.climbSteepPct),
     aiModel: isModelKey(settings.aiModel) ? settings.aiModel : undefined,
     aiEffort: isEffort(settings.aiEffort) ? settings.aiEffort : undefined,
+    reviewLimits: normalizeReviewLimits(settings.reviewLimits),
     updatedAt: typeof settings.updatedAt === "string" ? settings.updatedAt : undefined,
     settingsVersion: SETTINGS_VERSION,
   };

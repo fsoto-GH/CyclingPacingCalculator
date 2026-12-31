@@ -25,6 +25,17 @@ export type StopHours = Pick<
   "sameHoursEveryDay" | "allDays" | "perDay"
 >;
 
+/**
+ * Closed all seven days. A shop picked from a search that had no hours data is
+ * saved this way (see applyAmenityAsStop), and so is a stop whose hours were
+ * never filled in, so it usually means the hours aren't known.
+ */
+export function closedAllWeek(stop: StopHours): boolean {
+  return stop.sameHoursEveryDay
+    ? stop.allDays.mode === "closed"
+    : stop.perDay.length > 0 && stop.perDay.every((d) => d.mode === "closed");
+}
+
 /** Longest time before opening that can count as "not open yet". */
 const NOT_OPEN_YET_MAX_SEC = 12 * 3600;
 

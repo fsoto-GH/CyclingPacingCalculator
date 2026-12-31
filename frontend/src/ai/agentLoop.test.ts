@@ -76,7 +76,7 @@ describe("runTurn", () => {
     const result = await runTurn(
       history,
       "Clear down time on all splits",
-      { getPlan: () => ({ segments: [] }), onProposal, onText, onUsage },
+      { getPlan: () => ({ segments: [] }), checkPlan: () => ({}), onProposal, onText, onUsage },
       send,
     );
 
@@ -133,20 +133,39 @@ describe("runTurn", () => {
     ]);
     const history: MessageParam[] = [];
     const onProposal = vi.fn();
-    await runTurn(history, "hi", { getPlan: () => ({}), onProposal }, send);
+    await runTurn(history, "hi", { getPlan: () => ({}), checkPlan: () => ({}), onProposal }, send);
     const results = history[2].content as Anthropic.Beta.BetaToolResultBlockParam[];
     expect(results.map((r) => [r.tool_use_id, r.is_error])).toEqual([
       ["a", true],
       ["b", true],
       ["c", true],
     ]);
+    expect(results[0].content).toContain("get_plan, check_plan, read_guide, propose_edits");
     expect(onProposal).not.toHaveBeenCalled();
+  });
+
+  it("answers check_plan with the plan review", async () => {
+    const { send } = scripted([
+      message([toolUse("c", "check_plan", {})], "tool_use"),
+      message([text("One stop is closed.")], "end_turn"),
+    ]);
+    const history: MessageParam[] = [];
+    const getPlan = vi.fn();
+    const onStatus = vi.fn();
+    const review = { status: "checked", warnings: 1 };
+    await runTurn(history, "Review my plan", { getPlan, checkPlan: () => review, onProposal: vi.fn(), onStatus }, send);
+    const [result] = history[2].content as Anthropic.Beta.BetaToolResultBlockParam[];
+    expect(result).toMatchObject({ type: "tool_result", tool_use_id: "c" });
+    expect(result.is_error).toBeUndefined();
+    expect(JSON.parse(result.content as string)).toEqual(review);
+    expect(getPlan).not.toHaveBeenCalled();
+    expect(onStatus).toHaveBeenCalledWith("Checking the plan…");
   });
 
   it("does not append a refused reply", async () => {
     const { send } = scripted([message([], "refusal")]);
     const history: MessageParam[] = [];
-    const r = await runTurn(history, "hi", { getPlan: () => ({}), onProposal: vi.fn() }, send);
+    const r = await runTurn(history, "hi", { getPlan: () => ({}), checkPlan: () => ({}), onProposal: vi.fn() }, send);
     expect(r.stopReason).toBe("refusal");
     expect(history).toHaveLength(1);
   });
@@ -154,7 +173,7 @@ describe("runTurn", () => {
   it("closes a tool call cut off by max_tokens", async () => {
     const { send } = scripted([message([toolUse("t", "get_plan", {})], "max_tokens")]);
     const history: MessageParam[] = [];
-    const r = await runTurn(history, "hi", { getPlan: () => ({}), onProposal: vi.fn() }, send);
+    const r = await runTurn(history, "hi", { getPlan: () => ({}), checkPlan: () => ({}), onProposal: vi.fn() }, send);
     expect(r.stopReason).toBe("max_tokens");
     expect(history.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
     expect((history[2].content as Anthropic.Beta.BetaToolResultBlockParam[])[0]).toMatchObject({
@@ -168,7 +187,7 @@ describe("runTurn", () => {
       message([toolUse(`t${k}`, "get_plan", {})], "tool_use"),
     );
     const { send, requests } = scripted(replies);
-    const r = await runTurn([], "hi", { getPlan: () => ({}), onProposal: vi.fn() }, send);
+    const r = await runTurn([], "hi", { getPlan: () => ({}), checkPlan: () => ({}), onProposal: vi.fn() }, send);
     expect(r.stopReason).toBe("max_iterations");
     expect(requests).toHaveLength(MAX_ITERATIONS);
   });
@@ -182,7 +201,7 @@ describe("runTurn", () => {
       return { status: "rejected", reason: "rider discarded" };
     };
     await expect(
-      runTurn(history, "hi", { getPlan: () => ({}), onProposal, signal: ctrl.signal }, send),
+      runTurn(history, "hi", { getPlan: () => ({}), checkPlan: () => ({}), onProposal, signal: ctrl.signal }, send),
     ).rejects.toBeInstanceOf(TurnAbortedError);
     // The tool call still has its result, so the history stays valid.
     expect(history.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
@@ -220,7 +239,7 @@ describe("model and effort", () => {
     ]);
     const history: MessageParam[] = [];
     const onProposal = vi.fn();
-    const res = await runTurn(history, "do it", { getPlan: () => ({}), onProposal }, send);
+    const res = await runTurn(history, "do it", { getPlan: () => ({}), checkPlan: () => ({}), onProposal }, send);
     expect(res.stopReason).toBe("schema_enforcement_failed");
     expect(res.text).toMatch(/Send it again/);
     expect(onProposal).not.toHaveBeenCalled();

@@ -54,6 +54,8 @@ export interface AssistantPanelProps {
   form: CourseForm;
   /** The get_plan result (built with buildPlanContext). */
   getPlanContext: () => unknown;
+  /** The check_plan result for the current plan. */
+  checkPlan: () => unknown;
   /** Field and calculation errors for a candidate form; [] = ok. */
   validate: (f: CourseForm) => string[];
   /** Totals / finish ETA for a candidate form, for the "applied" tool result. */
@@ -272,6 +274,7 @@ export default function AssistantPanel({
   onUnread,
   form,
   getPlanContext,
+  checkPlan,
   validate,
   summarize,
   onApply,
@@ -315,6 +318,8 @@ export default function AssistantPanel({
   formRef.current = form;
   const getPlanRef = useRef(getPlanContext);
   getPlanRef.current = getPlanContext;
+  const checkPlanRef = useRef(checkPlan);
+  checkPlanRef.current = checkPlan;
   const validateRef = useRef(validate);
   validateRef.current = validate;
   const openRef = useRef(open);
@@ -503,6 +508,7 @@ export default function AssistantPanel({
     try {
       const res = await turnRunner(historyRef.current, text, {
         getPlan: () => getPlanRef.current(),
+        checkPlan: () => checkPlanRef.current(),
         onProposal,
         onText: (t) => {
           if (gen === genRef.current) push({ kind: "assistant", text: t });
@@ -694,15 +700,17 @@ export default function AssistantPanel({
       {!keySaved ? (
         <div className="assistant-scroll">
           <p className="user-settings-hint">
-            The assistant can change your plan in bulk (for example, &ldquo;clear down time
-            and adjustment on all splits&rdquo;) and answer questions about the app. You
-            approve every change before it is applied.
+            The assistant can review your plan, change it in bulk (for example, &ldquo;clear
+            down time and adjustment on all splits&rdquo;) and answer questions about the app.
+            You approve every change before it is applied.
           </p>
           <ul className="assistant-key-facts">
             <li>It uses your own Anthropic API key, and Anthropic bills you for its use.</li>
             <li>
               A summary of your plan (segment, split and stop names, times and settings) is
-              sent to Anthropic with each request. GPX data is not.
+              sent to Anthropic with each request. GPX data is not. A plan review also sends
+              the opening hours of stops that are closed, or close to opening or closing, when
+              you arrive.
             </li>
             <li>A typical bulk edit costs a few cents.</li>
             <li>The key is kept in this browser only. Clear it in Settings at any time.</li>
