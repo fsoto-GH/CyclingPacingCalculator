@@ -39,7 +39,11 @@ import {
 import { makeDefaultSegment, makeDefaultSplit } from "../defaults";
 import { serializeCourse } from "../serialization";
 import { computeFieldErrors } from "../calculator/fieldErrors";
-import { withLookedUpCoords } from "../calculator/lookedUpCoords";
+import {
+  stopsToLookUp,
+  withFoundCoords,
+  withLookedUpCoords,
+} from "../calculator/lookedUpCoords";
 import { buildPlanCheck, type PlanCheck } from "../ai/planChecks";
 import { buildPlanContext, type AssistantSettings } from "../ai/planContext";
 import { REVIEW_LIMIT_DEFAULTS } from "../ai/reviewLimits";
@@ -84,7 +88,6 @@ import {
   getCachedGeocode,
   reverseGeocode,
   forwardGeocode,
-  parseHighPrecisionCoordinateAddress,
 } from "../calculator/geocode";
 import { saveGpx, loadGpx, clearGpx } from "../gpxStore";
 import SegmentFormComponent from "./SegmentForm";
@@ -1033,66 +1036,27 @@ export default function CourseForm() {
     />
   );
 
-  // ── Auto-geocode rest stop addresses that are missing coordinates ──────────
-  // Build a stable key from the subset of splits that need geocoding.  When
+  // ── Auto-geocode stop addresses that are missing coordinates ───────────────
+  // Build a stable key from the subset of stops that need geocoding.  When
   // the key changes we fire a sequential forward-geocode loop (respects the
   // built-in 1100 ms rate limiter in forwardGeocode).
-  const geocodeQueueKey = useMemo(() => {
-    const items: string[] = [];
-    form.segments.forEach((seg, si) => {
-      seg.splits.forEach((split, sj) => {
-        const rs = split.rest_stop;
-        if (!rs.enabled || !rs.address.trim()) return;
-        if (rs.lat != null || rs.lon != null) return;
-        if (parseHighPrecisionCoordinateAddress(rs.address)) return;
-        items.push(`${si}:${sj}:${rs.address.trim()}`);
-      });
-    });
-    return items.join("|");
-  }, [form.segments]);
+  const geocodeQueueKey = useMemo(
+    () =>
+      stopsToLookUp(form)
+        .map(({ si, sj, kind, address }) => `${si}:${sj}:${kind}:${address}`)
+        .join("|"),
+    [form.segments], // eslint-disable-line react-hooks/exhaustive-deps
+  );
 
   useEffect(() => {
     if (!geocodeQueueKey) return;
-    const toGeocode: { si: number; sj: number; address: string }[] = [];
-    form.segments.forEach((seg, si) => {
-      seg.splits.forEach((split, sj) => {
-        const rs = split.rest_stop;
-        if (!rs.enabled || !rs.address.trim()) return;
-        if (rs.lat != null || rs.lon != null) return;
-        if (parseHighPrecisionCoordinateAddress(rs.address)) return;
-        toGeocode.push({ si, sj, address: rs.address.trim() });
-      });
-    });
-    if (toGeocode.length === 0) return;
     let cancelled = false;
     (async () => {
-      for (const { si, sj, address } of toGeocode) {
+      for (const stop of stopsToLookUp(form)) {
         if (cancelled) break;
-        const result = await forwardGeocode(address);
+        const result = await forwardGeocode(stop.address);
         if (cancelled || !result) continue;
-        setForm((prev) => {
-          const nextSegs = prev.segments.map((seg, i) => {
-            if (i !== si) return seg;
-            return {
-              ...seg,
-              splits: seg.splits.map((split, j) => {
-                if (j !== sj) return split;
-                if (split.rest_stop.lat != null || split.rest_stop.lon != null)
-                  return split;
-                if (split.rest_stop.address.trim() !== address) return split;
-                return {
-                  ...split,
-                  rest_stop: {
-                    ...split.rest_stop,
-                    lat: result.lat,
-                    lon: result.lon,
-                  },
-                };
-              }),
-            };
-          });
-          return { ...prev, segments: nextSegs };
-        });
+        setForm((prev) => withFoundCoords(prev, stop, result));
       }
     })();
     return () => {

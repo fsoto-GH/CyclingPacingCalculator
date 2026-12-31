@@ -1557,6 +1557,11 @@ export default function SplitFormComponent({
                               alt: rs.alt,
                               lat: rs.lat,
                               lon: rs.lon,
+                              // Worked out from the location, so it goes with it.
+                              distance:
+                                rs.lat == null || rs.lon == null
+                                  ? ""
+                                  : intermediateStop.distance,
                               googlePlaceId: rs.googlePlaceId,
                               hoursCheckedAt: rs.hoursCheckedAt,
                               sameHoursEveryDay: rs.sameHoursEveryDay,

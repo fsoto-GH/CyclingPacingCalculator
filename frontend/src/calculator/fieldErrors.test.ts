@@ -250,6 +250,31 @@ describe("computeFieldErrors", () => {
     expect(e["seg0-split1-interm-rs-hours"]).toBe("Provide valid open hours");
   });
 
+  it("shows an intermediate stop's location problems on its address", () => {
+    const errors = (patch: Partial<SplitForm["intermediate_stop"]>) =>
+      computeFieldErrors(
+        course({
+          segments: [
+            segment({ splits: [split({ distance: "50", ...withStop("intermediate_stop", patch) })] }),
+          ],
+        }),
+      );
+    const address = "seg0-split0-interm-rs-address";
+    const nowhere = { lat: undefined, lon: undefined, distance: "" };
+
+    expect(errors({})).toEqual({});
+    expect(errors({ ...nowhere, address: "" })).toEqual({ [address]: "Required" });
+    expect(errors(nowhere)).toEqual({
+      [address]: expect.stringContaining("No map location for this address yet"),
+    });
+    expect(errors({ distance: "0.000" })).toEqual({
+      [address]: expect.stringContaining("at the start of the split"),
+    });
+    expect(errors({ distance: "50.5" })).toEqual({
+      [address]: expect.stringContaining("past the end of the split (50.00 mi)"),
+    });
+  });
+
   it("accepts default stop hours and 24:00 closing", () => {
     const e = computeFieldErrors(
       course({
