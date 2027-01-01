@@ -32,7 +32,6 @@ import {
   MapVisibilityInvalidator,
   makeRestStopIcon,
   ScrollWheelActivator,
-  useRestStopGeocode,
 } from "../calculator/mapUtils";
 import {
   MAP_TILE_LAYERS,
@@ -422,9 +421,6 @@ export default function TransitSegmentMap({
     if (restStopCoords) pins.push(restStopCoords);
     return pins;
   }, [startPoint, endPoint, restStopCoords]);
-
-  // Forward-geocode the rest stop address when coords are not yet set
-  useRestStopGeocode(restStop, onSelectStop);
 
   // ── Map bounds ─────────────────────────────────────────────────────────────
   const bounds = useMemo<LatLngBoundsExpression | null>(() => {

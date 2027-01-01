@@ -314,19 +314,23 @@ export function computeFieldErrors(f: CourseForm): Record<string, string> {
       if (split.intermediate_stop?.enabled) {
         const ip = `${pp}-interm-rs`;
         if (!split.intermediate_stop.name.trim()) e[`${ip}-name`] = "Required";
-        if (!split.intermediate_stop.address.trim())
-          e[`${ip}-address`] = "Required";
+        // The form has no distance field for this stop: its distance comes from
+        // its location, so a problem with it shows on the address.
         const hasCoords =
           Number.isFinite(split.intermediate_stop.lat) &&
           Number.isFinite(split.intermediate_stop.lon);
         const iDist = toNumber(split.intermediate_stop.distance);
-        if (!hasCoords && !split.intermediate_stop.distance.trim()) {
-          e[`${ip}-distance`] = "Required";
+        if (!split.intermediate_stop.address.trim()) {
+          e[`${ip}-address`] = "Required";
+        } else if (!hasCoords && !split.intermediate_stop.distance.trim()) {
+          e[`${ip}-address`] =
+            "No map location for this address yet. Check the address, pick the stop on the map, or enter its coordinates";
         } else if (
           split.intermediate_stop.distance.trim() &&
           (!Number.isFinite(iDist) || iDist <= 0)
         ) {
-          e[`${ip}-distance`] = "Must be > 0";
+          e[`${ip}-address`] =
+            "This location is at the start of the split. Choose one further along";
         } else {
           let iSplitLen = dist;
           let iDistForRangeCheck = iDist;
@@ -349,8 +353,8 @@ export function computeFieldErrors(f: CourseForm): Record<string, string> {
             Number.isFinite(iDistForRangeCheck) &&
             iDistForRangeCheck > iSplitLen
           ) {
-            e[`${ip}-distance`] =
-              `Must be within split distance (${iSplitLen.toFixed(2)} ${unit})`;
+            e[`${ip}-address`] =
+              `This location is past the end of the split (${iSplitLen.toFixed(2)} ${unit})`;
           }
         }
         if (

@@ -35,6 +35,7 @@ import {
 import { SteepBadge } from "./GradeTooltip";
 
 import { stopEtaInfo, type StopEtaInfo } from "../calculator/openingHours";
+import { unlinkGooglePlace } from "../calculator/stopResultFormat";
 import TimeInput from "./TimeInput";
 import RestStopFormComponent from "./RestStopForm";
 import type { RestStopForm } from "../types";
@@ -460,8 +461,9 @@ export default function SplitFormComponent({
     : null;
 
   const KM_PER_MI = 1.60934;
-  // Threshold: the intermediate stop feature requires > 20 mi (32.187 km) between endpoints
-  const INTERMEDIATE_MIN_KM = 32.187;
+  // An intermediate stop needs a split of at least 20 mi / 32 km. 20 mi is
+  // 32.1868 km here, so the limit is the rounder of the two.
+  const INTERMEDIATE_MIN_KM = 32;
 
   // Split distance in km from GPX profile (or approximated from user input)
   const splitDistKm = useMemo(() => {
@@ -1557,6 +1559,11 @@ export default function SplitFormComponent({
                               alt: rs.alt,
                               lat: rs.lat,
                               lon: rs.lon,
+                              // Worked out from the location, so it goes with it.
+                              distance:
+                                rs.lat == null || rs.lon == null
+                                  ? ""
+                                  : intermediateStop.distance,
                               googlePlaceId: rs.googlePlaceId,
                               hoursCheckedAt: rs.hoursCheckedAt,
                               sameHoursEveryDay: rs.sameHoursEveryDay,
@@ -1691,6 +1698,7 @@ export default function SplitFormComponent({
                     update({
                       intermediate_stop: {
                         ...intermediateStop,
+                        ...unlinkGooglePlace(intermediateStop),
                         enabled: true,
                         distance: formDist.toFixed(3),
                         address: `${lat.toFixed(6)}, ${lon.toFixed(6)}`,

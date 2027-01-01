@@ -96,6 +96,20 @@ export function googlePlaceUrl(placeId: string): string {
   return `https://www.google.com/maps/search/?api=1&query=bp&query_place_id=${placeId}`;
 }
 
+/**
+ * Cuts a stop's link to its Google place, for when it may no longer be the
+ * same place. The Alt URL goes only when it is a Google link the app filled
+ * in (even one left from an earlier place); one the rider entered stays.
+ */
+export function unlinkGooglePlace(
+  stop: Pick<RestStopForm, "googlePlaceId" | "alt">,
+): Partial<Pick<RestStopForm, "googlePlaceId" | "alt">> {
+  return {
+    ...(stop.googlePlaceId ? { googlePlaceId: undefined } : {}),
+    ...(stop.alt?.startsWith(googlePlaceUrl("")) ? { alt: "" } : {}),
+  };
+}
+
 /** Google Maps search near a point, for the list's Scout link. */
 export function scoutMapsUrl(
   textQuery: string | null,
@@ -187,10 +201,12 @@ export function needsHoursConfirm(a: NearbyAmenity): boolean {
 /**
  * The stop-form fields for a chosen result, passed to `apply`: right away
  * when the address is complete, after a reverse geocode when only the street
- * is known.
+ * is known. `current` is the stop it replaces, so a result that isn't from
+ * Google doesn't keep that stop's Google link.
  */
 export function applyAmenityAsStop(
   a: NearbyAmenity,
+  current: Pick<RestStopForm, "googlePlaceId" | "alt"> | null | undefined,
   apply: (patch: Partial<RestStopForm>) => void,
 ): void {
   const patch: Partial<RestStopForm> = {
@@ -199,7 +215,11 @@ export function applyAmenityAsStop(
     lat: a.lat,
     lon: a.lon,
     googlePlaceId: a.placeId ?? undefined,
-    ...(a.placeId ? { alt: googlePlaceUrl(a.placeId) } : {}),
+    ...(a.placeId
+      ? { alt: googlePlaceUrl(a.placeId) }
+      : current
+        ? unlinkGooglePlace(current)
+        : {}),
     hoursCheckedAt: new Date().toISOString(),
   };
   if (a.hours) {
