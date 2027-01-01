@@ -24,7 +24,7 @@ export interface StopTarget {
   icon: string;
   select: (patch: Partial<RestStopForm>) => void;
   /** The stop as set now: choosing a different place asks first. */
-  current?: CurrentStop | null;
+  current?: (CurrentStop & Pick<RestStopForm, "alt">) | null;
   /** The stop in a sentence, e.g. "rest stop". */
   noun?: string;
 }
@@ -84,7 +84,7 @@ export function useStopPicker(
     setFlash({ id: a.id, target: key });
     flashTimer.current = setTimeout(() => setFlash(null), 1500);
     mapRef.current?.flyTo([a.lat, a.lon], 14, { animate: false });
-    applyAmenityAsStop(a, target.select);
+    applyAmenityAsStop(a, target.current, target.select);
   }
 
   function pick(a: NearbyAmenity, key: StopTarget["key"]) {

@@ -5,6 +5,7 @@ import type { NearbyAmenity, WeekHours } from "./nearbyStops";
 import {
   applyAmenityAsStop,
   formatHoursCompact,
+  googlePlaceUrl,
   groupWeekHours,
   needsHoursConfirm,
   replacedStopName,
@@ -64,7 +65,7 @@ describe("needsHoursConfirm", () => {
 describe("applyAmenityAsStop", () => {
   it("applies a complete address right away", () => {
     const apply = vi.fn();
-    applyAmenityAsStop(amenity({ placeId: "abc" }), apply);
+    applyAmenityAsStop(amenity({ placeId: "abc" }), null, apply);
     expect(apply).toHaveBeenCalledTimes(1);
     expect(apply.mock.calls[0][0]).toMatchObject({
       name: "Shell", address: "1 Main St, St Ignace, MI", googlePlaceId: "abc",
@@ -74,15 +75,29 @@ describe("applyAmenityAsStop", () => {
   });
   it("looks up the town when only the street is known", async () => {
     const apply = vi.fn();
-    applyAmenityAsStop(amenity({ hasLocality: false }), apply);
+    applyAmenityAsStop(amenity({ hasLocality: false }), null, apply);
     expect(apply).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
     expect(apply.mock.calls[0][0].address).toBe("1 Main St, Mackinaw City, MI");
   });
   it("takes water as open all day", () => {
     const apply = vi.fn();
-    applyAmenityAsStop(amenity({ amenity: "drinking_water", streetLine: "", address: "" }), apply);
+    applyAmenityAsStop(amenity({ amenity: "drinking_water", streetLine: "", address: "" }), null, apply);
     expect(apply.mock.calls[0][0]).toMatchObject({ allDays: { mode: "24h" }, address: "45.800000, -84.700000" });
+  });
+  it.each([
+    ["the replaced stop's Google link", { googlePlaceId: "old", alt: googlePlaceUrl("old") }],
+    ["a Google link left from an earlier stop", { alt: googlePlaceUrl("older") }],
+  ])("clears %s when the result isn't from Google", (_, current) => {
+    const apply = vi.fn();
+    applyAmenityAsStop(amenity(), current, apply);
+    expect(apply.mock.calls[0][0].alt).toBe("");
+    expect(apply.mock.calls[0][0].googlePlaceId).toBeUndefined();
+  });
+  it("keeps an Alt URL the rider entered when the result isn't from Google", () => {
+    const apply = vi.fn();
+    applyAmenityAsStop(amenity(), { googlePlaceId: "old", alt: "https://example.com" }, apply);
+    expect(apply.mock.calls[0][0]).not.toHaveProperty("alt");
   });
 });
 

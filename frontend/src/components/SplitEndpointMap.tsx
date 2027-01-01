@@ -1262,7 +1262,7 @@ export default function SplitEndpointMap({
     keepResultsOnMoveRef.current = true;
     mapRef.current?.flyTo([a.lat, a.lon], 14, { animate: false });
     // Called once: at once, or after a reverse geocode fills the address.
-    applyAmenityAsStop(a, (patch) => onMoveEnd(km, patch));
+    applyAmenityAsStop(a, restStop, (patch) => onMoveEnd(km, patch));
   };
   const askStopHere = (a: NearbyAmenity) => {
     mapRef.current?.closePopup();

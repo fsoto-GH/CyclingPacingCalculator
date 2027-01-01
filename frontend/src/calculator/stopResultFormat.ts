@@ -97,17 +97,16 @@ export function googlePlaceUrl(placeId: string): string {
 }
 
 /**
- * Cuts a stop's link to its Google place, for when its address changes and the
- * place may no longer be the same one. The Alt URL goes only when it was that
- * place's Google link; one the rider entered stays.
+ * Cuts a stop's link to its Google place, for when it may no longer be the
+ * same place. The Alt URL goes only when it is a Google link the app filled
+ * in (even one left from an earlier place); one the rider entered stays.
  */
 export function unlinkGooglePlace(
   stop: Pick<RestStopForm, "googlePlaceId" | "alt">,
 ): Partial<Pick<RestStopForm, "googlePlaceId" | "alt">> {
-  if (!stop.googlePlaceId) return {};
   return {
-    googlePlaceId: undefined,
-    ...(stop.alt === googlePlaceUrl(stop.googlePlaceId) ? { alt: "" } : {}),
+    ...(stop.googlePlaceId ? { googlePlaceId: undefined } : {}),
+    ...(stop.alt?.startsWith(googlePlaceUrl("")) ? { alt: "" } : {}),
   };
 }
 
@@ -202,10 +201,12 @@ export function needsHoursConfirm(a: NearbyAmenity): boolean {
 /**
  * The stop-form fields for a chosen result, passed to `apply`: right away
  * when the address is complete, after a reverse geocode when only the street
- * is known.
+ * is known. `current` is the stop it replaces, so a result that isn't from
+ * Google doesn't keep that stop's Google link.
  */
 export function applyAmenityAsStop(
   a: NearbyAmenity,
+  current: Pick<RestStopForm, "googlePlaceId" | "alt"> | null | undefined,
   apply: (patch: Partial<RestStopForm>) => void,
 ): void {
   const patch: Partial<RestStopForm> = {
@@ -214,7 +215,11 @@ export function applyAmenityAsStop(
     lat: a.lat,
     lon: a.lon,
     googlePlaceId: a.placeId ?? undefined,
-    ...(a.placeId ? { alt: googlePlaceUrl(a.placeId) } : {}),
+    ...(a.placeId
+      ? { alt: googlePlaceUrl(a.placeId) }
+      : current
+        ? unlinkGooglePlace(current)
+        : {}),
     hoursCheckedAt: new Date().toISOString(),
   };
   if (a.hours) {
