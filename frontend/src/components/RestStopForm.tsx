@@ -11,6 +11,7 @@ import type { StopEtaInfo } from "../calculator/openingHours";
 import {
   formatHoursCompact,
   stopWeek,
+  unlinkGooglePlace,
 } from "../calculator/stopResultFormat";
 
 interface RestStopFormProps {
@@ -166,16 +167,28 @@ export default function RestStopFormComponent({
                 ) {
                   return;
                 }
-                update({ address: next, lat: parsed.lat, lon: parsed.lon });
+                update({
+                  address: next,
+                  lat: parsed.lat,
+                  lon: parsed.lon,
+                  ...(next.trim() !== value.address.trim()
+                    ? unlinkGooglePlace(value)
+                    : {}),
+                });
               }}
               onBlur={() => {
                 if (parseHighPrecisionCoordinateAddress(addressDraft)) return;
-                if (addressDraft !== value.address) {
-                  // Clear coords so map geocoding can refresh from the new address.
+                if (addressDraft.trim() === value.address.trim()) {
+                  // Only spaces changed: still the same place.
+                  setAddressDraft(value.address);
+                } else {
+                  // Clear coords so the new address gets looked up, and the
+                  // link to the Google place the old address came from.
                   update({
                     address: addressDraft,
                     lat: undefined,
                     lon: undefined,
+                    ...unlinkGooglePlace(value),
                   });
                 }
               }}

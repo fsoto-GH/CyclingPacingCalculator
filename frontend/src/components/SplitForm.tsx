@@ -35,6 +35,7 @@ import {
 import { SteepBadge } from "./GradeTooltip";
 
 import { stopEtaInfo, type StopEtaInfo } from "../calculator/openingHours";
+import { unlinkGooglePlace } from "../calculator/stopResultFormat";
 import TimeInput from "./TimeInput";
 import RestStopFormComponent from "./RestStopForm";
 import type { RestStopForm } from "../types";
@@ -1697,6 +1698,7 @@ export default function SplitFormComponent({
                     update({
                       intermediate_stop: {
                         ...intermediateStop,
+                        ...unlinkGooglePlace(intermediateStop),
                         enabled: true,
                         distance: formDist.toFixed(3),
                         address: `${lat.toFixed(6)}, ${lon.toFixed(6)}`,

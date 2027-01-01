@@ -96,6 +96,21 @@ export function googlePlaceUrl(placeId: string): string {
   return `https://www.google.com/maps/search/?api=1&query=bp&query_place_id=${placeId}`;
 }
 
+/**
+ * Cuts a stop's link to its Google place, for when its address changes and the
+ * place may no longer be the same one. The Alt URL goes only when it was that
+ * place's Google link; one the rider entered stays.
+ */
+export function unlinkGooglePlace(
+  stop: Pick<RestStopForm, "googlePlaceId" | "alt">,
+): Partial<Pick<RestStopForm, "googlePlaceId" | "alt">> {
+  if (!stop.googlePlaceId) return {};
+  return {
+    googlePlaceId: undefined,
+    ...(stop.alt === googlePlaceUrl(stop.googlePlaceId) ? { alt: "" } : {}),
+  };
+}
+
 /** Google Maps search near a point, for the list's Scout link. */
 export function scoutMapsUrl(
   textQuery: string | null,
