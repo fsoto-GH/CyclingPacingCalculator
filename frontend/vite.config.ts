@@ -138,8 +138,8 @@ export default defineConfig({
     exclude: ["fuel-hydration-scheduler", "fuel-hydration-scheduler/document"],
   },
   server: {
-    // For trying the dev server on a phone over Tailscale (npm run dev:phone).
-    allowedHosts: [".ts.net"],
+    // For trying the dev server on a phone over Tailscale or VS Code's ports.
+    allowedHosts: [".ts.net", ".devtunnels.ms"],
     proxy: {
       "/v1": {
         target: "http://localhost:8000",
