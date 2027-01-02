@@ -1,6 +1,6 @@
 """
 Race Plan CRUD routes:
-  GET    /v1/cycling/race_plan        → list current user's plans
+  GET    /v1/cycling/race_plan        → list current user's plans, without payloads
   POST   /v1/cycling/race_plan        → create a plan
   GET    /v1/cycling/race_plan/{id}   → get a plan (owner or public)
   PUT    /v1/cycling/race_plan/{id}   → update a plan (owner only)
@@ -12,7 +12,8 @@ from typing import Any, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy import func, update
+from sqlalchemy.orm import Session, selectinload, undefer
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from pacing.api.auth.deps import CurrentUser, get_current_user, get_optional_user
@@ -20,6 +21,7 @@ from pacing.api.config import settings
 from pacing.api.database import get_db
 from pacing.api.models.race_plan import RacePlan
 from pacing.api.models.realtime_ride import RealtimeRide
+from pacing.api.routes.cycling.race_plan import summary
 from pacing.api.routes.cycling.ride_snapshot import (
     check_snapshot,
     place_of,
@@ -54,9 +56,13 @@ class RideChange(BaseModel):
 
 
 class RacePlanUpdate(BaseModel):
+    """What is left out stays as it is. So does a null, except that a null
+    description clears it."""
+
     name: Optional[str] = None
     description: Optional[str] = None
     is_public: Optional[bool] = None
+    is_pinned: Optional[bool] = None
     payload: Optional[Any] = None
     # Needed with a payload when the plan has a ride.
     ride: Optional[RideChange] = None
@@ -64,9 +70,13 @@ class RacePlanUpdate(BaseModel):
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
-def _get_plan_or_404(plan_id: str, db: Session, *, lock: bool = False) -> RacePlan:
+def _get_plan_or_404(
+    plan_id: str, db: Session, *, lock: bool = False, with_payload: bool = False
+) -> RacePlan:
     """`lock` holds the row until commit, always before the ride's."""
     query = db.query(RacePlan).filter(RacePlan.id == plan_id)
+    if with_payload:
+        query = query.options(undefer(RacePlan.payload))
     plan = (query.with_for_update() if lock else query).first()
     if not plan:
         raise HTTPException(
@@ -133,6 +143,42 @@ def _assert_owner(plan: RacePlan, user: CurrentUser) -> None:
         )
 
 
+def _list_item(plan: RacePlan, plan_summary: Optional[dict]) -> dict:
+    """The plan as its owner's list shows it."""
+    return {
+        **plan.to_dict(),
+        "is_pinned": plan.is_pinned,
+        "summary": plan_summary,
+    }
+
+
+def _make_summaries(plan_ids: list[str], db: Session) -> dict[str, dict]:
+    """Make and store the summaries of plans without a current one. The caller
+    commits."""
+    made = {}
+    # One at a time, as a page of payloads may not fit in memory. In order, so
+    # two lists at once can't deadlock.
+    for plan_id in sorted(plan_ids):
+        row = (
+            db.query(RacePlan.payload, RacePlan.updated_at)
+            .filter(RacePlan.id == plan_id)
+            .first()
+        )
+        if not row:  # deleted just now
+            continue
+        payload, updated_at = row
+        made[plan_id] = summary.to_store(payload)
+        db.execute(
+            update(RacePlan)
+            # A save since the payload was read has stored a newer summary.
+            .where(RacePlan.id == plan_id, RacePlan.updated_at == updated_at)
+            # Set to itself, or onupdate would move it on.
+            .values(summary=made[plan_id], updated_at=RacePlan.updated_at)
+            .execution_options(synchronize_session=False)
+        )
+    return made
+
+
 def _plan_ride(plan_id: str, db: Session, *, lock: bool = False) -> Optional[RealtimeRide]:
     """The plan's ride. `lock` holds it until commit, so no time can be logged
     between checking the logged times and changing the ride."""
@@ -190,16 +236,19 @@ def list_race_plans(
     current_user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Return paginated race plans owned by the current user, optionally filtered by name."""
-    from sqlalchemy import func
+    """Return paginated race plans owned by the current user, optionally filtered by name.
+
+    They come with a summary instead of the payload."""
     query = db.query(RacePlan).filter(RacePlan.user_id == current_user.id)
     if q:
         query = query.filter(func.lower(RacePlan.name).contains(q.lower()))
-    total = query.count()
+    # Not query.count(), which selects every column, payload included.
+    total = query.with_entities(func.count(RacePlan.id)).scalar()
     page = max(1, page)
     per_page = max(1, min(per_page, 100))
     items = (
-        query.order_by(RacePlan.updated_at.desc())
+        # By id too, or plans of the same time could trade places between pages.
+        query.order_by(RacePlan.updated_at.desc(), RacePlan.id)
         .offset((page - 1) * per_page)
         .limit(per_page)
         .all()
@@ -215,12 +264,26 @@ def list_race_plans(
         ride = rides.get(plan.id)
         return ride and ride.to_summary_dict(len(ride.logged_checkins))
 
-    return {
-        "items": [{**p.to_dict(), "ride": ride_of(p)} for p in items],
+    made = _make_summaries(
+        [p.id for p in items if not summary.is_current(p.summary)], db
+    )
+
+    def summary_of(plan: RacePlan) -> Optional[dict]:
+        stored = made.get(plan.id) or plan.summary
+        # Neither is current if the plan was deleted just now.
+        return stored["data"] if summary.is_current(stored) else None
+
+    result = {
+        "items": [
+            {**_list_item(p, summary_of(p)), "ride": ride_of(p)} for p in items
+        ],
         "total": total,
         "page": page,
         "per_page": per_page,
     }
+    if made:
+        db.commit()  # last, because it expires the plans
+    return result
 
 
 @router.post("", response_model=dict, status_code=status.HTTP_201_CREATED)
@@ -236,11 +299,12 @@ def create_race_plan(
         description=body.description,
         is_public=body.is_public,
         payload=body.payload,
+        summary=summary.to_store(body.payload),
     )
     db.add(plan)
     db.commit()
     db.refresh(plan)
-    return plan.to_dict()
+    return _list_item(plan, plan.summary["data"])
 
 
 @router.get("/{plan_id}", response_model=dict)
@@ -249,14 +313,14 @@ def get_race_plan(
     current_user: Optional[CurrentUser] = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ):
-    plan = _get_plan_or_404(plan_id, db)
+    plan = _get_plan_or_404(plan_id, db, with_payload=True)
     if not plan.is_public:
         if not current_user or current_user.id != plan.user_id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="This race plan is private",
             )
-    return plan.to_dict()
+    return {**plan.to_dict(), "payload": plan.payload}
 
 
 @router.put("/{plan_id}", response_model=dict)
@@ -269,7 +333,10 @@ def update_race_plan(
     """Update a plan, and its Realtime ride with it: both are saved or neither.
 
     A new payload for a plan with a ride needs `ride`, or is a 409. Without the
-    Realtime flag the rider can't see the ride, so it is left alone."""
+    Realtime flag the rider can't see the ride, so it is left alone.
+
+    Making a plan public or private, or pinning it, isn't an edit: updated_at
+    stays."""
     if body.payload is not None:
         _check_payload_size(body.payload)
     plan = _get_plan_or_404(plan_id, db, lock=True)
@@ -278,18 +345,31 @@ def update_race_plan(
     ride = _plan_ride(plan_id, db, lock=True) if with_ride else None
     if ride:
         _change_ride(ride, body.ride, db)
+    edits: dict[str, Any] = {}
     if body.name is not None:
-        plan.name = body.name
-    if body.description is not None:
-        plan.description = body.description
+        edits["name"] = body.name
+    if "description" in body.model_fields_set:
+        edits["description"] = body.description
+    if body.payload is not None:
+        edits["payload"] = body.payload
+    elif body.name is not None and isinstance(plan.payload, dict):
+        # Opening a plan takes its name from the payload.
+        edits["payload"] = {**plan.payload, "name": body.name}
+    edited = any(getattr(plan, field) != value for field, value in edits.items())
+    for field, value in edits.items():
+        setattr(plan, field, value)
+    if "payload" in edits or not summary.is_current(plan.summary):
+        plan.summary = summary.to_store(plan.payload)
     if body.is_public is not None:
         plan.is_public = body.is_public
-    if body.payload is not None:
-        plan.payload = body.payload
+    if body.is_pinned is not None:
+        plan.is_pinned = body.is_pinned
+    if not edited:
+        plan.updated_at = RacePlan.updated_at  # itself, or onupdate would move it on
     db.commit()
     db.refresh(plan)
     ride = _plan_ride(plan_id, db) if with_ride else None
-    return {**plan.to_dict(), "ride": ride and ride.to_dict()}
+    return {**_list_item(plan, plan.summary["data"]), "ride": ride and ride.to_dict()}
 
 
 @router.delete("/{plan_id}", status_code=status.HTTP_204_NO_CONTENT)

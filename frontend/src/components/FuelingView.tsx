@@ -536,7 +536,7 @@ function FuelingSplit({
             {hasPlan && (
               <button
                 type="button"
-                className="ghost-btn fueling-remove-btn"
+                className="ghost-btn ghost-btn--danger"
                 onClick={onRemove}
               >
                 Remove plan

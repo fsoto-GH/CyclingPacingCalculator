@@ -795,11 +795,6 @@ h1 {
   margin-bottom: 0.75rem;
 }
 
-.ride-tab .ghost-btn:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
 .ride-tab .ride-empty .ride-blocked {
   margin: 0.5rem auto 0;
 }
@@ -4387,15 +4382,42 @@ h4 {
   background: transparent;
   border: 1px solid #4361ee;
   border-radius: 4px;
-  color: #4361ee;
+  /* Lighter than the border: #4361ee is too dark to read as text. */
+  color: #a5b4fc;
   font-size: 0.82rem;
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
   white-space: nowrap;
 }
 
-.ghost-btn:hover {
+.ghost-btn:where(:not(:disabled)):hover {
   background: #4361ee;
+  color: #fff;
+}
+
+.ghost-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* The main choice beside other ghost buttons. */
+.ghost-btn--primary {
+  background: #4361ee;
+  color: #fff;
+}
+
+.ghost-btn--primary:where(:not(:disabled)):hover {
+  background: #3a56d4;
+}
+
+.ghost-btn--danger {
+  border-color: #7f1d1d;
+  color: #f87171;
+}
+
+.ghost-btn--danger:where(:not(:disabled)):hover {
+  background: #450a0a;
+  border-color: #f87171;
   color: #fff;
 }
 
@@ -7360,6 +7382,22 @@ dialog {
 /* ── Confirm / alert modal ── */
 .confirm-modal {
   max-width: 420px;
+}
+
+/* A long name wraps beside the ✕, not onto a line above it. */
+.confirm-modal .legend-header {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.confirm-modal .legend-header h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.confirm-modal .legend-close {
+  flex: none;
 }
 
 .confirm-modal__message {
@@ -11835,18 +11873,6 @@ path.polyline-clickable {
   flex-wrap: wrap;
 }
 
-.race-plan-name-input,
-.race-plan-rename-input {
-  flex: 1;
-  min-width: 140px;
-  padding: 0.4rem 0.7rem;
-  border-radius: 8px;
-  border: 1px solid #334155;
-  background: #0f172a;
-  color: #e2e8f0;
-  font-size: 0.88rem;
-}
-
 .race-plan-public-label {
   font-size: 0.82rem;
   color: #94a3b8;
@@ -11855,60 +11881,6 @@ path.polyline-clickable {
   display: flex;
   align-items: center;
   gap: 0.3rem;
-}
-
-.race-plan-title {
-  cursor: default;
-}
-
-.race-plan-description {
-  font-size: 0.8rem;
-  color: #64748b;
-  margin: 0.15rem 0 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 28rem;
-  cursor: default;
-}
-
-.race-plan-updated {
-  cursor: default;
-  border-bottom: 1px dashed transparent;
-  transition: border-color 0.15s, color 0.15s;
-}
-
-.race-plan-updated:hover {
-  color: #e2e8f0;
-  border-bottom-color: #475569;
-}
-
-.race-plan-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.race-plan-delete-btn,
-.fueling-remove-btn {
-  color: #f87171;
-  border-color: #7f1d1d;
-}
-
-.race-plan-delete-btn:hover,
-.fueling-remove-btn:hover {
-  background: #450a0a;
-  border-color: #f87171;
-  color: #fff;
-}
-
-.race-plan-inline-btn {
-  background: none;
-  border: none;
-  color: #64748b;
-  font-size: 0.78rem;
-  cursor: pointer;
-  padding: 0;
 }
 
 /* -- Course description field --------------------------------------------- */
@@ -11948,10 +11920,6 @@ path.polyline-clickable {
 }
 
 
-.race-plan-inline-btn:hover {
-  color: #cbd5e1;
-}
-
 /* ── Race Plans modal specific ────────────────────────────────────────────── */
 
 .race-plan-modal {
@@ -11964,74 +11932,357 @@ path.polyline-clickable {
   flex: 1 1 0;
 }
 
-/* Search form in modal header */
-.race-plan-search-form {
+.race-plan-modal[open] {
   display: flex;
-  align-items: center;
-  gap: 0.4rem;
+  flex-direction: column;
 }
 
-.race-plan-search-input {
+.plan-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.6rem;
+  padding: 0.65rem 1.25rem 0.25rem;
+}
+
+.plan-search {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.plan-filters {
+  flex: 0 0 100%;
+  min-width: 0;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.plan-filters > select {
+  min-width: 0;
+}
+
+.plan-toolbar .plan-filter--on {
+  border-color: #4361ee;
+  color: #fff;
+}
+
+.plan-count {
+  display: flex;
+  gap: 0.6rem;
+  margin: 0.4rem 0 0;
+  font-size: 0.8rem;
+  color: #a3aebd;
+}
+
+.plan-count .link-btn {
+  color: #93c5fd;
+}
+
+.plan-search > i {
+  position: absolute;
+  left: 0.7rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #94a3b8;
+  font-size: 0.8rem;
+  pointer-events: none;
+}
+
+.plan-toolbar input,
+.plan-toolbar select,
+.plan-rename input {
+  box-sizing: border-box;
+  height: 2.1rem;
   background: #2a2a2a;
   border: 1px solid #3a3a3a;
   border-radius: 5px;
   color: #e2e8f0;
+  font: inherit;
   font-size: 0.82rem;
-  padding: 0.3rem 0.6rem;
-  width: 14rem;
-  transition: border-color 0.15s;
+  padding: 0 0.6rem;
 }
 
-.race-plan-search-input::placeholder {
-  color: #4a5568;
+.plan-search input {
+  width: 100%;
+  padding-left: 2rem;
 }
 
-.race-plan-search-input:focus {
+.plan-search input::placeholder {
+  color: #8b98ab;
+}
+
+.plan-toolbar input:focus,
+.plan-toolbar select:focus,
+.plan-rename input:focus {
   outline: none;
   border-color: #4361ee;
 }
 
-/* Pagination footer */
-.race-plan-pagination {
+.race-plan-modal .race-plan-modal-body {
+  padding-top: 0.35rem;
+}
+
+/* Stays in sight when the plan it is about is far down the list. */
+.race-plan-modal-body > .field-error-msg {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 0.4rem 0;
+  background: #1e1e1e;
+}
+
+.plan-load-failed {
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: 0.75rem;
-  padding: 0.6rem 1.25rem;
-  border-top: 1px solid #3a3a3a;
-  flex-shrink: 0;
+  margin: 0.4rem 0;
+  color: #fca5a5;
 }
 
-.race-plan-page-btn {
-  background: none;
-  border: 1px solid #3a3a3a;
-  border-radius: 5px;
-  color: #94a3b8;
-  cursor: pointer;
-  padding: 0.3rem 0.7rem;
-  font-size: 0.85rem;
-  transition: background 0.15s, color 0.15s, border-color 0.15s;
-}
-
-.race-plan-page-btn:hover:not(:disabled) {
-  background: #2e2e2e;
-  border-color: #60a5fa;
-  color: #e2e8f0;
-}
-
-.race-plan-page-btn:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
-
-.race-plan-page-info {
+.plan-group-title {
+  margin: 0.65rem 0 0.35rem;
   font-size: 0.82rem;
-  color: #94a3b8;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+.plan-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-group-title + .plan-list {
+  margin-bottom: 0.25rem;
+}
+
+.plan-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.5rem 0.5rem 0.6rem;
+  background: #252525;
+  border: 1px solid #3a3a3a;
+  border-radius: 6px;
+}
+
+.plan-row--open {
+  border-color: #4361ee;
+}
+
+.plan-date {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: 2.75rem;
+  text-align: center;
+  font-family: var(--font-display);
+  line-height: 1.05;
+}
+
+.plan-date > span {
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: #a3aebd;
+}
+
+.plan-date > strong {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.plan-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.plan-name {
+  flex: 0 0 100%;
+  min-width: 0;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+/* In the corner, where it takes no room from the name. */
+.plan-pin {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.45rem;
+  font-size: 0.7rem;
+  color: #a3aebd;
+  pointer-events: none;
+}
+
+.plan-chips {
+  flex: 0 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.4rem;
+  margin: 0.1rem 0;
+}
+
+.plan-chips:empty {
+  display: none;
+}
+
+.plan-chip {
+  padding: 0 0.45rem;
+  border-radius: 4px;
+  background: #363636;
+  color: #cbd5e1;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.55;
   white-space: nowrap;
 }
 
-.race-plan-page-total {
-  color: #475569;
+.plan-chip--open {
+  background: var(--nav-accent-dim);
+  color: #93c5fd;
+}
+
+.plan-chip--warn {
+  background: var(--nav-amber-dim);
+  color: #fbbf24;
+}
+
+.plan-chip--done {
+  background: rgba(52, 168, 104, 0.16);
+  color: #86efac;
+}
+
+.plan-facts,
+.plan-description {
+  flex: 0 0 100%;
+  min-width: 0;
+  font-size: 0.8rem;
+  color: #a3aebd;
+}
+
+.plan-description {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plan-rename {
+  flex: 0 0 100%;
+  display: flex;
+  gap: 0.4rem;
+}
+
+.plan-rename input {
+  flex: 1;
+  min-width: 0;
+}
+
+.plan-more-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.plan-more-btn {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 4px;
+  color: #a3aebd;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.plan-more-btn:hover:not(:disabled),
+.plan-more-btn[aria-expanded="true"] {
+  background: #333;
+  color: #fff;
+}
+
+.plan-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+}
+
+.plan-menu {
+  position: fixed;
+  z-index: 3;
+  width: 11.5rem;
+  padding: 4px;
+  background: #1c1f24;
+  border: 1px solid #343b45;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+/* The plan's details are for the phone's sheet: here its row is in sight. */
+.plan-menu-head {
+  display: none;
+}
+
+.plan-menu .hdr-overflow-item {
+  width: 100%;
+  min-height: 36px;
+  font-size: 0.85rem;
+}
+
+.plan-menu .hdr-overflow-item > i {
+  width: 1rem;
+  text-align: center;
+}
+
+.plan-menu .plan-menu-item--danger {
+  margin-top: 4px;
+  color: #fca5a5;
+}
+
+.plan-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 4rem 0;
+  text-align: center;
+  color: #cbd5e1;
+}
+
+.plan-empty p {
+  margin: 0 0 0.5rem;
+}
+
+.plan-empty > div {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.plan-notice {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 1rem;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  padding: 0 1rem;
+  pointer-events: none;
+}
+
+.plan-notice > span {
+  padding: 0.45rem 0.85rem;
+  background: #333;
+  border: 1px solid #4a4a4a;
+  border-radius: 6px;
+  font-size: 0.82rem;
 }
 
 /* ── Dirty-state indicator ────────────────────────────────────────────────── */
@@ -15620,5 +15871,170 @@ html.assistant-resizing * {
 
   .an-undo-btn.ride-undo-btn {
     height: 40px;
+  }
+
+  /* ── 9. My Plans: full screen; a tap on a row opens it, ⋮ is a sheet ── */
+  .legend-modal.race-plan-modal {
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .race-plan-modal .legend-header {
+    padding: calc(0.5rem + env(safe-area-inset-top, 0px)) 0.4rem 0.5rem 1rem;
+  }
+
+  .race-plan-modal .legend-close {
+    width: 44px;
+    height: 44px;
+  }
+
+  .plan-toolbar {
+    padding-inline: 1rem;
+  }
+
+  .plan-toolbar input,
+  .plan-toolbar select,
+  .plan-rename input {
+    height: 44px;
+    font-size: 16px;
+  }
+
+  .race-plan-modal .race-plan-modal-body {
+    padding-inline: 1rem;
+    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .plan-row {
+    gap: 0.6rem;
+    padding: 0.55rem 0 0.55rem 0.4rem;
+  }
+
+  .plan-filters > select {
+    flex: 1 1 0;
+  }
+
+  .plan-count .link-btn {
+    margin: -0.75rem 0;
+    padding: 0.75rem 0.5rem;
+  }
+
+  .plan-name {
+    font-size: 1rem;
+    line-height: 1.35;
+  }
+
+  .plan-facts {
+    font-size: 0.86rem;
+  }
+
+  .plan-row .plan-description {
+    display: none;
+  }
+
+  .plan-rename {
+    flex-wrap: wrap;
+    padding-right: 0.5rem;
+  }
+
+  .plan-rename input {
+    flex: 0 0 100%;
+  }
+
+  .plan-rename .ghost-btn,
+  .plan-empty .ghost-btn,
+  .plan-load-failed .ghost-btn {
+    min-height: 44px;
+  }
+
+  /* Over the whole row, under its ⋮. */
+  .race-plan-modal .plan-open-btn,
+  .race-plan-modal .plan-open-btn:disabled {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+  }
+
+  .plan-row:has(.plan-open-btn:active) {
+    background: #2e2e2e;
+  }
+
+  .plan-row:has(.plan-open-btn:focus-visible) {
+    outline: 2px solid #60a5fa;
+  }
+
+  .plan-more-btn {
+    position: relative;
+    width: 44px;
+    height: 44px;
+  }
+
+  .plan-menu-backdrop {
+    background: rgba(0, 0, 0, 0.6);
+  }
+
+  /* !important: over the place by the button, which is set inline. */
+  .plan-menu {
+    top: auto !important;
+    left: 0 !important;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    max-height: 85dvh;
+    overflow-y: auto;
+    padding: 1rem 0 calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    border-width: 1px 0 0;
+    border-radius: 12px 12px 0 0;
+  }
+
+  .plan-menu-head {
+    display: block;
+    padding: 0 1.1rem 0.9rem;
+    margin-bottom: 0.4rem;
+    border-bottom: 1px solid #343b45;
+    overflow-wrap: anywhere;
+  }
+
+  .plan-menu-head > strong {
+    font-size: 1.15rem;
+    line-height: 1.3;
+  }
+
+  .plan-menu-head > p {
+    margin: 0.2rem 0 0;
+    font-size: 0.86rem;
+    color: #cbd5e1;
+  }
+
+  .plan-menu-head > .plan-menu-warning {
+    margin-top: 0.5rem;
+    color: #fbbf24;
+  }
+
+  .race-plan-modal .plan-menu-head > .ghost-btn {
+    width: 100%;
+    min-height: 46px;
+    margin-top: 0.9rem;
+    font-size: 1rem;
+  }
+
+  .plan-menu .hdr-overflow-item {
+    min-height: 48px;
+    padding: 0 1.1rem;
+    border-radius: 0;
+    font-size: 1rem;
+    gap: 0.8rem;
+  }
+
+  .plan-notice {
+    bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .confirm-modal__actions {
+    flex-wrap: wrap;
   }
 }

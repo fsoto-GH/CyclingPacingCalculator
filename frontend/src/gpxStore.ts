@@ -67,6 +67,19 @@ export async function loadGpx(key: string = KEY): Promise<GpxRecord | null> {
   });
 }
 
+/** Names of the GPX files kept in this browser. */
+export async function listGpxNames(): Promise<Set<string>> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, "readonly");
+    const req = tx.objectStore(STORE).getAllKeys();
+    req.onsuccess = () =>
+      resolve(new Set(req.result.map(String).filter((key) => key !== KEY)));
+    req.onerror = () => reject(req.error);
+    tx.oncomplete = () => db.close();
+  });
+}
+
 /** Remove the stored GPX record. */
 export async function clearGpx(): Promise<void> {
   const db = await openDb();

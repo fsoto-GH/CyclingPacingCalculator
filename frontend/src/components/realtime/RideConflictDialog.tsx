@@ -46,7 +46,7 @@ export default function RideConflictDialog({
         </button>
         <button
           type="button"
-          className="ghost-btn race-plan-delete-btn"
+          className="ghost-btn ghost-btn--danger"
           onClick={onErase}
           disabled={busy}
         >

@@ -76,3 +76,22 @@ The tab hides the course map. In this order:
 - A view-only link for the crew.
 - Weather on the next-stop card.
 - ETAs from the rider's actual pace instead of the plan moved by the delay.
+
+## Style clean-up: a 60-30-10 colour scheme
+
+Give the whole site one palette: about 60% background, 30% surfaces and
+secondary controls, 10% accent. Today `frontend/src/App.css` has about 270
+different hex colours, and most are written in place, not as variables.
+
+Things to look into when it's picked up:
+
+- Name the colours as CSS variables by what they're for (background, surface,
+  border, text, muted text, accent, danger), then replace the hex values. The
+  `--nav-*` variables only cover part of the site.
+- Pick one accent. `#4361ee`, `#3b8cf0`, `#60a5fa` and `#6b8aff` all do that job
+  now.
+- Merge the button styles. `.ghost-btn` (with `--primary` and `--danger`) is
+  shared, but `.action-btn-*`, `.fnm-btn-*`, `.an-btn-ghost`, `.nsb-search-btn`
+  and `.confirm-modal__confirm-btn` each set their own colours.
+- Check text contrast: at least 4.5:1. `#4361ee` is too dark for text, and is
+  still used that way by `.legend-subheading` and `.map-loading`.

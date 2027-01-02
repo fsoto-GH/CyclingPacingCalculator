@@ -5,7 +5,7 @@
  * server plus times that this device hasn't sent yet. The server checks it
  * again, as another device may log a time or start a ride in between.
  */
-import { updateRacePlan, type RacePlanFull, type RideChange } from "../api";
+import { updateRacePlan, type RacePlanSummary, type RideChange } from "../api";
 import {
   comparePlans,
   lastLogged,
@@ -152,7 +152,7 @@ async function currentRide(userId: string, planId: string): Promise<RideView | n
  */
 export async function updatePlanWithRide(
   update: PlanUpdate,
-): Promise<{ plan: RacePlanFull; notes: RideNote[] }> {
+): Promise<{ plan: RacePlanSummary; notes: RideNote[] }> {
   const { planId, patch, userId } = update;
   if (!userId) {
     const { plan } = await updateRacePlan(planId, patch);
