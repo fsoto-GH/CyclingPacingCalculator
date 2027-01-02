@@ -745,11 +745,11 @@ In rural areas *residential* is often a gravel county road, which is why the app
         body: `
 The collapsible **Course Map** shows the route coloured by segment; parts not yet covered by a split are light gray. Each segment's colour also marks its collapse icon and its range in the elevation profile.
 
-- The **legend** is clickable: a segment zooms the map and the elevation profile to it; clicking it again resets the elevation zoom.
+- The **legend** is clickable: a segment zooms the map and the elevation profile to it; clicking it again returns to the full course.
 - Rest stop markers are {{color #a855f7 purple}} and hidden by default; use the **Rest Stops** toggle to show them.
-- Clicking a split endpoint opens a popup; **Go to split** ({{icon fas fa-arrow-down}}) jumps to that split's form.
+- Clicking a split endpoint opens a popup; **Go to split** ({{icon fas fa-arrow-down}}) jumps to that split's form, or to its results on the Race Sheet tab. From the Fueling tab it opens the Course tab.
 - **Distance markers** ({{icon fa-solid fa-map-location-dot}} toggles them) label the route at round distances from the course start, with arrows between them showing the direction of travel. Their spacing follows what's on screen: zoomed out you might see every 100 mi, zoomed in every mile or tenth of a mile, so neighbouring labels stay about the same distance apart. On a twisty stretch they space out further, and a label that would cover a pin or one of the map's buttons moves beside it, or is left out when there's no room. Split and transit maps use the same markers, showing course distances within their own stretch.
-- Buttons zoom to the course start, the last configured split, or the end of the GPX; **Reset view** returns to the full course; the map style picker changes the base map.
+- Buttons zoom to the course start, the last configured split, or the end of the GPX; **Reset view** returns the map, the charts and the legend to the full course; the map style picker changes the base map.
 - After **Forecast** loads weather, the map shows wind arrows along the route and a chart of **Temp**, **Wind** and **Cover** (cloud) over time, with day, segment, sunrise and sunset lines. Hover the chart to see the point on the map.
 - Sunrise and sunset are worked out on your device for where you'll be at the time, along your planned pace and stops, not taken from the forecast. They're about a minute accurate, and right across time zones: the chart shows them in the course's time zone.
 
@@ -766,7 +766,7 @@ Base maps: Standard, Topographic, CyclOSM, Carto Dark Matter and Carto Positron 
 A full-course elevation chart appears below the map, with each segment's range in its colour.
 
 - **Zoom** — click the chart to zoom to that split's range; the title updates (e.g. *Elevation: Segment 1 › Split 2*). Clicking a segment in the map legend also zooms.
-- **{{icon fas fa-undo}} Reset** returns to the full course.
+- **{{icon fas fa-undo}} Reset** returns the charts and the map to the full course, the same as **Reset view** on the map.
 `,
       },
       {

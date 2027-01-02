@@ -484,6 +484,15 @@ function ProjectionSegment({
     };
   }, [expandSignal, expandSplitIdx, isTransitSegment]);
 
+  // Clear the split-expand signal once the splits have read it (children's
+  // effects run first), so reopening this segment doesn't jump there again.
+  useEffect(() => {
+    if (targetSplitSignal > 0) {
+      setTargetSplitSignal(0);
+      setTargetSplitIdx(-1);
+    }
+  }, [targetSplitSignal]);
+
   useEffect(() => {
     return () => {
       if (transitPulseTimerRef.current !== null) {

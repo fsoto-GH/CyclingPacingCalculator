@@ -97,6 +97,7 @@ import type { SplitPanelTab } from "./SplitForm";
 import InsertZone from "./InsertZone";
 import { GradeDistributionBar } from "./GradeTooltip";
 import SplitMetricsChart from "./SplitMetricsChart";
+import type { ZoomTarget } from "./CourseMap";
 const CourseMap = lazy(() => import("./CourseMap"));
 
 /** Thin wrapper that defers the two props that change on every keystroke so
@@ -1003,6 +1004,8 @@ export default function CourseForm() {
         rev: (prev?.rev ?? 0) + 1,
         tab,
       }));
+      // Fueling has no split forms to go to; the Course tab does.
+      setActiveTab((t) => (t === "fueling" ? "course" : t));
       // Jump to the page that contains the target segment.
       setSegPage(Math.floor(segIdx / segPageSizeRef.current));
     },
@@ -1091,18 +1094,14 @@ export default function CourseForm() {
   }, [geocodeQueueKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Zoom-to-segment/split from form buttons — drives CourseMap's zoomTarget prop.
-  const [mapZoomTarget, setMapZoomTarget] = useState<{
-    segIdx: number;
-    splitIdx?: number;
-    rev: number;
-  } | null>(null);
+  // The map clears it once used (see CourseMap), so it can't zoom there again
+  // when it's reopened or another route is loaded.
+  const [mapZoomTarget, setMapZoomTarget] = useState<ZoomTarget | null>(null);
+  const handleZoomTargetUsed = useCallback(() => setMapZoomTarget(null), []);
   const courseMapContainerRef = useRef<HTMLDivElement | null>(null);
-  const handleZoomToSegment = useCallback((segIdx: number) => {
+  const zoomMapTo = useCallback((target: ZoomTarget) => {
     setMapCollapsed(false);
-    setMapZoomTarget((prev) => ({
-      segIdx,
-      rev: (prev?.rev ?? 0) + 1,
-    }));
+    setMapZoomTarget(target);
     requestAnimationFrame(() => {
       courseMapContainerRef.current?.scrollIntoView({
         behavior: "smooth",
@@ -1110,20 +1109,14 @@ export default function CourseForm() {
       });
     });
   }, []);
-  const handleZoomToSplit = useCallback((segIdx: number, splitIdx: number) => {
-    setMapCollapsed(false);
-    setMapZoomTarget((prev) => ({
-      segIdx,
-      splitIdx,
-      rev: (prev?.rev ?? 0) + 1,
-    }));
-    requestAnimationFrame(() => {
-      courseMapContainerRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "nearest",
-      });
-    });
-  }, []);
+  const handleZoomToSegment = useCallback(
+    (segIdx: number) => zoomMapTo({ segIdx }),
+    [zoomMapTo],
+  );
+  const handleZoomToSplit = useCallback(
+    (segIdx: number, splitIdx: number) => zoomMapTo({ segIdx, splitIdx }),
+    [zoomMapTo],
+  );
 
   // Collapse/expand all segments and splits
   const [collapseAllSignal, setCollapseAllSignal] = useState(0);
@@ -4384,6 +4377,7 @@ export default function CourseForm() {
                     onMarkerClick={handleMapMarkerClick}
                     courseName={form.name?.trim() || undefined}
                     zoomTarget={mapZoomTarget}
+                    onZoomTargetUsed={handleZoomTargetUsed}
                     hourlyWeather={hourlyWeather}
                     courseTz={form.timezone}
                     segmentBoundaryTimes={result?.segment_details.map(
@@ -6233,7 +6227,9 @@ export default function CourseForm() {
                                     !!gpxProfiles &&
                                     gpxProfiles.flat().length > 0
                                   }
-                                  onZoomToSplit={handleZoomToSplit}
+                                  onZoomToSplit={
+                                    gpxTrack ? handleZoomToSplit : undefined
+                                  }
                                 />
                               </dd>
                             </div>
