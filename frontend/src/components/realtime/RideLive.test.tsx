@@ -336,7 +336,9 @@ describe("phases", () => {
     expect(setFinished).not.toHaveBeenCalled();
     await act(async () =>
       document
-        .querySelector<HTMLElement>("dialog[open] .confirm-modal__confirm-btn")!
+        .querySelector<HTMLElement>(
+          "dialog[open] .confirm-modal__actions .ghost-btn--primary",
+        )!
         .click(),
     );
     expect(host.querySelector("[role=alert]")!.textContent).toContain(

@@ -131,6 +131,8 @@ function RideBoard({
     title: string;
     message: string;
     label: string;
+    /** Red, unless it loses nothing. */
+    tone?: "primary";
     onYes: () => void;
   } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -206,6 +208,7 @@ function RideBoard({
       title: `Already at ${snapshot.checkpoints[action.idx].name}?`,
       message: why,
       label: "Yes, I'm there",
+      tone: "primary",
       onYes: () => log(action, iso),
     });
   };
@@ -388,6 +391,7 @@ function RideBoard({
                       message:
                         "The finish isn't logged yet. You can still finish the ride now, and reopen it later.",
                       label: "Finish ride",
+                      tone: "primary",
                       onYes: finish,
                     })
                   }
@@ -432,6 +436,7 @@ function RideBoard({
         title={confirm?.title ?? ""}
         message={confirm?.message ?? ""}
         confirmLabel={confirm?.label}
+        tone={confirm?.tone}
         onConfirm={() => {
           setConfirm(null);
           confirm?.onYes();
