@@ -1,0 +1,6 @@
+# Commits that only change formatting, for git blame to skip. GitHub reads this
+# file by itself. For git blame here, once per clone:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Format the frontend with Prettier
+fa794fad23becfa22bb13d0ddedada29ed702081

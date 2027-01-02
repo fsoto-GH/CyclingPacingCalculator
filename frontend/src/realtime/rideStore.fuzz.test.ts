@@ -13,7 +13,10 @@ import type { CheckinDto, RideDto } from "./types";
  * names its seed; put only that one in SEEDS to look into it. For a longer
  * search, set VITE_FUZZ_SEEDS to a larger number.
  */
-const SEEDS = Array.from({ length: Number(import.meta.env.VITE_FUZZ_SEEDS ?? 50) }, (_, i) => i + 1);
+const SEEDS = Array.from(
+  { length: Number(import.meta.env.VITE_FUZZ_SEEDS ?? 50) },
+  (_, i) => i + 1,
+);
 const STEPS = 40;
 const T0 = Date.parse("2026-06-01T12:00:00Z");
 const WIRE = { arrivedAt: "arrived_at", departedAt: "departed_at" } as const;
@@ -33,7 +36,8 @@ function randomFrom(seed: number) {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** The server's way of writing times. */
-const iso = (ms: number) => new Date(ms).toISOString().replace("Z", "000+00:00");
+const iso = (ms: number) =>
+  new Date(ms).toISOString().replace("Z", "000+00:00");
 
 class Server {
   /** Every edit that was saved or lost to a later one, as "km:field@time". */
@@ -56,9 +60,14 @@ class Server {
 
   /** Drops or adds a checkpoint after the last one logged, as a plan's owner can. */
   changePlan(upTo: (n: number) => number): void {
-    const logged = [...this.rows].filter(([, r]) => r.arrived_at || r.departed_at);
+    const logged = [...this.rows].filter(
+      ([, r]) => r.arrived_at || r.departed_at,
+    );
     const last = Math.max(0, ...logged.map(([idx]) => idx));
-    const [passed, ahead] = [this.km.slice(0, last + 1), this.km.slice(last + 1)];
+    const [passed, ahead] = [
+      this.km.slice(0, last + 1),
+      this.km.slice(last + 1),
+    ];
     const kept = ahead.filter(() => upTo(4) > 0);
     // A new one between any two, or after the last.
     const from = passed[last];
@@ -73,7 +82,8 @@ class Server {
     this.revision++;
     this.updated_at = iso(Date.now());
     for (const idx of [...this.rows.keys()]) {
-      if (logged.some(([i]) => i === idx) || before[idx] === this.km[idx]) continue;
+      if (logged.some(([i]) => i === idx) || before[idx] === this.km[idx])
+        continue;
       this.forgottenClears.add(before[idx]);
       this.rows.delete(idx);
       for (const field of FIELDS) this.edited.delete(`${idx}:${field}`);
@@ -125,7 +135,9 @@ class Server {
   }
 
   ride(): RideDto {
-    const checkins = [...this.rows.values()].filter((r) => r.arrived_at || r.departed_at);
+    const checkins = [...this.rows.values()].filter(
+      (r) => r.arrived_at || r.departed_at,
+    );
     return {
       id: "r1",
       name: "Ride",
@@ -213,12 +225,17 @@ async function runSeed(seed: number): Promise<void> {
       close() {
         closed = true;
         release();
-        for (const { target, call } of added) target.removeEventListener(call[0], call[1]);
+        for (const { target, call } of added)
+          target.removeEventListener(call[0], call[1]);
       },
     };
   }
 
-  const pages = [await open("phone"), await open("phone"), await open("tablet")];
+  const pages = [
+    await open("phone"),
+    await open("phone"),
+    await open("tablet"),
+  ];
   /** The last edit of each field of a place, made anywhere, and on each device. */
   interface LastEdit {
     user: string;
@@ -236,14 +253,20 @@ async function runSeed(seed: number): Promise<void> {
     const { checkpoints } = ride.snapshot;
     const idx = upTo(checkpoints.length);
     const before = checkins[idx];
-    const next = { arrivedAt: before?.arrivedAt ?? null, departedAt: before?.departedAt ?? null };
+    const next = {
+      arrivedAt: before?.arrivedAt ?? null,
+      departedAt: before?.departedAt ?? null,
+    };
     const clear = random() < 0.2;
     for (const field of FIELDS) {
-      if (idx === (field === "arrivedAt" ? 0 : checkpoints.length - 1)) continue;
+      if (idx === (field === "arrivedAt" ? 0 : checkpoints.length - 1))
+        continue;
       if (clear) next[field] = null;
-      else if (random() < 0.5) next[field] = new Date(Date.now() + upTo(9) * 60_000).toISOString();
+      else if (random() < 0.5)
+        next[field] = new Date(Date.now() + upTo(9) * 60_000).toISOString();
     }
-    const keyOf = (field: string) => `ultra-cycling-planner-ride-${user}:unsent:r1:${idx}:${field}`;
+    const keyOf = (field: string) =>
+      `ultra-cycling-planner-ride-${user}:unsent:r1:${idx}:${field}`;
     const stored = FIELDS.map((field) => localStorage.getItem(keyOf(field)));
     store.logCheckin(user, "r1", idx, next);
     FIELDS.forEach((field, i) => {
@@ -255,7 +278,8 @@ async function runSeed(seed: number): Promise<void> {
       const made: LastEdit = { user, km, field, value: next[field], at };
       latest.set(`${km}:${field}`, made);
       ownEdits.set(`${user}/${km}:${field}`, made);
-      if (random() < 0.7) window.dispatchEvent(new StorageEvent("storage", { key, newValue }));
+      if (random() < 0.7)
+        window.dispatchEvent(new StorageEvent("storage", { key, newValue }));
     });
     const seen = store.rideView(user, "r1").checkins[idx];
     expect(seen ?? { arrivedAt: null, departedAt: null }).toEqual(next);
@@ -263,11 +287,16 @@ async function runSeed(seed: number): Promise<void> {
 
   /** Whether an edit that the server never took in is accounted for. */
   function isExplained(edit: LastEdit, { ride, strays }: RideView): boolean {
-    if (edit.field === "departedAt" && server.everFinish.has(edit.km)) return true;
+    if (edit.field === "departedAt" && server.everFinish.has(edit.km))
+      return true;
     // Its place has to be gone, and the time kept.
-    const isThere = ride!.snapshot.checkpoints.some((cp) => cp.courseDistance === edit.km);
+    const isThere = ride!.snapshot.checkpoints.some(
+      (cp) => cp.courseDistance === edit.km,
+    );
     const stray = strays.find(({ place }) => place.km === edit.km);
-    return !isThere && (edit.value === null || stray?.[edit.field] === edit.value);
+    return (
+      !isThere && (edit.value === null || stray?.[edit.field] === edit.value)
+    );
   }
 
   function checkSynced() {
@@ -309,12 +338,16 @@ async function runSeed(seed: number): Promise<void> {
   await vi.advanceTimersByTimeAsync(5_000);
 
   const saved = Object.fromEntries(
-    server.ride().checkins.map((row) => [
-      row.checkpoint_idx,
-      { arrivedAt: row.arrived_at, departedAt: row.departed_at },
-    ]),
+    server
+      .ride()
+      .checkins.map((row) => [
+        row.checkpoint_idx,
+        { arrivedAt: row.arrived_at, departedAt: row.departed_at },
+      ]),
   );
-  const views = new Map(pages.map(({ user, store }) => [user, store.rideView(user, "r1")]));
+  const views = new Map(
+    pages.map(({ user, store }) => [user, store.rideView(user, "r1")]),
+  );
   for (const edit of latest.values()) {
     const { km, field, value } = edit;
     if ((saved[server.km.indexOf(km)]?.[field] ?? null) === value) continue;
@@ -327,7 +360,9 @@ async function runSeed(seed: number): Promise<void> {
     const view = store.rideView(user, "r1");
     expect(view.sync).toEqual({ kind: "synced" });
     expect(view.checkins).toEqual(saved);
-    expect(view.ride?.snapshot.checkpoints.map((cp) => cp.courseDistance)).toEqual(server.km);
+    expect(
+      view.ride?.snapshot.checkpoints.map((cp) => cp.courseDistance),
+    ).toEqual(server.km);
     close();
   }
 }
@@ -341,13 +376,17 @@ afterEach(() => {
   localStorage.clear();
 });
 
-it("ends on the latest edit of every place, and is never 'synced' too early", async () => {
-  for (const seed of SEEDS) {
-    try {
-      await runSeed(seed);
-    } catch (err) {
-      (err as Error).message = `Seed ${seed}: ${(err as Error).message}`;
-      throw err;
+it(
+  "ends on the latest edit of every place, and is never 'synced' too early",
+  async () => {
+    for (const seed of SEEDS) {
+      try {
+        await runSeed(seed);
+      } catch (err) {
+        (err as Error).message = `Seed ${seed}: ${(err as Error).message}`;
+        throw err;
+      }
     }
-  }
-}, SEEDS.length * 1_000);
+  },
+  SEEDS.length * 1_000,
+);

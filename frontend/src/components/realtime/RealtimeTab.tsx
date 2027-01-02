@@ -76,10 +76,12 @@ function PlanRide({
               type="button"
               className="ride-link-btn"
               disabled={opening}
-              onClick={() => (hasUnsavedChanges ? setAsking(other) : void open(other))}
+              onClick={() =>
+                hasUnsavedChanges ? setAsking(other) : void open(other)
+              }
             >
-              <i className="fas fa-stopwatch" aria-hidden="true" /> {other.name}: ride
-              in progress. {opening ? "Opening…" : "Open"}
+              <i className="fas fa-stopwatch" aria-hidden="true" /> {other.name}
+              : ride in progress. {opening ? "Opening…" : "Open"}
             </button>
           ))}
         </div>
@@ -147,12 +149,11 @@ function NoRide({
           Start one when you&apos;re ready to go. You log your times at each
           checkpoint and see how far ahead or behind you are.
         </p>
-        {!plan && (
-          <p className="ride-muted">The plan has to be saved first.</p>
-        )}
+        {!plan && <p className="ride-muted">The plan has to be saved first.</p>}
         {plan && !plan.isMine && (
           <p className="ride-muted">
-            This is someone else&apos;s plan, so you&apos;ll save your own copy first.
+            This is someone else&apos;s plan, so you&apos;ll save your own copy
+            first.
           </p>
         )}
         <button
@@ -163,7 +164,9 @@ function NoRide({
         >
           Start ride
         </button>
-        {startBlocked && <p className="ride-muted ride-blocked">{startBlocked}</p>}
+        {startBlocked && (
+          <p className="ride-muted ride-blocked">{startBlocked}</p>
+        )}
       </div>
     </div>
   );

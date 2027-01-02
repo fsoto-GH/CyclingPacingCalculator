@@ -105,7 +105,8 @@ export function computeFieldErrors(f: CourseForm): Record<string, string> {
   const dtr = toNumber(f.down_time_ratio);
   const splitDelta = toNumber(f.split_delta);
 
-  if (isNaN(initSpeed) || initSpeed <= 0) e["course-init-speed"] = "Must be > 0";
+  if (isNaN(initSpeed) || initSpeed <= 0)
+    e["course-init-speed"] = "Must be > 0";
   if (isNaN(minSpeed) || minSpeed <= 0) e["course-min-speed"] = "Must be > 0";
   if (!isNaN(initSpeed) && !isNaN(minSpeed) && initSpeed < minSpeed)
     e["course-init-speed"] = "Must be ≥ Overall Min Speed";
@@ -160,7 +161,11 @@ export function computeFieldErrors(f: CourseForm): Record<string, string> {
             `Must be > ${prevLastDist} (previous segment's last split)`;
       } else {
         const firstDist = toNumber(seg.splits[0]?.distance);
-        if (!isNaN(prevLastDist) && !isNaN(firstDist) && firstDist <= prevLastDist)
+        if (
+          !isNaN(prevLastDist) &&
+          !isNaN(firstDist) &&
+          firstDist <= prevLastDist
+        )
           e[`${sp}-split0-distance`] =
             `Must be > ${prevLastDist} (previous segment's last split)`;
       }

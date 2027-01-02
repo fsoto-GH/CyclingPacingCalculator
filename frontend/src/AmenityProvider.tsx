@@ -15,7 +15,9 @@ import { loadSettingsFromStorage } from "./userSettings";
 export function AmenityProvider({ children }: { children: ReactNode }) {
   const [selectedTypes, setSelectedTypes] = useState<Set<string>>(() => {
     const saved = loadSettingsFromStorage().stopTypes;
-    return saved && saved.length > 0 ? new Set(saved) : new Set(DEFAULT_STOP_TYPES);
+    return saved && saved.length > 0
+      ? new Set(saved)
+      : new Set(DEFAULT_STOP_TYPES);
   });
   // The bar's mode and text are remembered on this device.
   const [searchMode, setSearchMode] = useState<StopSearchMode>(

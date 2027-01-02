@@ -72,7 +72,8 @@ export function AutoNameOutdatedBadge({
         title={title}
         onClick={() => setOpen((o) => !o)}
       >
-        <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> {n}
+        <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />{" "}
+        {n}
       </button>
       {open && (
         <div className="an-outdated-pop" role="dialog" aria-label={title}>

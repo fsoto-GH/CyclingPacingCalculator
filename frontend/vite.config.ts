@@ -45,7 +45,8 @@ function guideFiles(): Plugin {
         const name = (req.url ?? "").split("?")[0].slice(1);
         const body = files()[name];
         if (body === undefined) return next();
-        const type = CONTENT_TYPES[name.split(".").pop() ?? ""] ?? "text/markdown";
+        const type =
+          CONTENT_TYPES[name.split(".").pop() ?? ""] ?? "text/markdown";
         res.setHeader("Content-Type", `${type}; charset=utf-8`);
         res.end(body);
       });
@@ -94,7 +95,11 @@ function offlineFiles() {
     return {
       name: "remove-service-worker",
       generateBundle() {
-        this.emitFile({ type: "asset", fileName: "sw.js", source: REMOVE_WORKER });
+        this.emitFile({
+          type: "asset",
+          fileName: "sw.js",
+          source: REMOVE_WORKER,
+        });
       },
     } satisfies Plugin;
   return VitePWA({
@@ -104,7 +109,11 @@ function offlineFiles() {
     registerType: "prompt",
     workbox: {
       // No .wasm: the fueling optimizer is 4 MB, and riders don't need it.
-      globPatterns: ["index.html", "assets/*.{js,css,woff2,png,svg}", "favicon/*"],
+      globPatterns: [
+        "index.html",
+        "assets/*.{js,css,woff2,png,svg}",
+        "favicon/*",
+      ],
       inlineWorkboxRuntime: true,
       cleanupOutdatedCaches: true,
       // The app is one page; its tabs and plans are in the query string.

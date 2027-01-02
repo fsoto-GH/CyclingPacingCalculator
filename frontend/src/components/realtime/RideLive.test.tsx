@@ -4,7 +4,12 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TimeAdvice } from "../../calculator/realtimeRide";
 import type { StrayTime } from "../../realtime/rideStore";
-import type { Checkins, RideDto, RideStatus, SyncState } from "../../realtime/types";
+import type {
+  Checkins,
+  RideDto,
+  RideStatus,
+  SyncState,
+} from "../../realtime/types";
 import { at, evaluation, ref, ride, snapshot, statusOf } from "./testRide";
 
 const calc = vi.hoisted(() => ({
@@ -81,16 +86,17 @@ const button = (label: string, selector = "button") =>
   )!;
 const click = (el: Element) => act(() => (el as HTMLElement).click());
 const texts = (selector: string) =>
-  [...host.querySelectorAll(selector)].map((el) => el.textContent!.replace(/\s+/g, " ").trim());
+  [...host.querySelectorAll(selector)].map((el) =>
+    el.textContent!.replace(/\s+/g, " ").trim(),
+  );
 const rows = () => texts(".ride-leg");
 
 const LATE: Checkins = { 1: { arrivedAt: at("19:38"), departedAt: null } };
 const late = (over: Partial<RideStatus> = {}, r = {}) =>
-  statusOf(
-    { latestIdx: 1, delaySec: 18 * 60, pace: "behind", ...over },
-    LATE,
-    { 2: { arrival: at("22:53") }, ...r },
-  );
+  statusOf({ latestIdx: 1, delaySec: 18 * 60, pace: "behind", ...over }, LATE, {
+    2: { arrival: at("22:53") },
+    ...r,
+  });
 
 beforeEach(() => {
   Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", {
@@ -130,15 +136,20 @@ describe("phases", () => {
 
   it("riding: status, next checkpoint, planned and new time, and its stop", () => {
     show(
-      late({}, {
-        2: {
-          arrival: at("22:53"),
-          stop: evaluation({ state: "closing-soon", spareSec: 420 }),
+      late(
+        {},
+        {
+          2: {
+            arrival: at("22:53"),
+            stop: evaluation({ state: "closing-soon", spareSec: 420 }),
+          },
         },
-      }),
+      ),
       { checkins: LATE },
     );
-    expect(host.querySelector(".ride-headline")!.textContent).toContain("18 min behind");
+    expect(host.querySelector(".ride-headline")!.textContent).toContain(
+      "18 min behind",
+    );
     expect(text()).toContain("arrived Manitowoc 7:38 PM");
     expect(text()).toContain("Next · 2 of 4");
     expect(texts(".ride-figures > div")).toEqual([
@@ -197,9 +208,13 @@ describe("phases", () => {
       checkins: { 2: { arrivedAt: at("22:35"), departedAt: null } },
     });
     expect(texts(".ride-today")).toEqual(["Sun, Jun 14 · Day 1 8:00 PM CDT"]);
-    expect(texts(".ride-figures > div")[0]).toBe("Mon, Jun 15 · Day 2 12:50 AM CDT on plan");
+    expect(texts(".ride-figures > div")[0]).toBe(
+      "Mon, Jun 15 · Day 2 12:50 AM CDT on plan",
+    );
     // Its own stop first, then the smaller one on the way.
-    expect(texts(".ride-card > .ride-main-stop, .ride-card > .ride-way-stop")).toEqual([
+    expect(
+      texts(".ride-card > .ride-main-stop, .ride-card > .ride-way-stop"),
+    ).toEqual([
       "ShellOpenuntil 11:00 PM",
       "On the way: Oconto BarOpen28 mi in, ~Sun 10:53 PMuntil 11:00 PM",
     ]);
@@ -215,8 +230,14 @@ describe("phases", () => {
       departedAt: at("23:00"),
     });
     expect(text()).toContain("Not logged yet. Already there? Enter the time.");
-    click([...host.querySelectorAll("button")].find((b) => b.textContent === "Enter the time")!);
-    expect(document.querySelector("dialog[open] h2")!.textContent).toBe("Green Bay");
+    click(
+      [...host.querySelectorAll("button")].find(
+        (b) => b.textContent === "Enter the time",
+      )!,
+    );
+    expect(document.querySelector("dialog[open] h2")!.textContent).toBe(
+      "Green Bay",
+    );
   });
 
   it("doesn't ask 'still at' after a departure or without a planned stop", () => {
@@ -238,9 +259,15 @@ describe("phases", () => {
 
   it("arrived: offers Finish, with no second Finish button", async () => {
     const checkins = { 4: { arrivedAt: at("06:58", 15), departedAt: null } };
-    show(statusOf({ phase: "arrived", latestIdx: 4, nextIdx: null, pace: "behind" }, checkins), {
-      checkins,
-    });
+    show(
+      statusOf(
+        { phase: "arrived", latestIdx: 4, nextIdx: null, pace: "behind" },
+        checkins,
+      ),
+      {
+        checkins,
+      },
+    );
     expect(main().textContent).toBe("Finish ride");
     expect(host.querySelector(".ride-finish-btn")).toBeNull();
     await act(async () => main().click());
@@ -254,10 +281,15 @@ describe("phases", () => {
       4: { arrivedAt: at("06:58", 15), departedAt: null },
     };
     show(
-      statusOf({ phase: "arrived", latestIdx: 4, nextIdx: null, pace: "behind" }, checkins),
+      statusOf(
+        { phase: "arrived", latestIdx: 4, nextIdx: null, pace: "behind" },
+        checkins,
+      ),
       { checkins, ride: ride({ finished_at: at("07:00", 15) }) },
     );
-    expect(host.querySelector(".ride-headline")!.textContent).toBe("18 min behind");
+    expect(host.querySelector(".ride-headline")!.textContent).toBe(
+      "18 min behind",
+    );
     expect(text()).toContain("Finished Mon 6:58 AM CDT");
     expect(text()).toContain("23 h 54 min (plan 23 h 40 min)");
     expect(text()).toContain("Biggest gain16 min, Start to Manitowoc");
@@ -269,27 +301,41 @@ describe("phases", () => {
     await act(async () => button("Reopen").click());
     expect(setFinished).toHaveBeenCalledWith(false);
     click(button("Delete"));
-    expect(text()).toContain("The ride and its times at 3 checkpoints will be deleted for good. The plan stays");
+    expect(text()).toContain(
+      "The ride and its times at 3 checkpoints will be deleted for good. The plan stays",
+    );
     await act(async () =>
-      document.querySelector<HTMLElement>("dialog[open] .confirm-modal__confirm-btn")!.click(),
+      document
+        .querySelector<HTMLElement>("dialog[open] .confirm-modal__confirm-btn")!
+        .click(),
     );
     expect(onDelete).toHaveBeenCalledWith("r1");
   });
 
   it("finishing early asks first, and shows the store's message when it fails", async () => {
     show(late(), { checkins: LATE });
-    setFinished.mockRejectedValueOnce(new Error("Couldn't finish the ride. Check your connection."));
+    setFinished.mockRejectedValueOnce(
+      new Error("Couldn't finish the ride. Check your connection."),
+    );
     click(host.querySelector(".ride-finish-btn")!);
     expect(setFinished).not.toHaveBeenCalled();
     await act(async () =>
-      document.querySelector<HTMLElement>("dialog[open] .confirm-modal__confirm-btn")!.click(),
+      document
+        .querySelector<HTMLElement>("dialog[open] .confirm-modal__confirm-btn")!
+        .click(),
     );
-    expect(host.querySelector("[role=alert]")!.textContent).toContain("Couldn't finish the ride");
+    expect(host.querySelector("[role=alert]")!.textContent).toContain(
+      "Couldn't finish the ride",
+    );
   });
 });
 
 describe("warning", () => {
-  const closed = ref(3, "Shell", { state: "closed", closedForSec: 480, changedByDelay: true });
+  const closed = ref(3, "Shell", {
+    state: "closed",
+    closedForSec: 480,
+    changedByDelay: true,
+  });
   const base = {
     kind: "stock-up" as const,
     stockUpAt: ref(2, "Kwik Trip"),
@@ -300,18 +346,23 @@ describe("warning", () => {
     durationSec: 8 * 3600,
     assumesLeavingNow: false,
   };
-  const warn = (w: Partial<NonNullable<RideStatus["warning"]>>, moreAffected = 0) => {
-    show(late({ warning: { ...base, ...w }, moreAffected }), { checkins: LATE });
+  const warn = (
+    w: Partial<NonNullable<RideStatus["warning"]>>,
+    moreAffected = 0,
+  ) => {
+    show(late({ warning: { ...base, ...w }, moreAffected }), {
+      checkins: LATE,
+    });
     return host.querySelector(".ride-warning")!.textContent!;
   };
 
   it("sits between the status and the card", () => {
     warn({});
-    expect([...host.querySelector(".ride-main")!.children].map((c) => c.className.split(" ")[0])).toEqual([
-      "ride-status",
-      "ride-warning",
-      "ride-card",
-    ]);
+    expect(
+      [...host.querySelector(".ride-main")!.children].map(
+        (c) => c.className.split(" ")[0],
+      ),
+    ).toEqual(["ride-status", "ride-warning", "ride-card"]);
   });
 
   it("is below the line on where to win time back, which isn't read out", () => {
@@ -321,10 +372,12 @@ describe("warning", () => {
       stops: [{ idx: 3, minutes: 30 }],
     });
     warn({});
-    expect(host.querySelector(".ride-status")!.lastElementChild!.textContent).toBe(
-      "Cut 18 min at Marinette to get back on plan.",
+    expect(
+      host.querySelector(".ride-status")!.lastElementChild!.textContent,
+    ).toBe("Cut 18 min at Marinette to get back on plan.");
+    expect(texts('[role="status"], [aria-live]').join()).not.toContain(
+      "Cut 18 min",
     );
-    expect(texts('[role="status"], [aria-live]').join()).not.toContain("Cut 18 min");
     calc.timeAdvice.mockReturnValue(null);
     warn({});
     expect(host.querySelector(".ride-status-advice")).toBeNull();
@@ -353,7 +406,10 @@ describe("warning", () => {
   });
 
   it("several closed, and none open before the finish", () => {
-    const t = warn({ closed: [ref(3, "Oconto Bar", {}, "intermediate"), closed], nextOpen: null });
+    const t = warn({
+      closed: [ref(3, "Oconto Bar", {}, "intermediate"), closed],
+      nextOpen: null,
+    });
     expect(t).toContain("Oconto Bar and Marinette will be closed.");
     expect(t).toContain("No open stop before the finish, 110 mi, about 8 h.");
   });
@@ -367,7 +423,9 @@ describe("warning", () => {
       distance: 52,
     });
     expect(t).toContain("Next stop will be closed");
-    expect(t).toContain("Green Bay will be closed. Next open stop: Marinette, 52 mi after Manitowoc.");
+    expect(t).toContain(
+      "Green Bay will be closed. Next open stop: Marinette, 52 mi after Manitowoc.",
+    );
   });
 
   it("says when the hours were last checked, if long ago", () => {
@@ -375,7 +433,9 @@ describe("warning", () => {
     old.snapshot = structuredClone(old.snapshot);
     old.snapshot.checkpoints[3].stop!.hoursCheckedAt = "2026-01-01T00:00:00Z";
     show(late({ warning: base }), { checkins: LATE, ride: old });
-    expect(host.querySelector(".ride-warning")!.textContent).toContain("Hours last checked 5 mo ago");
+    expect(host.querySelector(".ride-warning")!.textContent).toContain(
+      "Hours last checked 5 mo ago",
+    );
   });
 });
 
@@ -393,7 +453,10 @@ describe("one-tap logging", () => {
     );
     act(() => vi.advanceTimersByTime(5000));
     click(button("Yes, I'm there"));
-    expect(setCheckin).toHaveBeenCalledWith(2, { arrivedAt: at("19:40"), departedAt: null });
+    expect(setCheckin).toHaveBeenCalledWith(2, {
+      arrivedAt: at("19:40"),
+      departedAt: null,
+    });
   });
 
   it("clears an old error on the next action", async () => {
@@ -421,7 +484,9 @@ describe("one-tap logging", () => {
   it("undo clears a new entry, and restores one it replaced", () => {
     show(late(), { checkins: LATE });
     click(main());
-    expect(document.querySelector(".an-toast")!.textContent).toContain("Arrived Green Bay, 10:50 PM");
+    expect(document.querySelector(".an-toast")!.textContent).toContain(
+      "Arrived Green Bay, 10:50 PM",
+    );
     click(document.querySelector(".ride-undo-btn")!);
     expect(clearCheckin).toHaveBeenCalledWith(2);
     expect(document.querySelector(".an-toast")).toBeNull();
@@ -472,30 +537,42 @@ describe("checkpoint list", () => {
   it("puts checkpoints under their day, names the zone once, and states in words", () => {
     const checkins = { ...LATE };
     show(
-      late({}, {
-        3: {
-          stop: evaluation({
-            state: "closed",
-            eta: at("01:08", 15),
-            closedForSec: 7680,
-            changedByDelay: false,
-            plannedState: "closed",
-          }),
+      late(
+        {},
+        {
+          3: {
+            stop: evaluation({
+              state: "closed",
+              eta: at("01:08", 15),
+              closedForSec: 7680,
+              changedByDelay: false,
+              plannedState: "closed",
+            }),
+          },
         },
-      }),
+      ),
       { checkins },
     );
     const [start, manitowoc, greenBay, marinette, finish] = rows();
     expect(start).toMatch(/Not logged: Start, plan 7:00 AMCDT ?not logged/);
-    expect(manitowoc).toContain("Logged: Manitowoc, plan 7:20 PM, logged 7:38 PM");
+    expect(manitowoc).toContain(
+      "Logged: Manitowoc, plan 7:20 PM, logged 7:38 PM",
+    );
     expect(manitowoc).toContain("18 min behind");
     expect(greenBay).toContain("Next: Green Bay");
     expect(greenBay).toContain("~10:53 PM");
     expect(greenBay).not.toContain("CDT");
     expect(marinette).toContain("~12:50 AM");
     expect(marinette + finish).not.toContain("Mon");
-    expect(texts(".ride-date")).toEqual(["Sun, Jun 14 Day 1", "Mon, Jun 15 Day 2"]);
-    expect([...host.querySelectorAll(".ride-list ol")].map((ol) => ol.children.length)).toEqual([3, 2]);
+    expect(texts(".ride-date")).toEqual([
+      "Sun, Jun 14 Day 1",
+      "Mon, Jun 15 Day 2",
+    ]);
+    expect(
+      [...host.querySelectorAll(".ride-list ol")].map(
+        (ol) => ol.children.length,
+      ),
+    ).toEqual([3, 2]);
     // The checkpoint's own stop comes first, named in its badge.
     expect(texts(".ride-leg-stop")).toEqual([
       "Kwik Trip—Openuntil 11:00 PM",
@@ -505,15 +582,26 @@ describe("checkpoint list", () => {
   });
 
   it("holds an arrival against the planned arrival, and leaving against leaving", () => {
-    const checkins: Checkins = { 1: { arrivedAt: at("19:24"), departedAt: at("19:45") } };
-    show(statusOf({ latestIdx: 1, pace: "on-time", delaySec: 300 }, checkins), { checkins });
-    expect(texts(".ride-leg")[1]).toMatch(/logged 7:24 PMleft 7:45 PM\+4, 4 min behind\+5, 5 min behind$/);
-    expect(texts(".ride-status-detail")).toEqual(["5 min behind left Manitowoc 7:45 PM"]);
+    const checkins: Checkins = {
+      1: { arrivedAt: at("19:24"), departedAt: at("19:45") },
+    };
+    show(statusOf({ latestIdx: 1, pace: "on-time", delaySec: 300 }, checkins), {
+      checkins,
+    });
+    expect(texts(".ride-leg")[1]).toMatch(
+      /logged 7:24 PMleft 7:45 PM\+4, 4 min behind\+5, 5 min behind$/,
+    );
+    expect(texts(".ride-status-detail")).toEqual([
+      "5 min behind left Manitowoc 7:45 PM",
+    ]);
   });
 
   it("names the plan's day when a delay has pushed it past midnight", () => {
     show(late({}, { 2: { arrival: at("00:10", 15) } }), { checkins: LATE });
-    expect(texts(".ride-date")).toEqual(["Sun, Jun 14 Day 1", "Mon, Jun 15 Day 2"]);
+    expect(texts(".ride-date")).toEqual([
+      "Sun, Jun 14 Day 1",
+      "Mon, Jun 15 Day 2",
+    ]);
     expect(rows()[2]).toContain("plan 10:35 PMSun, expected ~12:10 AM");
   });
 
@@ -524,12 +612,18 @@ describe("checkpoint list", () => {
     old.snapshot.checkpoints[3].stop!.googlePlaceId = "g1";
     show(late(), { checkins: LATE, ride: old });
     const stale = [...host.querySelectorAll(".eta-badge--unverified")];
-    expect(stale.map((b) => b.textContent)).toEqual(["Open", "Kwik Trip—Open", "Shell—Open"]);
+    expect(stale.map((b) => b.textContent)).toEqual([
+      "Open",
+      "Kwik Trip—Open",
+      "Shell—Open",
+    ]);
     expect(stale[0].getAttribute("title")).toContain("Hours checked 5 mo ago");
   });
 
   it("has no stops under checkpoints that are done", () => {
-    const checkins: Checkins = { 3: { arrivedAt: at("00:50", 15), departedAt: null } };
+    const checkins: Checkins = {
+      3: { arrivedAt: at("00:50", 15), departedAt: null },
+    };
     show(statusOf({ latestIdx: 3 }, checkins), { checkins });
     expect(host.querySelectorAll(".ride-leg-stop")).toHaveLength(0);
   });
@@ -544,7 +638,9 @@ it("leaving before the logged arrival opens the editor instead of logging it", (
   expect(host.querySelector("[role=alert]")!.textContent).toContain(
     "You can't leave Manitowoc yet: its arrival is set to 7:38 PM.",
   );
-  expect(document.querySelector("dialog[open] h2")!.textContent).toBe("Manitowoc");
+  expect(document.querySelector("dialog[open] h2")!.textContent).toBe(
+    "Manitowoc",
+  );
 });
 
 describe("editor", () => {
@@ -552,13 +648,21 @@ describe("editor", () => {
   const field = (id: string) => document.getElementById(id) as HTMLInputElement;
   const type = (el: HTMLInputElement, value: string) =>
     act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, value);
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )!.set!.call(el, value);
       el.dispatchEvent(new Event("input", { bubbles: true }));
       el.dispatchEvent(new Event("change", { bubbles: true }));
     });
   const openRow = (name: string) =>
-    click([...host.querySelectorAll(".ride-list button")].find((b) => b.textContent!.includes(name))!);
-  const submit = () => click(document.querySelector("dialog[open] button[type=submit]")!);
+    click(
+      [...host.querySelectorAll(".ride-list button")].find((b) =>
+        b.textContent!.includes(name),
+      )!,
+    );
+  const submit = () =>
+    click(document.querySelector("dialog[open] button[type=submit]")!);
 
   it("reads a typed time in the checkpoint's zone and shows its date", () => {
     calc.inferCheckinInstant.mockReturnValue(at("00:10", 15));
@@ -566,10 +670,17 @@ describe("editor", () => {
     openRow("Green Bay");
     expect(text()).toContain("Time (CDT)");
     type(field("ride-arrivedAt"), "00:10");
-    expect(calc.inferCheckinInstant).toHaveBeenLastCalledWith("00:10", "America/Chicago", at("22:53"));
+    expect(calc.inferCheckinInstant).toHaveBeenLastCalledWith(
+      "00:10",
+      "America/Chicago",
+      at("22:53"),
+    );
     expect(field("ride-arrivedAt-date").value).toBe("2026-06-15");
     submit();
-    expect(setCheckin).toHaveBeenCalledWith(2, { arrivedAt: at("00:10", 15), departedAt: null });
+    expect(setCheckin).toHaveBeenCalledWith(2, {
+      arrivedAt: at("00:10", 15),
+      departedAt: null,
+    });
     expect(document.querySelector("dialog.ride-dialog")).toBeNull();
   });
 
@@ -637,7 +748,9 @@ describe("loading, errors and sync", () => {
     expect(text()).toContain("Loading ride");
     expect(button("Back")).toBeUndefined();
     show(late(), { ride: null, error: "Couldn't load the ride.", apart: true });
-    expect(host.querySelector("[role=alert]")!.textContent).toContain("Couldn't load the ride.");
+    expect(host.querySelector("[role=alert]")!.textContent).toContain(
+      "Couldn't load the ride.",
+    );
     click(button("Try again"));
     expect(retry).toHaveBeenCalled();
     click(button("Back"));
@@ -647,7 +760,10 @@ describe("loading, errors and sync", () => {
   it("shows what is waiting or refused, with a retry", () => {
     show(late(), { checkins: LATE, sync: { kind: "pending", count: 3 } });
     expect(text()).toContain("3 times waiting to send");
-    show(late(), { checkins: LATE, sync: { kind: "error", count: 1, message: "Refused." } });
+    show(late(), {
+      checkins: LATE,
+      sync: { kind: "error", count: 1, message: "Refused." },
+    });
     expect(text()).toContain("1 time not sent: Refused.");
     click(button("Try again"));
     expect(retry).toHaveBeenCalled();
@@ -684,7 +800,11 @@ describe("a plan that changed on the way", () => {
   });
 
   it("says when the time is from an earlier ride of the plan", () => {
-    const place = { kind: "ride" as const, km: 202 * 1.609344, name: "Green Bay" };
+    const place = {
+      kind: "ride" as const,
+      km: 202 * 1.609344,
+      name: "Green Bay",
+    };
     show(late(), { checkins: LATE, strays: [{ ...stray, place, nearIdx: 2 }] });
     expect(text()).toContain("in the plan's earlier ride, which was deleted");
   });
@@ -706,9 +826,13 @@ describe("a plan that changed on the way", () => {
     expect(clearCheckin).toHaveBeenCalledWith(3);
 
     click(host.querySelectorAll("button.ride-row")[3]);
-    expect(document.querySelector("dialog[open]")!.textContent).toContain("Green Bay");
+    expect(document.querySelector("dialog[open]")!.textContent).toContain(
+      "Green Bay",
+    );
     show(late(), { checkins: LATE, ride: { ...ride(), revision: 3 } });
-    expect(document.querySelector("dialog[open]")!.textContent).toContain("Green Bay");
+    expect(document.querySelector("dialog[open]")!.textContent).toContain(
+      "Green Bay",
+    );
   });
 
   it("closes them when their checkpoint is gone", () => {
@@ -719,7 +843,10 @@ describe("a plan that changed on the way", () => {
     click(host.querySelectorAll("button.ride-row")[2]);
     expect(document.querySelector("dialog[open]")).not.toBeNull();
     const shorter = { ...late(), checkpoints: late().checkpoints.slice(0, 4) };
-    show(shorter, { checkins: LATE, ride: changed([start, manitowoc, ...rest]) });
+    show(shorter, {
+      checkins: LATE,
+      ride: changed([start, manitowoc, ...rest]),
+    });
     expect(button("Undo")).toBeUndefined();
     expect(document.querySelector("dialog[open]")).toBeNull();
   });

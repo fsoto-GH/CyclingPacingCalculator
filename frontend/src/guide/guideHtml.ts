@@ -24,10 +24,15 @@ export const SITEMAP_FILE = "sitemap.xml";
 
 const APP_NAME = "Ultra Cycling Planner";
 
-export const guidePageFile = (category: GuideCategory) => `guide/${category.id}.html`;
+export const guidePageFile = (category: GuideCategory) =>
+  `guide/${category.id}.html`;
 
 const escapeHtml = (text: string) =>
-  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 
 // ── Guide Markdown to HTML ──────────────────────────────────────────────────
 
@@ -211,7 +216,8 @@ function categoryPage(category: GuideCategory, index: number): string {
     return `<a class="${rel}" rel="${rel}" href="${other.id}.html"><small>${label}</small> ${escapeHtml(other.title)}</a>`;
   });
   const contents = category.sections.map(
-    (section) => `<li><a href="#${section.id}">${escapeHtml(section.title)}</a></li>`,
+    (section) =>
+      `<li><a href="#${section.id}">${escapeHtml(section.title)}</a></li>`,
   );
   return pageHtml({
     file: guidePageFile(category),
@@ -235,7 +241,10 @@ export function buildGuidePages(): Record<string, string> {
   return {
     [GUIDE_INDEX_FILE]: indexPage(),
     ...Object.fromEntries(
-      GUIDE_CATEGORIES.map((category, i) => [guidePageFile(category), categoryPage(category, i)]),
+      GUIDE_CATEGORIES.map((category, i) => [
+        guidePageFile(category),
+        categoryPage(category, i),
+      ]),
     ),
   };
 }

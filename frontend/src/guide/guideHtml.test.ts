@@ -1,7 +1,12 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
 import { GUIDE_CATEGORIES } from "./guideContent";
-import { buildGuidePages, buildSitemap, guidePageFile, SITE_URL } from "./guideHtml";
+import {
+  buildGuidePages,
+  buildSitemap,
+  guidePageFile,
+  SITE_URL,
+} from "./guideHtml";
 import { toPlainText } from "./markdown";
 
 const pages = buildGuidePages();
@@ -17,14 +22,19 @@ const squash = (text: string) => text.replace(/\s+/g, "");
 
 describe("guide web pages", () => {
   it("publishes an index and one page per category", () => {
-    expect(Object.keys(pages)).toEqual(["guide.html", ...GUIDE_CATEGORIES.map(guidePageFile)]);
+    expect(Object.keys(pages)).toEqual([
+      "guide.html",
+      ...GUIDE_CATEGORIES.map(guidePageFile),
+    ]);
   });
 
   it("puts every section, with its full text, on its category's page", () => {
     for (const category of GUIDE_CATEGORIES) {
       for (const section of category.sections) {
         const el = docs[guidePageFile(category)].getElementById(section.id);
-        expect(el?.querySelector("h2")?.textContent, section.id).toBe(section.title);
+        expect(el?.querySelector("h2")?.textContent, section.id).toBe(
+          section.title,
+        );
         const text = squash(el?.textContent ?? "");
         for (const line of section.body.split(/\n\s*\n/)) {
           expect(text, section.id).toContain(squash(toPlainText(line)));
@@ -59,7 +69,11 @@ describe("guide web pages", () => {
         if (target === "") continue; // the app
         expect(docs[target], `${file}: ${href}`).toBeDefined();
         const id = url.hash.slice(1);
-        if (id) expect(docs[target].getElementById(id), `${file}: ${href}`).not.toBeNull();
+        if (id)
+          expect(
+            docs[target].getElementById(id),
+            `${file}: ${href}`,
+          ).not.toBeNull();
       }
     }
   });
@@ -71,7 +85,12 @@ describe("guide web pages", () => {
   });
 
   it("lists the app and every page in the sitemap", () => {
-    const listed = [...buildSitemap().matchAll(/<loc>(.+?)<\/loc>/g)].map((m) => m[1]);
-    expect(listed).toEqual([SITE_URL, ...Object.keys(pages).map((file) => SITE_URL + file)]);
+    const listed = [...buildSitemap().matchAll(/<loc>(.+?)<\/loc>/g)].map(
+      (m) => m[1],
+    );
+    expect(listed).toEqual([
+      SITE_URL,
+      ...Object.keys(pages).map((file) => SITE_URL + file),
+    ]);
   });
 });

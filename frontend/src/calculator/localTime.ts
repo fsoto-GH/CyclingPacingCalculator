@@ -46,7 +46,14 @@ function readOffset(zone: ZoneCache, ms: number): number {
   const p: Record<string, number> = {};
   for (const { type, value } of zone.format.formatToParts(ms))
     p[type] = Number(value);
-  const local = Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute, p.second);
+  const local = Date.UTC(
+    p.year,
+    p.month - 1,
+    p.day,
+    p.hour % 24,
+    p.minute,
+    p.second,
+  );
   return local - Math.floor(ms / 1000) * 1000;
 }
 
@@ -74,7 +81,11 @@ export function localDay(ms: number, tz: string): number {
  * one, two (earliest first) when the hour repeats in autumn. A time skipped
  * in spring gives the instant that many minutes after the change, as phones do.
  */
-export function localInstants(day: number, minutes: number, tz: string): number[] {
+export function localInstants(
+  day: number,
+  minutes: number,
+  tz: string,
+): number[] {
   const wall = day * DAY_MS + minutes * MIN_MS;
   const before = offsetAt(wall - DAY_MS, tz);
   const after = offsetAt(wall + DAY_MS, tz);

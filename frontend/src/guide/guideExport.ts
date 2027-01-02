@@ -67,7 +67,9 @@ export function buildGuideMarkdown(
 }
 
 /** An llms.txt index pointing into guide.md. */
-export function buildLlmsTxt(categories: GuideCategory[] = GUIDE_CATEGORIES): string {
+export function buildLlmsTxt(
+  categories: GuideCategory[] = GUIDE_CATEGORIES,
+): string {
   const lines = [
     "# Ultra Cycling Planner",
     "",
@@ -81,7 +83,9 @@ export function buildLlmsTxt(categories: GuideCategory[] = GUIDE_CATEGORIES): st
   for (const category of categories) {
     lines.push("", `## ${category.title}`, "");
     for (const section of category.sections) {
-      lines.push(`- [${section.title}](${GUIDE_MD_FILE}#${section.id}): ${section.summary}`);
+      lines.push(
+        `- [${section.title}](${GUIDE_MD_FILE}#${section.id}): ${section.summary}`,
+      );
     }
   }
   return lines.join("\n") + "\n";

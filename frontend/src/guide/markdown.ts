@@ -40,7 +40,8 @@ export function parseInline(source: string): Inline[] {
   let last = 0;
   for (const match of source.matchAll(INLINE_PATTERN)) {
     const index = match.index ?? 0;
-    if (index > last) out.push({ kind: "text", text: source.slice(last, index) });
+    if (index > last)
+      out.push({ kind: "text", text: source.slice(last, index) });
     const [whole, token, arg, code, bold, italic, linkText, href] = match;
     if (token === "icon") {
       out.push({ kind: "icon", className: arg.trim() });
@@ -60,7 +61,8 @@ export function parseInline(source: string): Inline[] {
     }
     last = index + whole.length;
   }
-  if (last < source.length) out.push({ kind: "text", text: source.slice(last) });
+  if (last < source.length)
+    out.push({ kind: "text", text: source.slice(last) });
   return out;
 }
 
@@ -121,8 +123,13 @@ function parseList(
       if (next) {
         const nextIndent = next[1].length;
         if (nextIndent < indent) break;
-        if (nextIndent === indent && ORDERED_MARKER.test(next[2]) !== ordered) break;
-      } else if (!items.length || indentOf(lines[j]) <= indent || lines[j].trim().startsWith("```")) {
+        if (nextIndent === indent && ORDERED_MARKER.test(next[2]) !== ordered)
+          break;
+      } else if (
+        !items.length ||
+        indentOf(lines[j]) <= indent ||
+        lines[j].trim().startsWith("```")
+      ) {
         break;
       }
       i = j;
@@ -176,10 +183,17 @@ export function parseBlocks(source: string): Block[] {
       blocks.push({ kind: "code", text: body.join("\n") });
     } else if (HEADING.test(trimmed)) {
       // Every level renders alike; closing #s ("## Title ##") are dropped.
-      blocks.push({ kind: "heading", text: trimmed.replace(/^#+ +/, "").replace(/ +#+$/, "") });
+      blocks.push({
+        kind: "heading",
+        text: trimmed.replace(/^#+ +/, "").replace(/ +#+$/, ""),
+      });
       i++;
     } else if (LIST_ITEM.test(line)) {
-      const { block, next } = parseList(lines, i, line.length - line.trimStart().length);
+      const { block, next } = parseList(
+        lines,
+        i,
+        line.length - line.trimStart().length,
+      );
       blocks.push(block);
       i = next;
     } else if (
@@ -264,13 +278,18 @@ function inlineToText(nodes: Inline[]): string {
 export function toStandardMarkdown(source: string, headingLevel = 4): string {
   const md = (text: string) => inlineToMarkdown(parseInline(text)).trim();
   // Nested lists are indented to the parent item's text, as CommonMark requires.
-  const renderList = (block: Extract<Block, { kind: "list" }>, indent: string): string[] =>
+  const renderList = (
+    block: Extract<Block, { kind: "list" }>,
+    indent: string,
+  ): string[] =>
     block.items.flatMap((item, n) => {
       const marker = block.ordered ? `${(block.start ?? 1) + n}. ` : "- ";
       return [
         `${indent}${marker}${md(item.text)}`,
         ...item.children.flatMap((child) =>
-          child.kind === "list" ? renderList(child, indent + " ".repeat(marker.length)) : [],
+          child.kind === "list"
+            ? renderList(child, indent + " ".repeat(marker.length))
+            : [],
         ),
       ];
     });
@@ -308,7 +327,10 @@ export function toPlainText(source: string): string {
         case "code":
           return [block.text];
         case "list":
-          return block.items.flatMap((item) => [text(item.text), ...collect(item.children)]);
+          return block.items.flatMap((item) => [
+            text(item.text),
+            ...collect(item.children),
+          ]);
         case "table":
           return [...block.header, ...block.rows.flat()].map(text);
       }

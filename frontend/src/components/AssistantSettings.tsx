@@ -94,8 +94,9 @@ export default function AssistantSettings({
       <section className="nutrition-settings-group" aria-label="API key">
         <h4 className="nutrition-settings-heading">API key</h4>
         <p className="nutrition-setting-description">
-          Your own Anthropic key; Anthropic bills you for its use. It stays in this
-          browser, is never sent to our server, and is deleted when you sign out.
+          Your own Anthropic key; Anthropic bills you for its use. It stays in
+          this browser, is never sent to our server, and is deleted when you
+          sign out.
         </p>
         {masked ? (
           <div className="assistant-key-row">
@@ -116,7 +117,8 @@ export default function AssistantSettings({
               onClick={forget}
               title="Remove your API key and every saved chat from this browser"
             >
-              <i className="fa-solid fa-key" aria-hidden="true" /> Clear key and chats
+              <i className="fa-solid fa-key" aria-hidden="true" /> Clear key and
+              chats
             </button>
           </div>
         ) : (
@@ -133,11 +135,24 @@ export default function AssistantSettings({
                 onChange={(e) => setDraft(e.target.value)}
               />
             </div>
-            <button type="submit" className="action-btn" disabled={!draft.trim()}>
+            <button
+              type="submit"
+              className="action-btn"
+              disabled={!draft.trim()}
+            >
               Save key
             </button>
-            <a className="ghost-btn" href={KEY_URL} target="_blank" rel="noopener noreferrer">
-              Get a key <i className="fa-solid fa-arrow-up-right-from-square" aria-hidden="true" />
+            <a
+              className="ghost-btn"
+              href={KEY_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Get a key{" "}
+              <i
+                className="fa-solid fa-arrow-up-right-from-square"
+                aria-hidden="true"
+              />
             </a>
           </form>
         )}
@@ -148,7 +163,8 @@ export default function AssistantSettings({
         )}
         {test === "ok" && (
           <p className="nutrition-setting-description" role="status">
-            <i className="fa-solid fa-check" aria-hidden="true" /> The key works.
+            <i className="fa-solid fa-check" aria-hidden="true" /> The key
+            works.
           </p>
         )}
       </section>
@@ -157,14 +173,18 @@ export default function AssistantSettings({
         <p className="nutrition-setting-description">
           Change it for one chat with the button under the chat box.
         </p>
-        <ModelPicker model={choice.model} effort={choice.effort} onChange={onChoice} />
+        <ModelPicker
+          model={choice.model}
+          effort={choice.effort}
+          onChange={onChoice}
+        />
       </section>
       <section className="nutrition-settings-group" aria-label="Plan review">
         <h4 className="nutrition-settings-heading">Plan review</h4>
         <p className="nutrition-setting-description" id="usm-review-help">
           When the assistant reviews a plan, it points out stretches longer than
-          these without an open stop or sleep. Planned sleep isn&rsquo;t counted in
-          the no-open-stop time. Blank uses the default.
+          these without an open stop or sleep. Planned sleep isn&rsquo;t counted
+          in the no-open-stop time. Blank uses the default.
         </p>
         <div className="fields-grid fields-grid--2col">
           {REVIEW_FIELDS.map(({ key, label }) => {
@@ -182,8 +202,12 @@ export default function AssistantSettings({
                   value={reviewLimits[key]}
                   placeholder={String(REVIEW_LIMIT_DEFAULTS[key])}
                   aria-invalid={problem ? true : undefined}
-                  aria-describedby={problem ? `${id}-error usm-review-help` : "usm-review-help"}
-                  onChange={(e) => onReviewLimits({ ...reviewLimits, [key]: e.target.value })}
+                  aria-describedby={
+                    problem ? `${id}-error usm-review-help` : "usm-review-help"
+                  }
+                  onChange={(e) =>
+                    onReviewLimits({ ...reviewLimits, [key]: e.target.value })
+                  }
                 />
                 {problem && (
                   <span className="field-error" id={`${id}-error`}>

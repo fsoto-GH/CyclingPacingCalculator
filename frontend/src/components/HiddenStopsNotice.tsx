@@ -21,7 +21,10 @@ export function HiddenStopsNotice({
   if (stops.length === 0) {
     if (!canUndo) return null;
     return (
-      <div className="hidden-stops-notice hidden-stops-notice--undo" role="status">
+      <div
+        className="hidden-stops-notice hidden-stops-notice--undo"
+        role="status"
+      >
         <span>Hidden stop details removed.</span>
         <button
           type="button"
@@ -39,9 +42,9 @@ export function HiddenStopsNotice({
   return (
     <div className="hidden-stops-notice">
       <p className="hidden-stops-notice__title">
-        <i className="fa-solid fa-eye-slash" aria-hidden="true" />{" "}
-        {n} hidden stop{n === 1 ? "" : "s"} still {n === 1 ? "has" : "have"}{" "}
-        details saved in this plan
+        <i className="fa-solid fa-eye-slash" aria-hidden="true" /> {n} hidden
+        stop{n === 1 ? "" : "s"} still {n === 1 ? "has" : "have"} details saved
+        in this plan
       </p>
       <ul className="hidden-stops-notice__list">
         {stops.map((s) => (

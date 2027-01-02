@@ -45,7 +45,9 @@ export default function ExampleModal({
   return (
     <dialog ref={dialogRef} className="legend-modal" onClose={onClose}>
       <div className="legend-header">
-        <TitleWithHelp help="examples"><h2>Load an Example</h2></TitleWithHelp>
+        <TitleWithHelp help="examples">
+          <h2>Load an Example</h2>
+        </TitleWithHelp>
         <button className="legend-close" onClick={onClose} aria-label="Close">
           <i className="fas fa-times" />
         </button>

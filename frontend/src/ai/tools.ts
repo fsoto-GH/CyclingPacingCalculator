@@ -23,7 +23,10 @@ const selector = (what: string): Schema => ({
     what === "segment"
       ? '0-based segment index, "all", "first" or "last" (all, first and last skip transit segments).'
       : '0-based split index, "all", or "first" / "last" split of each selected segment.',
-  anyOf: [{ type: "integer" }, { type: "string", enum: ["all", "first", "last"] }],
+  anyOf: [
+    { type: "integer" },
+    { type: "string", enum: ["all", "first", "last"] },
+  ],
 });
 
 const value = (description: string): Schema => ({
@@ -51,11 +54,15 @@ const SET_SPLIT_FIELDS: Schema = {
       description: "Only the fields to change; leave the rest out.",
       additionalProperties: false,
       properties: {
-        down_time: value(`Down time at the split end, minutes (>= 0). ${CLEAR}`),
+        down_time: value(
+          `Down time at the split end, minutes (>= 0). ${CLEAR}`,
+        ),
         adjustment_time: value(
           `Adjustment, minutes (negative allowed). "" clears it to 0 (no inherited value).`,
         ),
-        moving_speed: value(`Moving speed override in the rider's units. ${CLEAR}`),
+        moving_speed: value(
+          `Moving speed override in the rider's units. ${CLEAR}`,
+        ),
         notes: value('Rider notes text. "" clears them.'),
       },
     },
@@ -80,11 +87,19 @@ const SET_SEGMENT_FIELDS: Schema = {
       description: "Only the fields to change; leave the rest out.",
       additionalProperties: false,
       properties: {
-        sleep_time: value('Sleep after the segment, minutes (>= 0). "" means none.'),
+        sleep_time: value(
+          'Sleep after the segment, minutes (>= 0). "" means none.',
+        ),
         down_time_ratio: value(`Down-time ratio override, 0 to 1. ${CLEAR}`),
-        split_delta: value(`Speed ∆ override (speed change per split). ${CLEAR}`),
-        moving_speed: value(`Starting moving speed override, rider's units. ${CLEAR}`),
-        min_moving_speed: value(`Minimum moving speed override, rider's units. ${CLEAR}`),
+        split_delta: value(
+          `Speed ∆ override (speed change per split). ${CLEAR}`,
+        ),
+        moving_speed: value(
+          `Starting moving speed override, rider's units. ${CLEAR}`,
+        ),
+        min_moving_speed: value(
+          `Minimum moving speed override, rider's units. ${CLEAR}`,
+        ),
         include_end_down_time: {
           type: "boolean",
           description: "Whether the segment's last split gets down time.",
@@ -96,7 +111,8 @@ const SET_SEGMENT_FIELDS: Schema = {
 
 const SET_COURSE_FIELDS: Schema = {
   type: "object",
-  description: "Set course-level settings. These have no inherited value, so they can't be cleared.",
+  description:
+    "Set course-level settings. These have no inherited value, so they can't be cleared.",
   additionalProperties: false,
   required: ["op", "fields"],
   properties: {
@@ -110,7 +126,9 @@ const SET_COURSE_FIELDS: Schema = {
         min_moving_speed: value("Minimum moving speed, rider's units (> 0)."),
         down_time_ratio: value("Down-time ratio, 0 to 1."),
         split_delta: value("Speed ∆: speed change per split."),
-        start_time: value('Start, local time in the course timezone: "YYYY-MM-DDTHH:MM".'),
+        start_time: value(
+          'Start, local time in the course timezone: "YYYY-MM-DDTHH:MM".',
+        ),
       },
     },
   },
@@ -200,13 +218,19 @@ export const TOOLS: Tool[] = [
       properties: {
         summary: {
           type: "string",
-          description: "One line shown to the rider, e.g. \"Clear down time on all 14 splits\".",
+          description:
+            'One line shown to the rider, e.g. "Clear down time on all 14 splits".',
         },
         ops: {
           type: "array",
           minItems: 1,
           items: {
-            anyOf: [SET_SPLIT_FIELDS, SET_SEGMENT_FIELDS, SET_COURSE_FIELDS, SET_REST_STOP],
+            anyOf: [
+              SET_SPLIT_FIELDS,
+              SET_SEGMENT_FIELDS,
+              SET_COURSE_FIELDS,
+              SET_REST_STOP,
+            ],
           },
         },
       },

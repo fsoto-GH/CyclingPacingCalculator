@@ -53,7 +53,11 @@ export default function ConfirmModal({
             {cancelLabel}
           </button>
           {other && (
-            <button type="button" className="ghost-btn" onClick={other.onSelect}>
+            <button
+              type="button"
+              className="ghost-btn"
+              onClick={other.onSelect}
+            >
               {other.label}
             </button>
           )}

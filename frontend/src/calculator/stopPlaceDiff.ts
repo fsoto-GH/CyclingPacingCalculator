@@ -5,7 +5,11 @@
  */
 import type { DayHoursEntry, RestStopForm } from "../types";
 import type { PlaceDetailsResult } from "../api";
-import { formatHoursCompact, googlePlaceUrl, stopWeek } from "./stopResultFormat";
+import {
+  formatHoursCompact,
+  googlePlaceUrl,
+  stopWeek,
+} from "./stopResultFormat";
 import type { WeekHours } from "./nearbyStops";
 import type { UnitSystem } from "../types";
 import { fmtDist } from "./mapUtils";
@@ -35,7 +39,12 @@ export interface StopPlaceDiff {
   hoursConfirmed: boolean;
 }
 
-function distanceM(lat1: number, lon1: number, lat2: number, lon2: number): number {
+function distanceM(
+  lat1: number,
+  lon1: number,
+  lat2: number,
+  lon2: number,
+): number {
   const R = 6371000;
   const rad = (d: number) => (d * Math.PI) / 180;
   const dLat = rad(lat2 - lat1);
@@ -60,7 +69,13 @@ export function diffStopWithPlace(
   unitSystem: UnitSystem,
 ): StopPlaceDiff {
   if (place.status === "not_found") {
-    return { gone: true, closedNotice: null, changes: [], quiet: {}, hoursConfirmed: false };
+    return {
+      gone: true,
+      closedNotice: null,
+      changes: [],
+      quiet: {},
+      hoursConfirmed: false,
+    };
   }
   const changes: StopChange[] = [];
   let hoursConfirmed = false;

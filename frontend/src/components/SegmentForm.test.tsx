@@ -26,7 +26,10 @@ const PROFILE: SplitGpxProfile = {
 
 /** Renders a ferry whose far side is set to Detroit time, on a Chicago course. */
 async function ferry(endTimezone: string | null) {
-  Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", { value: true, configurable: true });
+  Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", {
+    value: true,
+    configurable: true,
+  });
   const segment = makeDefaultSegment();
   segment.nullified = true;
   segment.splits[0] = {

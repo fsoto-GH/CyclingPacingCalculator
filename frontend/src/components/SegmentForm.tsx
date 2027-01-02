@@ -26,9 +26,7 @@ import {
   minutesToHms,
   SEGMENT_COLORS,
 } from "../utils";
-import {
-  buildSegmentTimezoneSequence,
-} from "../timeMath";
+import { buildSegmentTimezoneSequence } from "../timeMath";
 import { getTrackPointHighlightIndices } from "../calculator/gpxParser";
 import { cloneIntermediateRestStop, makeDefaultSplit } from "../defaults";
 import { stopEtaInfo, type StopEtaInfo } from "../calculator/openingHours";
@@ -190,12 +188,10 @@ export default function SegmentFormComponent({
     update({
       nullified: true,
       splitCount: "1",
-      splits: value.splits
-        .slice(0, 1)
-        .map((sp) => ({
-          ...sp,
-          intermediate_stop: cloneIntermediateRestStop(),
-        })),
+      splits: value.splits.slice(0, 1).map((sp) => ({
+        ...sp,
+        intermediate_stop: cloneIntermediateRestStop(),
+      })),
     });
   const [confirmReduceSplitsOpen, setConfirmReduceSplitsOpen] = useState(false);
   const [pendingSplitCountRaw, setPendingSplitCountRaw] = useState<
@@ -671,7 +667,11 @@ export default function SegmentFormComponent({
               {segSurfaceRoad && segSurfaceRoad.unpavedPct > 0 && (
                 <UnpavedStat stats={segSurfaceRoad} unitSystem={unitSystem} />
               )}
-              <ClimbStat track={gpxTrack} startKm={segStartKm} endKm={segEndKm} />
+              <ClimbStat
+                track={gpxTrack}
+                startKm={segStartKm}
+                endKm={segEndKm}
+              />
             </div>
           )}
         </div>
@@ -1162,8 +1162,7 @@ export default function SegmentFormComponent({
                       rwgpsRouteId={rwgpsRouteId}
                       onMoveEnd={
                         onMoveSplitEnd
-                          ? (km, restPatch) =>
-                              onMoveSplitEnd(j, km, restPatch)
+                          ? (km, restPatch) => onMoveSplitEnd(j, km, restPatch)
                           : undefined
                       }
                       moveEndMaxKm={moveEndMaxKms?.[j] ?? null}

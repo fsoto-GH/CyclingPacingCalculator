@@ -135,11 +135,16 @@ export function minutesText(min: number): string {
 /** A rough length: "45 min", "about 8 h". */
 export function roughDuration(sec: number): string {
   const min = Math.round(sec / 60);
-  return min < 60 ? `about ${Math.max(1, min)} min` : `about ${Math.round(min / 60)} h`;
+  return min < 60
+    ? `about ${Math.max(1, min)} min`
+    : `about ${Math.round(min / 60)} h`;
 }
 
 export function distanceText(d: number, unit: UnitSystem): string {
-  const v = Math.abs(d) < 9.95 ? d.toFixed(1).replace(/\.0$/, "") : String(Math.round(d));
+  const v =
+    Math.abs(d) < 9.95
+      ? d.toFixed(1).replace(/\.0$/, "")
+      : String(Math.round(d));
   return `${v} ${distanceLabel(unit)}`;
 }
 
@@ -156,8 +161,10 @@ export function shownMinutesBetween(fromIso: string, toIso: string): number {
   );
 }
 
-const minutesOff = (planned: string | null, logged: string | null | undefined) =>
-  planned && logged ? shownMinutesBetween(planned, logged) : null;
+const minutesOff = (
+  planned: string | null,
+  logged: string | null | undefined,
+) => (planned && logged ? shownMinutesBetween(planned, logged) : null);
 
 /** Logged minus planned arrival, in shown minutes; positive is behind. */
 export const arrivalDelta = (cp: RideCheckpoint, st: CheckpointStatus) =>
@@ -177,7 +184,9 @@ export function deltaShort(min: number): string {
   if (min === 0) return "0";
   const m = Math.abs(min);
   const text =
-    m < 60 ? String(m) : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`;
+    m < 60
+      ? String(m)
+      : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`;
   return `${min > 0 ? "+" : "−"}${text}`;
 }
 
@@ -188,7 +197,10 @@ export function deltaWords(min: number): string {
 }
 
 /** The big status line. */
-export function paceHeadline(status: RideStatus, snapshot: RideSnapshot): string {
+export function paceHeadline(
+  status: RideStatus,
+  snapshot: RideSnapshot,
+): string {
   if (status.pace === null || status.latestIdx === null) return "Not started";
   if (status.pace === "on-time") return "On time";
   const min =
@@ -248,7 +260,11 @@ export function stopBadge(
   const { timezone: tz, eta } = e;
   const at = (iso: string) => (eta ? clockFrom(iso, tz, eta) : clock(iso, tz));
   if (e.state === "unknown")
-    return { tone: "unknown", label: eta ? "Hours unknown" : "ETA unknown", detail: "" };
+    return {
+      tone: "unknown",
+      label: eta ? "Hours unknown" : "ETA unknown",
+      detail: "",
+    };
   if (e.state === "closing-soon")
     return {
       tone: "near-close",
@@ -282,7 +298,11 @@ export function stopBadge(
       details.push(`opens ${at(e.opensAt)}`);
   }
   if (e.nearOpen)
-    return { tone: "near-open", label: "Near open", detail: details.join(", ") };
+    return {
+      tone: "near-open",
+      label: "Near open",
+      detail: details.join(", "),
+    };
   // Shut on the plan too: known since the start, so nothing to act on.
   if (isShut({ state: e.plannedState }) && !e.changedByDelay && !inTime)
     details.push("closed on plan too");
@@ -300,7 +320,9 @@ export function staleHoursText(
     .sort((a, b) => Date.parse(a) - Date.parse(b))[0];
   if (!oldest) return null;
   const note = hoursCheckNote({ hoursCheckedAt: oldest }, now);
-  return note?.stale ? note.text.replace("Hours checked", "Hours last checked") : null;
+  return note?.stale
+    ? note.text.replace("Hours checked", "Hours last checked")
+    : null;
 }
 
 // ── Stock-up warning ──
@@ -335,7 +357,12 @@ function nameList(names: string[]): string {
 function leavesAt(ref: StopRef, snapshot: RideSnapshot): string | null {
   const cp = snapshot.checkpoints[ref.checkpointIdx];
   const { eta } = ref.evaluation;
-  if (ref.where !== "checkpoint" || !eta || !cp?.plannedArrival || !cp.plannedDeparture)
+  if (
+    ref.where !== "checkpoint" ||
+    !eta ||
+    !cp?.plannedArrival ||
+    !cp.plannedDeparture
+  )
     return null;
   const stay = Date.parse(cp.plannedDeparture) - Date.parse(cp.plannedArrival);
   return new Date(Date.parse(eta) + stay).toISOString();
@@ -346,7 +373,9 @@ function leavesAt(ref: StopRef, snapshot: RideSnapshot): string | null {
 function opensText(ref: StopRef, snapshot: RideSnapshot, here = false): string {
   const e = ref.evaluation;
   const when =
-    e.opensAt && e.eta ? `opens ${clockFrom(e.opensAt, e.timezone, e.eta)}, ` : "";
+    e.opensAt && e.eta
+      ? `opens ${clockFrom(e.opensAt, e.timezone, e.eta)}, `
+      : "";
   if (here) return `${when}in ${waitText(e)}`;
   return opensBeforeLeaving(e, leavesAt(ref, snapshot))
     ? `${when}before you leave`
@@ -417,7 +446,8 @@ export function warningText(
     const shut = isShut(nextOpen.evaluation);
     const note = shut
       ? opensText(nextOpen, snapshot)
-      : nextOpen.evaluation.state === "closing-soon" && spareText(nextOpen.evaluation);
+      : nextOpen.evaluation.state === "closing-soon" &&
+        spareText(nextOpen.evaluation);
     next = `Next ${shut ? "usable" : "open"} stop: ${placeName(nextOpen, snapshot)}, ${gap}${note ? ` (${note})` : ""}.`;
   }
   const body = [closedSentence(w, snapshot), next];
@@ -533,7 +563,10 @@ export function timeAdviceText(
       const used: Stop[] = [];
       for (const s of [...stops].sort((a, b) => b.minutes - a.minutes))
         if (sum(used) < need) used.push(s);
-      where = amountAt(need, used.sort((a, b) => a.idx - b.idx));
+      where = amountAt(
+        need,
+        used.sort((a, b) => a.idx - b.idx),
+      );
     }
     text = `cut ${where} to get back on plan.`;
   }
@@ -556,7 +589,8 @@ export function earlyArrival(
   { idx, field }: { idx: number; field: "arrivedAt" | "departedAt" },
   iso: string,
 ): string | null {
-  if (field !== "arrivedAt" || latestIdx === null || idx <= latestIdx) return null;
+  if (field !== "arrivedAt" || latestIdx === null || idx <= latestIdx)
+    return null;
   const from = snapshot.checkpoints[latestIdx];
   const { departedAt, arrivedAt } = checkins[latestIdx] ?? {};
   const last = departedAt ?? arrivedAt;
@@ -601,7 +635,10 @@ export function biggestChanges(
     const first = arrived ?? left;
     if (first === null) continue;
     if (prev)
-      changes.push({ minutes: first - prev.delta, where: `${prev.name} to ${cp.name}` });
+      changes.push({
+        minutes: first - prev.delta,
+        where: `${prev.name} to ${cp.name}`,
+      });
     if (arrived !== null && left !== null)
       changes.push({ minutes: left - arrived, where: `at ${cp.name}` });
     prev = { name: cp.name, delta: left ?? first };

@@ -52,7 +52,11 @@ describe("findPlace", () => {
       ["ride", 200],
     ],
   });
-  const at = (kind: "start" | "ride" | "transit", km: number) => ({ kind, km, name: "" });
+  const at = (kind: "start" | "ride" | "transit", km: number) => ({
+    kind,
+    km,
+    name: "",
+  });
 
   it("goes by distance and kind, whatever the number was", () => {
     expect(findPlace(plan, at("ride", 100), 4)).toBe(1);

@@ -4,7 +4,10 @@ import { createRoot } from "react-dom/client";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppSettingsProvider } from "../AppSettingsProvider";
-import { useAppSettings, type AppSettingsContextValue } from "../AppSettingsContext";
+import {
+  useAppSettings,
+  type AppSettingsContextValue,
+} from "../AppSettingsContext";
 import { logoutRequest, useAuth } from "./useAuth";
 
 // The real Supabase client, so these tests fail if an upgrade changes how it
@@ -54,7 +57,12 @@ const session = (secondsLeft: number, accessToken = "access") => ({
   token_type: "bearer",
   expires_in: HOUR_S,
   expires_at: Math.floor(Date.now() / 1000) + secondsLeft,
-  user: { id: "rider", email: "rider@example.com", user_metadata: {}, app_metadata: {} },
+  user: {
+    id: "rider",
+    email: "rider@example.com",
+    user_metadata: {},
+    app_metadata: {},
+  },
 });
 
 /** Opens the app: a client that reads whatever session the device has. */
@@ -105,19 +113,24 @@ afterEach(async () => {
 describe("Supabase's own signOut with no signal", () => {
   // Why logoutRequest does more than call it. If this fails after an upgrade,
   // the workaround may no longer be needed.
-  it.each(["global", "local"] as const)("keeps the session (scope %s)", async (scope) => {
-    const client = signedIn();
-    const events = eventsOf(client);
-    const { error } = await client.auth.signOut({ scope });
-    expect(error).not.toBeNull();
-    expect(localStorage.getItem(storageKey)).not.toBeNull();
-    expect(events).not.toContain("SIGNED_OUT");
-  });
+  it.each(["global", "local"] as const)(
+    "keeps the session (scope %s)",
+    async (scope) => {
+      const client = signedIn();
+      const events = eventsOf(client);
+      const { error } = await client.auth.signOut({ scope });
+      expect(error).not.toBeNull();
+      expect(localStorage.getItem(storageKey)).not.toBeNull();
+      expect(events).not.toContain("SIGNED_OUT");
+    },
+  );
 });
 
 describe("logoutRequest", () => {
   it("signs out everywhere when the server answers", async () => {
-    network.mockImplementation(() => Promise.resolve(new Response(null, { status: 204 })));
+    network.mockImplementation(() =>
+      Promise.resolve(new Response(null, { status: 204 })),
+    );
     const events = eventsOf(signedIn());
     await logoutRequest();
     expect(requests("/logout").map(([url]) => url)).toEqual([
@@ -189,7 +202,9 @@ describe("logoutRequest", () => {
     expect(requests("/token")).toHaveLength(1);
     await logoutRequest();
 
-    refreshed(new Response(JSON.stringify(session(HOUR_S, "renewed")), { status: 200 }));
+    refreshed(
+      new Response(JSON.stringify(session(HOUR_S, "renewed")), { status: 200 }),
+    );
     await vi.advanceTimersByTimeAsync(100);
     const back = seen.findIndex(([event]) => event === "TOKEN_REFRESHED");
     expect(seen[back]).toEqual(["TOKEN_REFRESHED", "renewed"]);
@@ -198,7 +213,9 @@ describe("logoutRequest", () => {
     expect(localStorage.getItem(storageKey)).toBeNull();
     const [[url, init]] = requests("/logout");
     expect(url).toContain("scope=global");
-    expect((init?.headers as Record<string, string>).Authorization).toBe("Bearer renewed");
+    expect((init?.headers as Record<string, string>).Authorization).toBe(
+      "Bearer renewed",
+    );
   });
 });
 
@@ -228,7 +245,11 @@ describe("signing out in the app", () => {
     });
     try {
       await act(async () => {
-        root.render(<AppSettingsProvider><Consumer /></AppSettingsProvider>);
+        root.render(
+          <AppSettingsProvider>
+            <Consumer />
+          </AppSettingsProvider>,
+        );
       });
       for (let i = 0; i < 50 && !settings.enableAiAssistant; i++) {
         await act(() => new Promise<void>((resolve) => setTimeout(resolve, 5)));

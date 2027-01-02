@@ -9,7 +9,10 @@ let textHeight = 40;
 
 function fake(el: HTMLTextAreaElement) {
   el.style.maxHeight = "100px";
-  Object.defineProperty(el, "scrollHeight", { configurable: true, get: () => textHeight });
+  Object.defineProperty(el, "scrollHeight", {
+    configurable: true,
+    get: () => textHeight,
+  });
   Object.defineProperty(el, "offsetHeight", {
     configurable: true,
     get: () => parseFloat(el.style.height) || 0,
@@ -24,7 +27,9 @@ describe("fitTextarea", () => {
   });
 
   it("fits short text and hides the scrollbar", () => {
-    const el = fake(document.body.appendChild(document.createElement("textarea")));
+    const el = fake(
+      document.body.appendChild(document.createElement("textarea")),
+    );
     textHeight = 40;
     expect(fitTextarea(el)).toBe(40);
     expect(el.style.height).toBe("40px");
@@ -32,7 +37,9 @@ describe("fitTextarea", () => {
   });
 
   it("stops at max-height and scrolls past it", () => {
-    const el = fake(document.body.appendChild(document.createElement("textarea")));
+    const el = fake(
+      document.body.appendChild(document.createElement("textarea")),
+    );
     textHeight = 60;
     fitTextarea(el);
     textHeight = 250;
@@ -42,7 +49,9 @@ describe("fitTextarea", () => {
   });
 
   it("shrinks back when text is removed", () => {
-    const el = fake(document.body.appendChild(document.createElement("textarea")));
+    const el = fake(
+      document.body.appendChild(document.createElement("textarea")),
+    );
     textHeight = 250;
     fitTextarea(el);
     textHeight = 30;
@@ -60,14 +69,26 @@ describe("useAutoGrowTextarea", () => {
   function Box({ value, shown }: { value: string; shown: boolean }) {
     const ref = useRef<HTMLTextAreaElement | null>(null);
     useAutoGrowTextarea(ref, value, shown, onGrow);
-    return shown ? <textarea ref={(el) => { ref.current = el && fake(el); }} value={value} readOnly /> : null;
+    return shown ? (
+      <textarea
+        ref={(el) => {
+          ref.current = el && fake(el);
+        }}
+        value={value}
+        readOnly
+      />
+    ) : null;
   }
 
-  const render = (value: string, shown = true) => act(() => root.render(<Box value={value} shown={shown} />));
+  const render = (value: string, shown = true) =>
+    act(() => root.render(<Box value={value} shown={shown} />));
   const box = () => host.querySelector("textarea")!;
 
   beforeEach(() => {
-    Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", { value: true, configurable: true });
+    Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", {
+      value: true,
+      configurable: true,
+    });
     onGrow.mockClear();
     host = document.createElement("div");
     document.body.appendChild(host);

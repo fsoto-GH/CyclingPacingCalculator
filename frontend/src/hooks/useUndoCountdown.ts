@@ -36,7 +36,10 @@ export function useUndoCountdown(
     const t = setTimeout(() => setLeaving(true), remaining.current);
     return () => {
       clearTimeout(t);
-      remaining.current = Math.max(0, remaining.current - (Date.now() - started));
+      remaining.current = Math.max(
+        0,
+        remaining.current - (Date.now() - started),
+      );
     };
   }, [on, active, paused, leaving]);
 

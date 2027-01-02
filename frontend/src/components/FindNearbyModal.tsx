@@ -50,7 +50,6 @@ export default function FindNearbyModal({
     dialogRef.current?.showModal();
   }, []);
 
-
   function handleSelectAll() {
     const allSelected = AMENITY_LIST.every((t) => selectedTypes.has(t));
     setSelectedTypes(allSelected ? new Set() : new Set(AMENITY_LIST));
@@ -64,7 +63,11 @@ export default function FindNearbyModal({
     }
     setValidationError(null);
     setRadiusM(currentRadiusM);
-    onSave?.(currentRadiusM, selectedTypes, enableGooglePlaces ? activeText : "");
+    onSave?.(
+      currentRadiusM,
+      selectedTypes,
+      enableGooglePlaces ? activeText : "",
+    );
     onClose();
   }
 
@@ -75,7 +78,9 @@ export default function FindNearbyModal({
       onClose={onClose}
     >
       <div className="legend-header">
-        <TitleWithHelp help="nearby-stops"><h2>Stop Search Criteria</h2></TitleWithHelp>
+        <TitleWithHelp help="nearby-stops">
+          <h2>Stop Search Criteria</h2>
+        </TitleWithHelp>
         <button className="legend-close" onClick={onClose} aria-label="Close">
           ✕
         </button>

@@ -102,10 +102,17 @@ function RideBoard({
   onDelete,
 }: RideLiveProps &
   Omit<ReturnType<typeof useRide>, "ride"> & { ride: RideDto }) {
-  const snapshot = useMemo(() => withPlaceNames(ride.snapshot), [ride.snapshot]);
+  const snapshot = useMemo(
+    () => withPlaceNames(ride.snapshot),
+    [ride.snapshot],
+  );
   const { nowMs, touch } = useNow();
   const status = useMemo(
-    () => computeRideStatus(snapshot, checkins, nowMs, { etaMarginOpen, etaMarginClose }),
+    () =>
+      computeRideStatus(snapshot, checkins, nowMs, {
+        etaMarginOpen,
+        etaMarginClose,
+      }),
     [snapshot, checkins, nowMs, etaMarginOpen, etaMarginClose],
   );
 
@@ -132,7 +139,8 @@ function RideBoard({
   const [shown, setShown] = useState({ revision: ride.revision, snapshot });
   if (shown.revision !== ride.revision) {
     const move = <T extends { idx: number }>(at: T | null): T | null => {
-      const idx = at && findPlace(snapshot, placeOf(shown.snapshot, at.idx), at.idx);
+      const idx =
+        at && findPlace(snapshot, placeOf(shown.snapshot, at.idx), at.idx);
       return at && idx !== null ? { ...at, idx } : null;
     };
     setShown({ revision: ride.revision, snapshot });
@@ -146,7 +154,12 @@ function RideBoard({
     ? status.checkpoints.map((st) =>
         st.state === "logged"
           ? st
-          : { ...st, state: "skipped" as const, stop: null, intermediateStop: null },
+          : {
+              ...st,
+              state: "skipped" as const,
+              stop: null,
+              intermediateStop: null,
+            },
       )
     : status.checkpoints;
 
@@ -219,24 +232,35 @@ function RideBoard({
     }
     save(idx, after);
     const what =
-      idx === 0 ? "Started" : field === "departedAt" ? `Left ${cp.name}` : `Arrived ${cp.name}`;
+      idx === 0
+        ? "Started"
+        : field === "departedAt"
+          ? `Left ${cp.name}`
+          : `Arrived ${cp.name}`;
     setTap({ idx, before, text: `${what}, ${clock(iso, cp.timezone)}` });
   };
 
   const showMore = () => {
     const key = firstUnmentioned(status);
     const el =
-      (key && listRef.current?.querySelector<HTMLElement>(`[data-stop="${key}"]`)) ||
+      (key &&
+        listRef.current?.querySelector<HTMLElement>(`[data-stop="${key}"]`)) ||
       listRef.current;
-    const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    el?.scrollIntoView?.({ block: "center", behavior: calm ? "auto" : "smooth" });
+    const calm = window.matchMedia?.(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    el?.scrollIntoView?.({
+      block: "center",
+      behavior: calm ? "auto" : "smooth",
+    });
     el?.focus({ preventScroll: true });
   };
 
   // Read out only when the state changes: it holds no time that ticks.
   const announcement = [
     paceHeadline(status, snapshot),
-    status.warning && warningText(status.warning, snapshot, status.latestIdx).title,
+    status.warning &&
+      warningText(status.warning, snapshot, status.latestIdx).title,
     (sync.kind === "error" || sync.kind === "pending") && syncText(sync),
   ]
     .filter(Boolean)
@@ -253,7 +277,10 @@ function RideBoard({
         <h2 className="ride-name">{ride.name}</h2>
         {!finished && (
           <p className="ride-today">
-            {[dateText(nowIso, nowTz, nowIso), rideDayText(nowIso, nowTz, snapshot, checkins)]
+            {[
+              dateText(nowIso, nowTz, nowIso),
+              rideDayText(nowIso, nowTz, snapshot, checkins),
+            ]
               .filter(Boolean)
               .join(" · ")}{" "}
             <small>
@@ -309,7 +336,11 @@ function RideBoard({
           ) : (
             <>
               <PaceStatus status={status} snapshot={snapshot} nowMs={nowMs} />
-              <RideWarning status={status} snapshot={snapshot} onShowMore={showMore} />
+              <RideWarning
+                status={status}
+                snapshot={snapshot}
+                onShowMore={showMore}
+              />
               <RideCard
                 snapshot={snapshot}
                 checkins={checkins}
@@ -426,21 +457,38 @@ function PaceStatus({
     const st = status.checkpoints[latestIdx];
     const c = st.checkin;
     const at = c?.departedAt ?? c?.arrivedAt;
-    const verb = latestIdx === 0 ? "started" : c?.departedAt ? `left ${cp.name}` : `arrived ${cp.name}`;
+    const verb =
+      latestIdx === 0
+        ? "started"
+        : c?.departedAt
+          ? `left ${cp.name}`
+          : `arrived ${cp.name}`;
     const delta = deltaMinutes(cp, st);
     if (pace === "on-time" && delta) offPlan = deltaWords(delta);
     if (at)
       detail = (
         <>
-          {verb} <span className="ride-status-time">{clockFrom(at, cp.timezone, nowIso)}</span>
+          {verb}{" "}
+          <span className="ride-status-time">
+            {clockFrom(at, cp.timezone, nowIso)}
+          </span>
         </>
       );
   }
   const advice = timeAdvice(snapshot, status, nowMs);
   const icon =
-    pace === "behind" ? "fa-arrow-down" : pace === "ahead" ? "fa-arrow-up" : pace === "on-time" ? "fa-check" : "fa-flag";
+    pace === "behind"
+      ? "fa-arrow-down"
+      : pace === "ahead"
+        ? "fa-arrow-up"
+        : pace === "on-time"
+          ? "fa-check"
+          : "fa-flag";
   return (
-    <section className={`ride-status ride-status--${pace ?? "none"}`} aria-label="Status">
+    <section
+      className={`ride-status ride-status--${pace ?? "none"}`}
+      aria-label="Status"
+    >
       <div className="ride-headline">
         <i className={`fa-solid ${icon}`} aria-hidden="true" />{" "}
         {paceHeadline(status, snapshot)}
@@ -451,7 +499,9 @@ function PaceStatus({
         </div>
       )}
       {advice && (
-        <p className="ride-status-advice">{timeAdviceText(advice, snapshot, status)}</p>
+        <p className="ride-status-advice">
+          {timeAdviceText(advice, snapshot, status)}
+        </p>
       )}
     </section>
   );

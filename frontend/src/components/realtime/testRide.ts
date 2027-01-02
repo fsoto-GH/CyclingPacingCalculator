@@ -71,7 +71,9 @@ export const snapshot: RideSnapshot = {
   ],
 };
 
-export const evaluation = (e: Partial<StopEvaluation> = {}): StopEvaluation => ({
+export const evaluation = (
+  e: Partial<StopEvaluation> = {},
+): StopEvaluation => ({
   state: "open",
   nearOpen: false,
   plannedState: "open",

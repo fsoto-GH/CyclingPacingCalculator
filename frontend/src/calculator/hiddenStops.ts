@@ -28,11 +28,11 @@ export function stopHasDetails(
 ): boolean {
   return Boolean(
     stop.name.trim() ||
-      stop.address.trim() ||
-      stop.alt.trim() ||
-      stop.lat != null ||
-      stop.googlePlaceId ||
-      ("distance" in stop && stop.distance.trim()),
+    stop.address.trim() ||
+    stop.alt.trim() ||
+    stop.lat != null ||
+    stop.googlePlaceId ||
+    ("distance" in stop && stop.distance.trim()),
   );
 }
 
@@ -50,7 +50,10 @@ export function findHiddenStops(form: CourseForm): HiddenStop[] {
       const where = seg.nullified
         ? `Segment ${segIdx + 1}${seg.name ? ` · ${seg.name}` : ""} (transit)`
         : `Segment ${segIdx + 1} · ${split.name || `Split ${splitIdx + 1}`}`;
-      const add = (kind: HiddenStopKind, s: RestStopForm | IntermediateRestStopForm) => {
+      const add = (
+        kind: HiddenStopKind,
+        s: RestStopForm | IntermediateRestStopForm,
+      ) => {
         if (isHiddenWithDetails(s))
           found.push({
             segIdx,
@@ -106,7 +109,9 @@ export function dropTransitIntermediateStops(form: CourseForm): CourseForm {
   const drop = form.segments.some(
     (seg) =>
       seg.nullified &&
-      seg.splits.some((sp) => hasTransitDroppableIntermediate(sp.intermediate_stop)),
+      seg.splits.some((sp) =>
+        hasTransitDroppableIntermediate(sp.intermediate_stop),
+      ),
   );
   if (!drop) return form;
   return {

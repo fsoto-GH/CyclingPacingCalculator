@@ -55,18 +55,21 @@ describe("ride requests", () => {
     await putCheckin("r", 2, edit);
     http.delete.mockResolvedValueOnce({ status: 204 });
     await deleteRide("r");
-    expect(http.get.mock.calls).toEqual([[URL, config], [`${URL}/a%2Fb`, config]]);
+    expect(http.get.mock.calls).toEqual([
+      [URL, config],
+      [`${URL}/a%2Fb`, config],
+    ]);
     expect(http.post).toHaveBeenCalledWith(
       URL,
       { plan_id: "p", snapshot },
       { ...config, timeout: 60_000 },
     );
-    expect(http.patch).toHaveBeenCalledWith(`${URL}/r`, { finished: true }, config);
-    expect(http.put).toHaveBeenCalledWith(
-      `${URL}/r/checkins/2`,
-      edit,
+    expect(http.patch).toHaveBeenCalledWith(
+      `${URL}/r`,
+      { finished: true },
       config,
     );
+    expect(http.put).toHaveBeenCalledWith(`${URL}/r/checkins/2`, edit, config);
     expect(http.delete.mock.calls).toEqual([[`${URL}/r`, config]]);
   });
 
@@ -85,7 +88,9 @@ describe("ride requests", () => {
   it("give up on a session that takes too long", async () => {
     vi.useFakeTimers();
     auth.getSession.mockReturnValue(new Promise(() => {}));
-    const failed = expect(getRide("r")).rejects.toMatchObject({ name: "RideAuthError" });
+    const failed = expect(getRide("r")).rejects.toMatchObject({
+      name: "RideAuthError",
+    });
     await vi.advanceTimersByTimeAsync(10_000);
     await failed;
     expect(http.get).not.toHaveBeenCalled();

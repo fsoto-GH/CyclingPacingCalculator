@@ -115,7 +115,11 @@ export default function RestStopFormComponent({
       )}
 
       {!hideToggle && (
-        <HiddenStopHint value={value} empty={cloneRestStop} onChange={onChange} />
+        <HiddenStopHint
+          value={value}
+          empty={cloneRestStop}
+          onChange={onChange}
+        />
       )}
 
       {(hideToggle || value.enabled) && (
@@ -278,7 +282,9 @@ export default function RestStopFormComponent({
       {/* Hours modal */}
       <dialog ref={dialogRef} className="rs-hours-modal" onClose={cancelModal}>
         <div className="legend-header">
-          <TitleWithHelp help="rest-stops"><h2>Rest Stop Hours</h2></TitleWithHelp>
+          <TitleWithHelp help="rest-stops">
+            <h2>Rest Stop Hours</h2>
+          </TitleWithHelp>
           <button
             type="button"
             className="legend-close"

@@ -3,7 +3,13 @@
  * the chip under the chat box that opens the same list for one chat.
  */
 import { useEffect, useId, useRef, useState } from "react";
-import { EFFORTS, MODEL_KEYS, MODELS, type Effort, type ModelKey } from "../ai/models";
+import {
+  EFFORTS,
+  MODEL_KEYS,
+  MODELS,
+  type Effort,
+  type ModelKey,
+} from "../ai/models";
 
 export interface ModelChoice {
   model: ModelKey;
@@ -105,14 +111,22 @@ export function ModelChip({
         onClick={() => setOpen((o) => !o)}
       >
         {MODELS[model].name} · {effortName}{" "}
-        <i className={`fa-solid ${open ? "fa-chevron-down" : "fa-chevron-up"}`} aria-hidden="true" />
+        <i
+          className={`fa-solid ${open ? "fa-chevron-down" : "fa-chevron-up"}`}
+          aria-hidden="true"
+        />
       </button>
       {open && !disabled && (
-        <div className="assistant-chip-menu" role="dialog" aria-label="Model and effort for this chat">
+        <div
+          className="assistant-chip-menu"
+          role="dialog"
+          aria-label="Model and effort for this chat"
+        >
           <ModelPicker model={model} effort={effort} onChange={onChange} />
           <p className="assistant-choice-note">
             For this chat only; Settings sets what new chats start with.
-            {started && " Changing the model re-sends this chat once at full price."}
+            {started &&
+              " Changing the model re-sends this chat once at full price."}
           </p>
         </div>
       )}

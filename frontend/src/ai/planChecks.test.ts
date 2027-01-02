@@ -27,7 +27,11 @@ import { REVIEW_LIMIT_DEFAULTS } from "./reviewLimits";
 
 const CHI = "America/Chicago";
 const H24: DayHoursEntry = { mode: "24h", opens: "0:00", closes: "24:00" };
-const CLOSED: DayHoursEntry = { mode: "closed", opens: "0:00", closes: "24:00" };
+const CLOSED: DayHoursEntry = {
+  mode: "closed",
+  opens: "0:00",
+  closes: "24:00",
+};
 const hours = (opens: string, closes: string): DayHoursEntry => ({
   mode: "hours",
   opens,
@@ -61,7 +65,10 @@ const via = (
     allDays,
   },
 });
-const split = (distance: string, extra: Partial<SplitForm> = {}): SplitForm => ({
+const split = (
+  distance: string,
+  extra: Partial<SplitForm> = {},
+): SplitForm => ({
   ...makeDefaultSplit(),
   distance,
   timezone: CHI,
@@ -103,7 +110,10 @@ const track = (km: number): GpxTrackPoint[] => [
   { lat: 42.123 + km / 111, lon: -87.987, ele: 0, cumDist: km },
 ];
 
-function check(form: CourseForm, extra: Partial<PlanCheckInput> = {}): PlanCheck {
+function check(
+  form: CourseForm,
+  extra: Partial<PlanCheckInput> = {},
+): PlanCheck {
   return buildPlanCheck({
     form,
     // Not worked out when it's given: some of those plans can't be.
@@ -129,7 +139,14 @@ describe("stop_hours", () => {
   /** One stop reached Fri 09:00, left at once, and another split after it. */
   const at9 = (entry: DayHoursEntry, extra: Partial<SplitForm> = {}) =>
     found(
-      check(course([segment([split("60", { ...shop("Shop", entry), ...extra }), split("10")])])),
+      check(
+        course([
+          segment([
+            split("60", { ...shop("Shop", entry), ...extra }),
+            split("10"),
+          ]),
+        ]),
+      ),
       "stop_hours",
     );
 
@@ -150,7 +167,8 @@ describe("stop_hours", () => {
   });
 
   it("follows the rider's margins on both sides", () => {
-    const state = (entry: DayHoursEntry) => at9(entry).map((f) => [f.level, f.state]);
+    const state = (entry: DayHoursEntry) =>
+      at9(entry).map((f) => [f.level, f.state]);
     expect(state(hours("06:00", "09:08"))).toEqual([]);
     expect(state(hours("06:00", "09:07"))).toEqual([["note", "near-close"]]);
     expect(state(hours("06:00", "09:00"))).toEqual([["warning", "closed"]]);
@@ -178,9 +196,17 @@ describe("stop_hours", () => {
     const night = (closes: string) =>
       found(
         check(
-          course([segment([split("60", shop("Bar", hours("18:00", closes))), split("5")])], {
-            start_time: "2026-07-10T22:00",
-          }),
+          course(
+            [
+              segment([
+                split("60", shop("Bar", hours("18:00", closes))),
+                split("5"),
+              ]),
+            ],
+            {
+              start_time: "2026-07-10T22:00",
+            },
+          ),
         ),
         "stop_hours",
       );
@@ -207,7 +233,9 @@ describe("stop_hours", () => {
     const late = hours("20:00", "21:00");
     const c = check(
       course([
-        segment([split("60", { ...via("Via", "20", late), ...shop("End", late) })]),
+        segment([
+          split("60", { ...via("Via", "20", late), ...shop("End", late) }),
+        ]),
         segment([split("10", shop("Dock", late))], {
           nullified: true,
           fixed_elapsed_time: "60",
@@ -216,7 +244,12 @@ describe("stop_hours", () => {
       ]),
     );
     expect(
-      found(c, "stop_hours").map((f) => [f.segment, f.split, f.stop, f.intermediate]),
+      found(c, "stop_hours").map((f) => [
+        f.segment,
+        f.split,
+        f.stop,
+        f.intermediate,
+      ]),
     ).toEqual([
       [0, 0, "Via", true],
       [0, 0, "End", undefined],
@@ -255,15 +288,22 @@ describe("stop_hours", () => {
   });
 
   it("says when a stop has hours but can't be timed", () => {
-    const c = check(course([segment([split("60", via("Somewhere", "", H24))])]));
+    const c = check(
+      course([segment([split("60", via("Somewhere", "", H24))])]),
+    );
     expect(found(c, "stop_hours")).toMatchObject([
-      { level: "note", problem: "no_arrival_time", stops: [{ stop: "Somewhere" }] },
+      {
+        level: "note",
+        problem: "no_arrival_time",
+        stops: [{ stop: "Somewhere" }],
+      },
     ]);
   });
 
   it("is ok when every stop is open", () => {
     expect(
-      check(course([segment([split("60", shop("Shop", H24))])])).checks.stop_hours,
+      check(course([segment([split("60", shop("Shop", H24))])])).checks
+        .stop_hours,
     ).toEqual({ result: "ok" });
   });
 });
@@ -274,7 +314,8 @@ describe("distance", () => {
       unitSystem: "metric",
       ...extra,
     });
-  const total = (km: string) => found(check(metric([km]), { gpxTrack: track(200) }), "distance");
+  const total = (km: string) =>
+    found(check(metric([km]), { gpxTrack: track(200) }), "distance");
 
   it("notes a small difference and warns above 1%", () => {
     expect(total("200")).toEqual([]);
@@ -314,16 +355,21 @@ describe("distance", () => {
   it("reads target distances, also when they are out of order", () => {
     const mode = "target_distance" as const;
     expect(
-      check(metric(["100", "200"], { mode }), { gpxTrack: track(200) }).checks.distance,
+      check(metric(["100", "200"], { mode }), { gpxTrack: track(200) }).checks
+        .distance,
     ).toEqual({ result: "ok" });
-    const c = uncalculated(metric(["1000", "200"], { mode }), { gpxTrack: track(200) });
+    const c = uncalculated(metric(["1000", "200"], { mode }), {
+      gpxTrack: track(200),
+    });
     expect(found(c, "distance")).toMatchObject([
       { problem: "split_ends_past_route", split: 0, over_by: 800 },
     ]);
   });
 
   it("compares in miles for an imperial plan", () => {
-    const c = check(course([segment([split("100")])]), { gpxTrack: track(160.934 * 1.1) });
+    const c = check(course([segment([split("100")])]), {
+      gpxTrack: track(160.934 * 1.1),
+    });
     expect(found(c, "distance")).toMatchObject([
       { short_by: 10, planned: 100, route: 110, unit: "mi" },
     ]);
@@ -335,7 +381,8 @@ describe("distance", () => {
       reason: "No route is loaded.",
     });
     expect(
-      uncalculated(metric(["100", ""]), { gpxTrack: track(200) }).checks.distance?.result,
+      uncalculated(metric(["100", ""]), { gpxTrack: track(200) }).checks
+        .distance?.result,
     ).toBe("skipped");
   });
 });
@@ -358,8 +405,14 @@ describe("open_stop_gaps", () => {
 
   it("uses the rider's own limits", () => {
     const form = course([segment([split("30", open("A")), split("1")])]);
-    const limits = { ...REVIEW_LIMIT_DEFAULTS, gapNoteHours: 1, gapWarnHours: 1.4 };
-    expect(found(check(form, { limits }), "open_stop_gaps")[0].level).toBe("warning");
+    const limits = {
+      ...REVIEW_LIMIT_DEFAULTS,
+      gapNoteHours: 1,
+      gapWarnHours: 1.4,
+    };
+    expect(found(check(form, { limits }), "open_stop_gaps")[0].level).toBe(
+      "warning",
+    );
   });
 
   it("measures from leaving to reaching, up to the finish", () => {
@@ -373,7 +426,12 @@ describe("open_stop_gaps", () => {
         duration: "4h00",
         distance: 80,
         unit: "mi",
-        from: { segment: 0, split: 0, stop: "A", leaves: "Fri Jul 10 09:00 CDT" },
+        from: {
+          segment: 0,
+          split: 0,
+          stop: "A",
+          leaves: "Fri Jul 10 09:00 CDT",
+        },
         to: { at: "finish", arrives: "Fri Jul 10 13:00 CDT" },
       },
     ]);
@@ -386,7 +444,11 @@ describe("open_stop_gaps", () => {
     expect(gaps([segment([late])])).toMatchObject([
       {
         duration: "4h00",
-        to: { stop: "Late", intermediate: true, arrives: "Fri Jul 10 10:00 CDT" },
+        to: {
+          stop: "Late",
+          intermediate: true,
+          arrives: "Fri Jul 10 10:00 CDT",
+        },
       },
     ]);
   });
@@ -394,7 +456,10 @@ describe("open_stop_gaps", () => {
   it("doesn't end at closed, unset or untimed stops, and names them", () => {
     const f = gaps([
       segment([
-        split("40", { ...shop("Shut", hours("20:00", "21:00")), ...via("Lost", "", H24) }),
+        split("40", {
+          ...shop("Shut", hours("20:00", "21:00")),
+          ...via("Lost", "", H24),
+        }),
         split("40", shop("No hours", CLOSED)),
         split("10"),
       ]),
@@ -413,9 +478,16 @@ describe("open_stop_gaps", () => {
   it("ends at a stop that opens within the margin or before leaving", () => {
     // Reached at 08:00.
     const reach = (entry: DayHoursEntry, adjustment = "") =>
-      gaps([segment([split("40", { ...shop("A", entry), adjustment_time: adjustment }), split("40")])]);
+      gaps([
+        segment([
+          split("40", { ...shop("A", entry), adjustment_time: adjustment }),
+          split("40"),
+        ]),
+      ]);
     expect(reach(hours("08:15", "20:00"))).toEqual([]);
-    expect(reach(hours("08:16", "20:00"))).toMatchObject([{ closed_stops: ["A"] }]);
+    expect(reach(hours("08:16", "20:00"))).toMatchObject([
+      { closed_stops: ["A"] },
+    ]);
     expect(reach(hours("08:16", "20:00"), "20")).toEqual([]);
   });
 
@@ -460,7 +532,8 @@ describe("open_stop_gaps", () => {
 });
 
 describe("sleep", () => {
-  const sleep = (segments: SegmentForm[]) => found(check(course(segments)), "sleep");
+  const sleep = (segments: SegmentForm[]) =>
+    found(check(course(segments)), "sleep");
   const ride = (mi: string, sleep_time = "", extra: Partial<SplitForm> = {}) =>
     segment([split(mi, extra)], { sleep_time });
 
@@ -519,7 +592,9 @@ describe("sleep", () => {
     ]);
     expect(stops({ down_time: "60", adjustment_time: "30" })).toHaveLength(1);
     // Down time from the ratio is spread along the split.
-    const form = course([segment([split("300"), split("300")])], { down_time_ratio: "0.2" });
+    const form = course([segment([split("300"), split("300")])], {
+      down_time_ratio: "0.2",
+    });
     expect(found(check(form), "sleep")[0].long_stops).toBeUndefined();
   });
 });
@@ -544,7 +619,9 @@ describe("night", () => {
     });
     const { when } = f[0].from as { when: string };
     expect(when).toMatch(/^Fri Jul 10 2[01]:\d\d CDT$/);
-    expect((f[0].to as { when: string }).when).toMatch(/^Sat Jul 11 0[45]:\d\d CDT$/);
+    expect((f[0].to as { when: string }).when).toMatch(
+      /^Sat Jul 11 0[45]:\d\d CDT$/,
+    );
     expect(min(f[0].riding_in_dark)).toBeGreaterThan(6 * 60);
     expect(min(f[0].riding_in_dark)).toBeLessThan(8 * 60 + 30);
   });
@@ -556,7 +633,10 @@ describe("night", () => {
   it("joins stretches under 6 hours apart", () => {
     // Dark from about 21:10. Stops at 22:00 and rides on in the dark.
     const stopped = (adjustment_time: string) =>
-      night([segment([split("80", { adjustment_time }), split("20")])], evening);
+      night(
+        [segment([split("80", { adjustment_time }), split("20")])],
+        evening,
+      );
     const joined = stopped("300");
     expect(joined).toHaveLength(1);
     // The stop itself isn't time ridden.
@@ -584,7 +664,9 @@ describe("night", () => {
   });
 
   it("is skipped with no route", () => {
-    expect(check(course([segment([split("100")])])).checks.night?.result).toBe("skipped");
+    expect(check(course([segment([split("100")])])).checks.night?.result).toBe(
+      "skipped",
+    );
   });
 });
 
@@ -626,11 +708,15 @@ describe("unlikely_values", () => {
       },
     ]);
     expect(problems(course([segment([split("149")])]))).toEqual([]);
-    expect(problems(course([segment([split("149.2")])]))).toEqual(["long_split"]);
-    expect(problems(course([segment([split("5")])], { split_delta: "-3.1" }))).toEqual([]);
-    expect(problems(course([segment([split("5")])], { split_delta: "-3.2" }))).toEqual([
-      "large_speed_delta",
+    expect(problems(course([segment([split("149.2")])]))).toEqual([
+      "long_split",
     ]);
+    expect(
+      problems(course([segment([split("5")])], { split_delta: "-3.1" })),
+    ).toEqual([]);
+    expect(
+      problems(course([segment([split("5")])], { split_delta: "-3.2" })),
+    ).toEqual(["large_speed_delta"]);
   });
 
   it("checks down time, adjustment and sleep", () => {
@@ -648,18 +734,26 @@ describe("unlikely_values", () => {
     ]);
     const sleep = (sleep_time: string) => one({}, { sleep_time });
     expect(["", "0", "15", "720"].flatMap(sleep)).toEqual([]);
-    expect(["1", "8", "14"].map(sleep)).toEqual(Array(3).fill(["very_short_sleep"]));
+    expect(["1", "8", "14"].map(sleep)).toEqual(
+      Array(3).fill(["very_short_sleep"]),
+    );
     expect(sleep("721")).toEqual(["long_sleep"]);
   });
 
   it("checks the ratio, speed delta, split length and transit", () => {
     expect(one({}, { down_time_ratio: "0.5" })).toEqual([]);
-    expect(one({}, { down_time_ratio: "0.51" })).toEqual(["high_down_time_ratio"]);
+    expect(one({}, { down_time_ratio: "0.51" })).toEqual([
+      "high_down_time_ratio",
+    ]);
     expect(one({}, { split_delta: "-5" })).toEqual([]);
     expect(one({}, { split_delta: "-5.1" })).toEqual(["large_speed_delta"]);
     expect(problems(metric([segment([split("240")])]))).toEqual([]);
-    expect(problems(metric([segment([split("240.1")])]))).toEqual(["long_split"]);
-    expect(problems(metric([transit("2880"), segment([split("5")])]))).toEqual([]);
+    expect(problems(metric([segment([split("240.1")])]))).toEqual([
+      "long_split",
+    ]);
+    expect(problems(metric([transit("2880"), segment([split("5")])]))).toEqual(
+      [],
+    );
     expect(problems(metric([transit("2881"), segment([split("5")])]))).toEqual([
       "long_transit",
     ]);
@@ -667,9 +761,15 @@ describe("unlikely_values", () => {
 
   it("measures splits between target distances", () => {
     const mode = "target_distance" as const;
-    expect(problems(metric([segment([split("200"), split("400")])], { mode }))).toEqual([]);
-    const c = check(metric([segment([split("200")]), segment([split("450")])], { mode }));
-    expect(found(c, "unlikely_values")).toMatchObject([{ segment: 1, split: 0, value: 250 }]);
+    expect(
+      problems(metric([segment([split("200"), split("400")])], { mode })),
+    ).toEqual([]);
+    const c = check(
+      metric([segment([split("200")]), segment([split("450")])], { mode }),
+    );
+    expect(found(c, "unlikely_values")).toMatchObject([
+      { segment: 1, split: 0, value: 250 },
+    ]);
   });
 
   it("groups places with the same problem", () => {
@@ -683,7 +783,10 @@ describe("unlikely_values", () => {
       split: 1,
     });
     const fading = check(
-      metric([segment(splits)], { init_moving_speed: "46", split_delta: "-0.5" }),
+      metric([segment(splits)], {
+        init_moving_speed: "46",
+        split_delta: "-0.5",
+      }),
     );
     expect(found(fading, "unlikely_values")[0].at).toEqual([
       { segment: 0, split: 0, value: 46 },
@@ -694,9 +797,15 @@ describe("unlikely_values", () => {
 
 describe("statuses", () => {
   const form = course([
-    segment([split("50", { moving_speed: "40", down_time: "200" }), split("50", { down_time: "200" })], {
-      sleep_time: "8",
-    }),
+    segment(
+      [
+        split("50", { moving_speed: "40", down_time: "200" }),
+        split("50", { down_time: "200" }),
+      ],
+      {
+        sleep_time: "8",
+      },
+    ),
   ]);
 
   it("does nothing while the route loads", () => {
@@ -721,12 +830,23 @@ describe("statuses", () => {
       { problem: "very_short_sleep", segment: 0, value: 8 },
     ]);
     expect(c.checks.unlikely_values?.reason).toBeDefined();
-    for (const id of ["stop_hours", "open_stop_gaps", "sleep", "night"] as const)
-      expect(c.checks[id]).toMatchObject({ result: "skipped", reason: expect.any(String) });
+    for (const id of [
+      "stop_hours",
+      "open_stop_gaps",
+      "sleep",
+      "night",
+    ] as const)
+      expect(c.checks[id]).toMatchObject({
+        result: "skipped",
+        reason: expect.any(String),
+      });
   });
 
   it("keeps a long list of errors short", () => {
-    const errors = Array.from({ length: 50 }, (_, i) => `Error ${i} ${"x".repeat(500)}`);
+    const errors = Array.from(
+      { length: 50 },
+      (_, i) => `Error ${i} ${"x".repeat(500)}`,
+    );
     const c = uncalculated(form, { errors });
     expect(c.errors).toHaveLength(13);
     expect(c.errors?.[12]).toBe("38 more");
@@ -747,7 +867,11 @@ describe("size and privacy", () => {
               `Stop ${i}-${j} ${"long name ".repeat(12)}`,
               j === 4 ? CLOSED : j === 2 ? H24 : hours("03:17", "03:19"),
             ),
-            ...via(`Via ${i}-${j} ${"long name ".repeat(12)}`, "30", hours("04:17", "04:19")),
+            ...via(
+              `Via ${i}-${j} ${"long name ".repeat(12)}`,
+              "30",
+              hours("04:17", "04:19"),
+            ),
           }),
         ),
         {
@@ -778,8 +902,14 @@ describe("size and privacy", () => {
   it("shows exactly 12 when there is room", () => {
     const shut = shop("Shut", hours("03:17", "03:19"));
     const plan = (n: number) =>
-      check(course([segment([...Array.from({ length: n }, () => split("5", shut)), split("5")])]))
-        .checks.stop_hours!;
+      check(
+        course([
+          segment([
+            ...Array.from({ length: n }, () => split("5", shut)),
+            split("5"),
+          ]),
+        ]),
+      ).checks.stop_hours!;
     expect(plan(12).findings).toHaveLength(12);
     expect(plan(12).more).toBeUndefined();
     expect(plan(15).findings).toHaveLength(12);
@@ -801,7 +931,14 @@ describe("size and privacy", () => {
 
   it("stays small for a 100-split plan full of problems", () => {
     const c = check(troubled(), { gpxTrack: track(5000) });
-    for (const id of ["stop_hours", "distance", "open_stop_gaps", "sleep", "night", "unlikely_values"] as const)
+    for (const id of [
+      "stop_hours",
+      "distance",
+      "open_stop_gaps",
+      "sleep",
+      "night",
+      "unlikely_values",
+    ] as const)
       expect(c.checks[id]?.result, id).toBe("issues");
     expect(JSON.stringify(c).length).toBeLessThan(12_000);
   });
@@ -820,12 +957,20 @@ describe("size and privacy", () => {
           split("20", {
             ...shop("Fine", hours("05:23", "22:47"), secret),
             intermediate_stop: {
-              ...via("Also fine", "10", hours("05:29", "22:41")).intermediate_stop,
+              ...via("Also fine", "10", hours("05:29", "22:41"))
+                .intermediate_stop,
               ...secret,
             },
           }),
           split("20", shop("Shut", hours("19:31", "21:37"), secret)),
-          split("20", shop("Unset", { ...CLOSED, opens: "07:53", closes: "20:59" }, secret)),
+          split(
+            "20",
+            shop(
+              "Unset",
+              { ...CLOSED, opens: "07:53", closes: "20:59" },
+              secret,
+            ),
+          ),
           split("20", shop("", hours("19:33", "21:39"), secret)),
           split("400"),
         ]),
@@ -837,10 +982,24 @@ describe("size and privacy", () => {
     expect(text).toContain("(unnamed)");
     expect(found(c, "night").length).toBeGreaterThan(0);
     for (const hidden of [
-      "987", "Secret", "example.com", "ChIJ",
-      "42.98", "87.12", "42.123", "87.987", '"lat"', '"lon"',
-      "05:23", "22:47", "05:29", "22:41", "07:53", "20:59",
-      "5:23 AM", "10:47 PM",
+      "987",
+      "Secret",
+      "example.com",
+      "ChIJ",
+      "42.98",
+      "87.12",
+      "42.123",
+      "87.987",
+      '"lat"',
+      '"lon"',
+      "05:23",
+      "22:47",
+      "05:29",
+      "22:41",
+      "07:53",
+      "20:59",
+      "5:23 AM",
+      "10:47 PM",
     ])
       expect(text, hidden).not.toContain(hidden);
     expect(text).not.toContain("Also fine");

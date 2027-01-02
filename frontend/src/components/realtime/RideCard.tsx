@@ -134,7 +134,8 @@ function nextParts(props: RideCardProps, idx: number): CardParts {
     hasPlannedStop(from) && !!last?.arrivedAt && !last.departedAt;
   const time = eta ?? plan;
   const planLabel = () => {
-    if (isStart || !plan || !time) return isStart ? "planned start" : "expected";
+    if (isStart || !plan || !time)
+      return isStart ? "planned start" : "expected";
     if (!moved) return "on plan";
     const zone = zoneAbbr(plan, tz);
     return `plan ${clockFrom(plan, tz, time)}${zone === zoneAbbr(time, tz) ? "" : ` ${zone}`}`;
@@ -167,7 +168,11 @@ function nextParts(props: RideCardProps, idx: number): CardParts {
           ]}
         />
         {cp.stop && (
-          <MainStop stop={cp.stop} evaluation={st.stop} departure={st.departure} />
+          <MainStop
+            stop={cp.stop}
+            evaluation={st.stop}
+            departure={st.departure}
+          />
         )}
         {mid && midState && (
           <WayStop
@@ -176,7 +181,8 @@ function nextParts(props: RideCardProps, idx: number): CardParts {
             where={[
               mid.courseDistance !== null &&
                 `${distanceText(mid.courseDistance - from.courseDistance, snapshot.unitSystem)} in`,
-              midState.eta && `~${clockFrom(midState.eta, mid.timezone, time ?? midState.eta)}`,
+              midState.eta &&
+                `~${clockFrom(midState.eta, mid.timezone, time ?? midState.eta)}`,
             ]
               .filter(Boolean)
               .join(", ")}
@@ -209,7 +215,11 @@ function nextParts(props: RideCardProps, idx: number): CardParts {
             className="ride-link-btn ride-card-alt"
             disabled={busy}
             onClick={() =>
-              onAction({ kind: "log", idx: status.latestIdx!, field: "departedAt" })
+              onAction({
+                kind: "log",
+                idx: status.latestIdx!,
+                field: "departedAt",
+              })
             }
           >
             Still at {from.name}? Log leaving now
@@ -272,7 +282,9 @@ function stoppedParts(
           type="button"
           className="ride-link-btn ride-card-alt"
           disabled={busy}
-          onClick={() => onAction({ kind: "log", idx: nextIdx, field: "arrivedAt" })}
+          onClick={() =>
+            onAction({ kind: "log", idx: nextIdx, field: "arrivedAt" })
+          }
         >
           Skip, I&apos;ve reached {next.name}
         </button>
@@ -290,7 +302,9 @@ function leaveFigures(
   props: RideCardProps,
 ): Figure[] {
   const nowIso = new Date(props.nowMs).toISOString();
-  const holdIso = new Date(Date.parse(plannedIso) + delayMin * 60_000).toISOString();
+  const holdIso = new Date(
+    Date.parse(plannedIso) + delayMin * 60_000,
+  ).toISOString();
   const past = (iso: string) => shownMinutesBetween(iso, nowIso) > 0;
   const at = (iso: string, label: string): Figure => ({
     value: clock(iso, tz),
@@ -298,7 +312,10 @@ function leaveFigures(
     label,
     date: otherDay(iso, tz, props),
   });
-  const plan = at(plannedIso, past(plannedIso) ? "was the plan" : "leave by, to be on plan");
+  const plan = at(
+    plannedIso,
+    past(plannedIso) ? "was the plan" : "leave by, to be on plan",
+  );
   const hold =
     delayMin !== 0 &&
     !past(holdIso) &&
@@ -337,8 +354,10 @@ function arrivedParts({
     title: cp.name,
     body: (
       <p className="ride-card-time">
-        You made it{arrived && ` at ${clockFrom(arrived, cp.timezone, new Date(nowMs).toISOString())} ${zoneAbbr(arrived, cp.timezone)}`}.
-        Finish the ride to see the result.
+        You made it
+        {arrived &&
+          ` at ${clockFrom(arrived, cp.timezone, new Date(nowMs).toISOString())} ${zoneAbbr(arrived, cp.timezone)}`}
+        . Finish the ride to see the result.
       </p>
     ),
     button: busy ? "Finishing…" : "Finish ride",

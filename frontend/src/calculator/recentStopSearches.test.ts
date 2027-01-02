@@ -34,7 +34,8 @@ describe("addRecent", () => {
 
   it(`keeps at most ${MAX_RECENT}`, () => {
     let list = addRecent([], { mode: "text", text: "a" });
-    for (let i = 0; i < 12; i++) list = addRecent(list, { mode: "text", text: `q${i}` });
+    for (let i = 0; i < 12; i++)
+      list = addRecent(list, { mode: "text", text: `q${i}` });
     expect(list).toHaveLength(MAX_RECENT);
     expect(list[0].text).toBe("q11");
   });
@@ -51,7 +52,11 @@ describe("storage", () => {
     expect(loadRecent()).toEqual([{ mode: "text", text: "Kwik Trip" }]);
     localStorage.setItem(
       RECENT_KEY,
-      JSON.stringify([{ mode: "types", types: ["nope"] }, { mode: "text", text: "ok" }, 5]),
+      JSON.stringify([
+        { mode: "types", types: ["nope"] },
+        { mode: "text", text: "ok" },
+        5,
+      ]),
     );
     expect(loadRecent()).toEqual([{ mode: "text", text: "ok" }]);
     localStorage.setItem(RECENT_KEY, "{not json");
@@ -81,7 +86,8 @@ describe("saved searches", () => {
 
   it(`stops at ${MAX_SAVED}`, () => {
     let list = toggleSaved([], { mode: "text", text: "q0" });
-    for (let i = 1; i < 20; i++) list = toggleSaved(list, { mode: "text", text: `q${i}` });
+    for (let i = 1; i < 20; i++)
+      list = toggleSaved(list, { mode: "text", text: `q${i}` });
     expect(list).toHaveLength(MAX_SAVED);
     expect(list[list.length - 1].text).toBe(`q${MAX_SAVED - 1}`);
   });
@@ -89,7 +95,11 @@ describe("saved searches", () => {
   it("keeps only valid entries from settings", () => {
     expect(normalizeSavedSearches(undefined)).toBeUndefined();
     expect(
-      normalizeSavedSearches([{ mode: "types", types: ["fuel"] }, { mode: "text" }, null]),
+      normalizeSavedSearches([
+        { mode: "types", types: ["fuel"] },
+        { mode: "text" },
+        null,
+      ]),
     ).toEqual([{ mode: "types", types: ["fuel"] }]);
   });
 });

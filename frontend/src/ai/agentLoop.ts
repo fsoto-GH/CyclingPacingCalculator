@@ -9,7 +9,13 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { getClient } from "./client";
 import { parseProposeEditsInput, type ProposeEditsInput } from "./editOps";
-import { DEFAULT_EFFORT, DEFAULT_MODEL, MODELS, type Effort, type ModelKey } from "./models";
+import {
+  DEFAULT_EFFORT,
+  DEFAULT_MODEL,
+  MODELS,
+  type Effort,
+  type ModelKey,
+} from "./models";
 import { readGuide } from "./guideTools";
 import { buildSystem } from "./systemPrompt";
 import { TOOLS } from "./tools";
@@ -83,7 +89,8 @@ export function effortChange(effort: Effort): MessageParam {
 export function effortInForce(history: MessageParam[], base: Effort): Effort {
   for (let i = history.length - 1; i >= 0; i--) {
     const m = history[i];
-    if (m.role === "system" && m.output_config?.effort) return m.output_config.effort as Effort;
+    if (m.role === "system" && m.output_config?.effort)
+      return m.output_config.effort as Effort;
   }
   return base;
 }
@@ -104,7 +111,10 @@ export function buildParams(
     // A saved chat can outlive an app update that changes the prompt or the
     // tools. Its old thinking blocks no longer match then: drop them rather
     // than fail the request.
-    thinking: { type: "adaptive", block_binding: { prefix_mismatch_behavior: "drop_block" } },
+    thinking: {
+      type: "adaptive",
+      block_binding: { prefix_mismatch_behavior: "drop_block" },
+    },
     output_config: { effort },
     // The system prompt has its own breakpoint; this one caches the growing
     // conversation, so each request re-reads earlier turns at the cache price.

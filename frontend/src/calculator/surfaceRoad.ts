@@ -360,7 +360,10 @@ export function computeSurfaceRoadStats(
       .reduce(
         (km, g) =>
           km +
-          Math.max(0, Math.min(g.endKm, r.endKm) - Math.max(g.startKm, r.startKm)),
+          Math.max(
+            0,
+            Math.min(g.endKm, r.endKm) - Math.max(g.startKm, r.startKm),
+          ),
         0,
       ),
   }));

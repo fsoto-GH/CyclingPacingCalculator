@@ -53,10 +53,7 @@ import {
 import SurfaceRoadPanel from "./SurfaceRoadPanel";
 import RouteDistanceMarkers from "./RouteDistanceMarkers";
 import { LIGHT_COLORS, lightAlong } from "../calculator/sun";
-import {
-  useRouteColourMode,
-  type RouteColourMode,
-} from "./useRouteColourMode";
+import { useRouteColourMode, type RouteColourMode } from "./useRouteColourMode";
 import {
   resultEta,
   type ResultEta,
@@ -163,7 +160,6 @@ function decimateTrack(track: GpxTrackPoint[]): [number, number][] {
   result.push([last.lat, last.lon]);
   return result;
 }
-
 
 /** Forward azimuth in degrees (0 = north, clockwise). */
 function computeBearing(
@@ -421,12 +417,8 @@ export default function SplitEndpointMap({
     lat: number;
     lon: number;
   } | null>(null);
-  const {
-    user,
-    enableServerFunctions,
-    enableGoogleMaps,
-    enableGooglePlaces,
-  } = useAppSettings();
+  const { user, enableServerFunctions, enableGoogleMaps, enableGooglePlaces } =
+    useAppSettings();
   const [amenities, setAmenities] = useState<NearbyAmenity[] | null>(null);
   // "Show more" for text and along-route searches (Google pages of 20).
   const more = useMoreResults(setAmenities);
@@ -500,7 +492,6 @@ export default function SplitEndpointMap({
     circleFitPadding,
   } = useSearchBarLayout(canvasRef);
 
-
   // Rest stop coordinates come from form state (set by picking a place, or by
   // CourseForm looking up the address). Reads are passive — writes happen via
   // onSelectStop so state stays in the parent.
@@ -546,7 +537,6 @@ export default function SplitEndpointMap({
   const isFirstEndpointRender = useRef(true);
   // Set by "Move split end here": the next endpoint move keeps the results.
   const keepResultsOnMoveRef = useRef(false);
-
 
   // Abort any in-flight search on unmount
   useEffect(
@@ -629,7 +619,15 @@ export default function SplitEndpointMap({
     }
     const runs = lightAlong(gpxTrack, startKm, endKm, lightStartMs, lightEndMs);
     return runs.length ? { runs, tz: lightTz } : null;
-  }, [surfaceRoad, gpxTrack, startKm, endKm, lightStartMs, lightEndMs, lightTz]);
+  }, [
+    surfaceRoad,
+    gpxTrack,
+    startKm,
+    endKm,
+    lightStartMs,
+    lightEndMs,
+    lightTz,
+  ]);
   // "Light" is only offered with timing (the Race Sheet); elsewhere it's plain.
   const routeMode: RouteColourMode =
     routeColour === "light" && !light ? "plain" : routeColour;
@@ -639,7 +637,8 @@ export default function SplitEndpointMap({
     const runs = light?.runs ?? [];
     let r = 0;
     const colourOf = (p: GpxTrackPoint) => {
-      if (routeMode === "surface") return SURFACE_COLORS[surfaceClass(p.surface)];
+      if (routeMode === "surface")
+        return SURFACE_COLORS[surfaceClass(p.surface)];
       if (routeMode === "road") return ROAD_COLORS[roadGroup(p.road)];
       // Points come in course order, so walk the runs along with them.
       while (r < runs.length - 1 && p.cumDist >= runs[r].endKm) r++;
@@ -861,7 +860,6 @@ export default function SplitEndpointMap({
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [picking]);
-
 
   const handleSearchAlongRoute = useCallback(
     (query: string, fromKm: number) => {
@@ -1315,8 +1313,7 @@ export default function SplitEndpointMap({
   const card = usePlaceCard(shownAmenities, mapRef, placement === "sheet");
   // Elsewhere a row click opens its pin's popup and the open pin's row is lit.
   const focus = useResultFocus(shownAmenities, mapRef);
-  const selectedStop =
-    placement === "sheet" ? card.stop : focus.focused;
+  const selectedStop = placement === "sheet" ? card.stop : focus.focused;
   const cardPick = (a: NearbyAmenity, key: StopTarget["key"]) => {
     picker.pick(a, key);
     card.close();
@@ -1326,7 +1323,8 @@ export default function SplitEndpointMap({
   // Guard against NaN coordinates — can occur transiently when the parent
   // re-renders with an incomplete profile (e.g. during tab switch).
   // Returning null prevents Leaflet from throwing "Invalid LatLng (NaN, NaN)".
-  const resultCount = showNearby && amenities !== null ? amenities.length : null;
+  const resultCount =
+    showNearby && amenities !== null ? amenities.length : null;
   const onResultsChangeRef = useRef(onResultsChange);
   onResultsChangeRef.current = onResultsChange;
   // Tell the parent when results land or go away. A new search reports even
@@ -1351,46 +1349,46 @@ export default function SplitEndpointMap({
   const listPanel =
     showNearby && amenities !== null ? (
       <div
-          className={`split-map-amenity-list split-map-amenity-list--${placement}`}
-        >
-          <StopResultsHeader
-            count={amenities.length}
-            summary={lastSummary}
-            filter={distanceFilter}
-            sort={{
-              value: activeSort,
-              set: setSortBy,
-              route: searchKind === "route",
-              etaAvailable: !!etaContext,
-            }}
-            unitSystem={unitSystem}
-            scoutUrl={scoutMapsUrl(
-              effectiveMode === "text" ? textQuery : null,
-              selectedTypes,
-              anchorPoint.lat,
-              anchorPoint.lon,
-            )}
-            onHide={
-              externalList
-                ? undefined
-                : () => {
-                    listAutoOpenedRef.current = false;
-                    setShowList(false);
-                  }
-            }
-            onClear={() => setShowNearby(false)}
-            onEditSearch={placement === "sheet" ? editSearchFromSheet : undefined}
-          />
-          {amenities.length === 0 ? (
-            <div className="split-map-amenity-empty">
-              {searchKind === "route"
-                ? "No results found along the route. Try a different search term."
-                : searchKind === "text"
-                  ? `No results found. Try a different search term or adjusting your search radius.`
-                  : `No stops found within ${fmtDist(textRadiusM ?? radiusM, unitSystem)}. Try adjusting your search radius or stop types.`}
-            </div>
-          ) : (
-            <>
+        className={`split-map-amenity-list split-map-amenity-list--${placement}`}
+      >
+        <StopResultsHeader
+          count={amenities.length}
+          summary={lastSummary}
+          filter={distanceFilter}
+          sort={{
+            value: activeSort,
+            set: setSortBy,
+            route: searchKind === "route",
+            etaAvailable: !!etaContext,
+          }}
+          unitSystem={unitSystem}
+          scoutUrl={scoutMapsUrl(
+            effectiveMode === "text" ? textQuery : null,
+            selectedTypes,
+            anchorPoint.lat,
+            anchorPoint.lon,
+          )}
+          onHide={
+            externalList
+              ? undefined
+              : () => {
+                  listAutoOpenedRef.current = false;
+                  setShowList(false);
+                }
+          }
+          onClear={() => setShowNearby(false)}
+          onEditSearch={placement === "sheet" ? editSearchFromSheet : undefined}
+        />
+        {amenities.length === 0 ? (
+          <div className="split-map-amenity-empty">
+            {searchKind === "route"
+              ? "No results found along the route. Try a different search term."
+              : searchKind === "text"
+                ? `No results found. Try a different search term or adjusting your search radius.`
+                : `No stops found within ${fmtDist(textRadiusM ?? radiusM, unitSystem)}. Try adjusting your search radius or stop types.`}
+          </div>
+        ) : (
+          <>
             {searchKind === "route" && (
               <div className="split-map-amenity-divider" role="note">
                 Results are near the route, not within a set distance. Each
@@ -1399,42 +1397,44 @@ export default function SplitEndpointMap({
             )}
             {(shownAmenities ?? []).map((a, i, shown) => (
               <Fragment key={a.id}>
-              {activeSort !== "eta" &&
-                isOutsideRadius(a) &&
-                (i === 0 || !isOutsideRadius(shown[i - 1])) && (
-                  <div className="split-map-amenity-divider" role="note">
-                    <strong>
-                      Outside {fmtDist(textRadiusM ?? 0, unitSystem)}.
-                    </strong>{" "}
-                    Google can include strong matches beyond the search
-                    radius.
-                  </div>
-                )}
-              <StopResultRow
-                a={a}
-                unitSystem={unitSystem}
-                outside={isOutsideRadius(a)}
-                eta={etaOf(a)}
-                targets={stopTargets}
-                onPick={picker.pick}
-                flashed={picker.flashed}
-                onOpen={
-                  placement === "sheet"
-                    ? () => card.show(a)
-                    : () => focus.focus(a)
-                }
-                openLabel={
-                  placement === "sheet" ? undefined : `Show ${a.name} on the map`
-                }
-                selected={selectedStop?.id === a.id}
-              />
+                {activeSort !== "eta" &&
+                  isOutsideRadius(a) &&
+                  (i === 0 || !isOutsideRadius(shown[i - 1])) && (
+                    <div className="split-map-amenity-divider" role="note">
+                      <strong>
+                        Outside {fmtDist(textRadiusM ?? 0, unitSystem)}.
+                      </strong>{" "}
+                      Google can include strong matches beyond the search
+                      radius.
+                    </div>
+                  )}
+                <StopResultRow
+                  a={a}
+                  unitSystem={unitSystem}
+                  outside={isOutsideRadius(a)}
+                  eta={etaOf(a)}
+                  targets={stopTargets}
+                  onPick={picker.pick}
+                  flashed={picker.flashed}
+                  onOpen={
+                    placement === "sheet"
+                      ? () => card.show(a)
+                      : () => focus.focus(a)
+                  }
+                  openLabel={
+                    placement === "sheet"
+                      ? undefined
+                      : `Show ${a.name} on the map`
+                  }
+                  selected={selectedStop?.id === a.id}
+                />
               </Fragment>
             ))}
-            </>
-          )}
-          <ShowMoreResults more={more} />
-          {amenities.length > 0 && <ResultCredits results={amenities} />}
-        </div>
+          </>
+        )}
+        <ShowMoreResults more={more} />
+        {amenities.length > 0 && <ResultCredits results={amenities} />}
+      </div>
     ) : null;
 
   return (
@@ -1445,736 +1445,744 @@ export default function SplitEndpointMap({
       <div
         className={`split-map-body${placement === "side" && listShown ? " split-map-body--side" : ""}`}
       >
-      <div
-        className={`split-endpoint-map-canvas${picking ? " split-endpoint-map-canvas--picking" : ""}${onSelectStop && barDocked ? " map-canvas--docked-bar" : ""}`}
-        ref={canvasRef}
-      >
-        {/* Empty-result overlay removed — handled in the list panel below */}
-
-        <MapContainer
-          ref={mapRef}
-          bounds={bounds}
-          boundsOptions={{ padding: [20, 20] }}
-          scrollWheelZoom={true}
-          attributionControl={false}
-          style={{ height: "100%", width: "100%" }}
+        <div
+          className={`split-endpoint-map-canvas${picking ? " split-endpoint-map-canvas--picking" : ""}${onSelectStop && barDocked ? " map-canvas--docked-bar" : ""}`}
+          ref={canvasRef}
         >
-          <AttributionControl position="bottomleft" />
-          <Pane name="search-band" style={{ zIndex: 392 }} />
-          <Pane name="route-lines" style={{ zIndex: 393 }} />
-          <Pane name="route-labels" style={{ zIndex: 397 }} />
-          <MapVisibilityInvalidator />
-          <ScrollWheelActivator />
-          <FitBounds bounds={bounds} options={fitOptions} />
-          {(() => {
-            const activeTileUrl = GOOGLE_TILE_LAYER_KEYS.has(mapStyle)
-              ? resolvedGoogleUrl
-              : MAP_TILE_LAYERS[mapStyle].url;
-            return activeTileUrl != null ? (
-              <TileLayer
-                key={mapStyle}
-                url={activeTileUrl}
-                attribution={MAP_TILE_LAYERS[mapStyle].attribution}
-                {...tileZoomProps(mapStyle)}
-              />
-            ) : null;
-          })()}
+          {/* Empty-result overlay removed — handled in the list panel below */}
 
-          {/* Distance labels and direction arrows, spaced for the view */}
-          {showMarkers && (
-            <RouteDistanceMarkers
-              gpxTrack={gpxTrack}
-              startKm={startKm}
-              endKm={endKm}
-              unitSystem={unitSystem}
-              avoid={markerAvoid}
-              pane="route-labels"
-            />
-          )}
+          <MapContainer
+            ref={mapRef}
+            bounds={bounds}
+            boundsOptions={{ padding: [20, 20] }}
+            scrollWheelZoom={true}
+            attributionControl={false}
+            style={{ height: "100%", width: "100%" }}
+          >
+            <AttributionControl position="bottomleft" />
+            <Pane name="search-band" style={{ zIndex: 392 }} />
+            <Pane name="route-lines" style={{ zIndex: 393 }} />
+            <Pane name="route-labels" style={{ zIndex: 397 }} />
+            <MapVisibilityInvalidator />
+            <ScrollWheelActivator />
+            <FitBounds bounds={bounds} options={fitOptions} />
+            {(() => {
+              const activeTileUrl = GOOGLE_TILE_LAYER_KEYS.has(mapStyle)
+                ? resolvedGoogleUrl
+                : MAP_TILE_LAYERS[mapStyle].url;
+              return activeTileUrl != null ? (
+                <TileLayer
+                  key={mapStyle}
+                  url={activeTileUrl}
+                  attribution={MAP_TILE_LAYERS[mapStyle].attribution}
+                  {...tileZoomProps(mapStyle)}
+                />
+              ) : null;
+            })()}
 
-          {/* Route coloured by surface or road type (drawn under the plain
-              line, which turns transparent but still takes clicks) */}
-          {colouredRoute?.map((line, i) => (
-            <Polyline
-              key={`${routeMode}-${i}`}
-              positions={line.positions as LatLngExpression[]}
-              pathOptions={{ color: line.color, weight: 4, opacity: 0.95 }}
-              pane="route-lines"
-              interactive={false}
-            />
-          ))}
-
-          {/* Route slice polyline */}
-          {polyline.length >= 2 && (
-            <Polyline
-              positions={polyline as LatLngExpression[]}
-              pathOptions={{
-                color: "#6b8aff",
-                weight: colouredRoute ? 6 : 3,
-                opacity: colouredRoute ? 0 : 0.85,
-                ...(onPolylineClick ? { className: "polyline-clickable" } : {}),
-              }}
-              pane="route-lines"
-              eventHandlers={
-                onPolylineClick
-                  ? {
-                      click: (e) => {
-                        if (picking) return;
-                        // Leaflet takes clicks a few pixels off the line,
-                        // which is far when zoomed out: snap to the route.
-                        const { lat, lng: lon } = e.latlng;
-                        const place = placeOnTrack(
-                          gpxTrack,
-                          lat,
-                          lon,
-                          startKm,
-                          endKm,
-                        );
-                        const onRoute = place
-                          ? interpolateLatLon(gpxTrack, place.km)
-                          : null;
-                        setPendingClick(
-                          onRoute
-                            ? { lat: onRoute.lat, lon: onRoute.lon }
-                            : { lat, lon },
-                        );
-                      },
-                    }
-                  : undefined
-              }
-            />
-          )}
-
-          {/* Search area: the radius around the anchor (dotted for text
-              search, where it is only a preference), and the radius option
-              under the pointer */}
-          {onSelectStop &&
-            effectiveWhere === "around" &&
-            (barExpanded || (showNearby && amenities !== null)) && (
-              <Circle
-                center={[anchorPoint.lat, anchorPoint.lon]}
-                radius={radiusM}
-                pathOptions={{
-                  color: "#7fb2f5",
-                  weight: 1.5,
-                  opacity: 0.75,
-                  fillOpacity: 0.04,
-                  dashArray: effectiveMode === "text" ? "2 6" : undefined,
-                  interactive: false,
-                }}
-              />
-            )}
-          {courseAhead && (
-            <>
-              {/* A solid faint band under the dashes, so the gaps don't
-                  vanish into road casing on busy tiles (Google). */}
-              <Polyline
-                positions={courseAhead.line as LatLngExpression[]}
-                pane="route-lines"
-                pathOptions={{
-                  color: "#6b8aff",
-                  weight: 7,
-                  opacity: 0.3,
-                  lineCap: "round",
-                  lineJoin: "round",
-                  interactive: false,
-                }}
-              />
-              <Polyline
-                positions={courseAhead.line as LatLngExpression[]}
-                pane="route-lines"
-                pathOptions={{
-                  color: "#3d5afe",
-                  weight: 3.5,
-                  opacity: 0.95,
-                  dashArray: "8 6",
-                  lineCap: "butt",
-                  interactive: false,
-                }}
-              />
-              <Marker
-                position={[courseAhead.end.lat, courseAhead.end.lon]}
-                icon={distanceLabelIcon(fmtCourseDist(courseAhead.end.km, unitSystem))}
-                interactive={false}
+            {/* Distance labels and direction arrows, spaced for the view */}
+            {showMarkers && (
+              <RouteDistanceMarkers
+                gpxTrack={gpxTrack}
+                startKm={startKm}
+                endKm={endKm}
+                unitSystem={unitSystem}
+                avoid={markerAvoid}
                 pane="route-labels"
               />
-            </>
-          )}
-          {onSelectStop && effectiveWhere === "around" && previewRadiusM != null && (
-            <Circle
-              center={[anchorPoint.lat, anchorPoint.lon]}
-              radius={previewRadiusM}
-              pathOptions={{
-                color: "#f5a623",
-                weight: 1.5,
-                fillOpacity: 0.05,
-                dashArray: "2 6",
-                interactive: false,
-              }}
-            />
-          )}
-          {onSelectStop &&
-            effectiveWhere === "along" &&
-            (barExpanded || (showNearby && amenities !== null)) && (
+            )}
+
+            {/* Route coloured by surface or road type (drawn under the plain
+              line, which turns transparent but still takes clicks) */}
+            {colouredRoute?.map((line, i) => (
+              <Polyline
+                key={`${routeMode}-${i}`}
+                positions={line.positions as LatLngExpression[]}
+                pathOptions={{ color: line.color, weight: 4, opacity: 0.95 }}
+                pane="route-lines"
+                interactive={false}
+              />
+            ))}
+
+            {/* Route slice polyline */}
+            {polyline.length >= 2 && (
+              <Polyline
+                positions={polyline as LatLngExpression[]}
+                pathOptions={{
+                  color: "#6b8aff",
+                  weight: colouredRoute ? 6 : 3,
+                  opacity: colouredRoute ? 0 : 0.85,
+                  ...(onPolylineClick
+                    ? { className: "polyline-clickable" }
+                    : {}),
+                }}
+                pane="route-lines"
+                eventHandlers={
+                  onPolylineClick
+                    ? {
+                        click: (e) => {
+                          if (picking) return;
+                          // Leaflet takes clicks a few pixels off the line,
+                          // which is far when zoomed out: snap to the route.
+                          const { lat, lng: lon } = e.latlng;
+                          const place = placeOnTrack(
+                            gpxTrack,
+                            lat,
+                            lon,
+                            startKm,
+                            endKm,
+                          );
+                          const onRoute = place
+                            ? interpolateLatLon(gpxTrack, place.km)
+                            : null;
+                          setPendingClick(
+                            onRoute
+                              ? { lat: onRoute.lat, lon: onRoute.lon }
+                              : { lat, lon },
+                          );
+                        },
+                      }
+                    : undefined
+                }
+              />
+            )}
+
+            {/* Search area: the radius around the anchor (dotted for text
+              search, where it is only a preference), and the radius option
+              under the pointer */}
+            {onSelectStop &&
+              effectiveWhere === "around" &&
+              (barExpanded || (showNearby && amenities !== null)) && (
+                <Circle
+                  center={[anchorPoint.lat, anchorPoint.lon]}
+                  radius={radiusM}
+                  pathOptions={{
+                    color: "#7fb2f5",
+                    weight: 1.5,
+                    opacity: 0.75,
+                    fillOpacity: 0.04,
+                    dashArray: effectiveMode === "text" ? "2 6" : undefined,
+                    interactive: false,
+                  }}
+                />
+              )}
+            {courseAhead && (
               <>
-                {alongBand.length >= 2 && (
-                  <Polyline
-                    positions={alongBand as LatLngExpression[]}
-                    pane="search-band"
-                    pathOptions={{
-                      color: "#7fb2f5",
-                      weight: 16,
-                      opacity: 0.4,
-                      lineCap: "round",
-                      lineJoin: "round",
-                      interactive: false,
-                    }}
-                  />
-                )}
-                {alongStart && (
-                  <CircleMarker
-                    center={[alongStart.lat, alongStart.lon]}
-                    radius={6}
-                    pathOptions={{
-                      color: "#6b8aff",
-                      weight: 3,
-                      fillColor: "#ffffff",
-                      fillOpacity: 1,
-                      interactive: false,
-                    }}
-                  />
-                )}
+                {/* A solid faint band under the dashes, so the gaps don't
+                  vanish into road casing on busy tiles (Google). */}
+                <Polyline
+                  positions={courseAhead.line as LatLngExpression[]}
+                  pane="route-lines"
+                  pathOptions={{
+                    color: "#6b8aff",
+                    weight: 7,
+                    opacity: 0.3,
+                    lineCap: "round",
+                    lineJoin: "round",
+                    interactive: false,
+                  }}
+                />
+                <Polyline
+                  positions={courseAhead.line as LatLngExpression[]}
+                  pane="route-lines"
+                  pathOptions={{
+                    color: "#3d5afe",
+                    weight: 3.5,
+                    opacity: 0.95,
+                    dashArray: "8 6",
+                    lineCap: "butt",
+                    interactive: false,
+                  }}
+                />
+                <Marker
+                  position={[courseAhead.end.lat, courseAhead.end.lon]}
+                  icon={distanceLabelIcon(
+                    fmtCourseDist(courseAhead.end.km, unitSystem),
+                  )}
+                  interactive={false}
+                  pane="route-labels"
+                />
               </>
             )}
-          {onSelectStop && anchor.kind === "point" && effectiveWhere === "around" && (
-            <CircleMarker
-              center={[anchorPoint.lat, anchorPoint.lon]}
-              radius={6}
-              pathOptions={{
-                color: "#6b8aff",
-                weight: 3,
-                fillColor: "#ffffff",
-                fillOpacity: 1,
-                interactive: false,
-              }}
-            />
-          )}
+            {onSelectStop &&
+              effectiveWhere === "around" &&
+              previewRadiusM != null && (
+                <Circle
+                  center={[anchorPoint.lat, anchorPoint.lon]}
+                  radius={previewRadiusM}
+                  pathOptions={{
+                    color: "#f5a623",
+                    weight: 1.5,
+                    fillOpacity: 0.05,
+                    dashArray: "2 6",
+                    interactive: false,
+                  }}
+                />
+              )}
+            {onSelectStop &&
+              effectiveWhere === "along" &&
+              (barExpanded || (showNearby && amenities !== null)) && (
+                <>
+                  {alongBand.length >= 2 && (
+                    <Polyline
+                      positions={alongBand as LatLngExpression[]}
+                      pane="search-band"
+                      pathOptions={{
+                        color: "#7fb2f5",
+                        weight: 16,
+                        opacity: 0.4,
+                        lineCap: "round",
+                        lineJoin: "round",
+                        interactive: false,
+                      }}
+                    />
+                  )}
+                  {alongStart && (
+                    <CircleMarker
+                      center={[alongStart.lat, alongStart.lon]}
+                      radius={6}
+                      pathOptions={{
+                        color: "#6b8aff",
+                        weight: 3,
+                        fillColor: "#ffffff",
+                        fillOpacity: 1,
+                        interactive: false,
+                      }}
+                    />
+                  )}
+                </>
+              )}
+            {onSelectStop &&
+              anchor.kind === "point" &&
+              effectiveWhere === "around" && (
+                <CircleMarker
+                  center={[anchorPoint.lat, anchorPoint.lon]}
+                  radius={6}
+                  pathOptions={{
+                    color: "#6b8aff",
+                    weight: 3,
+                    fillColor: "#ffffff",
+                    fillOpacity: 1,
+                    interactive: false,
+                  }}
+                />
+              )}
 
-          {picking && <PickPointHandler onPick={pickPoint} />}
+            {picking && <PickPointHandler onPick={pickPoint} />}
 
-          {/* Search anchor popup from polyline click */}
-          {pendingClick && onPolylineClick && (
-            <Popup
-              position={[pendingClick.lat, pendingClick.lon]}
-              eventHandlers={{ remove: () => setPendingClick(null) }}
-            >
-              <div className="split-map-popup">
-                <div className="split-map-popup-type-badge">Route Point</div>
-                <div className="split-map-popup-meta">
-                  <i
-                    className="fa-solid fa-location-dot split-map-popup-row-icon"
-                    aria-hidden="true"
-                  />
-                  {pendingClick.lat.toFixed(5)}, {pendingClick.lon.toFixed(5)}
-                </div>
-                <div className="split-map-popup-links">
-                  <a
-                    href={googleMapsSearchUrl(
-                      "Route point",
-                      pendingClick.lat,
-                      pendingClick.lon,
-                    )}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Google Maps ↗
-                  </a>
-                </div>
-                <div className="split-map-popup-btn-row split-map-popup-btn-row--stack">
-                  <button
-                    type="button"
-                    className="split-map-popup-btn split-map-popup-btn--grow"
-                    onClick={() => {
-                      searchFrom(pendingPoint(pendingClick));
-                      setPendingClick(null);
-                      mapRef.current?.closePopup();
-                    }}
-                  >
+            {/* Search anchor popup from polyline click */}
+            {pendingClick && onPolylineClick && (
+              <Popup
+                position={[pendingClick.lat, pendingClick.lon]}
+                eventHandlers={{ remove: () => setPendingClick(null) }}
+              >
+                <div className="split-map-popup">
+                  <div className="split-map-popup-type-badge">Route Point</div>
+                  <div className="split-map-popup-meta">
                     <i
-                      className="fa-solid fa-magnifying-glass"
+                      className="fa-solid fa-location-dot split-map-popup-row-icon"
                       aria-hidden="true"
-                    />{" "}
-                    Nearby Stops
-                  </button>
-                  {canAlong && (
+                    />
+                    {pendingClick.lat.toFixed(5)}, {pendingClick.lon.toFixed(5)}
+                  </div>
+                  <div className="split-map-popup-links">
+                    <a
+                      href={googleMapsSearchUrl(
+                        "Route point",
+                        pendingClick.lat,
+                        pendingClick.lon,
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Google Maps ↗
+                    </a>
+                  </div>
+                  <div className="split-map-popup-btn-row split-map-popup-btn-row--stack">
                     <button
                       type="button"
                       className="split-map-popup-btn split-map-popup-btn--grow"
-                      title="Search along the split from this point to its end"
                       onClick={() => {
-                        alongFrom(pendingPoint(pendingClick));
+                        searchFrom(pendingPoint(pendingClick));
                         setPendingClick(null);
                         mapRef.current?.closePopup();
                       }}
                     >
-                      <i className="fa-solid fa-route" aria-hidden="true" />{" "}
-                      Along from here
+                      <i
+                        className="fa-solid fa-magnifying-glass"
+                        aria-hidden="true"
+                      />{" "}
+                      Nearby Stops
                     </button>
-                  )}
-                </div>
-              </div>
-            </Popup>
-          )}
-
-          {/* Direction arrow at endpoint */}
-          {!endpointDefined ? (
-            <Marker
-              position={[endLat, endLon]}
-              icon={makeUndefinedEndpointIcon()}
-            >
-              <Popup>
-                <strong>Split endpoint</strong>
-                <br />
-                Distance not yet defined
-              </Popup>
-            </Marker>
-          ) : arrowIcon ? (
-            <Marker position={[endLat, endLon]} icon={arrowIcon}>
-              <Popup>
-                <div className="split-map-popup">
-                  <div className="split-map-popup-type-badge">
-                    Split Endpoint
-                  </div>
-                  <div className="split-map-popup-meta">
-                    <i
-                      className="fa-solid fa-location-dot split-map-popup-row-icon"
-                      aria-hidden="true"
-                    />
-                    {endLat.toFixed(5)}, {endLon.toFixed(5)}
-                  </div>
-                  <div className="split-map-popup-links">
-                    <a
-                      href={googleMapsSearchUrl(
-                        "Split endpoint",
-                        endLat,
-                        endLon,
-                      )}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Google Maps ↗
-                    </a>
-                  </div>
-                  {onSelectStop && (
-                    <div className="split-map-popup-btn-row">
+                    {canAlong && (
                       <button
                         type="button"
                         className="split-map-popup-btn split-map-popup-btn--grow"
+                        title="Search along the split from this point to its end"
                         onClick={() => {
-                          searchFrom({ kind: "end" });
+                          alongFrom(pendingPoint(pendingClick));
+                          setPendingClick(null);
                           mapRef.current?.closePopup();
                         }}
                       >
-                        <i
-                          className="fa-solid fa-magnifying-glass"
-                          aria-hidden="true"
-                        />{" "}
-                        Nearby Stops
+                        <i className="fa-solid fa-route" aria-hidden="true" />{" "}
+                        Along from here
                       </button>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
               </Popup>
-            </Marker>
-          ) : (
-            <CircleMarker
-              center={[endLat, endLon]}
-              radius={9}
-              pathOptions={{
-                color: "#1a1a2e",
-                weight: 2,
-                fillColor: "#f87171",
-                fillOpacity: 1,
-              }}
-            >
-              <Popup>
-                <div className="split-map-popup">
-                  <div className="split-map-popup-type-badge">
-                    Split Endpoint
-                  </div>
-                  <div className="split-map-popup-meta">
-                    <i
-                      className="fa-solid fa-location-dot split-map-popup-row-icon"
-                      aria-hidden="true"
-                    />
-                    {endLat.toFixed(5)}, {endLon.toFixed(5)}
-                  </div>
-                  <div className="split-map-popup-links">
-                    <a
-                      href={googleMapsSearchUrl(
-                        "Split endpoint",
-                        endLat,
-                        endLon,
-                      )}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Google Maps ↗
-                    </a>
-                  </div>
-                  {onSelectStop && (
-                    <div className="split-map-popup-btn-row">
-                      <button
-                        type="button"
-                        className="split-map-popup-btn split-map-popup-btn--grow"
-                        onClick={() => {
-                          searchFrom({ kind: "end" });
-                          mapRef.current?.closePopup();
-                        }}
-                      >
-                        <i
-                          className="fa-solid fa-magnifying-glass"
-                          aria-hidden="true"
-                        />{" "}
-                        Nearby Stops
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </Popup>
-            </CircleMarker>
-          )}
+            )}
 
-          {/* Rest stop marker — purple, geocoded from address */}
-          {restStop?.enabled && restStopCoords && (
-            <Marker
-              position={[restStopCoords.lat, restStopCoords.lon]}
-              icon={restStopIcon}
-            >
-              <Popup>
-                <div className="split-map-popup">
-                  <div className="split-map-popup-type-badge">
-                    <i
-                      className="fa-solid fa-flag-checkered split-map-popup-type-icon"
-                      aria-hidden="true"
-                    />{" "}
-                    Rest Stop
-                  </div>
-                  {(restStop?.name || restStop?.address) && (
-                    <div className="split-map-popup-title">
-                      <strong>{restStop?.name || restStop?.address}</strong>
-                    </div>
-                  )}
-                  <div className="split-map-popup-meta">
-                    <i
-                      className="fa-solid fa-location-dot split-map-popup-row-icon"
-                      aria-hidden="true"
-                    />
-                    {restStopCoords.lat.toFixed(5)},{" "}
-                    {restStopCoords.lon.toFixed(5)}
-                  </div>
-                  <div className="split-map-popup-links">
-                    <a
-                      href={googleMapsSearchUrl(
-                        restStop?.name ||
-                          restStop?.address ||
-                          `${restStopCoords.lat},${restStopCoords.lon}`,
-                        restStopCoords.lat,
-                        restStopCoords.lon,
-                        restStop?.googlePlaceId,
-                      )}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Google Maps ↗
-                    </a>
-                  </div>
-                  {onSelectStop && (
-                    <div className="split-map-popup-btn-row">
-                      <button
-                        type="button"
-                        className="split-map-popup-btn split-map-popup-btn--grow"
-                        onClick={() => {
-                          searchFrom({ kind: "rest" });
-                          mapRef.current?.closePopup();
-                        }}
-                      >
-                        <i
-                          className="fa-solid fa-magnifying-glass"
-                          aria-hidden="true"
-                        />{" "}
-                        Nearby Stops
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </Popup>
-            </Marker>
-          )}
-
-          {/* Intermediate rest stop marker — amber, positioned by distance */}
-          {intermediateStop?.enabled && intermediateStopCoords && (
-            <Marker
-              position={[
-                intermediateStopCoords.lat,
-                intermediateStopCoords.lon,
-              ]}
-              icon={intermediateStopIcon}
-            >
-              <Popup>
-                <div className="split-map-popup">
-                  <div className="split-map-popup-type-badge">
-                    <i
-                      className="fa-regular fa-flag split-map-popup-type-icon"
-                      aria-hidden="true"
-                    />{" "}
-                    Intermediate Stop
-                  </div>
-                  {(intermediateStop.name || intermediateStop.address) && (
-                    <div className="split-map-popup-title">
-                      <strong>
-                        {intermediateStop.name || intermediateStop.address}
-                      </strong>
-                    </div>
-                  )}
-                  <div className="split-map-popup-meta">
-                    <i
-                      className="fa-solid fa-location-dot split-map-popup-row-icon"
-                      aria-hidden="true"
-                    />
-                    {intermediateStopCoords.lat.toFixed(5)},{" "}
-                    {intermediateStopCoords.lon.toFixed(5)}
-                  </div>
-                  <div className="split-map-popup-links">
-                    <a
-                      href={googleMapsSearchUrl(
-                        intermediateStop.name ||
-                          intermediateStop.address ||
-                          `${intermediateStopCoords.lat},${intermediateStopCoords.lon}`,
-                        intermediateStopCoords.lat,
-                        intermediateStopCoords.lon,
-                        intermediateStop.googlePlaceId,
-                      )}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Google Maps ↗
-                    </a>
-                  </div>
-                  {onSelectIntermediateStop && (
-                    <div className="split-map-popup-btn-row">
-                      <button
-                        type="button"
-                        className="split-map-popup-btn split-map-popup-btn--grow"
-                        onClick={() => {
-                          searchFrom({ kind: "intermediate" });
-                          mapRef.current?.closePopup();
-                        }}
-                      >
-                        <i
-                          className="fa-solid fa-magnifying-glass"
-                          aria-hidden="true"
-                        />{" "}
-                        Nearby Stops
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </Popup>
-            </Marker>
-          )}
-
-          {/* Nearby amenity pins — only shown after user requests them */}
-          {showNearby &&
-            shownAmenities?.map((a) => (
+            {/* Direction arrow at endpoint */}
+            {!endpointDefined ? (
               <Marker
-                key={a.id}
-                position={[a.lat, a.lon]}
-                icon={amenityPin(a, isOutsideRadius(a))}
-                ref={focus.markerRef(a.id)}
-                zIndexOffset={selectedStop?.id === a.id ? 1000 : 0}
-                eventHandlers={
-                  placement === "sheet"
-                    ? {
-                        click: () => {
-                          card.show(a);
-                          setShowList(true);
-                        },
-                      }
-                    : focus.markerHandlers(a)
-                }
+                position={[endLat, endLon]}
+                icon={makeUndefinedEndpointIcon()}
               >
-                {placement !== "sheet" && (
                 <Popup>
-                  <StopResultPopup
-                    a={a}
-                    unitSystem={unitSystem}
-                    targets={stopTargets}
-                    onPick={picker.pick}
-                    moveEnd={moveEndFor(a)}
-                    eta={etaOf(a)}
-                  />
+                  <strong>Split endpoint</strong>
+                  <br />
+                  Distance not yet defined
                 </Popup>
-                )}
               </Marker>
-            ))}
-          {selectedStop && (
-            <CircleMarker
-              center={[selectedStop.lat, selectedStop.lon]}
-              radius={18}
-              pathOptions={{
-                color: "#4ade80",
-                weight: 3,
-                fill: false,
-                interactive: false,
+            ) : arrowIcon ? (
+              <Marker position={[endLat, endLon]} icon={arrowIcon}>
+                <Popup>
+                  <div className="split-map-popup">
+                    <div className="split-map-popup-type-badge">
+                      Split Endpoint
+                    </div>
+                    <div className="split-map-popup-meta">
+                      <i
+                        className="fa-solid fa-location-dot split-map-popup-row-icon"
+                        aria-hidden="true"
+                      />
+                      {endLat.toFixed(5)}, {endLon.toFixed(5)}
+                    </div>
+                    <div className="split-map-popup-links">
+                      <a
+                        href={googleMapsSearchUrl(
+                          "Split endpoint",
+                          endLat,
+                          endLon,
+                        )}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Google Maps ↗
+                      </a>
+                    </div>
+                    {onSelectStop && (
+                      <div className="split-map-popup-btn-row">
+                        <button
+                          type="button"
+                          className="split-map-popup-btn split-map-popup-btn--grow"
+                          onClick={() => {
+                            searchFrom({ kind: "end" });
+                            mapRef.current?.closePopup();
+                          }}
+                        >
+                          <i
+                            className="fa-solid fa-magnifying-glass"
+                            aria-hidden="true"
+                          />{" "}
+                          Nearby Stops
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </Popup>
+              </Marker>
+            ) : (
+              <CircleMarker
+                center={[endLat, endLon]}
+                radius={9}
+                pathOptions={{
+                  color: "#1a1a2e",
+                  weight: 2,
+                  fillColor: "#f87171",
+                  fillOpacity: 1,
+                }}
+              >
+                <Popup>
+                  <div className="split-map-popup">
+                    <div className="split-map-popup-type-badge">
+                      Split Endpoint
+                    </div>
+                    <div className="split-map-popup-meta">
+                      <i
+                        className="fa-solid fa-location-dot split-map-popup-row-icon"
+                        aria-hidden="true"
+                      />
+                      {endLat.toFixed(5)}, {endLon.toFixed(5)}
+                    </div>
+                    <div className="split-map-popup-links">
+                      <a
+                        href={googleMapsSearchUrl(
+                          "Split endpoint",
+                          endLat,
+                          endLon,
+                        )}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Google Maps ↗
+                      </a>
+                    </div>
+                    {onSelectStop && (
+                      <div className="split-map-popup-btn-row">
+                        <button
+                          type="button"
+                          className="split-map-popup-btn split-map-popup-btn--grow"
+                          onClick={() => {
+                            searchFrom({ kind: "end" });
+                            mapRef.current?.closePopup();
+                          }}
+                        >
+                          <i
+                            className="fa-solid fa-magnifying-glass"
+                            aria-hidden="true"
+                          />{" "}
+                          Nearby Stops
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </Popup>
+              </CircleMarker>
+            )}
+
+            {/* Rest stop marker — purple, geocoded from address */}
+            {restStop?.enabled && restStopCoords && (
+              <Marker
+                position={[restStopCoords.lat, restStopCoords.lon]}
+                icon={restStopIcon}
+              >
+                <Popup>
+                  <div className="split-map-popup">
+                    <div className="split-map-popup-type-badge">
+                      <i
+                        className="fa-solid fa-flag-checkered split-map-popup-type-icon"
+                        aria-hidden="true"
+                      />{" "}
+                      Rest Stop
+                    </div>
+                    {(restStop?.name || restStop?.address) && (
+                      <div className="split-map-popup-title">
+                        <strong>{restStop?.name || restStop?.address}</strong>
+                      </div>
+                    )}
+                    <div className="split-map-popup-meta">
+                      <i
+                        className="fa-solid fa-location-dot split-map-popup-row-icon"
+                        aria-hidden="true"
+                      />
+                      {restStopCoords.lat.toFixed(5)},{" "}
+                      {restStopCoords.lon.toFixed(5)}
+                    </div>
+                    <div className="split-map-popup-links">
+                      <a
+                        href={googleMapsSearchUrl(
+                          restStop?.name ||
+                            restStop?.address ||
+                            `${restStopCoords.lat},${restStopCoords.lon}`,
+                          restStopCoords.lat,
+                          restStopCoords.lon,
+                          restStop?.googlePlaceId,
+                        )}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Google Maps ↗
+                      </a>
+                    </div>
+                    {onSelectStop && (
+                      <div className="split-map-popup-btn-row">
+                        <button
+                          type="button"
+                          className="split-map-popup-btn split-map-popup-btn--grow"
+                          onClick={() => {
+                            searchFrom({ kind: "rest" });
+                            mapRef.current?.closePopup();
+                          }}
+                        >
+                          <i
+                            className="fa-solid fa-magnifying-glass"
+                            aria-hidden="true"
+                          />{" "}
+                          Nearby Stops
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </Popup>
+              </Marker>
+            )}
+
+            {/* Intermediate rest stop marker — amber, positioned by distance */}
+            {intermediateStop?.enabled && intermediateStopCoords && (
+              <Marker
+                position={[
+                  intermediateStopCoords.lat,
+                  intermediateStopCoords.lon,
+                ]}
+                icon={intermediateStopIcon}
+              >
+                <Popup>
+                  <div className="split-map-popup">
+                    <div className="split-map-popup-type-badge">
+                      <i
+                        className="fa-regular fa-flag split-map-popup-type-icon"
+                        aria-hidden="true"
+                      />{" "}
+                      Intermediate Stop
+                    </div>
+                    {(intermediateStop.name || intermediateStop.address) && (
+                      <div className="split-map-popup-title">
+                        <strong>
+                          {intermediateStop.name || intermediateStop.address}
+                        </strong>
+                      </div>
+                    )}
+                    <div className="split-map-popup-meta">
+                      <i
+                        className="fa-solid fa-location-dot split-map-popup-row-icon"
+                        aria-hidden="true"
+                      />
+                      {intermediateStopCoords.lat.toFixed(5)},{" "}
+                      {intermediateStopCoords.lon.toFixed(5)}
+                    </div>
+                    <div className="split-map-popup-links">
+                      <a
+                        href={googleMapsSearchUrl(
+                          intermediateStop.name ||
+                            intermediateStop.address ||
+                            `${intermediateStopCoords.lat},${intermediateStopCoords.lon}`,
+                          intermediateStopCoords.lat,
+                          intermediateStopCoords.lon,
+                          intermediateStop.googlePlaceId,
+                        )}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Google Maps ↗
+                      </a>
+                    </div>
+                    {onSelectIntermediateStop && (
+                      <div className="split-map-popup-btn-row">
+                        <button
+                          type="button"
+                          className="split-map-popup-btn split-map-popup-btn--grow"
+                          onClick={() => {
+                            searchFrom({ kind: "intermediate" });
+                            mapRef.current?.closePopup();
+                          }}
+                        >
+                          <i
+                            className="fa-solid fa-magnifying-glass"
+                            aria-hidden="true"
+                          />{" "}
+                          Nearby Stops
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </Popup>
+              </Marker>
+            )}
+
+            {/* Nearby amenity pins — only shown after user requests them */}
+            {showNearby &&
+              shownAmenities?.map((a) => (
+                <Marker
+                  key={a.id}
+                  position={[a.lat, a.lon]}
+                  icon={amenityPin(a, isOutsideRadius(a))}
+                  ref={focus.markerRef(a.id)}
+                  zIndexOffset={selectedStop?.id === a.id ? 1000 : 0}
+                  eventHandlers={
+                    placement === "sheet"
+                      ? {
+                          click: () => {
+                            card.show(a);
+                            setShowList(true);
+                          },
+                        }
+                      : focus.markerHandlers(a)
+                  }
+                >
+                  {placement !== "sheet" && (
+                    <Popup>
+                      <StopResultPopup
+                        a={a}
+                        unitSystem={unitSystem}
+                        targets={stopTargets}
+                        onPick={picker.pick}
+                        moveEnd={moveEndFor(a)}
+                        eta={etaOf(a)}
+                      />
+                    </Popup>
+                  )}
+                </Marker>
+              ))}
+            {selectedStop && (
+              <CircleMarker
+                center={[selectedStop.lat, selectedStop.lon]}
+                radius={18}
+                pathOptions={{
+                  color: "#4ade80",
+                  weight: 3,
+                  fill: false,
+                  interactive: false,
+                }}
+              />
+            )}
+            {/* Wind overlay — one arrow per hourly sample */}
+            {showWindOverlay &&
+              splitHourlyWeather &&
+              splitHourlyWeather.map((pt, i) => {
+                // ── Scale constants — adjust these to taste ──────────────────
+                /** px at 0 km/h wind */
+                const ARROW_MIN = 12;
+                /** px at max wind */
+                const ARROW_MAX = 32;
+                /** wind speed (km/h) that maps to ARROW_MAX */
+                const SPEED_AT_MAX = 60;
+                // ─────────────────────────────────────────────────────────────
+                const sz = Math.round(
+                  ARROW_MIN +
+                    (ARROW_MAX - ARROW_MIN) *
+                      Math.min(pt.weather.windSpeed / SPEED_AT_MAX, 1),
+                );
+                const half = sz / 2;
+                const arrowSvg = `<svg viewBox="0 0 10 20" width="${sz}" height="${sz}" xmlns="http://www.w3.org/2000/svg" style="transform:rotate(${
+                  (pt.weather.windDirection + 180) % 360
+                }deg);transform-origin:50% 50%;display:block;overflow:visible"><line x1="5" y1="18" x2="5" y2="9" stroke="rgba(255,255,255,0.9)" stroke-width="2.5" stroke-linecap="round"/><line x1="5" y1="18" x2="5" y2="9" stroke="#111827" stroke-width="1" stroke-linecap="round"/><polygon points="5,1 9,10 5,7 1,10" fill="#111827" stroke="rgba(255,255,255,0.9)" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
+                return (
+                  <Marker
+                    key={i}
+                    position={[pt.lat, pt.lon]}
+                    icon={divIcon({
+                      html: arrowSvg,
+                      className: "",
+                      iconSize: [sz, sz],
+                      iconAnchor: [half, half],
+                    })}
+                  >
+                    <Popup>
+                      <div style={{ fontSize: "0.75rem", lineHeight: 1.5 }}>
+                        <strong>
+                          {new Date(pt.timeIso).toLocaleTimeString([], {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </strong>
+                        <br />
+                        Wind:{" "}
+                        {unitSystem === "imperial"
+                          ? Math.round(pt.weather.windSpeed / 1.60934)
+                          : Math.round(pt.weather.windSpeed)}{" "}
+                        {unitSystem === "imperial" ? "mph" : "km/h"} from{" "}
+                        {
+                          [
+                            "N",
+                            "NNE",
+                            "NE",
+                            "ENE",
+                            "E",
+                            "ESE",
+                            "SE",
+                            "SSE",
+                            "S",
+                            "SSW",
+                            "SW",
+                            "WSW",
+                            "W",
+                            "WNW",
+                            "NW",
+                            "NNW",
+                          ][Math.round(pt.weather.windDirection / 22.5) % 16]
+                        }
+                        {pt.weather.windGusts > pt.weather.windSpeed
+                          ? ` (gusts ${unitSystem === "imperial" ? Math.round(pt.weather.windGusts / 1.60934) : Math.round(pt.weather.windGusts)} ${unitSystem === "imperial" ? "mph" : "km/h"})`
+                          : ""}
+                        <br />
+                        Temp:{" "}
+                        {unitSystem === "imperial"
+                          ? Math.round((pt.weather.temperature * 9) / 5 + 32)
+                          : Math.round(pt.weather.temperature)}
+                        {unitSystem === "imperial" ? "°F" : "°C"}
+                      </div>
+                    </Popup>
+                  </Marker>
+                );
+              })}
+          </MapContainer>
+
+          {onSelectStop && (
+            <NearbySearchBar
+              {...barProps}
+              unitSystem={unitSystem}
+              where={effectiveWhere}
+              anchorLabel={anchorPoint.label}
+              alongLabel={alongLabel}
+              onWhereChange={setWhere}
+              canAlong={canAlong}
+              loading={searchLoading}
+              expanded={barExpanded}
+              onExpandedChange={setBarExpanded}
+              panel={barPanel}
+              onPanelChange={setBarPanel}
+              narrow={narrowMap}
+              docked={barDocked}
+              onSearch={() => runSearch(effectiveWhere)}
+              onRecent={runRecent}
+              onPreviewRadius={setPreviewRadiusM}
+              anchorOptions={anchorOptions}
+              anchorKind={anchor.kind}
+              onAnchorChange={changeAnchor}
+              alongOptions={alongOptions}
+              focusTextRequest={focusTextRequest}
+              alongKind={alongFromKm > startKm ? anchor.kind : "end"}
+              onPickPoint={() => {
+                setPicking(true);
+                setPendingClick(null);
+                if (narrowMap) setBarExpanded(false);
               }}
             />
           )}
-          {/* Wind overlay — one arrow per hourly sample */}
-          {showWindOverlay &&
-            splitHourlyWeather &&
-            splitHourlyWeather.map((pt, i) => {
-              // ── Scale constants — adjust these to taste ──────────────────
-              /** px at 0 km/h wind */
-              const ARROW_MIN = 12;
-              /** px at max wind */
-              const ARROW_MAX = 32;
-              /** wind speed (km/h) that maps to ARROW_MAX */
-              const SPEED_AT_MAX = 60;
-              // ─────────────────────────────────────────────────────────────
-              const sz = Math.round(
-                ARROW_MIN +
-                  (ARROW_MAX - ARROW_MIN) *
-                    Math.min(pt.weather.windSpeed / SPEED_AT_MAX, 1),
-              );
-              const half = sz / 2;
-              const arrowSvg = `<svg viewBox="0 0 10 20" width="${sz}" height="${sz}" xmlns="http://www.w3.org/2000/svg" style="transform:rotate(${
-                (pt.weather.windDirection + 180) % 360
-              }deg);transform-origin:50% 50%;display:block;overflow:visible"><line x1="5" y1="18" x2="5" y2="9" stroke="rgba(255,255,255,0.9)" stroke-width="2.5" stroke-linecap="round"/><line x1="5" y1="18" x2="5" y2="9" stroke="#111827" stroke-width="1" stroke-linecap="round"/><polygon points="5,1 9,10 5,7 1,10" fill="#111827" stroke="rgba(255,255,255,0.9)" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
-              return (
-                <Marker
-                  key={i}
-                  position={[pt.lat, pt.lon]}
-                  icon={divIcon({
-                    html: arrowSvg,
-                    className: "",
-                    iconSize: [sz, sz],
-                    iconAnchor: [half, half],
-                  })}
-                >
-                  <Popup>
-                    <div style={{ fontSize: "0.75rem", lineHeight: 1.5 }}>
-                      <strong>
-                        {new Date(pt.timeIso).toLocaleTimeString([], {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </strong>
-                      <br />
-                      Wind:{" "}
-                      {unitSystem === "imperial"
-                        ? Math.round(pt.weather.windSpeed / 1.60934)
-                        : Math.round(pt.weather.windSpeed)}{" "}
-                      {unitSystem === "imperial" ? "mph" : "km/h"} from{" "}
-                      {
-                        [
-                          "N",
-                          "NNE",
-                          "NE",
-                          "ENE",
-                          "E",
-                          "ESE",
-                          "SE",
-                          "SSE",
-                          "S",
-                          "SSW",
-                          "SW",
-                          "WSW",
-                          "W",
-                          "WNW",
-                          "NW",
-                          "NNW",
-                        ][Math.round(pt.weather.windDirection / 22.5) % 16]
-                      }
-                      {pt.weather.windGusts > pt.weather.windSpeed
-                        ? ` (gusts ${unitSystem === "imperial" ? Math.round(pt.weather.windGusts / 1.60934) : Math.round(pt.weather.windGusts)} ${unitSystem === "imperial" ? "mph" : "km/h"})`
-                        : ""}
-                      <br />
-                      Temp:{" "}
-                      {unitSystem === "imperial"
-                        ? Math.round((pt.weather.temperature * 9) / 5 + 32)
-                        : Math.round(pt.weather.temperature)}
-                      {unitSystem === "imperial" ? "°F" : "°C"}
-                    </div>
-                  </Popup>
-                </Marker>
-              );
-            })}
-        </MapContainer>
-
-        {onSelectStop && (
-          <NearbySearchBar
-            {...barProps}
-            unitSystem={unitSystem}
-            where={effectiveWhere}
-            anchorLabel={anchorPoint.label}
-            alongLabel={alongLabel}
-            onWhereChange={setWhere}
-            canAlong={canAlong}
-            loading={searchLoading}
-            expanded={barExpanded}
-            onExpandedChange={setBarExpanded}
-            panel={barPanel}
-            onPanelChange={setBarPanel}
-            narrow={narrowMap}
-            docked={barDocked}
-            onSearch={() => runSearch(effectiveWhere)}
-            onRecent={runRecent}
-            onPreviewRadius={setPreviewRadiusM}
-            anchorOptions={anchorOptions}
-            anchorKind={anchor.kind}
-            onAnchorChange={changeAnchor}
-            alongOptions={alongOptions}
-            focusTextRequest={focusTextRequest}
-            alongKind={alongFromKm > startKm ? anchor.kind : "end"}
-            onPickPoint={() => {
-              setPicking(true);
-              setPendingClick(null);
-              if (narrowMap) setBarExpanded(false);
-            }}
-          />
-        )}
-        {picking && (
-          <div
-            className={`split-map-pick-banner${narrowMap ? " split-map-pick-banner--top" : ""}`}
-            role="status"
-          >
-            <i className="fa-solid fa-crosshairs" aria-hidden="true" />
-            <span>Click the route to set the search point.</span>
-            <button type="button" onClick={() => setPicking(false)}>
-              Cancel
-            </button>
-          </div>
-        )}
-        <div className="split-map-controls-stack">
-          <select
-            className="split-map-tile-select"
-            value={mapStyle}
-            onChange={(e) => setMapStyle(e.target.value as MapTileLayerKey)}
-            title="Map style"
-            aria-label="Map style"
-          >
-            {(Object.keys(MAP_TILE_LAYERS) as MapTileLayerKey[])
-              .filter(
-                (key) => !GOOGLE_TILE_LAYER_KEYS.has(key) || enableGoogleMaps,
-              )
-              .map((key) => (
-                <option key={key} value={key}>
-                  {MAP_TILE_LAYERS[key].label}
-                </option>
-              ))}
-          </select>
-          <button
+          {picking && (
+            <div
+              className={`split-map-pick-banner${narrowMap ? " split-map-pick-banner--top" : ""}`}
+              role="status"
+            >
+              <i className="fa-solid fa-crosshairs" aria-hidden="true" />
+              <span>Click the route to set the search point.</span>
+              <button type="button" onClick={() => setPicking(false)}>
+                Cancel
+              </button>
+            </div>
+          )}
+          <div className="split-map-controls-stack">
+            <select
+              className="split-map-tile-select"
+              value={mapStyle}
+              onChange={(e) => setMapStyle(e.target.value as MapTileLayerKey)}
+              title="Map style"
+              aria-label="Map style"
+            >
+              {(Object.keys(MAP_TILE_LAYERS) as MapTileLayerKey[])
+                .filter(
+                  (key) => !GOOGLE_TILE_LAYER_KEYS.has(key) || enableGoogleMaps,
+                )
+                .map((key) => (
+                  <option key={key} value={key}>
+                    {MAP_TILE_LAYERS[key].label}
+                  </option>
+                ))}
+            </select>
+            <button
               type="button"
               className="split-map-fullscreen-btn"
               onClick={toggleExpanded}
@@ -2203,161 +2211,164 @@ export default function SplitEndpointMap({
                 </svg>
               )}
             </button>
-          <button
-            type="button"
-            className="split-map-reset-btn"
-            onClick={() =>
-              mapRef.current?.fitBounds(bounds, fitOptions())
-            }
-            title="Reset view"
-            aria-label="Reset map view"
-          >
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
-              <path d="M15 3l2.3 2.3-2.89 2.87 1.42 1.42L18.7 6.7 21 9V3h-6zM3 9l2.3-2.3 2.87 2.89 1.42-1.42L6.7 5.3 9 3H3v6zm6 12l-2.3-2.3 2.89-2.87-1.42-1.42L5.3 17.3 3 15v6h6zm12-6l-2.3 2.3-2.87-2.89-1.42 1.42 2.89 2.87L15 21h6v-6z" />
-            </svg>
-          </button>
-          {/* Distance markers toggle */}
-          <button
-            type="button"
-            className="split-map-markers-btn"
-            onClick={() => setShowMarkers((v) => !v)}
-            title={
-              showMarkers ? "Hide distance markers" : "Show distance markers"
-            }
-            aria-label={
-              showMarkers ? "Hide distance markers" : "Show distance markers"
-            }
-            style={{ opacity: showMarkers ? 1 : 0.5 }}
-          >
-            <i className="fa-solid fa-map-location-dot" />
-          </button>
-          {/* Zoom to split endpoint */}
-          <button
-            type="button"
-            className="split-map-reset-btn"
-            onClick={() => mapRef.current?.setView([endLat, endLon], 16)}
-            title="Zoom to split endpoint"
-            aria-label="Zoom to split endpoint"
-          >
-            <i className="fa-solid fa-flag-checkered" />
-          </button>
-          {/* Zoom to rest stop */}
-          {restStopCoords && (
             <button
               type="button"
               className="split-map-reset-btn"
-              onClick={() =>
-                mapRef.current?.setView(
-                  [restStopCoords.lat, restStopCoords.lon],
-                  17,
-                )
-              }
-              title="Zoom to rest stop"
-              aria-label="Zoom to rest stop"
-              style={{ color: "#a855f7" }}
+              onClick={() => mapRef.current?.fitBounds(bounds, fitOptions())}
+              title="Reset view"
+              aria-label="Reset map view"
             >
-              <i className="fa-solid fa-magnifying-glass-location" />
+              <svg
+                viewBox="0 0 24 24"
+                width="14"
+                height="14"
+                fill="currentColor"
+              >
+                <path d="M15 3l2.3 2.3-2.89 2.87 1.42 1.42L18.7 6.7 21 9V3h-6zM3 9l2.3-2.3 2.87 2.89 1.42-1.42L6.7 5.3 9 3H3v6zm6 12l-2.3-2.3 2.89-2.87-1.42-1.42L5.3 17.3 3 15v6h6zm12-6l-2.3 2.3-2.87-2.89-1.42 1.42 2.89 2.87L15 21h6v-6z" />
+              </svg>
             </button>
-          )}
-          {/* Zoom to intermediate rest stop */}
-          {intermediateStopCoords && (
+            {/* Distance markers toggle */}
             <button
               type="button"
-              className="split-map-reset-btn"
-              onClick={() =>
-                mapRef.current?.setView(
-                  [intermediateStopCoords.lat, intermediateStopCoords.lon],
-                  17,
-                )
-              }
-              title="Zoom to intermediate rest stop"
-              aria-label="Zoom to intermediate rest stop"
-              style={{ color: "#f59e0b" }}
-            >
-              <i className="fa-solid fa-magnifying-glass-location" />
-            </button>
-          )}
-          {/* Wind overlay toggle button */}
-          {splitHourlyWeather && splitHourlyWeather.length > 0 && (
-            <button
-              type="button"
-              className="split-map-wind-btn"
-              onClick={() => setShowWindOverlay((v) => !v)}
+              className="split-map-markers-btn"
+              onClick={() => setShowMarkers((v) => !v)}
               title={
-                showWindOverlay ? "Hide wind overlay" : "Show wind overlay"
+                showMarkers ? "Hide distance markers" : "Show distance markers"
               }
               aria-label={
-                showWindOverlay ? "Hide wind overlay" : "Show wind overlay"
+                showMarkers ? "Hide distance markers" : "Show distance markers"
               }
-              style={{ opacity: showWindOverlay ? 1 : 0.5 }}
+              style={{ opacity: showMarkers ? 1 : 0.5 }}
             >
-              <i className="fa-solid fa-wind" />
+              <i className="fa-solid fa-map-location-dot" />
             </button>
-          )}
-          {/* Stop list toggle */}
-          {showNearby && amenities !== null && (
+            {/* Zoom to split endpoint */}
             <button
               type="button"
-              className={`split-map-list-toggle${listShown ? " split-map-list-toggle--active" : ""}`}
-              onClick={() => {
-                if (externalList) {
-                  onShowList?.();
-                  return;
-                }
-                listAutoOpenedRef.current = false;
-                setShowList((v) => !v);
-              }}
-              title={
-                externalList
-                  ? "Show stop list"
-                  : showList
-                    ? "Hide stop list"
-                    : "Show stop list"
-              }
+              className="split-map-reset-btn"
+              onClick={() => mapRef.current?.setView([endLat, endLon], 16)}
+              title="Zoom to split endpoint"
+              aria-label="Zoom to split endpoint"
             >
-              <i className="fa-solid fa-list" aria-hidden="true" />
+              <i className="fa-solid fa-flag-checkered" />
             </button>
-          )}
+            {/* Zoom to rest stop */}
+            {restStopCoords && (
+              <button
+                type="button"
+                className="split-map-reset-btn"
+                onClick={() =>
+                  mapRef.current?.setView(
+                    [restStopCoords.lat, restStopCoords.lon],
+                    17,
+                  )
+                }
+                title="Zoom to rest stop"
+                aria-label="Zoom to rest stop"
+                style={{ color: "#a855f7" }}
+              >
+                <i className="fa-solid fa-magnifying-glass-location" />
+              </button>
+            )}
+            {/* Zoom to intermediate rest stop */}
+            {intermediateStopCoords && (
+              <button
+                type="button"
+                className="split-map-reset-btn"
+                onClick={() =>
+                  mapRef.current?.setView(
+                    [intermediateStopCoords.lat, intermediateStopCoords.lon],
+                    17,
+                  )
+                }
+                title="Zoom to intermediate rest stop"
+                aria-label="Zoom to intermediate rest stop"
+                style={{ color: "#f59e0b" }}
+              >
+                <i className="fa-solid fa-magnifying-glass-location" />
+              </button>
+            )}
+            {/* Wind overlay toggle button */}
+            {splitHourlyWeather && splitHourlyWeather.length > 0 && (
+              <button
+                type="button"
+                className="split-map-wind-btn"
+                onClick={() => setShowWindOverlay((v) => !v)}
+                title={
+                  showWindOverlay ? "Hide wind overlay" : "Show wind overlay"
+                }
+                aria-label={
+                  showWindOverlay ? "Hide wind overlay" : "Show wind overlay"
+                }
+                style={{ opacity: showWindOverlay ? 1 : 0.5 }}
+              >
+                <i className="fa-solid fa-wind" />
+              </button>
+            )}
+            {/* Stop list toggle */}
+            {showNearby && amenities !== null && (
+              <button
+                type="button"
+                className={`split-map-list-toggle${listShown ? " split-map-list-toggle--active" : ""}`}
+                onClick={() => {
+                  if (externalList) {
+                    onShowList?.();
+                    return;
+                  }
+                  listAutoOpenedRef.current = false;
+                  setShowList((v) => !v);
+                }}
+                title={
+                  externalList
+                    ? "Show stop list"
+                    : showList
+                      ? "Hide stop list"
+                      : "Show stop list"
+                }
+              >
+                <i className="fa-solid fa-list" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          {/* Right-side stack: Searching indicator */}
+          <div className="split-map-right-stack">
+            {searchLoading && (
+              <span className="split-map-searching-indicator">Searching…</span>
+            )}
+          </div>
         </div>
-        {/* Right-side stack: Searching indicator */}
-        <div className="split-map-right-stack">
-          {searchLoading && (
-            <span className="split-map-searching-indicator">Searching…</span>
-          )}
-        </div>
-      </div>
-      {/* end canvas */}
-      {placement === "side" && listShown && listPanel}
-      {placement === "sheet" && listPanel && (
-        <ResultsSheet
-          open={showList}
-          count={amenities?.length ?? 0}
-          summary={lastSummary}
-          onOpen={() => {
-            listAutoOpenedRef.current = false;
-            setShowList(true);
-          }}
-          onEditSearch={editSearchFromSheet}
-          card={
-            card.stop && (
-              <PlaceCard
-                a={card.stop}
-                index={card.index}
-                total={shownAmenities?.length ?? 0}
-                unitSystem={unitSystem}
-                targets={stopTargets}
-                onPick={cardPick}
-                onBack={card.close}
-                onStep={card.step}
-                moveEnd={moveEndFor(card.stop)}
-                eta={etaOf(card.stop)}
-              />
-            )
-          }
-        >
-          {listPanel}
-        </ResultsSheet>
-      )}
+        {/* end canvas */}
+        {placement === "side" && listShown && listPanel}
+        {placement === "sheet" && listPanel && (
+          <ResultsSheet
+            open={showList}
+            count={amenities?.length ?? 0}
+            summary={lastSummary}
+            onOpen={() => {
+              listAutoOpenedRef.current = false;
+              setShowList(true);
+            }}
+            onEditSearch={editSearchFromSheet}
+            card={
+              card.stop && (
+                <PlaceCard
+                  a={card.stop}
+                  index={card.index}
+                  total={shownAmenities?.length ?? 0}
+                  unitSystem={unitSystem}
+                  targets={stopTargets}
+                  onPick={cardPick}
+                  onBack={card.close}
+                  onStep={card.step}
+                  moveEnd={moveEndFor(card.stop)}
+                  eta={etaOf(card.stop)}
+                />
+              )
+            }
+          >
+            {listPanel}
+          </ResultsSheet>
+        )}
       </div>
 
       {surfaceRoad && (
@@ -2405,7 +2416,10 @@ export default function SplitEndpointMap({
       )}
 
       {placement === "below" && listShown && listPanel}
-      {externalList && listShown && listHost && createPortal(listPanel, listHost)}
+      {externalList &&
+        listShown &&
+        listHost &&
+        createPortal(listPanel, listHost)}
       {picker.question && (
         <StopConfirmDialog
           question={picker.question}

@@ -30,7 +30,11 @@ export default function TimeInput({
   return (
     <div className="field">
       {help ? (
-        <FieldLabel htmlFor={id} help={help} title={disabled ? disabledTitle : undefined}>
+        <FieldLabel
+          htmlFor={id}
+          help={help}
+          title={disabled ? disabledTitle : undefined}
+        >
           {label} (min)
         </FieldLabel>
       ) : (

@@ -28,9 +28,15 @@ export function getClient(): Anthropic {
 }
 
 /** Checks a key with a free request (no tokens). Returns a problem, or null. */
-export async function testKey(key: string, modelId: string): Promise<string | null> {
+export async function testKey(
+  key: string,
+  modelId: string,
+): Promise<string | null> {
   try {
-    await new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true }).models.retrieve(modelId);
+    await new Anthropic({
+      apiKey: key,
+      dangerouslyAllowBrowser: true,
+    }).models.retrieve(modelId);
     return null;
   } catch (err) {
     return describeError(err);
@@ -56,7 +62,10 @@ export function describeError(err: unknown): string {
   if (err instanceof Anthropic.RateLimitError) {
     return "Rate limited by Anthropic. Wait a moment and try again.";
   }
-  if (err instanceof Anthropic.BadRequestError && /retention/i.test(err.message)) {
+  if (
+    err instanceof Anthropic.BadRequestError &&
+    /retention/i.test(err.message)
+  ) {
     return "This model needs 30-day data retention on your Anthropic account. Turn it on in the Claude Console, or pick another model.";
   }
   if (err instanceof Anthropic.BadRequestError) {

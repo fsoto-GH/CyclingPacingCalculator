@@ -29,19 +29,31 @@ describe("sortResults", () => {
 
   it("sorts by distance", () => {
     expect(ids(sortResults(list, "distance", etaOf))).toEqual([
-      "unknown", "closed-near", "open-near", "near-close", "near-open", "open-far",
+      "unknown",
+      "closed-near",
+      "open-near",
+      "near-close",
+      "near-open",
+      "open-far",
     ]);
   });
 
   it("sorts open, near open, near close, closed, unknown; then distance", () => {
     expect(ids(sortResults(list, "eta", etaOf))).toEqual([
-      "open-near", "open-far", "near-open", "near-close", "closed-near", "unknown",
+      "open-near",
+      "open-far",
+      "near-open",
+      "near-close",
+      "closed-near",
+      "unknown",
     ]);
   });
 
   it("treats a result with no ETA as unknown", () => {
     expect(ids(sortResults(list.slice(0, 3), "eta", () => null))).toEqual([
-      "unknown", "closed-near", "open-far",
+      "unknown",
+      "closed-near",
+      "open-far",
     ]);
   });
 });

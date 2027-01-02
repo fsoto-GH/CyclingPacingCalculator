@@ -41,7 +41,12 @@ function Badge({
 function StopName({ stop, fallback }: { stop: RideStop; fallback: string }) {
   const name = stop.name || fallback;
   return stop.alt ? (
-    <a className="ride-stop-name" href={stop.alt} target="_blank" rel="noopener noreferrer">
+    <a
+      className="ride-stop-name"
+      href={stop.alt}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
       {name}
     </a>
   ) : (

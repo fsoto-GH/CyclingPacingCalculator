@@ -1079,7 +1079,11 @@ function ProjectionSegment({
               {segSurfaceRoad && segSurfaceRoad.unpavedPct > 0 && (
                 <UnpavedStat stats={segSurfaceRoad} unitSystem={unitSystem} />
               )}
-              <ClimbStat track={gpxTrack} startKm={segStartKm} endKm={segEndKm} />
+              <ClimbStat
+                track={gpxTrack}
+                startKm={segStartKm}
+                endKm={segEndKm}
+              />
               <LightStat
                 track={gpxTrack}
                 legs={segment.split_details.flatMap((sd, i) => {

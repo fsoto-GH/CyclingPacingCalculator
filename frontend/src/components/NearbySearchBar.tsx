@@ -84,7 +84,9 @@ function searchLabel(r: RecentStopSearch): string {
 function searchTitle(r: RecentStopSearch): string {
   return r.mode === "text"
     ? `“${r.text ?? ""}”`
-    : (r.types ?? []).map((t) => STOP_CATEGORY_BY_KEY[t]?.label ?? t).join(", ");
+    : (r.types ?? [])
+        .map((t) => STOP_CATEGORY_BY_KEY[t]?.label ?? t)
+        .join(", ");
 }
 
 function searchChipKey(r: RecentStopSearch): string {
@@ -124,7 +126,9 @@ export default function NearbySearchBar(props: NearbySearchBarProps) {
       canvas.style.setProperty("--nsb-dock-h", `${el.offsetHeight}px`);
     publish();
     const ro =
-      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(publish);
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver(publish);
     ro?.observe(el);
     return () => {
       ro?.disconnect();
@@ -198,10 +202,7 @@ export default function NearbySearchBar(props: NearbySearchBarProps) {
 
   if (!expanded) {
     return (
-      <div
-        className={anchorClass}
-        ref={rootRef}
-      >
+      <div className={anchorClass} ref={rootRef}>
         <button
           type="button"
           className="nsb-pill"
@@ -239,7 +240,10 @@ export default function NearbySearchBar(props: NearbySearchBarProps) {
       <i className="fa-solid fa-location-dot" aria-hidden="true" /> Around{" "}
       {anchorLabel}
       {where === "around" && (
-        <i className="fa-solid fa-chevron-down nsb-seg-caret" aria-hidden="true" />
+        <i
+          className="fa-solid fa-chevron-down nsb-seg-caret"
+          aria-hidden="true"
+        />
       )}
     </button>
   );
@@ -257,10 +261,7 @@ export default function NearbySearchBar(props: NearbySearchBarProps) {
         : null;
 
   return (
-    <div
-      className={anchorClass}
-      ref={rootRef}
-    >
+    <div className={anchorClass} ref={rootRef}>
       <div className="nsb" role="search" aria-label="Stop search">
         <div className="nsb-row">
           {canText && (
@@ -293,10 +294,7 @@ export default function NearbySearchBar(props: NearbySearchBarProps) {
           )}
           {mode === "text" ? (
             <div className={`nsb-text${textGlow ? " nsb-text--glow" : ""}`}>
-              <i
-                className="fa-solid fa-magnifying-glass"
-                aria-hidden="true"
-              />
+              <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
               <input
                 ref={textRef}
                 type="text"
@@ -367,7 +365,9 @@ export default function NearbySearchBar(props: NearbySearchBarProps) {
             aria-pressed={props.currentSaved}
             disabled={!canSearch || (!props.currentSaved && props.savedFull)}
             aria-label={
-              props.currentSaved ? "Remove from saved searches" : "Save this search"
+              props.currentSaved
+                ? "Remove from saved searches"
+                : "Save this search"
             }
             title={
               props.currentSaved
@@ -408,8 +408,14 @@ export default function NearbySearchBar(props: NearbySearchBarProps) {
               <button
                 type="button"
                 aria-pressed={where === "along"}
-                aria-expanded={where === "along" ? panel === "anchor" : undefined}
-                title={where === "along" ? "Change where the search starts" : undefined}
+                aria-expanded={
+                  where === "along" ? panel === "anchor" : undefined
+                }
+                title={
+                  where === "along"
+                    ? "Change where the search starts"
+                    : undefined
+                }
                 onClick={() => {
                   if (where !== "along") {
                     props.onWhereChange("along");
@@ -532,7 +538,9 @@ export default function NearbySearchBar(props: NearbySearchBarProps) {
           <div
             className="nsb-panel nsb-panel--anchor"
             role="group"
-            aria-label={where === "along" ? "Search along from" : "Search around"}
+            aria-label={
+              where === "along" ? "Search along from" : "Search around"
+            }
           >
             <div className="nsb-panel-title">
               {where === "along" ? "Search along from" : "Search around"}
@@ -565,8 +573,8 @@ export default function NearbySearchBar(props: NearbySearchBarProps) {
                   props.onPickPoint?.();
                 }}
               >
-                <i className="fa-solid fa-crosshairs" aria-hidden="true" />{" "}
-                Pick a point on the route…
+                <i className="fa-solid fa-crosshairs" aria-hidden="true" /> Pick
+                a point on the route…
               </button>
             )}
           </div>

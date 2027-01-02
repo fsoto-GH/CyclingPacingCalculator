@@ -43,13 +43,19 @@ export const AUTO_NAME_TOKENS: { token: string; help: string }[] = [
   { token: "{route}", help: "From - To, shaped by the options below" },
   { token: "{from_city}", help: "Town at the start" },
   { token: "{to_city}", help: "Town at the end" },
-  { token: "{stop}", help: "Rest stop at the end of a split; the town if none" },
+  {
+    token: "{stop}",
+    help: "Rest stop at the end of a split; the town if none",
+  },
   {
     token: "{segment_num}",
     help: "Segment number; counts riding legs only when transit is numbered separately",
   },
   { token: "{split_num}", help: "Split number within its segment" },
-  { token: "{transit_num}", help: "Transit number (T1, T2…), empty outside transit" },
+  {
+    token: "{transit_num}",
+    help: "Transit number (T1, T2…), empty outside transit",
+  },
   { token: "{distance}", help: "Distance of this segment or split" },
   { token: "{cum_distance}", help: "Distance from the start at its end" },
   { token: "{from_state}", help: "State or region at the start" },
@@ -108,7 +114,11 @@ const TOWNSHIP = /\s+(charter\s+)?township$/i;
 
 /** Text from a file or a person: NFC, no control characters, single spaces. */
 export function cleanText(s: string): string {
-  return s.normalize("NFC").replace(CONTROL_CHARS, " ").replace(/\s+/g, " ").trim();
+  return s
+    .normalize("NFC")
+    .replace(CONTROL_CHARS, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 /** How place labels are compared: case, spacing and Unicode form ignored. */
@@ -117,7 +127,10 @@ export function placeKey(label: string): string {
 }
 
 /** "Doyle Township, MI" → { city: "Doyle Township", state: "MI" }. */
-export function splitPlaceLabel(label: string): { city: string; state: string } {
+export function splitPlaceLabel(label: string): {
+  city: string;
+  state: string;
+} {
   const clean = cleanText(label);
   const at = clean.lastIndexOf(",");
   if (at < 0) return { city: clean, state: "" };
@@ -139,7 +152,10 @@ function overrideIndex(overrides: Record<string, string>): Map<string, string> {
 }
 
 /** The town name a label shows as before any correction. */
-export function defaultPlaceName(label: string, options: AutoNameOptions): string {
+export function defaultPlaceName(
+  label: string,
+  options: AutoNameOptions,
+): string {
   const { city } = splitPlaceLabel(label);
   return options.dropTownship ? city.replace(TOWNSHIP, "") || city : city;
 }
@@ -169,7 +185,8 @@ export function fillTemplate(
 }
 
 function formatDistance(value: number, unit: string): string {
-  const v = Math.abs(value) < 10 ? Math.round(value * 10) / 10 : Math.round(value);
+  const v =
+    Math.abs(value) < 10 ? Math.round(value * 10) / 10 : Math.round(value);
   return `${v} ${unit}`;
 }
 
@@ -234,7 +251,9 @@ function splitBounds(form: CourseForm): [number, number][][] {
 }
 
 /** Whether a name was typed over the one Auto-Name gave it. */
-export function isUserNamed(item: Pick<AutoNameItem, "currentName" | "storedAutoName">): boolean {
+export function isUserNamed(
+  item: Pick<AutoNameItem, "currentName" | "storedAutoName">,
+): boolean {
   return item.currentName !== "" && item.currentName !== item.storedAutoName;
 }
 
@@ -260,7 +279,9 @@ export function buildAutoNameItems({
   const label = (si: number, sj: number): string | null =>
     cityLabels[si]?.[sj] ?? null;
   const endLabelBefore = (si: number): string | null =>
-    si === 0 ? startCity : label(si - 1, form.segments[si - 1].splits.length - 1);
+    si === 0
+      ? startCity
+      : label(si - 1, form.segments[si - 1].splits.length - 1);
 
   const place = (l: string) => placeName(l, settings, idx);
   const route = (a: string, b: string): string => {
@@ -335,7 +356,10 @@ export function buildAutoNameItems({
       storedAutoName: seg.autoName,
       proposed:
         segFrom && segTo
-          ? fillTemplate(segTemplate, tokensFor(segFrom, segTo, "", segDistance, segEnd, "")) || null
+          ? fillTemplate(
+              segTemplate,
+              tokensFor(segFrom, segTo, "", segDistance, segEnd, ""),
+            ) || null
           : null,
       skipReason: segFrom && segTo ? null : "missing-place",
       distance: segDistance,
@@ -419,7 +443,9 @@ export function pruneOverrides(
   labelsInUse: (string | null | undefined)[],
 ): Record<string, string> {
   const allKnown = labelsInUse.length > 0 && labelsInUse.every((l) => !!l);
-  const inUse = new Set(labelsInUse.filter((l): l is string => !!l).map(placeKey));
+  const inUse = new Set(
+    labelsInUse.filter((l): l is string => !!l).map(placeKey),
+  );
   const out: Record<string, string> = {};
   const seen = new Map<string, string>();
   for (const [rawKey, rawValue] of Object.entries(overrides)) {
@@ -450,7 +476,9 @@ export function applyAutoNames(
   const byId = new Map(items.map((it) => [it.id, it]));
   const pick = (id: string): string | null => {
     const it = byId.get(id);
-    return it && selectedIds.has(id) && it.proposed !== null ? it.proposed : null;
+    return it && selectedIds.has(id) && it.proposed !== null
+      ? it.proposed
+      : null;
   };
   return {
     ...form,
@@ -477,7 +505,10 @@ export function applyAutoNames(
 }
 
 /** Keep the current names of these items: they stop counting as auto-named. */
-export function keepCurrentNames(form: CourseForm, items: AutoNameItem[]): CourseForm {
+export function keepCurrentNames(
+  form: CourseForm,
+  items: AutoNameItem[],
+): CourseForm {
   const ids = new Set(items.map((it) => it.id));
   return {
     ...form,
@@ -514,7 +545,9 @@ function cleanTemplate(v: unknown, fallback: string): string {
  * back to defaults and bad corrections are dropped. Returns undefined when
  * there are no usable settings. Never throws.
  */
-export function sanitizeAutoNameSettings(raw: unknown): AutoNameSettings | undefined {
+export function sanitizeAutoNameSettings(
+  raw: unknown,
+): AutoNameSettings | undefined {
   if (!isRecord(raw)) return undefined;
   const d = DEFAULT_AUTO_NAME_SETTINGS;
   const rawOpts = isRecord(raw.options) ? raw.options : {};
@@ -525,7 +558,8 @@ export function sanitizeAutoNameSettings(raw: unknown): AutoNameSettings | undef
   const rawOverrides = isRecord(raw.placeOverrides) ? raw.placeOverrides : {};
   const strings: Record<string, string> = {};
   for (const [k, v] of Object.entries(rawOverrides)) {
-    if (typeof v === "string" && k.length <= MAX_PLACE_LENGTH * 2) strings[k] = v;
+    if (typeof v === "string" && k.length <= MAX_PLACE_LENGTH * 2)
+      strings[k] = v;
   }
   return {
     segmentTemplate: cleanTemplate(raw.segmentTemplate, d.segmentTemplate),
@@ -585,7 +619,11 @@ export function sanitizeLoadedAutoName<T extends CourseForm>(form: T): T {
 
 export interface AutoNameSnapshot {
   settings: AutoNameSettings | undefined;
-  segments: { name?: string; autoName?: string; splits: { name?: string; autoName?: string }[] }[];
+  segments: {
+    name?: string;
+    autoName?: string;
+    splits: { name?: string; autoName?: string }[];
+  }[];
 }
 
 /** The names and Auto-Name fields of a plan, to put back on Undo. */
@@ -595,16 +633,24 @@ export function snapshotNames(form: CourseForm): AutoNameSnapshot {
     segments: form.segments.map((seg) => ({
       name: seg.name,
       autoName: seg.autoName,
-      splits: seg.splits.map((sp) => ({ name: sp.name, autoName: sp.autoName })),
+      splits: seg.splits.map((sp) => ({
+        name: sp.name,
+        autoName: sp.autoName,
+      })),
     })),
   };
 }
 
 /** Whether a snapshot still fits the plan's segments and splits. */
-export function snapshotFits(form: CourseForm, snap: AutoNameSnapshot): boolean {
+export function snapshotFits(
+  form: CourseForm,
+  snap: AutoNameSnapshot,
+): boolean {
   return (
     snap.segments.length === form.segments.length &&
-    snap.segments.every((s, i) => s.splits.length === form.segments[i].splits.length)
+    snap.segments.every(
+      (s, i) => s.splits.length === form.segments[i].splits.length,
+    )
   );
 }
 
@@ -612,7 +658,10 @@ export function snapshotFits(form: CourseForm, snap: AutoNameSnapshot): boolean 
  * The plan with only its names and Auto-Name fields put back, so other edits
  * made since are kept. Unchanged if segments or splits were added or removed.
  */
-export function restoreNames(form: CourseForm, snap: AutoNameSnapshot): CourseForm {
+export function restoreNames(
+  form: CourseForm,
+  snap: AutoNameSnapshot,
+): CourseForm {
   if (!snapshotFits(form, snap)) return form;
   const put = <T extends { name?: string; autoName?: string }>(
     obj: T,

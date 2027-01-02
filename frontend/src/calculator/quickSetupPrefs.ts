@@ -49,7 +49,9 @@ export const DEFAULT_QUICK_SETUP_PREFS: QuickSetupPrefs = {
 const KM_PER_MI = 1.60934;
 
 /** The first-time choices, in round numbers of the plan's units. */
-export function defaultQuickSetupPrefs(unitSystem: "imperial" | "metric"): QuickSetupPrefs {
+export function defaultQuickSetupPrefs(
+  unitSystem: "imperial" | "metric",
+): QuickSetupPrefs {
   if (unitSystem === "metric") return DEFAULT_QUICK_SETUP_PREFS;
   return {
     ...DEFAULT_QUICK_SETUP_PREFS,
@@ -59,31 +61,55 @@ export function defaultQuickSetupPrefs(unitSystem: "imperial" | "metric"): Quick
   };
 }
 
-const oneOf = <T extends string>(v: unknown, options: readonly T[], fallback: T): T =>
-  options.includes(v as T) ? (v as T) : fallback;
+const oneOf = <T extends string>(
+  v: unknown,
+  options: readonly T[],
+  fallback: T,
+): T => (options.includes(v as T) ? (v as T) : fallback);
 
 const positive = (v: unknown, fallback: number, max: number): number =>
-  typeof v === "number" && Number.isFinite(v) && v > 0 && v <= max ? v : fallback;
+  typeof v === "number" && Number.isFinite(v) && v > 0 && v <= max
+    ? v
+    : fallback;
 
 const nonNegative = (v: unknown, fallback: number, max: number): number =>
-  typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= max ? v : fallback;
+  typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= max
+    ? v
+    : fallback;
 
 /** Stored prefs made safe to use; anything unusable falls back to the default. Never throws. */
-export function sanitizeQuickSetupPrefs(raw: unknown): QuickSetupPrefs | undefined {
-  if (raw == null || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+export function sanitizeQuickSetupPrefs(
+  raw: unknown,
+): QuickSetupPrefs | undefined {
+  if (raw == null || typeof raw !== "object" || Array.isArray(raw))
+    return undefined;
   const r = raw as Record<string, unknown>;
   const d = DEFAULT_QUICK_SETUP_PREFS;
   return {
-    segmentMode: oneOf(r.segmentMode, ["length", "count", "points"] as const, d.segmentMode),
+    segmentMode: oneOf(
+      r.segmentMode,
+      ["length", "count", "points"] as const,
+      d.segmentMode,
+    ),
     segmentLengthKm: positive(r.segmentLengthKm, d.segmentLengthKm, 100_000),
-    segmentCount: Math.floor(positive(r.segmentCount, d.segmentCount, MAX_SEGMENTS)),
+    segmentCount: Math.floor(
+      positive(r.segmentCount, d.segmentCount, MAX_SEGMENTS),
+    ),
     splitMode: oneOf(r.splitMode, ["length", "count"] as const, d.splitMode),
     splitLengthKm: positive(r.splitLengthKm, d.splitLengthKm, 100_000),
-    splitsPerSegment: Math.floor(positive(r.splitsPerSegment, d.splitsPerSegment, MAX_SPLITS)),
-    leftover: oneOf(r.leftover, ["short", "merge", "spread"] as const, d.leftover),
+    splitsPerSegment: Math.floor(
+      positive(r.splitsPerSegment, d.splitsPerSegment, MAX_SPLITS),
+    ),
+    leftover: oneOf(
+      r.leftover,
+      ["short", "merge", "spread"] as const,
+      d.leftover,
+    ),
     foldUnderKm: nonNegative(r.foldUnderKm, d.foldUnderKm, 100_000),
     sleep: nonNegative(r.sleep, d.sleep, 100_000),
-    skipLastSleep: typeof r.skipLastSleep === "boolean" ? r.skipLastSleep : d.skipLastSleep,
-    openAutoName: typeof r.openAutoName === "boolean" ? r.openAutoName : d.openAutoName,
+    skipLastSleep:
+      typeof r.skipLastSleep === "boolean" ? r.skipLastSleep : d.skipLastSleep,
+    openAutoName:
+      typeof r.openAutoName === "boolean" ? r.openAutoName : d.openAutoName,
   };
 }

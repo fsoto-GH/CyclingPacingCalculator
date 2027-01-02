@@ -1,6 +1,8 @@
 declare module "fuel-hydration-scheduler/document" {
   import type { NutritionPlanDocument } from "fuel-hydration-scheduler";
-  export function validatePlanDocument(document: unknown): NutritionPlanDocument;
+  export function validatePlanDocument(
+    document: unknown,
+  ): NutritionPlanDocument;
   export function isPlanStale(document: unknown, durationMin: number): boolean;
 }
 

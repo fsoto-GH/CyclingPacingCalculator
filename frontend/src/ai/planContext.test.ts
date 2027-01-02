@@ -3,7 +3,11 @@ import type { CourseForm } from "../types";
 import { makeDefaultSegment, makeDefaultSplit } from "../defaults";
 import { serializeCourse } from "../serialization";
 import { processCourse } from "../calculator/courseProcessor";
-import { buildPlanContext, fmtDuration, type AssistantSettings } from "./planContext";
+import {
+  buildPlanContext,
+  fmtDuration,
+  type AssistantSettings,
+} from "./planContext";
 
 const settings: AssistantSettings = {
   units: "imperial",
@@ -104,7 +108,9 @@ describe("buildPlanContext", () => {
     expect(split.rest_stop).toBe("Casey's 01 (enabled)");
     expect(typeof split.arrive).toBe("string");
     expect(split.down_used_min).toBeGreaterThan(0);
-    expect((ctx.totals as Record<string, unknown>).finish).toMatch(/^\w{3} \w{3} \d+ \d{2}:\d{2} \S+$/);
+    expect((ctx.totals as Record<string, unknown>).finish).toMatch(
+      /^\w{3} \w{3} \d+ \d{2}:\d{2} \S+$/,
+    );
     expect(ctx.settings).toEqual(settings);
   });
 
@@ -116,13 +122,21 @@ describe("buildPlanContext", () => {
       enableRealtime: true,
       planRide: "in_progress",
     });
-    expect(on.settings).toMatchObject({ enableRealtime: true, planRide: "in_progress" });
+    expect(on.settings).toMatchObject({
+      enableRealtime: true,
+      planRide: "in_progress",
+    });
   });
 
   it("works before the first calculation", () => {
     const c = buildPlanContext(form, null, settings);
     expect(c.totals).toBeNull();
-    const split = ((c.segments as Record<string, unknown>[])[0].splits as Record<string, unknown>[])[0];
+    const split = (
+      (c.segments as Record<string, unknown>[])[0].splits as Record<
+        string,
+        unknown
+      >[]
+    )[0];
     expect(split.arrive).toBeUndefined();
   });
 

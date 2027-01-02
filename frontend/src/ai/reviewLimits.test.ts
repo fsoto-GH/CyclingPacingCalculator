@@ -20,18 +20,38 @@ describe("normalizeReviewLimits", () => {
   });
 
   it("replaces values out of range or not a number with the default", () => {
-    expect(normalizeReviewLimits({ gapNoteHours: 0.4, gapWarnHours: 49, noSleepHours: 11 })).toEqual(REVIEW_LIMIT_DEFAULTS);
-    expect(normalizeReviewLimits({ gapNoteHours: "4", gapWarnHours: NaN, noSleepHours: Infinity })).toEqual(REVIEW_LIMIT_DEFAULTS);
+    expect(
+      normalizeReviewLimits({
+        gapNoteHours: 0.4,
+        gapWarnHours: 49,
+        noSleepHours: 11,
+      }),
+    ).toEqual(REVIEW_LIMIT_DEFAULTS);
+    expect(
+      normalizeReviewLimits({
+        gapNoteHours: "4",
+        gapWarnHours: NaN,
+        noSleepHours: Infinity,
+      }),
+    ).toEqual(REVIEW_LIMIT_DEFAULTS);
   });
 
   it("resets the no-open-stop pair, not the sleep limit, when warn isn't above note", () => {
     for (const gapWarnHours of [5, 4]) {
-      expect(normalizeReviewLimits({ gapNoteHours: 5, gapWarnHours, noSleepHours: 30 })).toEqual({
+      expect(
+        normalizeReviewLimits({
+          gapNoteHours: 5,
+          gapWarnHours,
+          noSleepHours: 30,
+        }),
+      ).toEqual({
         ...REVIEW_LIMIT_DEFAULTS,
         noSleepHours: 30,
       });
     }
     // The default warn (6) is what a lone note is held against.
-    expect(normalizeReviewLimits({ gapNoteHours: 7 })).toEqual(REVIEW_LIMIT_DEFAULTS);
+    expect(normalizeReviewLimits({ gapNoteHours: 7 })).toEqual(
+      REVIEW_LIMIT_DEFAULTS,
+    );
   });
 });

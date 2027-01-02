@@ -129,7 +129,10 @@ function listed(
   };
 }
 
-const skipped = (reason: string): CheckResult => ({ result: "skipped", reason });
+const skipped = (reason: string): CheckResult => ({
+  result: "skipped",
+  reason,
+});
 
 // ── Stops ───────────────────────────────────────────────────────────────────
 
@@ -217,7 +220,13 @@ function checkStopHours(
   for (const s of stops) {
     if (!s.hoursSet || s.eta == null) continue;
     const { etaMarginOpen: marginOpen, etaMarginClose: marginClose } = margins;
-    const info = stopEtaInfo(s.stop, s.eta, s.timezone, marginOpen, marginClose);
+    const info = stopEtaInfo(
+      s.stop,
+      s.eta,
+      s.timezone,
+      marginOpen,
+      marginClose,
+    );
     if (!info || info.status === "open") continue;
 
     const { spareSec, closedForSec, opensInSec, opensAt } = s.timing;
@@ -282,7 +291,9 @@ function checkDistance({ form, gpxTrack }: PlanCheckInput): Finding[] | string {
     gpxTrack,
   );
   if (route == null) return "No route is loaded.";
-  if (form.segments.some((g) => g.splits.some((s) => isNaN(toNumber(s.distance)))))
+  if (
+    form.segments.some((g) => g.splits.some((s) => isNaN(toNumber(s.distance))))
+  )
     return "Some distances are missing or can't be read.";
 
   const unit = form.unitSystem === "imperial" ? "mi" : "km";
@@ -360,7 +371,10 @@ function checkOpenStopGaps(
         to,
         ...(sleepMs > 0 ? { sleep_not_counted: duration(sleepMs) } : {}),
         ...(transitMs > 0 ? { transit_included: duration(transitMs) } : {}),
-        ...listed("closed_stops", names(passed.filter((s) => s.usable === false))),
+        ...listed(
+          "closed_stops",
+          names(passed.filter((s) => s.usable === false)),
+        ),
         ...listed("hours_not_set", names(passed.filter((s) => !s.hoursSet))),
         ...listed(
           "no_arrival_time",
@@ -517,7 +531,8 @@ function checkNight(
   result: CourseDetail,
   snapshot: RideSnapshot,
 ): Finding[] | string {
-  if (!gpxTrack?.length) return "No route is loaded, so sun times aren't known.";
+  if (!gpxTrack?.length)
+    return "No route is loaded, so sun times aren't known.";
   const unitKm = kmPerUnit(form.unitSystem);
 
   /** The sun comes up between two dark stretches, so they are two nights. */
@@ -600,7 +615,9 @@ function unlikely(
   const value = round2(hits[0].value);
   if (hits.length === 1) return [{ ...base, ...position(hits[0]), value }];
   if (hits.every((h) => round2(h.value) === value))
-    return [{ ...base, value, ...listed("at", hits.map(position), MAX_POSITIONS) }];
+    return [
+      { ...base, value, ...listed("at", hits.map(position), MAX_POSITIONS) },
+    ];
   const at = hits.map((h) => ({ ...position(h), value: round2(h.value) }));
   return [{ ...base, ...listed("at", at, MAX_POSITIONS) }];
 }
@@ -635,8 +652,7 @@ function checkUnlikelyValues({ form, result }: PlanCheckInput): Finding[] {
 
     seg.splits.forEach((sp, split) => {
       const typed = toNumber(sp.distance);
-      const length =
-        form.mode === "target_distance" ? typed - marker : typed;
+      const length = form.mode === "target_distance" ? typed - marker : typed;
       marker = typed;
       if (seg.nullified) return;
 
@@ -679,41 +695,61 @@ function checkUnlikelyValues({ form, result }: PlanCheckInput): Finding[] {
       where(speeds, (v) => over(8, v * unitKm)),
       limit(8, speedUnit),
     ),
-    ...unlikely("long_down_time", where(downTimes, (v) => over(v, 180)), {
-      limit: 180,
-      ...min,
-    }),
+    ...unlikely(
+      "long_down_time",
+      where(downTimes, (v) => over(v, 180)),
+      {
+        limit: 180,
+        ...min,
+      },
+    ),
     ...unlikely(
       "large_adjustment",
       where(adjustments, (v) => over(Math.abs(v), 180)),
       { limit: 180, ...min },
     ),
     ...unlikely("adjustment_cuts_moving_time", cutsMoving, min),
-    ...unlikely("high_down_time_ratio", where(ratios, (v) => over(v, 0.5)), {
-      limit: 0.5,
-    }),
+    ...unlikely(
+      "high_down_time_ratio",
+      where(ratios, (v) => over(v, 0.5)),
+      {
+        limit: 0.5,
+      },
+    ),
     ...unlikely(
       "large_speed_delta",
       where(deltas, (v) => over(Math.abs(v) * unitKm, 5)),
       limit(5, speedUnit),
     ),
-    ...unlikely("long_sleep", where(sleeps, (v) => over(v, 720)), {
-      limit: 720,
-      ...min,
-    }),
-    ...unlikely("very_short_sleep", where(sleeps, (v) => v > 0 && v < 15), {
-      ...min,
-      hint: "hours typed as minutes?",
-    }),
+    ...unlikely(
+      "long_sleep",
+      where(sleeps, (v) => over(v, 720)),
+      {
+        limit: 720,
+        ...min,
+      },
+    ),
+    ...unlikely(
+      "very_short_sleep",
+      where(sleeps, (v) => v > 0 && v < 15),
+      {
+        ...min,
+        hint: "hours typed as minutes?",
+      },
+    ),
     ...unlikely(
       "long_split",
       where(lengths, (v) => over(v * unitKm, 240)),
       limit(240, distanceUnit),
     ),
-    ...unlikely("long_transit", where(transits, (v) => over(v, 2880)), {
-      limit: 2880,
-      ...min,
-    }),
+    ...unlikely(
+      "long_transit",
+      where(transits, (v) => over(v, 2880)),
+      {
+        limit: 2880,
+        ...min,
+      },
+    ),
   ];
 }
 

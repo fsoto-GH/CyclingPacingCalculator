@@ -73,8 +73,22 @@ export default function FuelingPlannerModal({
   // Units, saved items, and their callbacks change while the planner is open
   // (the planner itself changes them). Read them through a ref so those
   // changes never remount the planner and lose unsaved work.
-  const live = useRef({ settings, sweatTests, units, savedItems, onUnitsChange, onSavedItemsChange });
-  live.current = { settings, sweatTests, units, savedItems, onUnitsChange, onSavedItemsChange };
+  const live = useRef({
+    settings,
+    sweatTests,
+    units,
+    savedItems,
+    onUnitsChange,
+    onSavedItemsChange,
+  });
+  live.current = {
+    settings,
+    sweatTests,
+    units,
+    savedItems,
+    onUnitsChange,
+    onSavedItemsChange,
+  };
 
   useEffect(() => {
     const el = dialogRef.current;
@@ -101,12 +115,16 @@ export default function FuelingPlannerModal({
           const planner = mountPlanner(host, {
             embedded: true,
             durationMin: target.durationMin,
-            defaults: plannerDefaults(live.current.settings, live.current.sweatTests),
+            defaults: plannerDefaults(
+              live.current.settings,
+              live.current.sweatTests,
+            ),
             document,
             units: live.current.units,
             savedItems: live.current.savedItems,
             onUnitsChange: (next) => live.current.onUnitsChange(next),
-            onSavedItemsChange: (items) => live.current.onSavedItemsChange(items),
+            onSavedItemsChange: (items) =>
+              live.current.onSavedItemsChange(items),
             onChange: () => {
               setCanSave(false);
               setDirty(true);
@@ -193,7 +211,11 @@ export default function FuelingPlannerModal({
     >
       <div className="legend-header">
         <div className="fueling-planner-heading">
-          <TitleWithHelp help="fueling-tab"><h2 id="fueling-planner-title">{target?.title ?? "Fueling plan"}</h2></TitleWithHelp>
+          <TitleWithHelp help="fueling-tab">
+            <h2 id="fueling-planner-title">
+              {target?.title ?? "Fueling plan"}
+            </h2>
+          </TitleWithHelp>
           {target && (
             <span className="fueling-planner-sub">{target.subtitle}</span>
           )}

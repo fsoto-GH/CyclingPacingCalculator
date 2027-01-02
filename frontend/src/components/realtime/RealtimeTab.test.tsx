@@ -43,7 +43,9 @@ const onOpenPlan = vi.fn<[string], Promise<void>>(async () => {});
 const text = () => document.body.textContent!.replace(/\s+/g, " ");
 const button = (label: string) =>
   [...document.querySelectorAll("button")].find(
-    (b) => b.textContent!.includes(label) || b.getAttribute("aria-label")?.includes(label),
+    (b) =>
+      b.textContent!.includes(label) ||
+      b.getAttribute("aria-label")?.includes(label),
   )!;
 const click = (el: Element) => act(async () => (el as HTMLElement).click());
 const mine = { id: "p1", name: "Mishigami", isMine: true };
@@ -71,7 +73,13 @@ beforeEach(() => {
     configurable: true,
   });
   vi.clearAllMocks();
-  Object.assign(planRide, { ride: null, known: true, others: [], loading: false, error: null });
+  Object.assign(planRide, {
+    ride: null,
+    known: true,
+    others: [],
+    loading: false,
+    error: null,
+  });
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -117,7 +125,10 @@ describe("RealtimeTab", () => {
     planRide.loading = true;
     showTab();
     expect(text()).toContain("Loading ride");
-    Object.assign(planRide, { loading: false, error: "Couldn't load your rides." });
+    Object.assign(planRide, {
+      loading: false,
+      error: "Couldn't load your rides.",
+    });
     showTab();
     expect(text()).not.toContain("has no ride yet");
     await click(button("Try again"));
@@ -141,7 +152,9 @@ describe("RealtimeTab", () => {
     await click(button("Dagger: ride in progress"));
     expect(onOpenPlan).not.toHaveBeenCalled();
     expect(text()).toContain("Unsaved changes to Mishigami will be lost.");
-    await click(document.querySelector("dialog[open] .confirm-modal__confirm-btn")!);
+    await click(
+      document.querySelector("dialog[open] .confirm-modal__confirm-btn")!,
+    );
     expect(onOpenPlan).toHaveBeenCalledWith("p2");
   });
 
@@ -169,7 +182,11 @@ describe("RealtimeTab", () => {
 describe("RideConflictDialog", () => {
   it("names the reason and what each choice does", async () => {
     const [onSaveCopy, onErase, onClose] = [vi.fn(), vi.fn(), vi.fn()];
-    const show = (reason: "start" | "places" | "finished", logged = 5, busy = false) =>
+    const show = (
+      reason: "start" | "places" | "finished",
+      logged = 5,
+      busy = false,
+    ) =>
       act(() =>
         root.render(
           <RideConflictDialog
@@ -248,7 +265,9 @@ describe("StartRideDialog", () => {
 
   it("can't be closed while the request runs", async () => {
     let done!: () => void;
-    store.startRide.mockReturnValueOnce(new Promise((resolve) => (done = resolve)));
+    store.startRide.mockReturnValueOnce(
+      new Promise((resolve) => (done = resolve)),
+    );
     showDialog(() => snapshot);
     const dialog = document.querySelector("dialog")!;
     await click(document.querySelector("button[type=submit]")!);
@@ -269,8 +288,13 @@ describe("StartRideDialog", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(at("20:00", 24)));
     showDialog(() => snapshot);
-    expect(text()).toContain("This plan started 10 days ago, so everything will show as overdue.");
-    expect(document.querySelector<HTMLButtonElement>("button[type=submit]")!.disabled).toBe(false);
+    expect(text()).toContain(
+      "This plan started 10 days ago, so everything will show as overdue.",
+    );
+    expect(
+      document.querySelector<HTMLButtonElement>("button[type=submit]")!
+        .disabled,
+    ).toBe(false);
     act(() => root.render(null));
     vi.setSystemTime(new Date(at("18:00")));
     showDialog(() => snapshot);
@@ -279,11 +303,16 @@ describe("StartRideDialog", () => {
   });
 
   it("shows why starting failed and can be tried again", async () => {
-    store.startRide.mockRejectedValueOnce(new Error("Couldn't start the ride. Check your connection."));
+    store.startRide.mockRejectedValueOnce(
+      new Error("Couldn't start the ride. Check your connection."),
+    );
     showDialog(() => snapshot);
     await click(document.querySelector("button[type=submit]")!);
     expect(text()).toContain("Couldn't start the ride.");
-    expect(document.querySelector<HTMLButtonElement>("button[type=submit]")!.disabled).toBe(false);
+    expect(
+      document.querySelector<HTMLButtonElement>("button[type=submit]")!
+        .disabled,
+    ).toBe(false);
     expect(onStarted).not.toHaveBeenCalled();
   });
 
@@ -292,6 +321,9 @@ describe("StartRideDialog", () => {
       throw new CalcError("bad", ["Speed too low."]);
     });
     expect(text()).toContain("Speed too low.");
-    expect(document.querySelector<HTMLButtonElement>("button[type=submit]")!.disabled).toBe(true);
+    expect(
+      document.querySelector<HTMLButtonElement>("button[type=submit]")!
+        .disabled,
+    ).toBe(true);
   });
 });

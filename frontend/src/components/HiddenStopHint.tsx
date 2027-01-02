@@ -11,7 +11,9 @@ const LEAVE_MS = 250;
  * Under a switched-off stop that still holds details: says so, and clears
  * them in one click with a short Undo.
  */
-export function HiddenStopHint<T extends RestStopForm | IntermediateRestStopForm>({
+export function HiddenStopHint<
+  T extends RestStopForm | IntermediateRestStopForm,
+>({
   value,
   empty,
   onChange,
@@ -26,8 +28,11 @@ export function HiddenStopHint<T extends RestStopForm | IntermediateRestStopForm
   const [undo, setUndo] = useState<T | null>(null);
 
   // Pauses while the pointer or focus is on the note; fades out at the end.
-  const { leaving, paused, bind } = useUndoCountdown(undo, UNDO_MS, LEAVE_MS, () =>
-    setUndo(null),
+  const { leaving, paused, bind } = useUndoCountdown(
+    undo,
+    UNDO_MS,
+    LEAVE_MS,
+    () => setUndo(null),
   );
 
   if (undo && !value.enabled) {

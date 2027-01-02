@@ -82,7 +82,9 @@ export type StoredUserSettings = Omit<Partial<UserSettings>, "nutrition"> & {
   nutrition?: Partial<NutritionSettings>;
 };
 
-export function normalizeUserSettings(settings: StoredUserSettings): UserSettings {
+export function normalizeUserSettings(
+  settings: StoredUserSettings,
+): UserSettings {
   return {
     ...USER_SETTINGS_DEFAULTS,
     ...settings,
@@ -91,7 +93,9 @@ export function normalizeUserSettings(settings: StoredUserSettings): UserSetting
       ...settings.nutrition,
       fluidUnits: normalizeFluidUnits(settings.nutrition?.fluidUnits),
     },
-    fuelSavedItems: Array.isArray(settings.fuelSavedItems) ? settings.fuelSavedItems : undefined,
+    fuelSavedItems: Array.isArray(settings.fuelSavedItems)
+      ? settings.fuelSavedItems
+      : undefined,
     sweatTests: normalizeSweatTests(settings.sweatTests),
     savedStopSearches: normalizeSavedSearches(settings.savedStopSearches),
     quickSetup: sanitizeQuickSetupPrefs(settings.quickSetup),
@@ -102,7 +106,8 @@ export function normalizeUserSettings(settings: StoredUserSettings): UserSetting
     aiModel: isModelKey(settings.aiModel) ? settings.aiModel : undefined,
     aiEffort: isEffort(settings.aiEffort) ? settings.aiEffort : undefined,
     reviewLimits: normalizeReviewLimits(settings.reviewLimits),
-    updatedAt: typeof settings.updatedAt === "string" ? settings.updatedAt : undefined,
+    updatedAt:
+      typeof settings.updatedAt === "string" ? settings.updatedAt : undefined,
     settingsVersion: SETTINGS_VERSION,
   };
 }
@@ -171,8 +176,10 @@ export function settingsOnSignIn(
   if (!accountHasSettings) {
     return { settings: device, upload: device.updatedAt != null };
   }
-  const deviceNewer = device.updatedAt != null
-    && (typeof account.updatedAt !== "string" || device.updatedAt > account.updatedAt);
+  const deviceNewer =
+    device.updatedAt != null &&
+    (typeof account.updatedAt !== "string" ||
+      device.updatedAt > account.updatedAt);
   return deviceNewer
     ? { settings: device, upload: true }
     : { settings: normalizeUserSettings(account), upload: false };

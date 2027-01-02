@@ -16,7 +16,8 @@ function processValidate(f: CourseForm): string[] {
     processCourse(serializeCourse(f, []));
     return [];
   } catch (e) {
-    if (e instanceof CalcError) return e.validationErrors.length ? e.validationErrors : [e.message];
+    if (e instanceof CalcError)
+      return e.validationErrors.length ? e.validationErrors : [e.message];
     return [String(e)];
   }
 }
@@ -79,8 +80,10 @@ const clearAll: EditOp = {
 
 describe("isNumeric", () => {
   it("accepts plain numbers only", () => {
-    for (const s of ["15", "-0.2", "1.", ".5", " 3 "]) expect(isNumeric(s)).toBe(true);
-    for (const s of ["", "15 min", "1,5", "abc", "-"]) expect(isNumeric(s)).toBe(false);
+    for (const s of ["15", "-0.2", "1.", ".5", " 3 "])
+      expect(isNumeric(s)).toBe(true);
+    for (const s of ["", "15 min", "1,5", "abc", "-"])
+      expect(isNumeric(s)).toBe(false);
   });
 });
 
@@ -117,7 +120,13 @@ describe("applyEditOps", () => {
   it("leaves omitted fields untouched", () => {
     const r = applyEditOps(
       makeForm(),
-      [{ op: "set_split_fields", where: { segment: 0, split: 1 }, fields: { down_time: "20" } }],
+      [
+        {
+          op: "set_split_fields",
+          where: { segment: 0, split: 1 },
+          fields: { down_time: "20" },
+        },
+      ],
       noValidate,
     );
     expect(r.ok).toBe(true);
@@ -128,7 +137,12 @@ describe("applyEditOps", () => {
     expect(sp.moving_speed).toBe("");
     expect(r.form.segments[0].splits[0].down_time).toBe("15");
     expect(r.changes).toEqual([
-      { path: "Seg 1 (Day 1) / Split 2 (B → C)", field: "down_time", from: "15", to: "20" },
+      {
+        path: "Seg 1 (Day 1) / Split 2 (B → C)",
+        field: "down_time",
+        from: "15",
+        to: "20",
+      },
     ]);
   });
 
@@ -136,8 +150,16 @@ describe("applyEditOps", () => {
     const r = applyEditOps(
       makeForm(),
       [
-        { op: "set_split_fields", where: { segment: "all", split: "all" }, fields: { moving_speed: "14" } },
-        { op: "set_segment_fields", where: { segment: "all" }, fields: { down_time_ratio: "0.2" } },
+        {
+          op: "set_split_fields",
+          where: { segment: "all", split: "all" },
+          fields: { moving_speed: "14" },
+        },
+        {
+          op: "set_segment_fields",
+          where: { segment: "all" },
+          fields: { down_time_ratio: "0.2" },
+        },
       ],
       processValidate,
     );
@@ -152,7 +174,13 @@ describe("applyEditOps", () => {
   it("rejects a transit segment named directly", () => {
     const r = applyEditOps(
       makeForm(),
-      [{ op: "set_segment_fields", where: { segment: 1 }, fields: { sleep_time: "60" } }],
+      [
+        {
+          op: "set_segment_fields",
+          where: { segment: 1 },
+          fields: { sleep_time: "60" },
+        },
+      ],
       noValidate,
     );
     expect(r.ok).toBe(false);
@@ -167,8 +195,16 @@ describe("applyEditOps", () => {
       form,
       [
         clearAll,
-        { op: "set_split_fields", where: { segment: 9, split: 0 }, fields: { down_time: "20" } },
-        { op: "set_split_fields", where: { segment: 0, split: 7 }, fields: { down_time: "20" } },
+        {
+          op: "set_split_fields",
+          where: { segment: 9, split: 0 },
+          fields: { down_time: "20" },
+        },
+        {
+          op: "set_split_fields",
+          where: { segment: 0, split: 7 },
+          fields: { down_time: "20" },
+        },
       ],
       noValidate,
     );
@@ -183,7 +219,13 @@ describe("applyEditOps", () => {
   it('rejects non-numeric values such as "15 min"', () => {
     const r = applyEditOps(
       makeForm(),
-      [{ op: "set_split_fields", where: { segment: 0, split: 0 }, fields: { down_time: "15 min" } }],
+      [
+        {
+          op: "set_split_fields",
+          where: { segment: 0, split: 0 },
+          fields: { down_time: "15 min" },
+        },
+      ],
       noValidate,
     );
     expect(r.ok).toBe(false);
@@ -194,13 +236,25 @@ describe("applyEditOps", () => {
   it("rejects negative down time but allows negative adjustment", () => {
     const bad = applyEditOps(
       makeForm(),
-      [{ op: "set_split_fields", where: { segment: 0, split: 0 }, fields: { down_time: "-5" } }],
+      [
+        {
+          op: "set_split_fields",
+          where: { segment: 0, split: 0 },
+          fields: { down_time: "-5" },
+        },
+      ],
       noValidate,
     );
     expect(bad.ok).toBe(false);
     const ok = applyEditOps(
       makeForm(),
-      [{ op: "set_split_fields", where: { segment: 0, split: 0 }, fields: { adjustment_time: "-10" } }],
+      [
+        {
+          op: "set_split_fields",
+          where: { segment: 0, split: 0 },
+          fields: { adjustment_time: "-10" },
+        },
+      ],
       processValidate,
     );
     expect(ok.ok).toBe(true);
@@ -214,7 +268,9 @@ describe("applyEditOps", () => {
     );
     expect(r.ok).toBe(false);
     if (r.ok) return;
-    expect(r.errors).toContain("Invalid down_time_ratio '1.5'. Must be between 0 and 1.");
+    expect(r.errors).toContain(
+      "Invalid down_time_ratio '1.5'. Must be between 0 and 1.",
+    );
   });
 
   it("won't clear course settings, which have no inherited value", () => {
@@ -246,7 +302,13 @@ describe("applyEditOps", () => {
   it("reports no changes when nothing would change", () => {
     const r = applyEditOps(
       makeForm(),
-      [{ op: "set_split_fields", where: { segment: 0, split: 0 }, fields: { down_time: "15" } }],
+      [
+        {
+          op: "set_split_fields",
+          where: { segment: 0, split: 0 },
+          fields: { down_time: "15" },
+        },
+      ],
       noValidate,
     );
     expect(r.ok).toBe(false);
@@ -258,8 +320,16 @@ describe("applyEditOps", () => {
     const r = applyEditOps(
       makeForm(),
       [
-        { op: "set_split_fields", where: { segment: 0, split: "all" }, fields: { down_time: "30" } },
-        { op: "set_split_fields", where: { segment: 0, split: 0 }, fields: { down_time: "15" } },
+        {
+          op: "set_split_fields",
+          where: { segment: 0, split: "all" },
+          fields: { down_time: "30" },
+        },
+        {
+          op: "set_split_fields",
+          where: { segment: 0, split: 0 },
+          fields: { down_time: "15" },
+        },
       ],
       noValidate,
     );
@@ -278,8 +348,16 @@ describe("applyEditOps", () => {
     const r = applyEditOps(
       form,
       [
-        { op: "set_segment_fields", where: { segment: 0 }, fields: { include_end_down_time: true } },
-        { op: "set_rest_stop", where: { segment: 0, split: 0 }, fields: { enabled: true } },
+        {
+          op: "set_segment_fields",
+          where: { segment: 0 },
+          fields: { include_end_down_time: true },
+        },
+        {
+          op: "set_rest_stop",
+          where: { segment: 0, split: 0 },
+          fields: { enabled: true },
+        },
       ],
       processValidate,
     );
@@ -287,18 +365,29 @@ describe("applyEditOps", () => {
     if (!r.ok) return;
     expect(r.form.segments[0].include_end_down_time).toBe(true);
     expect(r.form.segments[0].splits[0].rest_stop.enabled).toBe(true);
-    expect(r.changes.find((c) => c.field === "rest_stop")).toMatchObject({ from: "off", to: "on" });
+    expect(r.changes.find((c) => c.field === "rest_stop")).toMatchObject({
+      from: "off",
+      to: "on",
+    });
   });
 
   it("passes validate's errors through (a stop with no name or address)", () => {
     // Riding-split stop names are a field check (computeFieldErrors), not validatePayload's.
     const validate = (f: CourseForm) =>
       f.segments.flatMap((s) =>
-        s.splits.filter((p) => p.rest_stop.enabled && !p.rest_stop.name.trim()).map(() => "Name is required"),
+        s.splits
+          .filter((p) => p.rest_stop.enabled && !p.rest_stop.name.trim())
+          .map(() => "Name is required"),
       );
     const r = applyEditOps(
       makeForm(),
-      [{ op: "set_rest_stop", where: { segment: 0, split: 1 }, fields: { enabled: true } }],
+      [
+        {
+          op: "set_rest_stop",
+          where: { segment: 0, split: 1 },
+          fields: { enabled: true },
+        },
+      ],
       validate,
     );
     expect(r).toEqual({ ok: false, errors: ["Name is required"] });
@@ -334,8 +423,22 @@ describe("parseProposeEditsInput", () => {
       { summary: "", ops: [clearAll] },
       { summary: "x", ops: [] },
       { summary: "x", ops: [{ op: "delete_split", fields: {} }] },
-      { summary: "x", ops: [{ op: "set_split_fields", where: { segment: "2" , split: 0 }, fields: {} }] },
-      { summary: "x", ops: [{ op: "set_rest_stop", where: { segment: 0, split: 0 }, fields: {} }] },
+      {
+        summary: "x",
+        ops: [
+          {
+            op: "set_split_fields",
+            where: { segment: "2", split: 0 },
+            fields: {},
+          },
+        ],
+      },
+      {
+        summary: "x",
+        ops: [
+          { op: "set_rest_stop", where: { segment: 0, split: 0 }, fields: {} },
+        ],
+      },
     ];
     for (const c of cases) {
       const r = parseProposeEditsInput(c);
@@ -348,10 +451,17 @@ describe("first and last", () => {
   const set = (segment: unknown, split: unknown) =>
     applyEditOps(
       makeForm(),
-      [{ op: "set_split_fields", where: { segment, split }, fields: { down_time: "0" } } as EditOp],
+      [
+        {
+          op: "set_split_fields",
+          where: { segment, split },
+          fields: { down_time: "0" },
+        } as EditOp,
+      ],
       noValidate,
     );
-  const paths = (r: ReturnType<typeof set>) => (r.ok ? r.changes.map((c) => c.path) : r.errors);
+  const paths = (r: ReturnType<typeof set>) =>
+    r.ok ? r.changes.map((c) => c.path) : r.errors;
 
   it("picks the last split of every riding segment", () => {
     const got = paths(set("all", "last"));
@@ -365,25 +475,47 @@ describe("first and last", () => {
     form.segments.push(form.segments.splice(1, 1)[0]); // the ferry is now last
     const r = applyEditOps(
       form,
-      [{ op: "set_split_fields", where: { segment: "last", split: "last" }, fields: { down_time: "0" } }],
+      [
+        {
+          op: "set_split_fields",
+          where: { segment: "last", split: "last" },
+          fields: { down_time: "0" },
+        },
+      ],
       noValidate,
     );
-    expect(r.ok && r.changes.map((c) => c.path)).toEqual([expect.stringMatching(/^Seg 2 .*Split 2/)]);
+    expect(r.ok && r.changes.map((c) => c.path)).toEqual([
+      expect.stringMatching(/^Seg 2 .*Split 2/),
+    ]);
   });
 
   it("follows the plan: after a split is added, last is the new one", () => {
     const form = makeForm();
-    form.segments[0].splits.push({ ...makeDefaultSplit(), distance: "20", down_time: "15" });
+    form.segments[0].splits.push({
+      ...makeDefaultSplit(),
+      distance: "20",
+      down_time: "15",
+    });
     const r = applyEditOps(
       form,
-      [{ op: "set_split_fields", where: { segment: 0, split: "last" }, fields: { down_time: "0" } }],
+      [
+        {
+          op: "set_split_fields",
+          where: { segment: 0, split: "last" },
+          fields: { down_time: "0" },
+        },
+      ],
       noValidate,
     );
     expect(r.ok && r.changes[0].path).toMatch(/Split 4/);
   });
 
   it("accepts them in the tool input", () => {
-    const op = { op: "set_rest_stop", where: { segment: "first", split: "last" }, fields: { enabled: true } };
+    const op = {
+      op: "set_rest_stop",
+      where: { segment: "first", split: "last" },
+      fields: { enabled: true },
+    };
     expect(parseProposeEditsInput({ summary: "x", ops: [op] }).ok).toBe(true);
   });
 });
@@ -391,10 +523,18 @@ describe("first and last", () => {
 it("says what applies where a value was cleared", () => {
   const form = makeForm();
   form.segments[2].down_time_ratio = "0.15";
-  form.segments.forEach((s) => { s.include_end_down_time = true; });
+  form.segments.forEach((s) => {
+    s.include_end_down_time = true;
+  });
   const r = applyEditOps(
     form,
-    [{ op: "set_split_fields", where: { segment: "all", split: "first" }, fields: { down_time: "", adjustment_time: "" } }],
+    [
+      {
+        op: "set_split_fields",
+        where: { segment: "all", split: "first" },
+        fields: { down_time: "", adjustment_time: "" },
+      },
+    ],
     noValidate,
   );
   expect(r.ok && r.changes.map((c) => c.note)).toEqual([

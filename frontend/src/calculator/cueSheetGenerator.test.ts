@@ -237,9 +237,17 @@ describe("cue sheet stops", () => {
     const data = makeData();
     const [split] = data.form.segments[0].splits;
     Object.assign(split.rest_stop, { enabled: true, name: "Sunoco" });
-    Object.assign(split.intermediate_stop, { enabled: true, name: "Amoco", distance: "4" });
+    Object.assign(split.intermediate_stop, {
+      enabled: true,
+      name: "Amoco",
+      distance: "4",
+    });
     const html = generateCueSheetHtml(
-      { ...makeOptions(false), includeIntermediateStop: true, includeRestStop: true },
+      {
+        ...makeOptions(false),
+        includeIntermediateStop: true,
+        includeRestStop: true,
+      },
       data,
     );
     const cell = html.slice(html.indexOf("stop-section"));
@@ -269,8 +277,14 @@ describe("intermediate stop ETA", () => {
       intermediateIncludeEta: true,
     };
     return [
-      ["table", generateCueSheetHtml({ ...makeOptions(false), ...stopOptions }, data)],
-      ["compact", generateCueSheetHtml({ ...makeOptions(true), ...stopOptions }, data)],
+      [
+        "table",
+        generateCueSheetHtml({ ...makeOptions(false), ...stopOptions }, data),
+      ],
+      [
+        "compact",
+        generateCueSheetHtml({ ...makeOptions(true), ...stopOptions }, data),
+      ],
       ["race plan HTML", generateRacePlanHtml(makeRacePlanOptions(), data)],
       ["race plan text", generateRacePlanText(makeRacePlanOptions(), data)],
     ];
@@ -289,10 +303,19 @@ describe("intermediate stop ETA", () => {
     // The stop is in Chicago's zone (6 h behind UTC); the split ends in UTC.
     data.gpxTrack = Array.from(
       { length: 11 },
-      (_, i): GpxTrackPoint => ({ lat: 41, lon: -87.5 + i * 0.0119, ele: 0, cumDist: i }),
+      (_, i): GpxTrackPoint => ({
+        lat: 41,
+        lon: -87.5 + i * 0.0119,
+        ele: 0,
+        cumDist: i,
+      }),
     );
     // Open in the evening there; at 12:36 AM UTC it would be closed.
-    const evening: DayHoursEntry = { mode: "hours", opens: "17:00", closes: "20:00" };
+    const evening: DayHoursEntry = {
+      mode: "hours",
+      opens: "17:00",
+      closes: "20:00",
+    };
     Object.assign(data.form.segments[0].splits[0].intermediate_stop, {
       allDays: evening,
       perDay: everyDay(evening),

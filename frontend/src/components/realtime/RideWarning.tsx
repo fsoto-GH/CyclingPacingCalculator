@@ -20,8 +20,8 @@ export default function RideWarning({
     return (
       <p className="ride-more-only">
         <button type="button" className="ride-link-btn" onClick={onShowMore}>
-          +{moreAffected} later {moreAffected === 1 ? "stop" : "stops"} closed or closing
-          soon
+          +{moreAffected} later {moreAffected === 1 ? "stop" : "stops"} closed
+          or closing soon
         </button>
       </p>
     );
@@ -31,7 +31,8 @@ export default function RideWarning({
   return (
     <section className="ride-warning" aria-label="Closed stops ahead">
       <h3>
-        <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> {title}
+        <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />{" "}
+        {title}
       </h3>
       <p>{body}</p>
       {stale && <p className="ride-stale">{stale}</p>}

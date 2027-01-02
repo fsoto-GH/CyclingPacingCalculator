@@ -11,17 +11,24 @@ let host: HTMLDivElement;
 let root: Root;
 const onSave = vi.fn();
 const field = (id: string) => document.getElementById(id) as HTMLInputElement;
-const save = () => document.querySelector<HTMLButtonElement>("button[type=submit]")!;
+const save = () =>
+  document.querySelector<HTMLButtonElement>("button[type=submit]")!;
 const type = (id: string, value: string) =>
   act(() => {
     const el = field(id);
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, value);
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )!.set!.call(el, value);
     el.dispatchEvent(new Event("input", { bubbles: true }));
     el.dispatchEvent(new Event("change", { bubbles: true }));
   });
 const show = (
   idx: number,
-  { checkins = {}, delaySec = null }: { checkins?: Checkins; delaySec?: number | null } = {},
+  {
+    checkins = {},
+    delaySec = null,
+  }: { checkins?: Checkins; delaySec?: number | null } = {},
 ) =>
   act(() =>
     root.render(
@@ -65,7 +72,10 @@ it("keeps a half-typed year in the field and can't be saved until it's valid", (
   type("ride-arrivedAt-date", "2026-06-14");
   expect(save().disabled).toBe(false);
   act(() => save().click());
-  expect(onSave).toHaveBeenCalledWith({ arrivedAt: at("22:40"), departedAt: null });
+  expect(onSave).toHaveBeenCalledWith({
+    arrivedAt: at("22:40"),
+    departedAt: null,
+  });
 });
 
 it("dates a time by the plan and the delay, however overdue it is", () => {
@@ -111,12 +121,16 @@ it("can't save leaving before arriving, and always says why", () => {
   type("ride-arrivedAt", "22:50");
   type("ride-departedAt", "22:40");
   type("ride-departedAt-date", "2026-06-14");
-  expect(document.body.textContent).toContain("This is before you arrived here (10:50 PM).");
+  expect(document.body.textContent).toContain(
+    "This is before you arrived here (10:50 PM).",
+  );
   expect(save().disabled).toBe(true);
   // Even with both in the future.
   vi.setSystemTime(new Date(at("22:30")));
   type("ride-departedAt", "22:45");
-  expect(document.body.textContent).toContain("This is before you arrived here");
+  expect(document.body.textContent).toContain(
+    "This is before you arrived here",
+  );
   expect(save().disabled).toBe(true);
   // The same minute is fine, and so is a warning about something else.
   type("ride-departedAt", "22:50");
@@ -126,7 +140,9 @@ it("can't save leaving before arriving, and always says why", () => {
 
 it("keeps an edited time on the day it was logged", () => {
   vi.setSystemTime(new Date(at("12:00", 17)));
-  show(2, { checkins: { 2: { arrivedAt: at("09:00", 16), departedAt: null } } });
+  show(2, {
+    checkins: { 2: { arrivedAt: at("09:00", 16), departedAt: null } },
+  });
   type("ride-arrivedAt", "08:00");
   expect(field("ride-arrivedAt-date").value).toBe("2026-06-16");
 });

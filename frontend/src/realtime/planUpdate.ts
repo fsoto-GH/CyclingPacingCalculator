@@ -76,8 +76,9 @@ export interface PlanUpdate {
 const MAX_TRIES = 3;
 
 const untimedStops = ({ checkpoints }: RideSnapshot) =>
-  checkpoints.filter((cp) => cp.intermediateStop && !cp.intermediateStop.plannedEta)
-    .length;
+  checkpoints.filter(
+    (cp) => cp.intermediateStop && !cp.intermediateStop.plannedEta,
+  ).length;
 
 /** The checkpoint logged last by the clock, with its time. */
 function lastTime({ checkins }: RideView, ride: RideDto) {
@@ -120,11 +121,16 @@ function planChange(
     finished,
   );
   if (conflict) {
-    throw new RideConflictError(conflict, id, Object.keys(view.checkins).length);
+    throw new RideConflictError(
+      conflict,
+      id,
+      Object.keys(view.checkins).length,
+    );
   }
   const notes: RideNote[] = [];
   if (passedTimesMoved) notes.push({ kind: "remeasured" });
-  const latest = upcomingGone.length > 0 && !finished ? lastTime(view, ride) : null;
+  const latest =
+    upcomingGone.length > 0 && !finished ? lastTime(view, ride) : null;
   if (latest) notes.push({ kind: "upcoming-gone", ...latest });
   if (untimed > untimedStops(ride.snapshot)) {
     notes.push({ kind: "untimed", count: untimed });
@@ -133,7 +139,10 @@ function planChange(
 }
 
 /** The plan's ride with unsent times, or null if there is none to look after. */
-async function currentRide(userId: string, planId: string): Promise<RideView | null> {
+async function currentRide(
+  userId: string,
+  planId: string,
+): Promise<RideView | null> {
   // With none known here the server says if there is one after all.
   const known = planRideView(userId, planId).ride;
   if (!known) return null;
@@ -141,7 +150,8 @@ async function currentRide(userId: string, planId: string): Promise<RideView | n
     return await fetchRide(userId, known.id);
   } catch (err) {
     // Realtime was turned off for this account: its rides are left alone.
-    if ((err as { response?: { status?: number } }).response?.status === 403) return null;
+    if ((err as { response?: { status?: number } }).response?.status === 403)
+      return null;
     throw err;
   }
 }
@@ -164,7 +174,10 @@ export async function updatePlanWithRide(
       ? planChange(view, view.ride, update)
       : { change: undefined, notes: [] };
     try {
-      const { plan, ride } = await updateRacePlan(planId, { ...patch, ride: change });
+      const { plan, ride } = await updateRacePlan(planId, {
+        ...patch,
+        ride: change,
+      });
       if (change?.action === "erase") droppedRide(userId, change.id);
       if (ride) tookRide(userId, ride);
       return { plan, notes };

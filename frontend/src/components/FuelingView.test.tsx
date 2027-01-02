@@ -194,16 +194,23 @@ describe("Fueling tab", () => {
     );
     expect(first.getAttribute("aria-expanded")).toBe("true");
     expect(host.textContent).toContain("Cue list");
-    expect(host.querySelector(".fueling-summary")?.textContent).toMatch(/\d\.\d\d L/);
-    expect(host.querySelector(".fueling-leftovers")?.textContent).toMatch(/^Left over at the end: |^Everything packed gets used\.$/);
+    expect(host.querySelector(".fueling-summary")?.textContent).toMatch(
+      /\d\.\d\d L/,
+    );
+    expect(host.querySelector(".fueling-leftovers")?.textContent).toMatch(
+      /^Left over at the end: |^Everything packed gets used\.$/,
+    );
     // The cue list starts simple; "Every event" lists each sip too.
     const cueCount = () => host.querySelectorAll(".fueling-cue-list li").length;
     const simple = cueCount();
-    const [simpleButton, everyButton] = host.querySelectorAll<HTMLButtonElement>(".fueling-cue-mode");
+    const [simpleButton, everyButton] =
+      host.querySelectorAll<HTMLButtonElement>(".fueling-cue-mode");
     expect(simpleButton.getAttribute("aria-pressed")).toBe("true");
     act(() => everyButton.click());
     expect(everyButton.getAttribute("aria-pressed")).toBe("true");
-    expect(host.querySelector(".fueling-cues summary")?.textContent).toContain("every event");
+    expect(host.querySelector(".fueling-cues summary")?.textContent).toContain(
+      "every event",
+    );
     expect(cueCount()).toBeGreaterThanOrEqual(simple);
     act(() => simpleButton.click());
     expect(cueCount()).toBe(simple);
@@ -219,8 +226,12 @@ describe("Fueling tab", () => {
         />,
       ),
     );
-    expect(host.querySelector(".fueling-summary")?.textContent).toMatch(/\d fl oz \/ [\d,]+ fl oz/);
-    expect(host.querySelector(".fueling-summary")?.textContent).not.toMatch(/\d L\b/);
+    expect(host.querySelector(".fueling-summary")?.textContent).toMatch(
+      /\d fl oz \/ [\d,]+ fl oz/,
+    );
+    expect(host.querySelector(".fueling-summary")?.textContent).not.toMatch(
+      /\d L\b/,
+    );
 
     clickButton("Collapse");
     expect(splitHeaders()).toHaveLength(0);
@@ -279,10 +290,18 @@ describe("Fueling tab", () => {
     // The pack list sums both plans, the stale one included.
     const pack = host.querySelector(".fueling-pack");
     expect(pack?.querySelector("summary")?.textContent).toBe("Pack list");
-    const packRows = [...(pack?.querySelectorAll(".fueling-pack-list li") ?? [])].map(
-      (li) => `${li.querySelector(".fueling-pack-count")?.textContent} ${li.querySelector("strong")?.textContent}`,
+    const packRows = [
+      ...(pack?.querySelectorAll(".fueling-pack-list li") ?? []),
+    ].map(
+      (li) =>
+        `${li.querySelector(".fueling-pack-count")?.textContent} ${li.querySelector("strong")?.textContent}`,
     );
-    expect(packRows).toEqual(["×2 Bottle mix", "×6 Gel", "×2 Chew", "×4 Salt tab"]);
+    expect(packRows).toEqual([
+      "×2 Bottle mix",
+      "×6 Gel",
+      "×2 Chew",
+      "×4 Salt tab",
+    ]);
     expect(pack?.textContent).not.toContain("Bought on the route");
 
     const button = [...cards[1].querySelectorAll(".split-body button")].find(
@@ -431,7 +450,15 @@ describe("Fueling tab", () => {
       durationMin: 90,
     };
     const savedItems = [
-      { id: "saved-1", kind: "solid" as const, label: "Gel", carbs: 45, sodium: 100, portion: 1 as const, minGapMin: 0 },
+      {
+        id: "saved-1",
+        kind: "solid" as const,
+        label: "Gel",
+        carbs: 45,
+        sodium: 100,
+        portion: 1 as const,
+        minGapMin: 0,
+      },
     ];
     const render = (units: "ml" | "floz", items = savedItems) =>
       root.render(
@@ -454,23 +481,35 @@ describe("Fueling tab", () => {
       ),
     );
     const shadow = plannerHost!.shadowRoot!;
-    expect(shadow.querySelector('[data-units="floz"]')?.getAttribute("aria-pressed")).toBe("true");
-    const tile = shadow.querySelector<HTMLButtonElement>('[data-action="add-saved"]');
+    expect(
+      shadow.querySelector('[data-units="floz"]')?.getAttribute("aria-pressed"),
+    ).toBe("true");
+    const tile = shadow.querySelector<HTMLButtonElement>(
+      '[data-action="add-saved"]',
+    );
     expect(tile?.textContent).toContain("Gel · 45 g · 100 mg");
     act(() => tile?.click());
     // A remount would replace the planner's UI and empty section 02.
     const shell = shadow.querySelector(".app-shell");
-    const packed = () => shadow.querySelectorAll('#inventory [data-list="solids"] .pack-row').length;
+    const packed = () =>
+      shadow.querySelectorAll('#inventory [data-list="solids"] .pack-row')
+        .length;
     expect(packed()).toBe(1);
 
-    act(() => shadow.querySelector<HTMLButtonElement>('[data-units="ml"]')?.click());
+    act(() =>
+      shadow.querySelector<HTMLButtonElement>('[data-units="ml"]')?.click(),
+    );
     expect(onUnitsChange).toHaveBeenCalledWith("ml");
     // The host stores the choice and re-renders with it: the planner stays mounted.
     await act(async () => render("ml"));
     expect(shadow.querySelector(".app-shell")).toBe(shell);
     expect(packed()).toBe(1);
 
-    act(() => shadow.querySelector<HTMLButtonElement>('[data-action="forget-saved"]')?.click());
+    act(() =>
+      shadow
+        .querySelector<HTMLButtonElement>('[data-action="forget-saved"]')
+        ?.click(),
+    );
     expect(onSavedItemsChange).toHaveBeenCalledWith([]);
     await act(async () => render("ml", []));
     expect(shadow.querySelector(".app-shell")).toBe(shell);

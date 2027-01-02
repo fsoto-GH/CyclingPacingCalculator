@@ -53,10 +53,16 @@ export function useAssistantChats(
   }, []);
 
   /** A new unsaved plan replaced the form (Reset, an example, a file). */
-  const newUnsavedPlan = useCallback(() => setKey(rotateLocalPlanKey(), true), [setKey]);
+  const newUnsavedPlan = useCallback(
+    () => setKey(rotateLocalPlanKey(), true),
+    [setKey],
+  );
 
   /** A saved plan was loaded into the form. */
-  const openSavedPlan = useCallback((planId: string) => setKey(savedPlanKey(planId), true), [setKey]);
+  const openSavedPlan = useCallback(
+    (planId: string) => setKey(savedPlanKey(planId), true),
+    [setKey],
+  );
 
   /** The form was saved as a new plan: its chat goes with it. */
   const planSaved = useCallback(
@@ -98,7 +104,14 @@ export function useAssistantChats(
     }
   }, [userId, authReady]);
 
-  return { chatKey, chatEpoch, newUnsavedPlan, openSavedPlan, planSaved, planGone };
+  return {
+    chatKey,
+    chatEpoch,
+    newUnsavedPlan,
+    openSavedPlan,
+    planSaved,
+    planGone,
+  };
 }
 
 /** Deletes every saved chat and the API key on this device (signing out). */

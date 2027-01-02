@@ -74,8 +74,13 @@ export function withLookedUpCoords(
         for (const kind of STOP_KINDS) {
           const was = split[kind];
           const now = current.segments[i]?.splits[j]?.[kind];
-          if (!was?.address?.trim() || was.lat != null || was.lon != null) continue;
-          if (now?.lat == null || now.lon == null || now.address !== was.address)
+          if (!was?.address?.trim() || was.lat != null || was.lon != null)
+            continue;
+          if (
+            now?.lat == null ||
+            now.lon == null ||
+            now.address !== was.address
+          )
             continue;
           next = { ...next, [kind]: { ...was, lat: now.lat, lon: now.lon } };
         }

@@ -2,7 +2,10 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AppSettingsContext, type AppSettingsContextValue } from "../AppSettingsContext";
+import {
+  AppSettingsContext,
+  type AppSettingsContextValue,
+} from "../AppSettingsContext";
 import { USER_SETTINGS_DEFAULTS } from "../userSettings";
 import UserSettingsModal from "./UserSettingsModal";
 
@@ -11,7 +14,10 @@ describe("nutrition settings modal", () => {
   let root: Root;
 
   beforeEach(() => {
-    Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", { value: true, configurable: true });
+    Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", {
+      value: true,
+      configurable: true,
+    });
     host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
@@ -20,7 +26,8 @@ describe("nutrition settings modal", () => {
   afterEach(() => {
     act(() => root.unmount());
     host.remove();
-    delete (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT;
+    delete (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean })
+      .IS_REACT_ACT_ENVIRONMENT;
     vi.restoreAllMocks();
   });
 
@@ -31,7 +38,9 @@ describe("nutrition settings modal", () => {
   ) {
     const context: AppSettingsContextValue = {
       enableServerFunctions: true,
-      user: signedIn ? { id: "user", email: "", name: "", avatar_url: null } : null,
+      user: signedIn
+        ? { id: "user", email: "", name: "", avatar_url: null }
+        : null,
       setUser: () => {},
       authLoading: false,
       flagsLoading: false,
@@ -44,16 +53,20 @@ describe("nutrition settings modal", () => {
       userSettings: USER_SETTINGS_DEFAULTS,
       updateUserSettings: update,
     };
-    act(() => root.render(
-      <AppSettingsContext.Provider value={context}>
-        <UserSettingsModal open onClose={onClose} unitSystem="metric" />
-      </AppSettingsContext.Provider>,
-    ));
+    act(() =>
+      root.render(
+        <AppSettingsContext.Provider value={context}>
+          <UserSettingsModal open onClose={onClose} unitSystem="metric" />
+        </AppSettingsContext.Provider>,
+      ),
+    );
     openTab("Fueling");
   }
 
   function tabButton(label: string) {
-    const tab = [...host.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((item) => item.textContent === label);
+    const tab = [
+      ...host.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+    ].find((item) => item.textContent === label);
     expect(tab).toBeDefined();
     return tab!;
   }
@@ -63,22 +76,31 @@ describe("nutrition settings modal", () => {
   }
 
   function shownPanel() {
-    return [...host.querySelectorAll<HTMLElement>('[role="tabpanel"]')].filter((panel) => !panel.hidden);
+    return [...host.querySelectorAll<HTMLElement>('[role="tabpanel"]')].filter(
+      (panel) => !panel.hidden,
+    );
   }
 
   function fill(id: string, value: string) {
     const input = host.querySelector<HTMLInputElement>(`#${id}`);
     expect(input).not.toBeNull();
     act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )?.set?.call(input, value);
       input?.dispatchEvent(new Event("input", { bubbles: true }));
     });
   }
 
   async function save() {
-    const button = [...host.querySelectorAll("button")].find((item) => item.textContent === "Save");
+    const button = [...host.querySelectorAll("button")].find(
+      (item) => item.textContent === "Save",
+    );
     expect(button).toBeDefined();
-    await act(async () => { button?.click(); });
+    await act(async () => {
+      button?.click();
+    });
   }
 
   it("saves editable nutrition defaults and optional measurements", async () => {
@@ -93,9 +115,19 @@ describe("nutrition settings modal", () => {
     fill("usm-nutrition-sweatSodiumMgL", "750");
     fill("usm-nutrition-sodiumSharePct", "75");
     await save();
-    expect(update).toHaveBeenCalledWith(expect.objectContaining({
-      nutrition: expect.objectContaining({ sipCadenceMin: 12, solidOffsetMin: 6, sweatRateLph: 0.8, sweatSodiumMgL: 750, targetCarbsGph: 80, targetSodiumMgph: null, sodiumSharePct: 75 }),
-    }));
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        nutrition: expect.objectContaining({
+          sipCadenceMin: 12,
+          solidOffsetMin: 6,
+          sweatRateLph: 0.8,
+          sweatSodiumMgL: 750,
+          targetCarbsGph: 80,
+          targetSodiumMgph: null,
+          sodiumSharePct: 75,
+        }),
+      }),
+    );
     expect(close).toHaveBeenCalled();
   });
 
@@ -107,24 +139,32 @@ describe("nutrition settings modal", () => {
     fill("usm-nutrition-solidOffsetMin", "10");
     await save();
     expect(update).not.toHaveBeenCalled();
-    expect(host.querySelector(".fnm-validation-error")?.textContent).toContain("less than sip cadence");
+    expect(host.querySelector(".fnm-validation-error")?.textContent).toContain(
+      "less than sip cadence",
+    );
     fill("usm-nutrition-solidOffsetMin", "5");
     await save();
     expect(update).toHaveBeenCalledOnce();
     expect(close).not.toHaveBeenCalled();
-    expect(host.querySelector(".fnm-validation-error")?.textContent).toContain("Could not sync");
+    expect(host.querySelector(".fnm-validation-error")?.textContent).toContain(
+      "Could not sync",
+    );
   });
 
   it("opens for signed-out riders, saving on this device", async () => {
     const update = vi.fn().mockResolvedValue(undefined);
     const close = vi.fn();
     renderModal(update, close, false);
-    expect(host.querySelector(".user-settings-storage-note")?.textContent).toContain("Saved on this device");
+    expect(
+      host.querySelector(".user-settings-storage-note")?.textContent,
+    ).toContain("Saved on this device");
     fill("usm-nutrition-targetCarbsGph", "70");
     await save();
-    expect(update).toHaveBeenCalledWith(expect.objectContaining({
-      nutrition: expect.objectContaining({ targetCarbsGph: 70 }),
-    }));
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        nutrition: expect.objectContaining({ targetCarbsGph: 70 }),
+      }),
+    );
     expect(close).toHaveBeenCalled();
   });
   it("shows one tab's panel at a time", () => {
@@ -140,9 +180,17 @@ describe("nutrition settings modal", () => {
   it("moves between tabs with the arrow keys", () => {
     renderModal(vi.fn(), vi.fn());
     const tab = tabButton("Fueling");
-    act(() => { tab.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })); });
+    act(() => {
+      tab.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
+      );
+    });
     expect(shownPanel()[0].id).toBe("usm-panel-sweat");
-    act(() => { tabButton("Sweat").dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true })); });
+    act(() => {
+      tabButton("Sweat").dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Home", bubbles: true }),
+      );
+    });
     expect(shownPanel()[0].id).toBe("usm-panel-stops");
   });
 
@@ -150,16 +198,22 @@ describe("nutrition settings modal", () => {
     const update = vi.fn().mockResolvedValue(undefined);
     renderModal(update, vi.fn());
     openTab("Race Sheet");
-    expect(host.querySelector<HTMLInputElement>("#usm-cue-min")?.value).toBe("2.4");
+    expect(host.querySelector<HTMLInputElement>("#usm-cue-min")?.value).toBe(
+      "2.4",
+    );
     fill("usm-cue-min", "0");
     openTab("Map");
     await save();
     expect(update).not.toHaveBeenCalled();
     expect(shownPanel()[0].id).toBe("usm-panel-raceSheet");
-    expect(host.querySelector(".fnm-validation-error")?.textContent).toContain("cut-off");
+    expect(host.querySelector(".fnm-validation-error")?.textContent).toContain(
+      "cut-off",
+    );
     fill("usm-cue-min", "3");
     await save();
-    expect(update).toHaveBeenCalledWith(expect.objectContaining({ cueUnpavedMinKm: 3 }));
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ cueUnpavedMinKm: 3 }),
+    );
   });
 
   it("saves which climbs are listed", async () => {
@@ -175,15 +229,21 @@ describe("nutrition settings modal", () => {
     fill("usm-climb-steep-pct", "2");
     await save();
     expect(update).not.toHaveBeenCalled();
-    expect(host.querySelector(".fnm-validation-error")?.textContent).toContain("Steep pitch");
+    expect(host.querySelector(".fnm-validation-error")?.textContent).toContain(
+      "Steep pitch",
+    );
     fill("usm-climb-steep-pct", "9");
     await save();
-    expect(update).toHaveBeenCalledWith(expect.objectContaining({ climbMinCat: "3", climbSteepPct: 9 }));
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ climbMinCat: "3", climbSteepPct: 9 }),
+    );
 
     const off = host.querySelector<HTMLInputElement>("#usm-climb-steep-on")!;
     act(() => off.click());
     await save();
-    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ climbSteepPct: null }));
+    expect(update).toHaveBeenLastCalledWith(
+      expect.objectContaining({ climbSteepPct: null }),
+    );
   });
 
   it("opens the tab holding an invalid value on save", async () => {

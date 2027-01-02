@@ -47,16 +47,20 @@ export default function StartRideDialog({
 
   // What the ride will hold, worked out once when the dialog opens. It is
   // built again on Start, so the ride always has the plan of that moment.
-  const [preview] = useState<{ snapshot?: RideSnapshot; error?: string }>(() => {
-    try {
-      return { snapshot: buildSnapshot() };
-    } catch (err) {
-      return { error: buildError(err) };
-    }
-  });
+  const [preview] = useState<{ snapshot?: RideSnapshot; error?: string }>(
+    () => {
+      try {
+        return { snapshot: buildSnapshot() };
+      } catch (err) {
+        return { error: buildError(err) };
+      }
+    },
+  );
   const start = preview.snapshot?.checkpoints[0];
   const [startedAgo] = useState(() =>
-    start?.plannedDeparture ? longAgo(Date.now() - Date.parse(start.plannedDeparture)) : null,
+    start?.plannedDeparture
+      ? longAgo(Date.now() - Date.parse(start.plannedDeparture))
+      : null,
   );
   const untimed = useMemo(
     () =>
@@ -119,7 +123,10 @@ export default function StartRideDialog({
         )}
         {startedAgo && (
           <p className="ride-note" role="status">
-            <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />{" "}
+            <i
+              className="fa-solid fa-triangle-exclamation"
+              aria-hidden="true"
+            />{" "}
             This plan started {startedAgo} ago, so everything will show as
             overdue. Change the start time on the Course tab first.
           </p>
@@ -131,9 +138,12 @@ export default function StartRideDialog({
         </p>
         {untimed > 0 && (
           <p className="ride-note">
-            <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />{" "}
-            {untimed} {untimed === 1 ? "stop" : "stops"} along the way can&apos;t
-            be timed. Load the route first to see when you reach{" "}
+            <i
+              className="fa-solid fa-triangle-exclamation"
+              aria-hidden="true"
+            />{" "}
+            {untimed} {untimed === 1 ? "stop" : "stops"} along the way
+            can&apos;t be timed. Load the route first to see when you reach{" "}
             {untimed === 1 ? "it" : "them"}.
           </p>
         )}
@@ -143,7 +153,12 @@ export default function StartRideDialog({
           </p>
         )}
         <div className="confirm-modal__actions ride-dialog-actions">
-          <button type="button" className="ghost-btn" onClick={onClose} disabled={busy}>
+          <button
+            type="button"
+            className="ghost-btn"
+            onClick={onClose}
+            disabled={busy}
+          >
             Cancel
           </button>
           <button

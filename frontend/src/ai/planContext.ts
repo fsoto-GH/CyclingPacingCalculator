@@ -45,7 +45,10 @@ export interface AssistantSettings {
 const NOTES_MAX = 120;
 
 /** "Fri Jul 11 09:40 CDT" in the given zone (24h), always labelled with the zone. */
-export function fmtWhen(iso: string | null | undefined, tz: string): string | null {
+export function fmtWhen(
+  iso: string | null | undefined,
+  tz: string,
+): string | null {
   if (!iso) return null;
   const d = new Date(iso);
   if (isNaN(d.getTime())) return null;
@@ -79,7 +82,9 @@ export function fmtDuration(hours: number | null | undefined): string | null {
 }
 
 const minutes = (hours: number | null | undefined): number | null =>
-  hours == null || !Number.isFinite(hours) ? null : Math.round(hours * 60 * 10) / 10;
+  hours == null || !Number.isFinite(hours)
+    ? null
+    : Math.round(hours * 60 * 10) / 10;
 
 const round1 = (n: number | null | undefined): number | null =>
   n == null || !Number.isFinite(n) ? null : Math.round(n * 10) / 10;

@@ -57,7 +57,11 @@ export function QuickSetupDialog(props: QuickSetupDialogProps) {
   }, [props.open]);
 
   return (
-    <dialog ref={ref} className="legend-modal qs-modal" onClose={props.onCancel}>
+    <dialog
+      ref={ref}
+      className="legend-modal qs-modal"
+      onClose={props.onCancel}
+    >
       {props.open && <QuickSetupBody {...props} />}
     </dialog>
   );
@@ -121,21 +125,32 @@ function QuickSetupBody({
   const [segmentMode, setSegmentMode] = useState<SegmentMode>(
     prefs.segmentMode === "points" && !hasPoints ? "count" : prefs.segmentMode,
   );
-  const [segLenText, setSegLenText] = useState(numText(kmToUnits(prefs.segmentLengthKm, unitSystem)));
+  const [segLenText, setSegLenText] = useState(
+    numText(kmToUnits(prefs.segmentLengthKm, unitSystem)),
+  );
   const [segCountText, setSegCountText] = useState(String(prefs.segmentCount));
   const [splitMode, setSplitMode] = useState<SplitMode>(prefs.splitMode);
-  const [splitLenText, setSplitLenText] = useState(numText(kmToUnits(prefs.splitLengthKm, unitSystem)));
-  const [splitCountText, setSplitCountText] = useState(String(prefs.splitsPerSegment));
+  const [splitLenText, setSplitLenText] = useState(
+    numText(kmToUnits(prefs.splitLengthKm, unitSystem)),
+  );
+  const [splitCountText, setSplitCountText] = useState(
+    String(prefs.splitsPerSegment),
+  );
   const [leftover, setLeftover] = useState<LeftoverRule>(prefs.leftover);
-  const [foldText, setFoldText] = useState(numText(kmToUnits(prefs.foldUnderKm, unitSystem)));
+  const [foldText, setFoldText] = useState(
+    numText(kmToUnits(prefs.foldUnderKm, unitSystem)),
+  );
   const [sleep, setSleep] = useState(prefs.sleep ? String(prefs.sleep) : "");
   const [skipLastSleep, setSkipLastSleep] = useState(prefs.skipLastSleep);
   const [openAutoName, setOpenAutoName] = useState(prefs.openAutoName);
   const [picked, setPicked] = useState<Set<string>>(
-    () => new Set(routePoints.filter((p) => p.kind === "control").map((p) => p.id)),
+    () =>
+      new Set(routePoints.filter((p) => p.kind === "control").map((p) => p.id)),
   );
   const [transit, setTransit] = useState<Set<string>>(() => new Set());
-  const [transitMinutes, setTransitMinutes] = useState<Record<string, string>>({});
+  const [transitMinutes, setTransitMinutes] = useState<Record<string, string>>(
+    {},
+  );
   const [showAllPoints, setShowAllPoints] = useState(false);
 
   const start = action === "append" ? currentEnd : 0;
@@ -147,17 +162,30 @@ function QuickSetupBody({
         : null;
   const totalTyped = totalText.trim() !== "";
   const total = totalTyped ? parseFloat(totalText) : (defaultTotal ?? NaN);
-  const totalShown = totalTyped ? totalText : defaultTotal != null ? numText(defaultTotal) : "";
+  const totalShown = totalTyped
+    ? totalText
+    : defaultTotal != null
+      ? numText(defaultTotal)
+      : "";
 
-  const segmentValue = parseFloat(segmentMode === "count" ? segCountText : segLenText);
-  const splitValue = parseFloat(splitMode === "count" ? splitCountText : splitLenText);
+  const segmentValue = parseFloat(
+    segmentMode === "count" ? segCountText : segLenText,
+  );
+  const splitValue = parseFloat(
+    splitMode === "count" ? splitCountText : splitLenText,
+  );
   const foldUnder = parseFloat(foldText) || 0;
 
   const pointsInRange = useMemo(
-    () => routePoints.filter((p) => p.at > start + 0.05 && p.at < start + (total || 0) - 0.05),
+    () =>
+      routePoints.filter(
+        (p) => p.at > start + 0.05 && p.at < start + (total || 0) - 0.05,
+      ),
     [routePoints, start, total],
   );
-  const cuts = pointsInRange.filter((p) => picked.has(p.id)).map((p) => r1(p.at - start));
+  const cuts = pointsInRange
+    .filter((p) => picked.has(p.id))
+    .map((p) => r1(p.at - start));
 
   // Cheap (at most a few hundred splits), so worked out on each render.
   const plan = planQuickSetup({
@@ -181,25 +209,39 @@ function QuickSetupBody({
   const exampleSeg = segments.filter((s) => !s.transit).slice(-1)[0];
   const example = (rule: LeftoverRule) =>
     splitMode === "length"
-      ? leftoverExample(exampleSeg?.length ?? total, splitValue, rule, foldUnder)
+      ? leftoverExample(
+          exampleSeg?.length ?? total,
+          splitValue,
+          rule,
+          foldUnder,
+        )
       : leftoverExample(total, segmentValue, rule, foldUnder);
   const exampleNow = example(leftover);
   const pieceWord = splitMode === "length" ? "split" : "segment";
 
   const missingTransitTime = segments.some(
-    (s) => s.transit && !(parseFloat(transitMinutes[transitKey(s.start)] ?? "") > 0),
+    (s) =>
+      s.transit && !(parseFloat(transitMinutes[transitKey(s.start)] ?? "") > 0),
   );
-  const tiny = segments.some((s) => s.splits.some((len) => !s.transit && len < TINY_SPLIT));
+  const tiny = segments.some((s) =>
+    s.splits.some((len) => !s.transit && len < TINY_SPLIT),
+  );
   const warnings: string[] = [];
   if (tiny)
     warnings.push(
       `A split under ${TINY_SPLIT} ${unit} will be built. Raise “Fold a leftover shorter than” or pick another leftover rule.`,
     );
-  if (totalTyped && gpxTotal != null && fitDiff != null && Math.abs(fitDiff) >= 0.05)
+  if (
+    totalTyped &&
+    gpxTotal != null &&
+    fitDiff != null &&
+    Math.abs(fitDiff) >= 0.05
+  )
     warnings.push(
       `The distance you typed differs from the GPX: the plan will end ${fitDiff < 0 ? "before" : "after"} the route finish.`,
     );
-  if (missingTransitTime) warnings.push("Enter a time for each transit segment.");
+  if (missingTransitTime)
+    warnings.push("Enter a time for each transit segment.");
 
   const sleepMin = parseFloat(sleep) || 0;
   const blocked = !plan.ok || missingTransitTime;
@@ -248,7 +290,8 @@ function QuickSetupBody({
         splitLengthKm: km(splitLenText, prefs.splitLengthKm),
         splitsPerSegment: count(splitCountText, prefs.splitsPerSegment),
         leftover,
-        foldUnderKm: foldText.trim() === "" ? 0 : km(foldText, prefs.foldUnderKm),
+        foldUnderKm:
+          foldText.trim() === "" ? 0 : km(foldText, prefs.foldUnderKm),
         sleep: sleepMin,
         skipLastSleep,
         openAutoName,
@@ -276,12 +319,26 @@ function QuickSetupBody({
             <>
               <span className="qs-label">Build</span>
               <div className="qs-pills" role="group" aria-label="Build">
-                <button type="button" className={pill(action === "replace")} aria-pressed={action === "replace"}
-                  onClick={() => { setAction("replace"); setTotalText(""); }}>
+                <button
+                  type="button"
+                  className={pill(action === "replace")}
+                  aria-pressed={action === "replace"}
+                  onClick={() => {
+                    setAction("replace");
+                    setTotalText("");
+                  }}
+                >
                   Replace all segments
                 </button>
-                <button type="button" className={pill(action === "append")} aria-pressed={action === "append"}
-                  onClick={() => { setAction("append"); setTotalText(""); }}>
+                <button
+                  type="button"
+                  className={pill(action === "append")}
+                  aria-pressed={action === "append"}
+                  onClick={() => {
+                    setAction("append");
+                    setTotalText("");
+                  }}
+                >
                   Add after current plan ({unit} {f1(currentEnd)})
                 </button>
               </div>
@@ -292,15 +349,26 @@ function QuickSetupBody({
             {action === "append" ? "Distance to add" : "Course length"}
           </label>
           <div className="qs-row">
-            <NumberInput id="qs-total" min="0" step="any" value={totalShown} onChange={setTotalText}
-              placeholder={gpxTotal == null ? "e.g. 600" : undefined} />
+            <NumberInput
+              id="qs-total"
+              min="0"
+              step="any"
+              value={totalShown}
+              onChange={setTotalText}
+              placeholder={gpxTotal == null ? "e.g. 600" : undefined}
+            />
             <span className="an-muted">{unit}</span>
             {totalTyped ? (
               <>
                 <span className="qs-chip qs-chip--typed">Typed</span>
                 {defaultTotal != null && (
-                  <button type="button" className="qs-link" onClick={() => setTotalText("")}>
-                    {gpxTotal != null ? "Use GPX" : "Use plan"} ({f1(defaultTotal)} {unit})
+                  <button
+                    type="button"
+                    className="qs-link"
+                    onClick={() => setTotalText("")}
+                  >
+                    {gpxTotal != null ? "Use GPX" : "Use plan"} (
+                    {f1(defaultTotal)} {unit})
                   </button>
                 )}
               </>
@@ -313,28 +381,63 @@ function QuickSetupBody({
             ) : defaultTotal != null ? (
               <span className="qs-chip">From the current plan</span>
             ) : (
-              <span className="an-muted">No GPX loaded: enter the distance</span>
+              <span className="an-muted">
+                No GPX loaded: enter the distance
+              </span>
             )}
           </div>
 
           <span className="qs-label">Segments</span>
           <div className="qs-row">
             <div className="qs-pills" role="group" aria-label="Segments">
-              <button type="button" className={pill(segmentMode === "length")} aria-pressed={segmentMode === "length"} onClick={() => setSegmentMode("length")}>By length</button>
-              <button type="button" className={pill(segmentMode === "count")} aria-pressed={segmentMode === "count"} onClick={() => setSegmentMode("count")}>By count</button>
+              <button
+                type="button"
+                className={pill(segmentMode === "length")}
+                aria-pressed={segmentMode === "length"}
+                onClick={() => setSegmentMode("length")}
+              >
+                By length
+              </button>
+              <button
+                type="button"
+                className={pill(segmentMode === "count")}
+                aria-pressed={segmentMode === "count"}
+                onClick={() => setSegmentMode("count")}
+              >
+                By count
+              </button>
               {hasPoints && (
-                <button type="button" className={pill(segmentMode === "points")} aria-pressed={segmentMode === "points"} onClick={() => setSegmentMode("points")}>At route points</button>
+                <button
+                  type="button"
+                  className={pill(segmentMode === "points")}
+                  aria-pressed={segmentMode === "points"}
+                  onClick={() => setSegmentMode("points")}
+                >
+                  At route points
+                </button>
               )}
             </div>
             {segmentMode === "length" && (
               <>
-                <NumberInput aria-label="Segment length" min="0" step="10" value={segLenText} onChange={setSegLenText} />
+                <NumberInput
+                  aria-label="Segment length"
+                  min="0"
+                  step="10"
+                  value={segLenText}
+                  onChange={setSegLenText}
+                />
                 <span className="an-muted">{unit} each</span>
               </>
             )}
             {segmentMode === "count" && (
               <>
-                <NumberInput aria-label="Number of segments" min="1" step="1" value={segCountText} onChange={setSegCountText} />
+                <NumberInput
+                  aria-label="Number of segments"
+                  min="1"
+                  step="1"
+                  value={segCountText}
+                  onChange={setSegCountText}
+                />
                 <span className="an-muted">segments</span>
               </>
             )}
@@ -347,22 +450,42 @@ function QuickSetupBody({
                 {visiblePoints.map((p) => {
                   const inRange = pointsInRange.includes(p);
                   return (
-                    <label key={p.id} className={`qs-point${picked.has(p.id) && inRange ? " qs-point--on" : ""}${inRange ? "" : " qs-point--out"}`}
-                      title={inRange ? undefined : "Outside the distance being laid out"}>
-                      <input type="checkbox" checked={picked.has(p.id) && inRange} disabled={!inRange}
-                        onChange={() => setPicked((s) => toggleIn(s, p.id))} />
+                    <label
+                      key={p.id}
+                      className={`qs-point${picked.has(p.id) && inRange ? " qs-point--on" : ""}${inRange ? "" : " qs-point--out"}`}
+                      title={
+                        inRange
+                          ? undefined
+                          : "Outside the distance being laid out"
+                      }
+                    >
+                      <input
+                        type="checkbox"
+                        checked={picked.has(p.id) && inRange}
+                        disabled={!inRange}
+                        onChange={() => setPicked((s) => toggleIn(s, p.id))}
+                      />
                       <span className="qs-point-name">{p.name}</span>
-                      <span className="an-muted">{KIND_LABELS[p.kind]} · {unit} {f1(p.at)}</span>
+                      <span className="an-muted">
+                        {KIND_LABELS[p.kind]} · {unit} {f1(p.at)}
+                      </span>
                     </label>
                   );
                 })}
                 {hiddenPointCount > 0 && (
-                  <button type="button" className="qs-link" onClick={() => setShowAllPoints(true)}>
-                    Show {hiddenPointCount} more waypoint{hiddenPointCount === 1 ? "" : "s"} and POIs
+                  <button
+                    type="button"
+                    className="qs-link"
+                    onClick={() => setShowAllPoints(true)}
+                  >
+                    Show {hiddenPointCount} more waypoint
+                    {hiddenPointCount === 1 ? "" : "s"} and POIs
                   </button>
                 )}
                 {visiblePoints.length === 0 && hiddenPointCount === 0 && (
-                  <span className="an-muted">No route points on this route.</span>
+                  <span className="an-muted">
+                    No route points on this route.
+                  </span>
                 )}
               </div>
             </>
@@ -371,17 +494,43 @@ function QuickSetupBody({
           <span className="qs-label">Splits</span>
           <div className="qs-row">
             <div className="qs-pills" role="group" aria-label="Splits">
-              <button type="button" className={pill(splitMode === "length")} aria-pressed={splitMode === "length"} onClick={() => setSplitMode("length")}>By length</button>
-              <button type="button" className={pill(splitMode === "count")} aria-pressed={splitMode === "count"} onClick={() => setSplitMode("count")}>By count</button>
+              <button
+                type="button"
+                className={pill(splitMode === "length")}
+                aria-pressed={splitMode === "length"}
+                onClick={() => setSplitMode("length")}
+              >
+                By length
+              </button>
+              <button
+                type="button"
+                className={pill(splitMode === "count")}
+                aria-pressed={splitMode === "count"}
+                onClick={() => setSplitMode("count")}
+              >
+                By count
+              </button>
             </div>
             {splitMode === "length" ? (
               <>
-                <NumberInput aria-label="Split length" min="0" step="5" value={splitLenText} onChange={setSplitLenText} />
+                <NumberInput
+                  aria-label="Split length"
+                  min="0"
+                  step="5"
+                  value={splitLenText}
+                  onChange={setSplitLenText}
+                />
                 <span className="an-muted">{unit} each</span>
               </>
             ) : (
               <>
-                <NumberInput aria-label="Splits per segment" min="1" step="1" value={splitCountText} onChange={setSplitCountText} />
+                <NumberInput
+                  aria-label="Splits per segment"
+                  min="1"
+                  step="1"
+                  value={splitCountText}
+                  onChange={setSplitCountText}
+                />
                 <span className="an-muted">per segment</span>
               </>
             )}
@@ -391,18 +540,30 @@ function QuickSetupBody({
             <>
               <span className="qs-label qs-label--top">Leftover</span>
               <div className="qs-leftover">
-                <div className="qs-leftover-cards" role="radiogroup" aria-label="Leftover">
+                <div
+                  className="qs-leftover-cards"
+                  role="radiogroup"
+                  aria-label="Leftover"
+                >
                   {LEFTOVER_LABELS.map(([rule, label]) => {
                     const ex = example(rule);
                     let text = "";
                     if (ex) {
-                      if (rule === "spread") text = `${ex.pieces} ${pieceWord}s of about ${f1(ex.first)} ${unit}.`;
+                      if (rule === "spread")
+                        text = `${ex.pieces} ${pieceWord}s of about ${f1(ex.first)} ${unit}.`;
                       else text = `Last ${pieceWord} ${f1(ex.last)} ${unit}.`;
-                      if (rule === "short") text = `Keeps each ${pieceWord} at ${f1(ex.first)} ${unit}. ${text}`;
+                      if (rule === "short")
+                        text = `Keeps each ${pieceWord} at ${f1(ex.first)} ${unit}. ${text}`;
                     }
                     return (
-                      <button key={rule} type="button" role="radio" aria-checked={leftover === rule}
-                        className={`qs-card${leftover === rule ? " qs-card--on" : ""}`} onClick={() => setLeftover(rule)}>
+                      <button
+                        key={rule}
+                        type="button"
+                        role="radio"
+                        aria-checked={leftover === rule}
+                        className={`qs-card${leftover === rule ? " qs-card--on" : ""}`}
+                        onClick={() => setLeftover(rule)}
+                      >
                         <span className="qs-card-title">{label}</span>
                         <span className="an-muted">{text}</span>
                       </button>
@@ -410,13 +571,25 @@ function QuickSetupBody({
                   })}
                 </div>
                 {exampleNow && exampleNow.leftover < 0.05 ? (
-                  <span className="an-muted">Nothing left over: it divides evenly.</span>
+                  <span className="an-muted">
+                    Nothing left over: it divides evenly.
+                  </span>
                 ) : (
                   leftover === "short" && (
                     <div className="qs-row qs-row--tight">
-                      <label htmlFor="qs-fold">Fold a leftover shorter than</label>
-                      <NumberInput id="qs-fold" min="0" step="1" value={foldText} onChange={setFoldText} />
-                      <span className="an-muted">{unit} into the {pieceWord} before it</span>
+                      <label htmlFor="qs-fold">
+                        Fold a leftover shorter than
+                      </label>
+                      <NumberInput
+                        id="qs-fold"
+                        min="0"
+                        step="1"
+                        value={foldText}
+                        onChange={setFoldText}
+                      />
+                      <span className="an-muted">
+                        {unit} into the {pieceWord} before it
+                      </span>
                     </div>
                   )
                 )}
@@ -424,14 +597,28 @@ function QuickSetupBody({
             </>
           )}
 
-          <label className="qs-label" htmlFor="qs-sleep">Sleep</label>
+          <label className="qs-label" htmlFor="qs-sleep">
+            Sleep
+          </label>
           <div className="qs-row">
-            <NumberInput id="qs-sleep" min="0" step="15" value={sleep} onChange={setSleep} placeholder="0" />
+            <NumberInput
+              id="qs-sleep"
+              min="0"
+              step="15"
+              value={sleep}
+              onChange={setSleep}
+              placeholder="0"
+            />
             <span className="an-muted">
-              min per segment{minutesToHms(sleep) ? ` · ${minutesToHms(sleep)}` : ""}
+              min per segment
+              {minutesToHms(sleep) ? ` · ${minutesToHms(sleep)}` : ""}
             </span>
             <label className="qs-check">
-              <input type="checkbox" checked={skipLastSleep} onChange={() => setSkipLastSleep((v) => !v)} />
+              <input
+                type="checkbox"
+                checked={skipLastSleep}
+                onChange={() => setSkipLastSleep((v) => !v)}
+              />
               None after the last segment
             </label>
           </div>
@@ -441,7 +628,9 @@ function QuickSetupBody({
           <div className="an-section-head">
             <h3>Preview</h3>
             {fitDiff != null && (
-              <span className={`qs-fit an-push${Math.abs(fitDiff) < 0.05 ? " qs-fit--ok" : fitDiff < 0 ? " qs-fit--short" : " qs-fit--over"}`}>
+              <span
+                className={`qs-fit an-push${Math.abs(fitDiff) < 0.05 ? " qs-fit--ok" : fitDiff < 0 ? " qs-fit--short" : " qs-fit--over"}`}
+              >
                 {Math.abs(fitDiff) < 0.05
                   ? `✓ Ends at the GPX finish, ${unit} ${f1(gpxTotal!)}`
                   : fitDiff < 0
@@ -457,16 +646,34 @@ function QuickSetupBody({
             <>
               <div className="qs-bar" aria-hidden="true">
                 {action === "append" && (
-                  <div className="qs-bar-existing" style={{ flexGrow: currentEnd }}>Current plan</div>
+                  <div
+                    className="qs-bar-existing"
+                    style={{ flexGrow: currentEnd }}
+                  >
+                    Current plan
+                  </div>
                 )}
                 {segments.map((seg, i) => {
-                  const color = SEGMENT_COLORS[(segNumberOffset + i) % SEGMENT_COLORS.length];
+                  const color =
+                    SEGMENT_COLORS[
+                      (segNumberOffset + i) % SEGMENT_COLORS.length
+                    ];
                   return (
-                    <div key={i} className={`qs-bar-seg${seg.transit ? " qs-bar-seg--transit" : ""}`} style={{ flexGrow: seg.length }}>
+                    <div
+                      key={i}
+                      className={`qs-bar-seg${seg.transit ? " qs-bar-seg--transit" : ""}`}
+                      style={{ flexGrow: seg.length }}
+                    >
                       {seg.splits.map((len, j) => (
-                        <div key={j} title={`${f1(len)} ${unit}`}
+                        <div
+                          key={j}
+                          title={`${f1(len)} ${unit}`}
                           className={`qs-bar-split${isOdd(seg, len) ? " qs-bar-split--odd" : ""}`}
-                          style={{ flexGrow: len, backgroundColor: seg.transit ? undefined : color }} />
+                          style={{
+                            flexGrow: len,
+                            backgroundColor: seg.transit ? undefined : color,
+                          }}
+                        />
                       ))}
                     </div>
                   );
@@ -474,7 +681,11 @@ function QuickSetupBody({
               </div>
               <div className="qs-bar-ends an-muted">
                 <span>{unit} 0</span>
-                <span>{gpxTotal != null ? `GPX finish · ${unit} ${f1(gpxTotal)}` : `${unit} ${f1(end)}`}</span>
+                <span>
+                  {gpxTotal != null
+                    ? `GPX finish · ${unit} ${f1(gpxTotal)}`
+                    : `${unit} ${f1(end)}`}
+                </span>
               </div>
 
               <div className="qs-table-wrap">
@@ -482,10 +693,16 @@ function QuickSetupBody({
                   <thead>
                     <tr>
                       <th scope="col">Segment</th>
-                      <th scope="col" className="qs-num">Distance</th>
-                      <th scope="col" className="qs-num">Splits</th>
+                      <th scope="col" className="qs-num">
+                        Distance
+                      </th>
+                      <th scope="col" className="qs-num">
+                        Splits
+                      </th>
                       <th scope="col">Split lengths ({unit})</th>
-                      <th scope="col" className="qs-num">Sleep</th>
+                      <th scope="col" className="qs-num">
+                        Sleep
+                      </th>
                       {segmentMode === "points" && <th scope="col">Transit</th>}
                     </tr>
                   </thead>
@@ -493,11 +710,21 @@ function QuickSetupBody({
                     {segments.map((seg, i) => {
                       const key = transitKey(seg.start);
                       const last = i === segments.length - 1;
-                      const segSleep = seg.transit || (last && skipLastSleep) ? 0 : sleepMin;
+                      const segSleep =
+                        seg.transit || (last && skipLastSleep) ? 0 : sleepMin;
                       return (
                         <tr key={i}>
                           <td>
-                            <span className="qs-swatch" style={{ background: SEGMENT_COLORS[(segNumberOffset + i) % SEGMENT_COLORS.length] }} />
+                            <span
+                              className="qs-swatch"
+                              style={{
+                                background:
+                                  SEGMENT_COLORS[
+                                    (segNumberOffset + i) %
+                                      SEGMENT_COLORS.length
+                                  ],
+                              }}
+                            />
                             Segment {segNumberOffset + i + 1}
                           </td>
                           <td className="qs-num">{f1(seg.length)}</td>
@@ -505,10 +732,15 @@ function QuickSetupBody({
                           <td>
                             <span className="qs-runs">
                               {seg.transit ? (
-                                <span className="an-badge an-badge--transit">Transit</span>
+                                <span className="an-badge an-badge--transit">
+                                  Transit
+                                </span>
                               ) : (
                                 runsOf(seg.splits).map((r, k) => (
-                                  <span key={k} className={`qs-run${isOdd(seg, r.len) ? " qs-run--odd" : ""}`}>
+                                  <span
+                                    key={k}
+                                    className={`qs-run${isOdd(seg, r.len) ? " qs-run--odd" : ""}`}
+                                  >
                                     {r.n > 1 ? `${r.n} × ` : ""}
                                     {f1(r.len)}
                                   </span>
@@ -516,17 +748,35 @@ function QuickSetupBody({
                               )}
                             </span>
                           </td>
-                          <td className="qs-num an-muted">{sleepText(segSleep)}</td>
+                          <td className="qs-num an-muted">
+                            {sleepText(segSleep)}
+                          </td>
                           {segmentMode === "points" && (
                             <td>
                               <span className="qs-row qs-row--tight">
-                                <input type="checkbox" aria-label={`Segment ${segNumberOffset + i + 1} is transit`}
-                                  checked={transit.has(key)} onChange={() => setTransit((s) => toggleIn(s, key))} />
+                                <input
+                                  type="checkbox"
+                                  aria-label={`Segment ${segNumberOffset + i + 1} is transit`}
+                                  checked={transit.has(key)}
+                                  onChange={() =>
+                                    setTransit((s) => toggleIn(s, key))
+                                  }
+                                />
                                 {seg.transit && (
-                                  <NumberInput aria-label={`Segment ${segNumberOffset + i + 1} transit time (min)`}
-                                    className="qs-transit-min" min="0" step="15" placeholder="min"
+                                  <NumberInput
+                                    aria-label={`Segment ${segNumberOffset + i + 1} transit time (min)`}
+                                    className="qs-transit-min"
+                                    min="0"
+                                    step="15"
+                                    placeholder="min"
                                     value={transitMinutes[key] ?? ""}
-                                    onChange={(v) => setTransitMinutes((m) => ({ ...m, [key]: v }))} />
+                                    onChange={(v) =>
+                                      setTransitMinutes((m) => ({
+                                        ...m,
+                                        [key]: v,
+                                      }))
+                                    }
+                                  />
                                 )}
                               </span>
                             </td>
@@ -541,22 +791,42 @@ function QuickSetupBody({
           )}
 
           {warnings.map((w) => (
-            <p key={w} className="qs-warn">{w}</p>
+            <p key={w} className="qs-warn">
+              {w}
+            </p>
           ))}
         </div>
       </div>
 
       <div className="legend-footer an-footer">
         <label className="qs-check qs-check--footer">
-          <input type="checkbox" checked={openAutoName} onChange={() => setOpenAutoName((v) => !v)} />
+          <input
+            type="checkbox"
+            checked={openAutoName}
+            onChange={() => setOpenAutoName((v) => !v)}
+          />
           Open Auto-Name after building
         </label>
-        <button type="button" className="action-btn an-btn-ghost" onClick={onCancel}>
+        <button
+          type="button"
+          className="action-btn an-btn-ghost"
+          onClick={onCancel}
+        >
           Cancel
         </button>
-        <button type="button" className="action-btn action-btn-export" disabled={blocked}
-          title={blocked ? (plan.ok ? "Enter a time for each transit segment" : plan.error) : undefined}
-          onClick={build}>
+        <button
+          type="button"
+          className="action-btn action-btn-export"
+          disabled={blocked}
+          title={
+            blocked
+              ? plan.ok
+                ? "Enter a time for each transit segment"
+                : plan.error
+              : undefined
+          }
+          onClick={build}
+        >
           {buildLabel}
         </button>
       </div>

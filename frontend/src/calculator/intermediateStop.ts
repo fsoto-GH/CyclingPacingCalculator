@@ -123,11 +123,7 @@ export function locateIntermediateStop({
     const none = { etaIso: null, distanceIntoSplit: null };
     const startMs = Date.parse(split.start_time);
     const endMs = Date.parse(split.adjustment_start);
-    if (
-      !Number.isFinite(startMs) ||
-      !Number.isFinite(endMs) ||
-      endMs < startMs
-    )
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs)
       return none;
 
     let dist: number | null = null;

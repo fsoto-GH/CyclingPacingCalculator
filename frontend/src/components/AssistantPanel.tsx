@@ -20,7 +20,12 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import type { CourseForm } from "../types";
-import { effortChange, effortInForce, runTurn, type MessageParam } from "../ai/agentLoop";
+import {
+  effortChange,
+  effortInForce,
+  runTurn,
+  type MessageParam,
+} from "../ai/agentLoop";
 import {
   loadChat,
   saveChat,
@@ -31,8 +36,18 @@ import {
 } from "../ai/chatStore";
 import { describeError, isAbortError } from "../ai/client";
 import { hasKey, subscribeKey } from "../ai/keyStore";
-import { DEFAULT_EFFORT, DEFAULT_MODEL, formatCost, requestCost, type ModelKey } from "../ai/models";
-import { applyEditOps, type Change, type ProposeEditsInput } from "../ai/editOps";
+import {
+  DEFAULT_EFFORT,
+  DEFAULT_MODEL,
+  formatCost,
+  requestCost,
+  type ModelKey,
+} from "../ai/models";
+import {
+  applyEditOps,
+  type Change,
+  type ProposeEditsInput,
+} from "../ai/editOps";
 import GuideMarkdown from "../guide/GuideMarkdown";
 import { ModelChip, type ModelChoice } from "./AssistantModelPicker";
 import { HelpLink } from "./HelpLink";
@@ -81,7 +96,13 @@ const CACHE_TTL_MS = 5 * 60_000;
  * The prompt cache's state, under the chat box: whether the next message can
  * re-read the instructions and earlier turns cheaply, and for how long.
  */
-function CacheStatus({ cache, model }: { cache: CacheInfo | null; model: ModelKey }) {
+function CacheStatus({
+  cache,
+  model,
+}: {
+  cache: CacheInfo | null;
+  model: ModelKey;
+}) {
   const [now, setNow] = useState(() => Date.now());
   const expiresAt = cache ? cache.startedAt + CACHE_TTL_MS : 0;
   useEffect(() => {
@@ -100,7 +121,8 @@ function CacheStatus({ cache, model }: { cache: CacheInfo | null; model: ModelKe
   let state = "cold";
   let timer: { short: string; exact: string; label: string } | null = null;
   if (cache?.model && cache.model !== model) {
-    text = "Cache cold: this model hasn't read the chat yet, so the next message is full price.";
+    text =
+      "Cache cold: this model hasn't read the chat yet, so the next message is full price.";
   } else if (cache && cache.read + cache.written === 0) {
     text = "The last request didn't use the cache.";
   } else if (cache && now < expiresAt) {
@@ -127,7 +149,11 @@ function CacheStatus({ cache, model }: { cache: CacheInfo | null; model: ModelKe
         {text} <HelpLink section="ai-assistant-chats" />
       </span>
       {timer && (
-        <span className="assistant-cache-timer" title={`Warm for ${timer.exact} more`} aria-label={timer.label}>
+        <span
+          className="assistant-cache-timer"
+          title={`Warm for ${timer.exact} more`}
+          aria-label={timer.label}
+        >
           <i className="fa-regular fa-clock" aria-hidden="true" />
           {timer.short}
         </span>
@@ -140,13 +166,25 @@ function CacheStatus({ cache, model }: { cache: CacheInfo | null; model: ModelKe
  * The time left on a warm cache, coarse so it rarely changes: whole minutes
  * (rounded up), then seconds in the last minute.
  */
-function cacheTimer(secondsLeft: number): { short: string; exact: string; label: string } {
+function cacheTimer(secondsLeft: number): {
+  short: string;
+  exact: string;
+  label: string;
+} {
   const exact = `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}`;
   if (secondsLeft >= 60) {
     const min = Math.ceil(secondsLeft / 60);
-    return { short: `${min}m`, exact, label: `About ${min} minute${min === 1 ? "" : "s"} left` };
+    return {
+      short: `${min}m`,
+      exact,
+      label: `About ${min} minute${min === 1 ? "" : "s"} left`,
+    };
   }
-  return { short: `${secondsLeft}s`, exact, label: `${secondsLeft} second${secondsLeft === 1 ? "" : "s"} left` };
+  return {
+    short: `${secondsLeft}s`,
+    exact,
+    label: `${secondsLeft} second${secondsLeft === 1 ? "" : "s"} left`,
+  };
 }
 
 // ── Docked width (≥ 1200px): the rider can drag the panel's left edge. ──
@@ -195,7 +233,10 @@ function pageWidth(): number {
 function applyDockWidth(width: number) {
   const root = document.documentElement;
   root.style.setProperty("--assistant-dock-w", `${width}px`);
-  root.classList.toggle("assistant-nav-compact", pageWidth() - width < NAV_FULL_MIN);
+  root.classList.toggle(
+    "assistant-nav-compact",
+    pageWidth() - width < NAV_FULL_MIN,
+  );
 }
 
 interface PendingProposal {
@@ -239,7 +280,8 @@ function shownTo(c: Change): string {
 }
 
 function unitOf(path: string, n: number): string {
-  const word = path === "Course" ? "course" : path.includes(" / ") ? "split" : "segment";
+  const word =
+    path === "Course" ? "course" : path.includes(" / ") ? "split" : "segment";
   return word === "course" ? "course" : `${n} ${word}${n === 1 ? "" : "s"}`;
 }
 
@@ -255,7 +297,10 @@ function groupChanges(changes: Change[]): ChangeGroup[] {
     const key = `${c.field}\u0000${shownTo(c)}`;
     let g = groups.get(key);
     if (!g) {
-      g = { label: `${FIELD_LABELS[c.field] ?? c.field} → ${shownTo(c)}`, changes: [] };
+      g = {
+        label: `${FIELD_LABELS[c.field] ?? c.field} → ${shownTo(c)}`,
+        changes: [],
+      };
       groups.set(key, g);
     }
     g.changes.push(c);
@@ -263,7 +308,10 @@ function groupChanges(changes: Change[]): ChangeGroup[] {
   return [...groups.values()];
 }
 
-const DEFAULT_CHOICE: ModelChoice = { model: DEFAULT_MODEL, effort: DEFAULT_EFFORT };
+const DEFAULT_CHOICE: ModelChoice = {
+  model: DEFAULT_MODEL,
+  effort: DEFAULT_EFFORT,
+};
 
 export default function AssistantPanel({
   open,
@@ -288,7 +336,9 @@ export default function AssistantPanel({
   /** The chat saved for this rider and plan, read once when the panel mounts. */
   const [saved] = useState(() => loadChat(userId, planKey));
   const [items, setItems] = useState<ChatItem[]>(() => saved?.items ?? []);
-  const [cache, setCache] = useState<CacheInfo | null>(() => saved?.cache ?? null);
+  const [cache, setCache] = useState<CacheInfo | null>(
+    () => saved?.cache ?? null,
+  );
   const [saveResult, setSaveResult] = useState<SaveResult>("saved");
   /**
    * What this chat uses, once it has started or the rider picked something;
@@ -343,7 +393,10 @@ export default function AssistantPanel({
   // keep it there so the newest lines stay in view.
   useAutoGrowTextarea(inputRef, input, keySaved, (grew) => {
     const list = listRef.current;
-    if (list && list.scrollHeight - list.scrollTop - list.clientHeight <= grew + 2) {
+    if (
+      list &&
+      list.scrollHeight - list.scrollTop - list.clientHeight <= grew + 2
+    ) {
       list.scrollTop = list.scrollHeight;
     }
   });
@@ -384,7 +437,13 @@ export default function AssistantPanel({
   // turn too; a reload mid-turn is repaired when the chat is loaded.
   useEffect(() => {
     setSaveResult(
-      saveChat(userId, planKey, { items, history: historyRef.current, cache, settings, cost }),
+      saveChat(userId, planKey, {
+        items,
+        history: historyRef.current,
+        cache,
+        settings,
+        cost,
+      }),
     );
   }, [userId, planKey, items, busy, pending, cache, settings, cost]);
 
@@ -432,7 +491,11 @@ export default function AssistantPanel({
     const current = clampDock(dockWidth, pageWidth());
     const step = e.shiftKey ? 80 : 20;
     const next =
-      e.key === "ArrowLeft" ? current + step : e.key === "ArrowRight" ? current - step : null;
+      e.key === "ArrowLeft"
+        ? current + step
+        : e.key === "ArrowRight"
+          ? current - step
+          : null;
     if (next === null) return;
     e.preventDefault();
     commitWidth(clampDock(next, pageWidth()));
@@ -440,7 +503,8 @@ export default function AssistantPanel({
 
   /** Close stops a running reply; Minimize (and Esc) keeps it going. */
   const close = useCallback(() => {
-    if (ctrlRef.current) push({ kind: "notice", text: "Stopped: you closed the assistant." });
+    if (ctrlRef.current)
+      push({ kind: "notice", text: "Stopped: you closed the assistant." });
     abortTurn();
     onClose();
   }, [abortTurn, onClose, push]);
@@ -477,7 +541,13 @@ export default function AssistantPanel({
           resolve({ status: "invalid", errors: r.errors });
           return;
         }
-        const p: PendingProposal = { input: proposal, base, next: r.form, changes: r.changes, resolve };
+        const p: PendingProposal = {
+          input: proposal,
+          base,
+          next: r.form,
+          changes: r.changes,
+          resolve,
+        };
         pendingRef.current = p;
         setPending(p);
         notify();
@@ -499,7 +569,10 @@ export default function AssistantPanel({
       baseEffort: started && settings ? settings.baseEffort : choice.effort,
     };
     setSettings(use);
-    if (started && effortInForce(historyRef.current, use.baseEffort) !== use.effort) {
+    if (
+      started &&
+      effortInForce(historyRef.current, use.baseEffort) !== use.effort
+    ) {
       historyRef.current.push(effortChange(use.effort));
     }
     const ctrl = new AbortController();
@@ -535,7 +608,10 @@ export default function AssistantPanel({
       if (res.text) push({ kind: "assistant", text: res.text });
     } catch (err) {
       if (gen !== genRef.current || isAbortError(err)) return;
-      setItems((prev) => [...prev, { kind: "error", text: describeError(err) }]);
+      setItems((prev) => [
+        ...prev,
+        { kind: "error", text: describeError(err) },
+      ]);
       notify();
     } finally {
       if (gen === genRef.current) {
@@ -557,12 +633,25 @@ export default function AssistantPanel({
     if (base !== p.base) {
       const r = applyEditOps(base, p.input.ops, validateRef.current);
       if (!r.ok) {
-        push({ kind: "notice", text: "Not applied: the plan changed, and this edit no longer fits it." });
-        settle({ status: "invalid", reason: "the rider changed the plan meanwhile", errors: r.errors });
+        push({
+          kind: "notice",
+          text: "Not applied: the plan changed, and this edit no longer fits it.",
+        });
+        settle({
+          status: "invalid",
+          reason: "the rider changed the plan meanwhile",
+          errors: r.errors,
+        });
         return;
       }
       if (JSON.stringify(r.changes) !== JSON.stringify(p.changes)) {
-        const updated: PendingProposal = { ...p, base, next: r.form, changes: r.changes, refreshed: true };
+        const updated: PendingProposal = {
+          ...p,
+          base,
+          next: r.form,
+          changes: r.changes,
+          refreshed: true,
+        };
         pendingRef.current = updated;
         setPending(updated);
         return;
@@ -619,7 +708,8 @@ export default function AssistantPanel({
     setSettings((s) => ({
       ...next,
       // Before the first message there is nothing cached to protect.
-      baseEffort: s && historyRef.current.length > 0 ? s.baseEffort : next.effort,
+      baseEffort:
+        s && historyRef.current.length > 0 ? s.baseEffort : next.effort,
     }));
 
   if (!open) return null;
@@ -627,7 +717,12 @@ export default function AssistantPanel({
   const groups = pending ? groupChanges(pending.changes) : [];
 
   return (
-    <aside className="assistant-panel" role="dialog" aria-modal="false" aria-labelledby="assistant-title">
+    <aside
+      className="assistant-panel"
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby="assistant-title"
+    >
       {/* Shown only when docked (≥ 1200px, App.css). */}
       <div
         className="assistant-resize"
@@ -680,7 +775,8 @@ export default function AssistantPanel({
               onClick={onUndo}
               title="Restore the plan as it was before the last assistant edit"
             >
-              <i className="fa-solid fa-rotate-left" aria-hidden="true" /> Undo last edit
+              <i className="fa-solid fa-rotate-left" aria-hidden="true" /> Undo
+              last edit
             </button>
           )}
           <button type="button" className="legend-guide-btn" onClick={newChat}>
@@ -700,20 +796,27 @@ export default function AssistantPanel({
       {!keySaved ? (
         <div className="assistant-scroll">
           <p className="user-settings-hint">
-            The assistant can review your plan, change it in bulk (for example, &ldquo;clear
-            down time and adjustment on all splits&rdquo;) and answer questions about the app.
-            You approve every change before it is applied.
+            The assistant can review your plan, change it in bulk (for example,
+            &ldquo;clear down time and adjustment on all splits&rdquo;) and
+            answer questions about the app. You approve every change before it
+            is applied.
           </p>
           <ul className="assistant-key-facts">
-            <li>It uses your own Anthropic API key, and Anthropic bills you for its use.</li>
             <li>
-              A summary of your plan (segment, split and stop names, times and settings) is
-              sent to Anthropic with each request. GPX data is not. A plan review also sends
-              the opening hours of stops that are closed, or close to opening or closing, when
-              you arrive.
+              It uses your own Anthropic API key, and Anthropic bills you for
+              its use.
+            </li>
+            <li>
+              A summary of your plan (segment, split and stop names, times and
+              settings) is sent to Anthropic with each request. GPX data is not.
+              A plan review also sends the opening hours of stops that are
+              closed, or close to opening or closing, when you arrive.
             </li>
             <li>A typical bulk edit costs a few cents.</li>
-            <li>The key is kept in this browser only. Clear it in Settings at any time.</li>
+            <li>
+              The key is kept in this browser only. Clear it in Settings at any
+              time.
+            </li>
           </ul>
           <div className="confirm-modal__actions">
             <button
@@ -728,41 +831,62 @@ export default function AssistantPanel({
         </div>
       ) : (
         <>
-          <div className="assistant-scroll assistant-messages" ref={listRef} aria-live="polite">
+          <div
+            className="assistant-scroll assistant-messages"
+            ref={listRef}
+            aria-live="polite"
+          >
             {items.length === 0 && !busy && (
               <p className="user-settings-hint">
-                Ask for a change across your plan, such as &ldquo;set down time to 20 minutes
-                on every split of day 2&rdquo;, or ask how a feature works.
+                Ask for a change across your plan, such as &ldquo;set down time
+                to 20 minutes on every split of day 2&rdquo;, or ask how a
+                feature works.
               </p>
             )}
             {items.map((m, k) =>
               m.kind === "assistant" ? (
-                <div key={k} className="assistant-msg assistant-msg--assistant legend-section-body">
+                <div
+                  key={k}
+                  className="assistant-msg assistant-msg--assistant legend-section-body"
+                >
                   <GuideMarkdown source={m.text} untrusted />
                 </div>
               ) : m.kind === "error" ? (
-                <div key={k} className="assistant-msg error-banner assistant-error" role="alert">
+                <div
+                  key={k}
+                  className="assistant-msg error-banner assistant-error"
+                  role="alert"
+                >
                   No reply: {m.text}
                 </div>
               ) : (
-                <div key={k} className={`assistant-msg assistant-msg--${m.kind}`}>
+                <div
+                  key={k}
+                  className={`assistant-msg assistant-msg--${m.kind}`}
+                >
                   {m.text}
                 </div>
               ),
             )}
 
             {pending && (
-              <section className="assistant-proposal" aria-label="Proposed changes">
+              <section
+                className="assistant-proposal"
+                aria-label="Proposed changes"
+              >
                 <div className="assistant-proposal-head">
-                  <span className="assistant-proposal-summary">{pending.input.summary}</span>
+                  <span className="assistant-proposal-summary">
+                    {pending.input.summary}
+                  </span>
                   <span className="assistant-proposal-count">
-                    {pending.changes.length} change{pending.changes.length === 1 ? "" : "s"}
+                    {pending.changes.length} change
+                    {pending.changes.length === 1 ? "" : "s"}
                   </span>
                 </div>
                 {pending.refreshed && (
                   <p className="assistant-proposal-refreshed" role="alert">
-                    You changed the plan after this was proposed, so the changes below
-                    were updated. Check them, then press Apply again.
+                    You changed the plan after this was proposed, so the changes
+                    below were updated. Check them, then press Apply again.
                   </p>
                 )}
                 <ul className="assistant-proposal-groups">
@@ -770,7 +894,8 @@ export default function AssistantPanel({
                     <li key={g.label}>
                       <details>
                         <summary>
-                          {g.label}: {unitOf(g.changes[0].path, g.changes.length)}
+                          {g.label}:{" "}
+                          {unitOf(g.changes[0].path, g.changes.length)}
                         </summary>
                         <ul className="assistant-proposal-changes">
                           {g.changes.map((c) => (
@@ -784,7 +909,11 @@ export default function AssistantPanel({
                   ))}
                 </ul>
                 <div className="assistant-proposal-actions">
-                  <button type="button" className="segments-toggle-btn" onClick={discardPending}>
+                  <button
+                    type="button"
+                    className="segments-toggle-btn"
+                    onClick={discardPending}
+                  >
                     Discard
                   </button>
                   <button
@@ -826,7 +955,11 @@ export default function AssistantPanel({
               disabled={busy}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                if (
+                  e.key === "Enter" &&
+                  !e.shiftKey &&
+                  !e.nativeEvent.isComposing
+                ) {
                   e.preventDefault();
                   void sendMessage();
                 }
@@ -845,7 +978,10 @@ export default function AssistantPanel({
           <div className="assistant-footer">
             {saveResult !== "saved" && (
               <p className="assistant-save-note" role="status">
-                <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />{" "}
+                <i
+                  className="fa-solid fa-triangle-exclamation"
+                  aria-hidden="true"
+                />{" "}
                 {saveResult === "too-large"
                   ? "This chat is too long to save: a reload would bring back only its earlier part. Start a New chat to keep saving."
                   : "This browser couldn't save the chat, so it lasts only until you reload."}
@@ -864,7 +1000,8 @@ export default function AssistantPanel({
                   className="assistant-cost"
                   title="Estimated from Anthropic's list prices. Your bill is in the Claude Console."
                 >
-                  This chat {cost < 0.01 ? "" : "≈ "}{formatCost(cost)}
+                  This chat {cost < 0.01 ? "" : "≈ "}
+                  {formatCost(cost)}
                 </span>
               )}
             </div>

@@ -27,7 +27,8 @@
   font-style: normal;
   font-weight: 900;
   font-display: block;
-  src: url("@fortawesome/fontawesome-free/webfonts/fa-solid-900.woff2") format("woff2");
+  src: url("@fortawesome/fontawesome-free/webfonts/fa-solid-900.woff2")
+    format("woff2");
 }
 
 @font-face {
@@ -35,7 +36,8 @@
   font-style: normal;
   font-weight: 400;
   font-display: block;
-  src: url("@fortawesome/fontawesome-free/webfonts/fa-regular-400.woff2") format("woff2");
+  src: url("@fortawesome/fontawesome-free/webfonts/fa-regular-400.woff2")
+    format("woff2");
 }
 
 .fas,

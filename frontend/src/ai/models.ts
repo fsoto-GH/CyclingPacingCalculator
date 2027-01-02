@@ -17,7 +17,12 @@ export interface ModelInfo {
   /** Whether the API can retry a declined request on another model. */
   serverFallback: boolean;
   /** USD per million tokens. */
-  price: { input: number; output: number; cacheRead: number; cacheWrite: number };
+  price: {
+    input: number;
+    output: number;
+    cacheRead: number;
+    cacheWrite: number;
+  };
   /** Prompts longer than this cost `longMultiplier` times as much. */
   longPromptTokens?: number;
   longMultiplier?: number;
@@ -44,7 +49,8 @@ export const MODELS: Record<ModelKey, ModelInfo> = {
     id: "claude-haiku-5-5",
     name: "Haiku 5.5",
     tier: "Good",
-    blurb: "Very cheap. Fine for simple edits; may stumble on multi-step requests.",
+    blurb:
+      "Very cheap. Fine for simple edits; may stumble on multi-step requests.",
     serverFallback: false,
     price: { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },
     longPromptTokens: 100_000,
@@ -55,16 +61,26 @@ export const MODELS: Record<ModelKey, ModelInfo> = {
 export const MODEL_KEYS: ModelKey[] = ["opus", "sonnet", "haiku"];
 
 export const EFFORTS: { key: Effort; name: string; blurb: string }[] = [
-  { key: "low", name: "Low", blurb: "Quickest and cheapest. Enough for most edits." },
+  {
+    key: "low",
+    name: "Low",
+    blurb: "Quickest and cheapest. Enough for most edits.",
+  },
   { key: "medium", name: "Medium", blurb: "Thinks more before answering." },
-  { key: "high", name: "High", blurb: "Thinks the most. Slower and costs more." },
+  {
+    key: "high",
+    name: "High",
+    blurb: "Thinks the most. Slower and costs more.",
+  },
 ];
 
 export const DEFAULT_MODEL: ModelKey = "opus";
 export const DEFAULT_EFFORT: Effort = "low";
 
-export const isModelKey = (x: unknown): x is ModelKey => MODEL_KEYS.includes(x as ModelKey);
-export const isEffort = (x: unknown): x is Effort => EFFORTS.some((e) => e.key === x);
+export const isModelKey = (x: unknown): x is ModelKey =>
+  MODEL_KEYS.includes(x as ModelKey);
+export const isEffort = (x: unknown): x is Effort =>
+  EFFORTS.some((e) => e.key === x);
 
 export interface TokenUsage {
   input_tokens: number;
@@ -79,7 +95,8 @@ export function requestCost(model: ModelKey, u: TokenUsage): number {
   const read = u.cache_read_input_tokens ?? 0;
   const written = u.cache_creation_input_tokens ?? 0;
   const long =
-    m.longPromptTokens != null && u.input_tokens + read + written > m.longPromptTokens;
+    m.longPromptTokens != null &&
+    u.input_tokens + read + written > m.longPromptTokens;
   const usd =
     (u.input_tokens * m.price.input +
       read * m.price.cacheRead +

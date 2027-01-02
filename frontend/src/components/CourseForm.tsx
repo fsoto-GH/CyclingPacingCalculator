@@ -154,7 +154,10 @@ import { forgetRides, refusalCode, unsentCount } from "../realtime/rideStore";
 import { usePlanRideState } from "../realtime/usePlanRide";
 import { getRwgpsToken, RwgpsError } from "../rwgpsAuth";
 import { useGuideRoute } from "../guide/guideRoute";
-import { forgetAssistantData, useAssistantChats } from "../hooks/useAssistantChats";
+import {
+  forgetAssistantData,
+  useAssistantChats,
+} from "../hooks/useAssistantChats";
 import { FieldLabel, HelpLink } from "./HelpLink";
 import { AutoNameDialog } from "./AutoNameDialog";
 import { QuickSetupDialog, type QuickSetupResult } from "./QuickSetupDialog";
@@ -294,7 +297,6 @@ function UserAvatar({ user, size = 30 }: { user: AuthUser; size?: number }) {
   );
 }
 
-
 const STORAGE_KEY = "ultra-cycling-planner-form";
 const ACTIVE_PLAN_KEY = "ultra-cycling-planner-active-plan";
 const PLAN_CLEAN_KEY = "ultra-cycling-planner-plan-clean";
@@ -321,11 +323,14 @@ function stableStringify(val: unknown): string {
 
 /** The server's message when a plan was refused for size, else null. */
 function planSaveTooLargeMessage(error: unknown): string | null {
-  const resp = (error as { response?: { status?: number; data?: { detail?: unknown } } })
-    ?.response;
+  const resp = (
+    error as { response?: { status?: number; data?: { detail?: unknown } } }
+  )?.response;
   if (resp?.status !== 413) return null;
   const detail = resp.data?.detail;
-  return typeof detail === "string" ? detail : "This plan is too large to save.";
+  return typeof detail === "string"
+    ? detail
+    : "This plan is too large to save.";
 }
 
 function savePlanCleanState(planId: string, form: CourseFormState) {
@@ -344,7 +349,10 @@ function renamePlanCleanState(planId: string, name: string) {
   const clean = loadPlanCleanState(planId);
   if (!clean) return;
   try {
-    savePlanCleanState(planId, { ...(JSON.parse(clean) as CourseFormState), name });
+    savePlanCleanState(planId, {
+      ...(JSON.parse(clean) as CourseFormState),
+      name,
+    });
   } catch {
     /* ignore corrupt data */
   }
@@ -867,7 +875,9 @@ export default function CourseForm() {
   // Saving a copy because the original's ride wouldn't fit the changes.
   const [savingCopy, setSavingCopy] = useState(false);
   // Saving the plan would leave its ride with times that don't fit.
-  const [rideConflict, setRideConflict] = useState<RideConflictError | null>(null);
+  const [rideConflict, setRideConflict] = useState<RideConflictError | null>(
+    null,
+  );
   // What the last Update did to the plan's ride, if the rider should know.
   const [rideNotes, setRideNotes] = useState<string[]>([]);
   const rideNoteRef = useRef<HTMLDivElement>(null);
@@ -1213,7 +1223,9 @@ export default function CourseForm() {
       setRideNotes([]);
       if (startAfterSave) setStartRideOpen(true);
     } catch (error) {
-      setSavePlanError(planSaveTooLargeMessage(error) ?? "Failed to save plan.");
+      setSavePlanError(
+        planSaveTooLargeMessage(error) ?? "Failed to save plan.",
+      );
     } finally {
       setSavePlanSaving(false);
     }
@@ -1222,7 +1234,10 @@ export default function CourseForm() {
   /** Update, after asking once about hidden stops that still hold details. */
   function requestUpdatePlan() {
     if (!activePlan) return;
-    if (hiddenStops.length > 0 && keptHiddenStops !== hiddenStopsKey(activePlan.id)) {
+    if (
+      hiddenStops.length > 0 &&
+      keptHiddenStops !== hiddenStopsKey(activePlan.id)
+    ) {
       setUpdateConfirmOpen(true);
       return;
     }
@@ -1254,7 +1269,9 @@ export default function CourseForm() {
 
   function updateErrorText(error: unknown): string {
     if (error instanceof RouteLoadingError) return error.message;
-    if ((error as { response?: { status?: number } })?.response?.status === 403) {
+    if (
+      (error as { response?: { status?: number } })?.response?.status === 403
+    ) {
       return "You don't have permission to update this plan. Are you signed in as the right account?";
     }
     if (refusalCode(error)) {
@@ -1376,8 +1393,8 @@ export default function CourseForm() {
     mode === "full"
       ? formatHours(h, mode)
       : isPhone && Math.abs(h) >= 1 / 60
-      ? formatHours(h).replace(/ \d+s$/, "")
-      : formatHours(h);
+        ? formatHours(h).replace(/ \d+s$/, "")
+        : formatHours(h);
   const { setSelectedTypes, setRadiusM } = React.useContext(AmenityContext);
 
   // Not before the flag is known, or a reload on the Realtime tab would leave it.
@@ -1453,8 +1470,14 @@ export default function CourseForm() {
     requestAnimationFrame(() => assistantLauncherRef.current?.focus());
   }, []);
   // One saved assistant chat per plan, and the privacy clean-up around it.
-  const { chatKey, chatEpoch, newUnsavedPlan, openSavedPlan, planSaved, planGone } =
-    useAssistantChats(user?.id ?? null, activePlan?.id ?? null, !authLoading);
+  const {
+    chatKey,
+    chatEpoch,
+    newUnsavedPlan,
+    openSavedPlan,
+    planSaved,
+    planGone,
+  } = useAssistantChats(user?.id ?? null, activePlan?.id ?? null, !authLoading);
   // Signing out deletes saved chats and the API key: now, and again once
   // the panel has gone (useAssistantChats), in case a reply saved meanwhile.
   // It also deletes this device's rides, so times not sent yet are asked about
@@ -1610,9 +1633,18 @@ export default function CourseForm() {
       selectedIds: Set<string>,
       settings: AutoNameSettings,
     ) => {
-      setAutoNameUndo({ snapshot: snapshotNames(form), count: selectedIds.size });
+      setAutoNameUndo({
+        snapshot: snapshotNames(form),
+        count: selectedIds.size,
+      });
       setForm(
-        applyAutoNames(form, items, selectedIds, settings, autoNameLabelsInUse()),
+        applyAutoNames(
+          form,
+          items,
+          selectedIds,
+          settings,
+          autoNameLabelsInUse(),
+        ),
       );
       setOutdatedAutoNames([]);
       setAutoNameOpen(false);
@@ -1638,7 +1670,14 @@ export default function CourseForm() {
             form.unitSystem,
           )
         : [],
-    [quickSetupOpen, gpxTrack, rwgpsCoursePoints, gpxWaypoints, rwgpsPois, form.unitSystem],
+    [
+      quickSetupOpen,
+      gpxTrack,
+      rwgpsCoursePoints,
+      gpxWaypoints,
+      rwgpsPois,
+      form.unitSystem,
+    ],
   );
 
   const applyQuickSetup = useCallback(
@@ -2819,7 +2858,8 @@ export default function CourseForm() {
         segBounds.forEach(([, endKm], sj) => {
           const prevKm = lastFetchedKmRef.current[si]?.[sj] ?? null;
           if (prevKm === null || Math.abs(endKm - prevKm) > 8.047) {
-            if (lastFetchedKmRef.current[si]) lastFetchedKmRef.current[si][sj] = null;
+            if (lastFetchedKmRef.current[si])
+              lastFetchedKmRef.current[si][sj] = null;
             toFetch.push({ segIdx: si, splitIdx: sj, endKm });
           }
         });
@@ -2919,7 +2959,10 @@ export default function CourseForm() {
         0,
       )
     : 0;
-  const retryCityLookups = useCallback(() => setCityRetryNonce((n) => n + 1), []);
+  const retryCityLookups = useCallback(
+    () => setCityRetryNonce((n) => n + 1),
+    [],
+  );
 
   // Auto-names to offer again: checked once place lookups are done and the
   // plan has been still for a moment, so a half-made edit (labels not yet
@@ -3439,7 +3482,10 @@ export default function CourseForm() {
     const errors = validateForAssistant(form);
     return buildPlanCheck({
       form,
-      result: errors.length > 0 ? null : processCourse(serializeCourse(form, gpxProfiles)),
+      result:
+        errors.length > 0
+          ? null
+          : processCourse(serializeCourse(form, gpxProfiles)),
       errors,
       gpxProfiles,
       gpxTrack,
@@ -3501,11 +3547,14 @@ export default function CourseForm() {
     const clean = loadPlanCleanState(planId);
     const before =
       clean &&
-      tryToBuild(withLookedUpCoords(JSON.parse(clean) as CourseFormState, toSave));
+      tryToBuild(
+        withLookedUpCoords(JSON.parse(clean) as CourseFormState, toSave),
+      );
     const after = tryToBuild(stripIntermediateStopDistance(toSave));
     return {
       snapshot: Object.keys(allErrors).length > 0 ? null : tryToBuild(toSave),
-      sameCheckpoints: !!before && stableStringify(before) === stableStringify(after),
+      sameCheckpoints:
+        !!before && stableStringify(before) === stableStringify(after),
       routeLoading: gpxLoading || profilesPending,
     };
   }
@@ -3525,7 +3574,8 @@ export default function CourseForm() {
     try {
       await saveActivePlan(activePlan);
     } catch (error) {
-      const status = (error as { response?: { status?: number } })?.response?.status;
+      const status = (error as { response?: { status?: number } })?.response
+        ?.status;
       throw new Error(
         error instanceof RideConflictError
           ? "This plan already has a ride, started on another device. Close this to see it."
@@ -3541,7 +3591,8 @@ export default function CourseForm() {
     try {
       await saveActivePlan(activePlan);
     } catch (error) {
-      const status = (error as { response?: { status?: number } })?.response?.status;
+      const status = (error as { response?: { status?: number } })?.response
+        ?.status;
       throw new Error(
         error instanceof RideConflictError
           ? "These changes don't fit the plan's ride. Close this and choose Update to sort it out."
@@ -4454,135 +4505,135 @@ export default function CourseForm() {
               {compactHeader ? (
                 renderPhoneHeaderActions()
               ) : (
-              <>
-              {startRideButton}
-              {/* ── Group 1: Reset, Save as, Update ── */}
-              {activeTab === "course" && (
-                <button
-                  className="segments-toggle-btn segments-toggle-btn--reset"
-                  type="button"
-                  onClick={() => setConfirmResetOpen(true)}
-                  title="Reset all form fields to defaults"
-                >
-                  ↺ Reset
-                </button>
-              )}
-              {/* ── Group 2: Import & Export ── */}
-              {activeTab === "course" && (
-                <button
-                  type="button"
-                  className="segments-toggle-btn segments-toggle-btn--import"
-                  onClick={() => fileInputRef.current?.click()}
-                  title="Import a previously exported JSON course"
-                >
-                  <i className="fas fa-download"></i> Import
-                </button>
-              )}
-              {activeTab === "race_sheet" && !hourlyWeather && gpxTrack && (
-                <button
-                  type="button"
-                  className={`segments-toggle-btn segments-toggle-btn--forecast${weatherLoading ? " segments-toggle-btn--loading" : ""}`}
-                  onClick={handleFetchWeather}
-                  disabled={!weatherAvailable || weatherLoading}
-                  title={
-                    weatherAvailable
-                      ? "Load weather forecast for each split (Open-Meteo, 16-day window)"
-                      : "Weather forecast is only available for historical dates or within 16 days of the current date"
-                  }
-                >
-                  {weatherLoading ? (
-                    "Loading forecast…"
-                  ) : (
-                    <>
-                      <i className="fa-solid fa-cloud-sun" /> Forecast
-                    </>
+                <>
+                  {startRideButton}
+                  {/* ── Group 1: Reset, Save as, Update ── */}
+                  {activeTab === "course" && (
+                    <button
+                      className="segments-toggle-btn segments-toggle-btn--reset"
+                      type="button"
+                      onClick={() => setConfirmResetOpen(true)}
+                      title="Reset all form fields to defaults"
+                    >
+                      ↺ Reset
+                    </button>
                   )}
-                </button>
-              )}
-              {activeTab === "race_sheet" && gpxTrack && (
-                <button
-                  type="button"
-                  className="segments-toggle-btn"
-                  onClick={() => setShowGpxExportModal(true)}
-                  title="Export GPX splits for this course"
-                >
-                  <i className="fa-solid fa-download"></i> GPX
-                </button>
-              )}
-              <button
-                type="button"
-                className="segments-toggle-btn segments-toggle-btn--export"
-                onClick={() => setShowExportModal(true)}
-                disabled={Object.keys(allErrors).length > 0}
-                title={
-                  Object.keys(allErrors).length > 0
-                    ? "Fix validation errors before exporting"
-                    : "Export course configuration or cue sheet"
-                }
-              >
-                <i className="fa-solid fa-file-export"></i> Export
-              </button>
-              {SERVER_FUNCTIONS_ENABLED &&
-                user &&
-                activeTab !== "race_sheet" && (
+                  {/* ── Group 2: Import & Export ── */}
+                  {activeTab === "course" && (
+                    <button
+                      type="button"
+                      className="segments-toggle-btn segments-toggle-btn--import"
+                      onClick={() => fileInputRef.current?.click()}
+                      title="Import a previously exported JSON course"
+                    >
+                      <i className="fas fa-download"></i> Import
+                    </button>
+                  )}
+                  {activeTab === "race_sheet" && !hourlyWeather && gpxTrack && (
+                    <button
+                      type="button"
+                      className={`segments-toggle-btn segments-toggle-btn--forecast${weatherLoading ? " segments-toggle-btn--loading" : ""}`}
+                      onClick={handleFetchWeather}
+                      disabled={!weatherAvailable || weatherLoading}
+                      title={
+                        weatherAvailable
+                          ? "Load weather forecast for each split (Open-Meteo, 16-day window)"
+                          : "Weather forecast is only available for historical dates or within 16 days of the current date"
+                      }
+                    >
+                      {weatherLoading ? (
+                        "Loading forecast…"
+                      ) : (
+                        <>
+                          <i className="fa-solid fa-cloud-sun" /> Forecast
+                        </>
+                      )}
+                    </button>
+                  )}
+                  {activeTab === "race_sheet" && gpxTrack && (
+                    <button
+                      type="button"
+                      className="segments-toggle-btn"
+                      onClick={() => setShowGpxExportModal(true)}
+                      title="Export GPX splits for this course"
+                    >
+                      <i className="fa-solid fa-download"></i> GPX
+                    </button>
+                  )}
                   <button
                     type="button"
-                    className="segments-toggle-btn segments-toggle-btn--save"
-                    onClick={() => {
-                      setSavePlanPublic(activePlan?.is_public ?? false);
-                      setSavePlanOpen(true);
-                    }}
+                    className="segments-toggle-btn segments-toggle-btn--export"
+                    onClick={() => setShowExportModal(true)}
+                    disabled={Object.keys(allErrors).length > 0}
                     title={
-                      activePlan
-                        ? "Save as a new plan"
-                        : "Save current plan to your account"
+                      Object.keys(allErrors).length > 0
+                        ? "Fix validation errors before exporting"
+                        : "Export course configuration or cue sheet"
                     }
                   >
-                    <i className="fa-regular fa-floppy-disk"></i>
-                    {activePlan ? " Save as\u2026" : " Save"}
+                    <i className="fa-solid fa-file-export"></i> Export
                   </button>
-                )}
-              {SERVER_FUNCTIONS_ENABLED &&
-                user &&
-                activePlan &&
-                activeTab !== "race_sheet" && (
-                  <button
-                    type="button"
-                    className="segments-toggle-btn segments-toggle-btn--save"
-                    onClick={requestUpdatePlan}
-                    disabled={savePlanSaving}
-                    title={`Update "${form.name?.trim() || "plan"}"`}
-                  >
-                    <i className="fa-regular fa-floppy-disk"></i>
-                    {savePlanSaving ? " Saving…" : " Update"}
-                  </button>
-                )}
-              {SERVER_FUNCTIONS_ENABLED && user && updatePlanError && (
-                <span className="update-plan-error">{updatePlanError}</span>
-              )}
-              {SERVER_FUNCTIONS_ENABLED && activePlan && (
-                <button
-                  type="button"
-                  className="segments-toggle-btn segments-toggle-btn--share"
-                  onClick={handleShare}
-                  title={
-                    activePlan.is_public
-                      ? "Copy shareable link to clipboard"
-                      : "Share this plan"
-                  }
-                >
-                  {shareCopied ? (
-                    <>
-                      <i className="fas fa-check" /> Copied!
-                    </>
-                  ) : (
-                    <>
-                      <i className="fas fa-share-nodes" /> Share
-                    </>
+                  {SERVER_FUNCTIONS_ENABLED &&
+                    user &&
+                    activeTab !== "race_sheet" && (
+                      <button
+                        type="button"
+                        className="segments-toggle-btn segments-toggle-btn--save"
+                        onClick={() => {
+                          setSavePlanPublic(activePlan?.is_public ?? false);
+                          setSavePlanOpen(true);
+                        }}
+                        title={
+                          activePlan
+                            ? "Save as a new plan"
+                            : "Save current plan to your account"
+                        }
+                      >
+                        <i className="fa-regular fa-floppy-disk"></i>
+                        {activePlan ? " Save as\u2026" : " Save"}
+                      </button>
+                    )}
+                  {SERVER_FUNCTIONS_ENABLED &&
+                    user &&
+                    activePlan &&
+                    activeTab !== "race_sheet" && (
+                      <button
+                        type="button"
+                        className="segments-toggle-btn segments-toggle-btn--save"
+                        onClick={requestUpdatePlan}
+                        disabled={savePlanSaving}
+                        title={`Update "${form.name?.trim() || "plan"}"`}
+                      >
+                        <i className="fa-regular fa-floppy-disk"></i>
+                        {savePlanSaving ? " Saving…" : " Update"}
+                      </button>
+                    )}
+                  {SERVER_FUNCTIONS_ENABLED && user && updatePlanError && (
+                    <span className="update-plan-error">{updatePlanError}</span>
                   )}
-                </button>
-              )}
-              </>
+                  {SERVER_FUNCTIONS_ENABLED && activePlan && (
+                    <button
+                      type="button"
+                      className="segments-toggle-btn segments-toggle-btn--share"
+                      onClick={handleShare}
+                      title={
+                        activePlan.is_public
+                          ? "Copy shareable link to clipboard"
+                          : "Share this plan"
+                      }
+                    >
+                      {shareCopied ? (
+                        <>
+                          <i className="fas fa-check" /> Copied!
+                        </>
+                      ) : (
+                        <>
+                          <i className="fas fa-share-nodes" /> Share
+                        </>
+                      )}
+                    </button>
+                  )}
+                </>
               )}
             </div>
           </div>
@@ -4611,8 +4662,10 @@ export default function CourseForm() {
               {startAfterSave && (
                 <p>
                   A ride belongs to a saved plan.{" "}
-                  {activePlan ? "Save your own copy first" : "Save this one first"},
-                  then you can start the ride.
+                  {activePlan
+                    ? "Save your own copy first"
+                    : "Save this one first"}
+                  , then you can start the ride.
                 </p>
               )}
               <p className="race-plan-save-name-preview">
@@ -4873,10 +4926,14 @@ export default function CourseForm() {
             )}
           </div>
           {rideNotes.length > 0 && (
-            <div ref={rideNoteRef} className="gpx-missing-warning ride-note" role="status">
+            <div
+              ref={rideNoteRef}
+              className="gpx-missing-warning ride-note"
+              role="status"
+            >
               <span>
-                <i className="fas fa-stopwatch" aria-hidden="true" /> Plan updated.{" "}
-                {rideNotes.join(" ")}
+                <i className="fas fa-stopwatch" aria-hidden="true" /> Plan
+                updated. {rideNotes.join(" ")}
               </span>
               <button
                 type="button"
@@ -4901,7 +4958,11 @@ export default function CourseForm() {
                     ? "Minimize the AI assistant"
                     : `AI assistant (beta)${assistantUnread ? ": new reply" : ""}`
                 }
-                title={assistantOpen ? "Minimize the AI assistant" : "AI assistant (beta)"}
+                title={
+                  assistantOpen
+                    ? "Minimize the AI assistant"
+                    : "AI assistant (beta)"
+                }
               >
                 <i
                   className={`fa-solid ${assistantOpen ? "fa-chevron-down" : "fa-comments"}`}
@@ -5053,7 +5114,10 @@ export default function CourseForm() {
                           }
                         : null
                       : isFormDirty
-                        ? { name: form.name?.trim() || "Course", canSave: false }
+                        ? {
+                            name: form.name?.trim() || "Course",
+                            canSave: false,
+                          }
                         : null
                   }
                   onSaveOpenPlan={saveBeforeOpening}
@@ -5807,16 +5871,17 @@ export default function CourseForm() {
                         </div>
                         <div>
                           <dt title="Total elapsed time">Elapsed</dt>
-                          <dd
-                            title={fmtDur(
-                              result.elapsed_time_hours,
-                              "full",
-                            )}
-                          >
+                          <dd title={fmtDur(result.elapsed_time_hours, "full")}>
                             {fmtDur(result.elapsed_time_hours)}
                           </dd>
                         </div>
-                        <div className={Math.abs(result.sleep_time_hours) < 1 / 3600 ? "rs-row--redundant" : undefined}>
+                        <div
+                          className={
+                            Math.abs(result.sleep_time_hours) < 1 / 3600
+                              ? "rs-row--redundant"
+                              : undefined
+                          }
+                        >
                           <dt title="Time spent actively riding or moving">
                             Active
                           </dt>
@@ -5843,54 +5908,55 @@ export default function CourseForm() {
                           <dt title="Time spent moving (excludes down time)">
                             Moving
                           </dt>
-                          <dd
-                            title={fmtDur(
-                              result.moving_time_hours,
-                              "full",
-                            )}
-                          >
+                          <dd title={fmtDur(result.moving_time_hours, "full")}>
                             {fmtDur(result.moving_time_hours)}
                           </dd>
                         </div>
                         <div>
                           <dt title="Time stopped or inactive">Down</dt>
-                          <dd
-                            title={fmtDur(result.down_time_hours, "full")}
-                          >
+                          <dd title={fmtDur(result.down_time_hours, "full")}>
                             {fmtDur(result.down_time_hours)}
                           </dd>
                         </div>
-                        <div className={Math.abs(result.sleep_time_hours) < 1 / 3600 ? "rs-row--redundant" : undefined}>
+                        <div
+                          className={
+                            Math.abs(result.sleep_time_hours) < 1 / 3600
+                              ? "rs-row--redundant"
+                              : undefined
+                          }
+                        >
                           <dt title="Sleep time across the course">Sleep</dt>
-                          <dd
-                            title={fmtDur(result.sleep_time_hours, "full")}
-                          >
+                          <dd title={fmtDur(result.sleep_time_hours, "full")}>
                             {fmtDur(result.sleep_time_hours)}
                           </dd>
                         </div>
-                        <div className={Math.abs(result.adjustment_time_hours) < 1 / 3600 ? "rs-row--redundant" : undefined}>
+                        <div
+                          className={
+                            Math.abs(result.adjustment_time_hours) < 1 / 3600
+                              ? "rs-row--redundant"
+                              : undefined
+                          }
+                        >
                           <dt title="Time spent on adjustments (rest stops, etc.)">
                             Adj Time
                           </dt>
                           <dd
-                            title={fmtDur(
-                              result.adjustment_time_hours,
-                              "full",
-                            )}
+                            title={fmtDur(result.adjustment_time_hours, "full")}
                           >
                             {fmtDur(result.adjustment_time_hours)}
                           </dd>
                         </div>
-                        <div className={Math.abs(result.transit_time_hours) < 1 / 3600 ? "rs-row--redundant" : undefined}>
+                        <div
+                          className={
+                            Math.abs(result.transit_time_hours) < 1 / 3600
+                              ? "rs-row--redundant"
+                              : undefined
+                          }
+                        >
                           <dt title="Time spent on transit segments">
                             Transit
                           </dt>
-                          <dd
-                            title={fmtDur(
-                              result.transit_time_hours,
-                              "full",
-                            )}
-                          >
+                          <dd title={fmtDur(result.transit_time_hours, "full")}>
                             {fmtDur(result.transit_time_hours)}
                           </dd>
                         </div>
@@ -6348,24 +6414,25 @@ export default function CourseForm() {
                 </Suspense>
               </div>
             )}
-            {activeTab === "realtime" && (enableRealtimeView || flagsLoading) && (
-              <LazyRealtimeTab
-                userId={realtimeUserId}
-                etaMarginOpen={userSettings.etaMarginOpen}
-                etaMarginClose={userSettings.etaMarginClose}
-                plan={
-                  activePlan && {
-                    id: activePlan.id,
-                    name: activePlan.name,
-                    isMine: activePlan.user_id === realtimeUserId,
+            {activeTab === "realtime" &&
+              (enableRealtimeView || flagsLoading) && (
+                <LazyRealtimeTab
+                  userId={realtimeUserId}
+                  etaMarginOpen={userSettings.etaMarginOpen}
+                  etaMarginClose={userSettings.etaMarginClose}
+                  plan={
+                    activePlan && {
+                      id: activePlan.id,
+                      name: activePlan.name,
+                      isMine: activePlan.user_id === realtimeUserId,
+                    }
                   }
-                }
-                startBlocked={startRideBlocked}
-                hasUnsavedChanges={activePlan ? isPlanDirty : isFormDirty}
-                onStart={requestStartRide}
-                onOpenPlan={openPlanOfRide}
-              />
-            )}
+                  startBlocked={startRideBlocked}
+                  hasUnsavedChanges={activePlan ? isPlanDirty : isFormDirty}
+                  onStart={requestStartRide}
+                  onOpenPlan={openPlanOfRide}
+                />
+              )}
           </div>
 
           <QuickSetupDialog

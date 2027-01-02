@@ -29,9 +29,7 @@ import {
   DEFAULT_INTERMEDIATE_REST_STOP,
 } from "../defaults";
 import { HiddenStopHint } from "./HiddenStopHint";
-import {
-  timezoneAbbreviationAt,
-} from "../timeMath";
+import { timezoneAbbreviationAt } from "../timeMath";
 import { SteepBadge } from "./GradeTooltip";
 
 import { stopEtaInfo, type StopEtaInfo } from "../calculator/openingHours";
@@ -1577,7 +1575,6 @@ export default function SplitFormComponent({
                   )}
                 </div>
               )}
-
             </>
           );
 
