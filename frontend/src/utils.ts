@@ -112,6 +112,13 @@ export function speedLabel(unit: UnitSystem): string {
 }
 
 /** Distance unit label based on unit system. */
+/** The link that opens a saved plan, for others too if it is public. */
+export function planShareUrl(planId: string): string {
+  const url = new URL(window.location.href);
+  url.searchParams.set("race_plan", planId);
+  return url.toString();
+}
+
 export function distanceLabel(unit: UnitSystem): string {
   return unit === "imperial" ? "mi" : "km";
 }

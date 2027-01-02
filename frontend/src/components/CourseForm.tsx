@@ -29,6 +29,7 @@ import {
   distanceLabel,
   formatHours,
   formatStartTimeHint,
+  planShareUrl,
 } from "../utils";
 import {
   formatIsoInTzShort,
@@ -335,6 +336,17 @@ function savePlanCleanState(planId: string, form: CourseFormState) {
     );
   } catch {
     /* ignore quota errors */
+  }
+}
+
+/** The saved plan got another name; the rest of its clean state stands. */
+function renamePlanCleanState(planId: string, name: string) {
+  const clean = loadPlanCleanState(planId);
+  if (!clean) return;
+  try {
+    savePlanCleanState(planId, { ...(JSON.parse(clean) as CourseFormState), name });
+  } catch {
+    /* ignore corrupt data */
   }
 }
 
@@ -1284,9 +1296,7 @@ export default function CourseForm() {
   }
 
   function buildShareUrl() {
-    const url = new URL(window.location.href);
-    url.searchParams.set("race_plan", activePlan!.id);
-    return url.toString();
+    return planShareUrl(activePlan!.id);
   }
 
   function copyShareUrl() {
@@ -3525,6 +3535,31 @@ export default function CourseForm() {
       );
     }
   };
+  /** Update, for My Plans to open another plan after. Rejects with the reason. */
+  const saveBeforeOpening = async () => {
+    if (!activePlan) return;
+    try {
+      await saveActivePlan(activePlan);
+    } catch (error) {
+      const status = (error as { response?: { status?: number } })?.response?.status;
+      throw new Error(
+        error instanceof RideConflictError
+          ? "These changes don't fit the plan's ride. Close this and choose Update to sort it out."
+          : status === 404
+            ? "The open plan no longer exists. Close this and save it as a new plan first."
+            : updateErrorText(error),
+      );
+    }
+  };
+  /** My Plans renamed a plan or changed who can see it. */
+  const handlePlanChanged = (plan: RacePlanSummary) => {
+    if (plan.id !== activePlan?.id) return;
+    setActivePlan({ ...activePlan, ...plan });
+    if (plan.name === activePlan.name) return;
+    // The new name is saved already, so it isn't an unsaved change here.
+    renamePlanCleanState(plan.id, plan.name);
+    update({ name: plan.name });
+  };
   /** Loads the plan of a ride in progress. Rejects if there's no answer. */
   const openPlanOfRide = async (planId: string) => {
     if (navigator.onLine === false) throw new Error("Offline");
@@ -5008,6 +5043,30 @@ export default function CourseForm() {
                   open={racePlanOpen}
                   onClose={() => setRacePlanOpen(false)}
                   savedVersion={racePlanSavedVersion}
+                  openPlanId={activePlan?.id ?? null}
+                  unsaved={
+                    activePlan
+                      ? isPlanDirty
+                        ? {
+                            name: activePlan.name,
+                            canSave: activePlan.user_id === user.id,
+                          }
+                        : null
+                      : isFormDirty
+                        ? { name: form.name?.trim() || "Course", canSave: false }
+                        : null
+                  }
+                  onSaveOpenPlan={saveBeforeOpening}
+                  onChanged={handlePlanChanged}
+                  onSaveCourse={() => {
+                    setRacePlanOpen(false);
+                    setSavePlanPublic(false);
+                    setSavePlanOpen(true);
+                  }}
+                  onBrowseExamples={() => {
+                    setRacePlanOpen(false);
+                    setExamplesOpen(true);
+                  }}
                   rideUserId={realtimeUserId}
                   onDeleted={(planId) => {
                     if (planId !== activePlan?.id) return;

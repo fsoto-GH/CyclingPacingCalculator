@@ -88,7 +88,7 @@ export default function RideResult({
         </button>
         <button
           type="button"
-          className="ghost-btn race-plan-delete-btn"
+          className="ghost-btn ghost-btn--danger"
           disabled={busy}
           onClick={onDelete}
         >

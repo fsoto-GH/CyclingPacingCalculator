@@ -1,5 +1,5 @@
 import axios from "axios";
-import type { CoursePayload, CourseDetail } from "./types";
+import type { CoursePayload, CourseDetail, UnitSystem } from "./types";
 import type {
   CheckinDto,
   RideDto,
@@ -377,14 +377,30 @@ export type RideChange =
   | { id: string; action: "update"; snapshot: RideSnapshot }
   | { id: string; action: "erase" | "keep" };
 
+/** What the list shows of a plan's course, worked out by the server. */
+export interface PlanCourseSummary {
+  /** Local to `timezone`, "2027-04-17T06:00". */
+  start_time: string | null;
+  timezone: string | null;
+  unit_system: UnitSystem;
+  /** In the plan's own units. */
+  distance: number;
+  split_count: number;
+  gpx_file_name: string | null;
+  rwgps_route_id: number | null;
+}
+
 export interface RacePlanSummary {
   id: string;
   user_id: string;
   name: string;
   description?: string | null;
   is_public: boolean;
+  /** Left out when the plan is opened, as others can open it too. */
+  is_pinned?: boolean;
   created_at: string;
   updated_at: string;
+  summary?: PlanCourseSummary | null;
   /** Its ride, in the list of plans only. */
   ride?: RideSummaryDto | null;
 }
@@ -412,6 +428,17 @@ export async function listRacePlans(params?: {
   return resp.data;
 }
 
+/** Every plan of the user's. Without their courses they are small. */
+export async function listAllRacePlans(): Promise<RacePlanSummary[]> {
+  const plans = new Map<string, RacePlanSummary>();
+  for (let page = 1; ; page++) {
+    const { items, total } = await listRacePlans({ page, per_page: 100 });
+    // By id, as a save in between can move a plan to the next page.
+    for (const plan of items) plans.set(plan.id, plan);
+    if (items.length === 0 || page * 100 >= total) return [...plans.values()];
+  }
+}
+
 export async function getRacePlan(id: string): Promise<RacePlanFull> {
   const resp = await axios.get<RacePlanFull>(`/v1/cycling/race_plan/${id}`, {
     headers: await authHeader(),
@@ -424,8 +451,8 @@ export async function createRacePlan(
   isPublic: boolean,
   description: string | null | undefined,
   payload: unknown,
-): Promise<RacePlanFull> {
-  const resp = await axios.post<RacePlanFull>(
+): Promise<RacePlanSummary> {
+  const resp = await axios.post<RacePlanSummary>(
     "/v1/cycling/race_plan",
     { name, is_public: isPublic, description: description ?? null, payload },
     { headers: await authHeader() },
@@ -439,12 +466,15 @@ export async function updateRacePlan(
     name: string;
     description: string | null;
     is_public: boolean;
+    is_pinned: boolean;
     payload: unknown;
     /** Needed with a payload when the plan has a ride. */
     ride: RideChange;
   }>,
-): Promise<{ plan: RacePlanFull; ride: RideDto | null }> {
-  const resp = await axios.put<RacePlanFull & { ride?: RideDto | null }>(
+): Promise<{ plan: RacePlanSummary; ride: RideDto | null }> {
+  const resp = await axios.put<
+    Omit<RacePlanSummary, "ride"> & { ride?: RideDto | null }
+  >(
     `/v1/cycling/race_plan/${id}`,
     patch,
     { headers: await authHeader() },

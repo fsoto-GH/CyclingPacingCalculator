@@ -1284,10 +1284,17 @@ Actions: **Download HTML**, **Open for Print / PDF** and **Download TXT**.
         title: "Saved Plans & Sharing",
         summary: "Saving plans to your account and sharing them by link.",
         keywords:
-          "save update my plans share url link race_plan public private copy make public recipient hidden stop clear clean remove details",
+          "save update my plans sort search filter year status pin unpin pinned top rename duplicate open discard share url link race_plan public private copy make public recipient hidden stop clear clean remove details",
         requires: ["signed-in"],
         body: `
-Signed in, **Save** stores the course in your account, public or private. Once a plan is loaded, **Update** saves changes to it and **Save as…** makes a copy. A dot next to the course name means unsaved changes; a lock shows whether the plan is public. **My Plans** in the top bar lists, loads and deletes your plans. Deleting a plan also deletes its [ride](#guide/realtime-plan-signal), if it has one.
+Signed in, **Save** stores the course in your account, public or private. Once a plan is loaded, **Update** saves changes to it and **Save as…** makes a copy. A dot next to the course name means unsaved changes; a lock shows whether the plan is public.
+
+**My Plans** in the top bar lists your plans by ride date: the one you're riding now, then upcoming, then past. You can also sort by last edit or name, search names and descriptions, and filter by status, year, and public or private. The plan you have open is outlined.
+
+- **Open** loads a plan. If the one you're working on has unsaved changes, you can save or discard them first.
+- The **⋮** menu has **Pin to top**, which keeps a plan above the rest in any order, **Rename**, **Duplicate** (a private copy), **Make public** or **Make private**, **Copy link** for a public plan, and **Delete**. Deleting a plan also deletes its [ride](#guide/realtime-plan-signal), if it has one.
+- **GPX not on this device** means the plan's route was uploaded in another browser. The plan opens without its map until you load the same file here.
+- On a phone, tap a plan to open it. Its ⋮ menu also shows the plan's details.
 
 **Share** copies a link ending in \`?race_plan=<id>\`.
 

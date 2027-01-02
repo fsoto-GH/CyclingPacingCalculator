@@ -6,6 +6,10 @@ interface ConfirmModalProps {
   message: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  /** "danger" for a choice that loses something. */
+  tone?: "danger" | "primary";
+  /** A third choice, between the two. */
+  other?: { label: string; onSelect: () => void };
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -16,6 +20,8 @@ export default function ConfirmModal({
   message,
   confirmLabel = "Continue",
   cancelLabel = "Cancel",
+  tone = "danger",
+  other,
   onConfirm,
   onCancel,
 }: ConfirmModalProps) {
@@ -46,9 +52,14 @@ export default function ConfirmModal({
           <button type="button" className="ghost-btn" onClick={onCancel}>
             {cancelLabel}
           </button>
+          {other && (
+            <button type="button" className="ghost-btn" onClick={other.onSelect}>
+              {other.label}
+            </button>
+          )}
           <button
             type="button"
-            className="ghost-btn confirm-modal__confirm-btn"
+            className={`ghost-btn ${tone === "danger" ? "confirm-modal__confirm-btn" : "ghost-btn--primary"}`}
             onClick={onConfirm}
           >
             {confirmLabel}
