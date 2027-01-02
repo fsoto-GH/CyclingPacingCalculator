@@ -104,6 +104,55 @@ Things to look into when it's picked up:
 - Keep pins clear of the buttons when a map frames its route, as `FIT` does in
   `RideMap.tsx`.
 
+## Export dialog: redesign for the phone
+
+On the iPhone the export dialog is wider than the screen and can't be closed.
+Its three tabs (Course JSON, Cue Sheet, Race Plan Export) sit in the header
+beside the close button and don't shrink or scroll, so they push it off the
+edge. Turning the phone sideways is the workaround.
+
+Things to look into when it's picked up:
+
+- Keep the title and the close button in a row of their own, whatever the tabs
+  do.
+- Whether three tabs are right for the phone at all, or a short list of formats
+  to pick from first. See the next item.
+- Check the options, the preview and the footer buttons at 402px too.
+
+## Dialogs: one pattern for sections
+
+Dialogs move between sections in different ways. Settings has tabs that scroll
+sideways on the phone, which works. Export has tabs that don't scroll, which
+doesn't. The Guide uses a menu opened with a tap instead of tabs.
+
+Decide when to use which, for example scrolling tabs for a few sections and a
+menu for many, then use the same styles everywhere. Search Routes has tabs too.
+
+## GPX split export: technical and UI redesign
+
+Consider both sides of Export GPX Splits (`GpxExportModal.tsx`, and
+`buildGpxString` in `frontend/src/calculator/gpxParser.ts`).
+
+Technical:
+
+- Every waypoint is written as `food`, whatever its own symbol is.
+- Waypoints come after the track; the GPX format puts them before it.
+- The chosen splits become one continuous track, so leaving one out in the
+  middle joins the two sides with a straight line. There's a warning for it.
+  Consider a track, or a file, for each split.
+- The file's own waypoints, and the RideWithGPS points when ticked, go in for the
+  whole route, not only the chosen splits.
+- Check what Garmin, Wahoo and RideWithGPS each do with the result.
+
+UI: a table with a checkbox for each split is a lot for a phone. Look at picking
+a whole segment or a range, and at showing the choice on a map.
+
+## My Plans: small map (very low priority)
+
+A small map of each plan's route in My Plans. A saved plan doesn't hold the
+route itself, only the GPX file's name or the RideWithGPS route number, so this
+needs a simplified line saved with the plan.
+
 ## Style clean-up: a 60-30-10 colour scheme
 
 Give the whole site one palette: about 60% background, 30% surfaces and
