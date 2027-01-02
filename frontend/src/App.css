@@ -6228,6 +6228,16 @@ h4 {
   color: var(--nav-text-secondary);
 }
 
+/* Where the header has no room for the version. */
+.mobile-version {
+  display: none;
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 12px;
+  text-align: center;
+  color: var(--nav-text-secondary);
+}
+
 /* ── Responsive breakpoints ── */
 .nav-mobile-avatar {
   display: none;
@@ -6255,6 +6265,10 @@ h4 {
 @media (max-width: 480px) {
   .site-nav__version {
     display: none;
+  }
+
+  .mobile-version {
+    display: block;
   }
 
   .site-nav__title {

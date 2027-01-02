@@ -4238,6 +4238,7 @@ export default function CourseForm() {
                   </button>
                 ))}
             </div>
+            <p className="mobile-version">Version {__APP_VERSION__}</p>
           </div>
         )}
 
