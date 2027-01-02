@@ -83,6 +83,27 @@ Things to look into when it's picked up:
   open, and one with a ride in progress.
 - Public links to an archived plan should probably keep working.
 
+## Maps: one shared set of buttons, larger on the phone
+
+The Course, split (planning and Race Sheet), transit and Realtime maps each have
+their own copy of the map style, full screen, reset, distance markers and zoom-to
+buttons. Idea: one component for all four, so they stay in the same place and
+order, with the Realtime map's 44px buttons on the phone everywhere.
+
+Things to look into when it's picked up:
+
+- Start from `MapControls` in `frontend/src/components/realtime/RideMap.tsx`.
+  Each map adds its own extras: wind, stop list, location.
+- Merge the two sets of styles: `.map-*` (30px) and `.split-map-*` (28px) in
+  `frontend/src/App.css`.
+- The split map is a square about 280px tall on the phone. Seven 44px rows need
+  about 360px, and wind and the stop list add two more: make the map taller, or
+  use two columns.
+- The collapsed search bar stops short of the button column
+  (`.nsb-anchor--narrow`), by an amount based on 28px buttons.
+- Keep pins clear of the buttons when a map frames its route, as `FIT` does in
+  `RideMap.tsx`.
+
 ## Style clean-up: a 60-30-10 colour scheme
 
 Give the whole site one palette: about 60% background, 30% surfaces and

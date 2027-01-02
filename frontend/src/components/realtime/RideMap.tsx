@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  AttributionControl,
   Circle,
   MapContainer,
   Marker,
@@ -16,12 +17,19 @@ import {
   TileLayer,
   useMapEvents,
 } from "react-leaflet";
-import { divIcon, latLngBounds, type LatLngBoundsLiteral } from "leaflet";
+import {
+  divIcon,
+  latLngBounds,
+  point,
+  type LatLngBoundsLiteral,
+  type Map as LeafletMap,
+} from "leaflet";
 import { getGoogleTileUrlTemplate } from "../../calculator/googleTileSession";
 import {
   GOOGLE_TILE_LAYER_KEYS,
   MAP_TILE_LAYERS,
   tileZoomProps,
+  type MapTileLayerKey,
 } from "../../calculator/mapTileLayers";
 import {
   decimateTrack,
@@ -33,7 +41,8 @@ import type { RideSnapshot, RideStatus } from "../../realtime/types";
 import type { GpxTrackPoint, UnitSystem } from "../../types";
 import { SEGMENT_COLORS } from "../../utils";
 import RouteDistanceMarkers from "../RouteDistanceMarkers";
-import { usePhoneScreen } from "../useExpandedMap";
+import { useAppSettings } from "../../AppSettingsContext";
+import { useExpandedMap, usePhoneScreen } from "../useExpandedMap";
 import { useMapStyle } from "../useMapStyle";
 import { minutesText } from "./rideFormat";
 import { rideLeg, type RideLeg, type RidePin } from "./rideMapLeg";
@@ -47,13 +56,25 @@ import {
 import { useNow } from "./useNow";
 import { useRiderLocation, type LocationMode } from "./useRiderLocation";
 
-const FIT = { padding: [28, 28] as [number, number], maxZoom: 15 };
+/** Clear of the map style at the top and the buttons down the right side. */
+const FIT = {
+  paddingTopLeft: [28, 88] as [number, number],
+  paddingBottomRight: [64, 28] as [number, number],
+  maxZoom: 15,
+};
 /** With the rider on it, close enough in to tell streets apart. */
-const FIT_RIDER = { padding: [36, 36] as [number, number], maxZoom: 17 };
+const FIT_RIDER = { ...FIT, maxZoom: 17 };
 /** A position this rough, in metres, says little near a stop. */
 const ROUGH_M = 200;
 /** How long the last place along the route is a good guess for the next. */
 const RECENT_MS = 5 * 60_000;
+
+/** The same icons, colours and order as on the split maps. */
+const ZOOM_TO: { role: RidePin["role"]; icon: string; color?: string }[] = [
+  { role: "to", icon: "fa-flag-checkered" },
+  { role: "stop", icon: "fa-magnifying-glass-location", color: "#a855f7" },
+  { role: "way", icon: "fa-magnifying-glass-location", color: "#f59e0b" },
+];
 
 interface RideMapProps {
   snapshot: RideSnapshot;
@@ -77,6 +98,9 @@ const RideMap = memo(function RideMap({
 }: RideMapProps) {
   const phone = usePhoneScreen();
   const [open, setOpen] = useState(!phone);
+  // Kept here, so closing the map doesn't lose them.
+  const style = useMapStyle();
+  const [showMarkers, setShowMarkers] = useState(true);
   const leg = useMemo(
     () => rideLeg(snapshot, { latestIdx, nextIdx }, gpxTrack),
     [snapshot, latestIdx, nextIdx, gpxTrack],
@@ -105,6 +129,9 @@ const RideMap = memo(function RideMap({
             segIdx={snapshot.checkpoints[leg.to].segIdx ?? 0}
             leftAt={leftAt}
             dueAt={dueAt}
+            style={style}
+            showMarkers={showMarkers}
+            onToggleMarkers={() => setShowMarkers((v) => !v)}
           />
           {!leg.line && (
             <p className="ride-muted ride-map-note">
@@ -126,6 +153,9 @@ function LegMap({
   segIdx,
   leftAt,
   dueAt,
+  style: [mapStyle, setMapStyle],
+  showMarkers,
+  onToggleMarkers,
 }: {
   leg: RideLeg;
   gpxTrack: GpxTrackPoint[] | null;
@@ -133,8 +163,10 @@ function LegMap({
   segIdx: number;
   leftAt: string | null;
   dueAt: string | null;
+  style: ReturnType<typeof useMapStyle>;
+  showMarkers: boolean;
+  onToggleMarkers: () => void;
 }) {
-  const [mapStyle, setMapStyle] = useMapStyle();
   const [googleUrl, setGoogleUrl] = useState<string | null>(null);
   useEffect(() => {
     setGoogleUrl(null);
@@ -221,32 +253,52 @@ function LegMap({
     else if (rider.mode === "once") rider.follow();
     else rider.stop();
   };
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<LeafletMap>(null);
+  const { expanded, toggle: toggleExpanded } = useExpandedMap(bodyRef);
+  // Full screen there is no page to scroll, so one finger can move the map.
+  useEffect(() => {
+    const dragging = mapRef.current?.dragging;
+    if (expanded || !touch) dragging?.enable();
+    else dragging?.disable();
+  }, [expanded, touch]);
+
+  const zoomTo = (pin: RidePin) => {
+    // Following waits, as when the rider moves the map.
+    setMoved(true);
+    mapRef.current?.setView(pin.at, pin.stop ? 17 : 16);
+  };
+  const resetView = () => {
+    mapRef.current?.fitBounds(bounds, { ...FIT, animate: false });
+    // After the zoom, which counts as a move.
+    setMoved(rider.mode !== "off");
+  };
   const riderIcon = useMemo(() => iconOfRider(heading), [heading]);
 
   return (
-    <>
+    <div
+      ref={bodyRef}
+      className={`ride-map-body${expanded ? " map-expanded" : ""}`}
+    >
       <div className="course-map-container ride-map-canvas">
         <MapContainer
+          ref={mapRef}
           bounds={bounds}
           boundsOptions={FIT}
           dragging={!touch}
+          attributionControl={false}
           style={{ height: "100%", width: "100%" }}
         >
+          <AttributionControl position="bottomleft" />
           <Pane name="route-lines" style={{ zIndex: 393 }} />
           <MapVisibilityInvalidator />
           <ScrollWheelActivator />
           <View
             leg={bounds}
             rider={moved ? null : riderView}
+            moved={moved}
             onMoved={() => setMoved(true)}
-          >
-            <LocateButton
-              mode={rider.mode}
-              waiting={rider.waiting && !fix}
-              moved={moved}
-              onClick={onLocate}
-            />
-          </View>
+          />
           {tileUrl && (
             <TileLayer
               key={mapStyle}
@@ -274,13 +326,15 @@ function LegMap({
                 }}
                 pane="route-lines"
               />
-              <RouteDistanceMarkers
-                gpxTrack={gpxTrack}
-                startKm={line.startKm}
-                endKm={line.endKm}
-                unitSystem={unitSystem}
-                avoid={avoid}
-              />
+              {showMarkers && (
+                <RouteDistanceMarkers
+                  gpxTrack={gpxTrack}
+                  startKm={line.startKm}
+                  endKm={line.endKm}
+                  unitSystem={unitSystem}
+                  avoid={avoid}
+                />
+              )}
             </>
           )}
           {pins.map((pin) => (
@@ -319,6 +373,24 @@ function LegMap({
             </>
           )}
         </MapContainer>
+        <MapControls
+          mapStyle={mapStyle}
+          onMapStyle={setMapStyle}
+          expanded={expanded}
+          onToggleExpanded={toggleExpanded}
+          onReset={resetView}
+          pins={pins}
+          onZoomTo={zoomTo}
+          showMarkers={showMarkers}
+          onToggleMarkers={line ? onToggleMarkers : undefined}
+        >
+          <LocateButton
+            mode={rider.mode}
+            waiting={rider.waiting && !fix}
+            moved={moved}
+            onClick={onLocate}
+          />
+        </MapControls>
       </div>
       <div role="status">
         {rider.error ? (
@@ -345,7 +417,115 @@ function LegMap({
           }}
         />
       )}
-    </>
+    </div>
+  );
+}
+
+/** In the same place and order as on the split maps, then the location. */
+function MapControls({
+  mapStyle,
+  onMapStyle,
+  expanded,
+  onToggleExpanded,
+  onReset,
+  pins,
+  onZoomTo,
+  showMarkers,
+  onToggleMarkers,
+  children,
+}: {
+  mapStyle: MapTileLayerKey;
+  onMapStyle: (style: MapTileLayerKey) => void;
+  expanded: boolean;
+  onToggleExpanded: () => void;
+  onReset: () => void;
+  pins: RidePin[];
+  onZoomTo: (pin: RidePin) => void;
+  showMarkers: boolean;
+  onToggleMarkers?: () => void;
+  children: ReactNode;
+}) {
+  const { enableGoogleMaps } = useAppSettings();
+  const markersLabel = showMarkers
+    ? "Hide distance markers"
+    : "Show distance markers";
+  return (
+    <div className="map-controls-stack">
+      <select
+        className="map-tile-select"
+        value={mapStyle}
+        onChange={(e) => onMapStyle(e.target.value as MapTileLayerKey)}
+        title="Map style"
+        aria-label="Map style"
+      >
+        {(Object.keys(MAP_TILE_LAYERS) as MapTileLayerKey[])
+          .filter((key) => !GOOGLE_TILE_LAYER_KEYS.has(key) || enableGoogleMaps)
+          .map((key) => (
+            <option key={key} value={key}>
+              {MAP_TILE_LAYERS[key].label}
+            </option>
+          ))}
+      </select>
+      <button
+        type="button"
+        className="map-fullscreen-btn"
+        title={expanded ? "Exit full screen" : "Full screen"}
+        aria-label={expanded ? "Exit full screen map" : "View map full screen"}
+        onClick={onToggleExpanded}
+      >
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+          <path
+            d={
+              expanded
+                ? "M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"
+                : "M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"
+            }
+          />
+        </svg>
+      </button>
+      <button
+        type="button"
+        className="map-reset-btn"
+        title="Reset view"
+        aria-label="Reset map view"
+        onClick={onReset}
+      >
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+          <path d="M15 3l2.3 2.3-2.89 2.87 1.42 1.42L18.7 6.7 21 9V3h-6zM3 9l2.3-2.3 2.87 2.89 1.42-1.42L6.7 5.3 9 3H3v6zm6 12l-2.3-2.3 2.89-2.87-1.42-1.42L5.3 17.3 3 15v6h6zm12-6l-2.3 2.3-2.87-2.89-1.42 1.42 2.89 2.87L15 21h6v-6z" />
+        </svg>
+      </button>
+      {onToggleMarkers && (
+        <button
+          type="button"
+          className="map-markers-btn"
+          style={{ opacity: showMarkers ? 1 : 0.5 }}
+          title={markersLabel}
+          aria-label={markersLabel}
+          onClick={onToggleMarkers}
+        >
+          <i className="fa-solid fa-map-location-dot" aria-hidden="true" />
+        </button>
+      )}
+      {ZOOM_TO.map(({ role, icon, color }) => {
+        const pin = pins.find((p) => p.role === role);
+        return (
+          pin && (
+            <button
+              key={role}
+              type="button"
+              className="map-reset-btn"
+              style={{ color }}
+              title={`Zoom to ${pin.name}`}
+              aria-label={`Zoom to ${pin.name}`}
+              onClick={() => onZoomTo(pin)}
+            >
+              <i className={`fa-solid ${icon}`} aria-hidden="true" />
+            </button>
+          )
+        );
+      })}
+      {children}
+    </div>
   );
 }
 
@@ -453,10 +633,7 @@ function LocateButton({
       className={`map-reset-btn ride-locate-btn ride-locate-btn--${mode}${moved ? " ride-locate-btn--moved" : ""}`}
       title={label}
       aria-label={label}
-      onClick={(e) => {
-        e.stopPropagation();
-        onClick();
-      }}
+      onClick={onClick}
     >
       <i className={`fa-solid ${icon}`} aria-hidden="true" />
     </button>
@@ -471,13 +648,13 @@ function LocateButton({
 function View({
   leg,
   rider,
+  moved,
   onMoved,
-  children,
 }: {
   leg: LatLngBoundsLiteral;
   rider: LatLngBoundsLiteral | null;
+  moved: boolean;
   onMoved: () => void;
-  children: ReactNode;
 }) {
   /** This moves the map, not the rider. */
   const own = useRef(false);
@@ -486,8 +663,11 @@ function View({
     zoomstart: () => {
       if (!own.current) onMoved();
     },
-    moveend: () => {
-      own.current = false;
+    // In and out of full screen.
+    resize: () => {
+      if (moved) return;
+      if (rider) fit(rider, FIT_RIDER);
+      else fit(leg, FIT);
     },
   });
   const fit = (bounds: LatLngBoundsLiteral, options: typeof FIT) => {
@@ -510,33 +690,18 @@ function View({
     const bounds = latLngBounds(rider);
     const inView = map.getBounds().pad(-0.1).contains(bounds);
     const roomy = Math.min(
-      map.getBoundsZoom(bounds.pad(0.15), false),
+      map.getBoundsZoom(
+        bounds.pad(0.1),
+        false,
+        point(FIT.paddingTopLeft).add(FIT.paddingBottomRight),
+      ),
       FIT_RIDER.maxZoom,
     );
     if (first || !inView || roomy > map.getZoom()) fit(rider, FIT_RIDER);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, rider]);
 
-  return (
-    <div className="map-controls-stack">
-      <button
-        type="button"
-        className="map-reset-btn"
-        title="Reset view"
-        aria-label="Reset map view"
-        onClick={(e) => {
-          e.stopPropagation();
-          onMoved();
-          fit(leg, FIT);
-        }}
-      >
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-          <path d="M15 3l2.3 2.3-2.89 2.87 1.42 1.42L18.7 6.7 21 9V3h-6zM3 9l2.3-2.3 2.87 2.89 1.42-1.42L6.7 5.3 9 3H3v6zm6 12l-2.3-2.3 2.89-2.87-1.42-1.42L5.3 17.3 3 15v6h6zm12-6l-2.3 2.3-2.87-2.89-1.42 1.42 2.89 2.87L15 21h6v-6z" />
-        </svg>
-      </button>
-      {children}
-    </div>
-  );
+  return null;
 }
 
 /** A blue dot, with an arrow when the direction is known. */

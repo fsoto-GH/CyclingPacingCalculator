@@ -1015,8 +1015,9 @@ h1 {
   color: #fff;
 }
 
+/* Room for every button in the column. */
 .course-map-container.ride-map-canvas {
-  height: 260px;
+  height: 320px;
   margin-top: 0;
   border-width: 1px 0 0;
   border-radius: 0;
@@ -1026,6 +1027,19 @@ h1 {
 /* Below the dialogs and the undo note, which Leaflet's layers would cover. */
 .ride-map-canvas {
   isolation: isolate;
+}
+
+.ride-map-body.map-expanded {
+  display: flex;
+  flex-direction: column;
+  background: #252525;
+}
+
+.ride-map-body.map-expanded .ride-map-canvas {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
+  border: none;
 }
 
 .ride-locate-btn.ride-locate-btn--once {
@@ -1083,6 +1097,9 @@ h1 {
 }
 
 .ride-where-links a {
+  /* Centred in its height, as a button's text is. */
+  display: flex;
+  align-items: center;
   text-decoration: none;
 }
 
@@ -16159,10 +16176,28 @@ html.assistant-resizing * {
     min-height: 60px;
   }
 
+  .course-map-container.ride-map-canvas {
+    height: 420px;
+  }
+
   /* Easier to hit on the road. */
-  .ride-map-canvas .map-reset-btn {
+  .ride-map-body .map-reset-btn,
+  .ride-map-body .map-markers-btn,
+  .ride-map-body .map-fullscreen-btn {
     width: 44px;
     height: 44px;
+  }
+
+  /* Smaller text makes iPhone Safari zoom in on the page. */
+  .ride-map-canvas .map-tile-select {
+    height: 44px;
+    max-width: 160px;
+    font-size: 16px;
+  }
+
+  .ride-map-body.map-expanded {
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
   .ride-map-canvas .leaflet-touch .leaflet-bar a,

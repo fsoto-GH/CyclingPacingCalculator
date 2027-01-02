@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act } from "react";
+import { act, forwardRef, useImperativeHandle } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TimeAdvice } from "../../calculator/realtimeRide";
@@ -25,15 +25,20 @@ const store = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
 vi.mock("../../realtime/useRide", () => ({ useRide: () => store.current }));
 
 // Leaflet needs a real layout; what is drawn is covered by rideMapLeg.test.ts.
+const setView = vi.hoisted(() => vi.fn());
 vi.mock("react-leaflet", () => {
   const Nothing = () => null;
   return {
-    MapContainer: () => <div data-testid="map" />,
+    MapContainer: forwardRef(function MapContainer(_props, ref) {
+      useImperativeHandle(ref, () => ({ setView }));
+      return <div data-testid="map" />;
+    }),
     Marker: Nothing,
     Pane: Nothing,
     Polyline: Nothing,
     Popup: Nothing,
     TileLayer: Nothing,
+    AttributionControl: Nothing,
     Circle: Nothing,
     useMap: Nothing,
     useMapEvents: Nothing,
@@ -892,6 +897,50 @@ describe("the map", () => {
     expect(text()).toContain("once this plan's route is loaded");
     click(toggle()!);
     expect(map()).toBeNull();
+  });
+
+  it("zooms to each place on the leg, and only to those", () => {
+    const withStops = structuredClone(placed);
+    Object.assign(withStops.snapshot.checkpoints[3].stop!, {
+      lat: 46.1,
+      lon: -87.1,
+    });
+    const labels = () =>
+      [...host.querySelectorAll('[aria-label^="Zoom to"]')].map((b) =>
+        b.getAttribute("aria-label"),
+      );
+    const zoom = (name: string) =>
+      click(host.querySelector(`[aria-label="Zoom to ${name}"]`)!);
+
+    // Kwik Trip has no place of its own.
+    show(late(), { ride: withStops, checkins: LATE });
+    expect(labels()).toEqual(["Zoom to Green Bay"]);
+    const there = { 2: { arrivedAt: at("22:53"), departedAt: null } };
+    show(statusOf({ latestIdx: 2 }, there), {
+      ride: withStops,
+      checkins: there,
+    });
+    expect(labels()).toEqual(["Zoom to Marinette", "Zoom to Shell"]);
+    zoom("Shell");
+    expect(setView).toHaveBeenLastCalledWith([46.1, -87.1], 17);
+    zoom("Marinette");
+    expect(setView).toHaveBeenLastCalledWith([46, -87], 16);
+  });
+
+  it("keeps the map style picked while it was closed", () => {
+    show(late(), { ride: placed, checkins: LATE });
+    const style = () =>
+      host.querySelector<HTMLSelectElement>(".map-controls-stack select")!;
+    expect([...style().options].map((o) => o.value)).not.toContain(
+      "googleRoadmap",
+    );
+    act(() => {
+      style().value = "topo";
+      style().dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    click(toggle()!);
+    click(toggle()!);
+    expect(style().value).toBe("topo");
   });
 
   it("starts closed on a phone", () => {
