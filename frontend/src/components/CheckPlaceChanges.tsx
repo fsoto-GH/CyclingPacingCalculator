@@ -18,7 +18,11 @@ interface Props {
  * "Check for changes" on a stop picked from Google: looks its place up again
  * and lets the rider accept what changed. Nothing is saved without "Apply".
  */
-export default function CheckPlaceChanges({ stop, unitSystem, onApply }: Props) {
+export default function CheckPlaceChanges({
+  stop,
+  unitSystem,
+  onApply,
+}: Props) {
   const { user, enableServerFunctions, enableGooglePlaces } = useAppSettings();
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<StopPlaceDiff | "error" | null>(null);
@@ -26,7 +30,12 @@ export default function CheckPlaceChanges({ stop, unitSystem, onApply }: Props) 
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
-  if (!stop.googlePlaceId || !user || !enableServerFunctions || !enableGooglePlaces)
+  if (
+    !stop.googlePlaceId ||
+    !user ||
+    !enableServerFunctions ||
+    !enableGooglePlaces
+  )
     return null;
   const placeId = stop.googlePlaceId;
 
@@ -37,7 +46,8 @@ export default function CheckPlaceChanges({ stop, unitSystem, onApply }: Props) 
     setLoading(true);
     try {
       const place = await fetchPlaceDetails(placeId, ctrl.signal);
-      if (!ctrl.signal.aborted) setResult(diffStopWithPlace(stop, place, unitSystem));
+      if (!ctrl.signal.aborted)
+        setResult(diffStopWithPlace(stop, place, unitSystem));
     } catch {
       if (!ctrl.signal.aborted) setResult("error");
     } finally {
@@ -138,7 +148,10 @@ function PlaceChangesDialog({
           <p>Couldn&rsquo;t reach Google. Try again in a moment.</p>
         ) : result.gone ? (
           <p className="place-changes__warn" role="alert">
-            <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />{" "}
+            <i
+              className="fa-solid fa-triangle-exclamation"
+              aria-hidden="true"
+            />{" "}
             Google no longer lists this place. <strong>{stopName}</strong> keeps
             its saved details; search near it on the map to pick it again.
           </p>
@@ -146,7 +159,10 @@ function PlaceChangesDialog({
           <>
             {result.closedNotice && (
               <p className="place-changes__warn" role="alert">
-                <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />{" "}
+                <i
+                  className="fa-solid fa-triangle-exclamation"
+                  aria-hidden="true"
+                />{" "}
                 {result.closedNotice}
               </p>
             )}

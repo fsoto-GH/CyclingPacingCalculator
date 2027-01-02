@@ -474,11 +474,7 @@ export async function updateRacePlan(
 ): Promise<{ plan: RacePlanSummary; ride: RideDto | null }> {
   const resp = await axios.put<
     Omit<RacePlanSummary, "ride"> & { ride?: RideDto | null }
-  >(
-    `/v1/cycling/race_plan/${id}`,
-    patch,
-    { headers: await authHeader() },
-  );
+  >(`/v1/cycling/race_plan/${id}`, patch, { headers: await authHeader() });
   const { ride = null, ...plan } = resp.data;
   return { plan, ride };
 }

@@ -15,7 +15,13 @@ body {
   margin: 0;
   background: #181818;
   color: #cccccc;
-  font-family: 'Barlow', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family:
+    "Barlow",
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
   font-size: 1rem;
   line-height: 1.6;
 }
@@ -41,7 +47,10 @@ a:hover {
 }
 
 .brand {
-  font-family: 'Barlow Condensed', -apple-system, sans-serif;
+  font-family:
+    "Barlow Condensed",
+    -apple-system,
+    sans-serif;
   font-size: 1.3rem;
   font-weight: 700;
   text-transform: uppercase;

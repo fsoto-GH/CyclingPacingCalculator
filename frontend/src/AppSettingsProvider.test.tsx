@@ -3,19 +3,32 @@ import { act, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppSettingsProvider } from "./AppSettingsProvider";
-import { useAppSettings, type AppSettingsContextValue } from "./AppSettingsContext";
+import {
+  useAppSettings,
+  type AppSettingsContextValue,
+} from "./AppSettingsContext";
 import { NUTRITION_DEFAULTS } from "./nutritionSettings";
-import { loadSettingsFromStorage, normalizeUserSettings, saveSettingsToStorage } from "./userSettings";
+import {
+  loadSettingsFromStorage,
+  normalizeUserSettings,
+  saveSettingsToStorage,
+} from "./userSettings";
 
 const api = vi.hoisted(() => ({
   fetchUserSettings: vi.fn().mockResolvedValue({}),
   putUserSettings: vi.fn().mockResolvedValue(undefined),
   syncUser: vi.fn().mockResolvedValue({
-    flags: { enable_google_maps: false, enable_google_places: false, enable_google_geocoding: false },
+    flags: {
+      enable_google_maps: false,
+      enable_google_places: false,
+      enable_google_geocoding: false,
+    },
   }),
 }));
 
-const SIGNED_IN = { data: { session: { user: { id: "user", email: "" }, access_token: "token" } } };
+const SIGNED_IN = {
+  data: { session: { user: { id: "user", email: "" }, access_token: "token" } },
+};
 const auth = vi.hoisted(() => ({
   getSession: vi.fn(),
   emit: (() => {}) as (event: string, session: unknown) => void,
@@ -50,12 +63,16 @@ beforeEach(() => {
 describe("user settings synchronization", () => {
   afterEach(() => {
     localStorage.clear();
-    delete (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT;
+    delete (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean })
+      .IS_REACT_ACT_ENVIRONMENT;
     vi.clearAllMocks();
   });
 
   it("saves nutrition settings locally and reports account sync errors", async () => {
-    Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", { value: true, configurable: true });
+    Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", {
+      value: true,
+      configurable: true,
+    });
     const host = document.createElement("div");
     const root = createRoot(host);
     let current: AppSettingsContextValue | undefined;
@@ -64,16 +81,32 @@ describe("user settings synchronization", () => {
       return null;
     }
     try {
-      await act(async () => root.render(<AppSettingsProvider><Consumer /></AppSettingsProvider>));
+      await act(async () =>
+        root.render(
+          <AppSettingsProvider>
+            <Consumer />
+          </AppSettingsProvider>,
+        ),
+      );
       expect(current?.user?.id).toBe("user");
-      const nutrition = { ...NUTRITION_DEFAULTS, sweatRateLph: 0.8, sweatSodiumMgL: 750 };
-      await act(async () => { await current?.updateUserSettings({ nutrition }); });
-      expect(api.putUserSettings).toHaveBeenCalledWith(expect.objectContaining({ nutrition }));
+      const nutrition = {
+        ...NUTRITION_DEFAULTS,
+        sweatRateLph: 0.8,
+        sweatSodiumMgL: 750,
+      };
+      await act(async () => {
+        await current?.updateUserSettings({ nutrition });
+      });
+      expect(api.putUserSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ nutrition }),
+      );
       expect(loadSettingsFromStorage().nutrition).toEqual(nutrition);
 
       api.putUserSettings.mockRejectedValueOnce(new Error("network"));
       await act(async () => {
-        await expect(current?.updateUserSettings({ nutrition })).rejects.toThrow("network");
+        await expect(
+          current?.updateUserSettings({ nutrition }),
+        ).rejects.toThrow("network");
       });
     } finally {
       act(() => root.unmount());
@@ -81,10 +114,19 @@ describe("user settings synchronization", () => {
   });
 
   it("uploads settings changed on this device before signing in", async () => {
-    Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", { value: true, configurable: true });
-    const local = normalizeUserSettings({ etaMarginOpen: 30, updatedAt: "2026-07-01T00:00:00.000Z" });
+    Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", {
+      value: true,
+      configurable: true,
+    });
+    const local = normalizeUserSettings({
+      etaMarginOpen: 30,
+      updatedAt: "2026-07-01T00:00:00.000Z",
+    });
     saveSettingsToStorage(local);
-    api.fetchUserSettings.mockResolvedValueOnce({ etaMarginOpen: 10, updatedAt: "2026-06-01T00:00:00.000Z" });
+    api.fetchUserSettings.mockResolvedValueOnce({
+      etaMarginOpen: 10,
+      updatedAt: "2026-06-01T00:00:00.000Z",
+    });
     const host = document.createElement("div");
     const root = createRoot(host);
     let current: AppSettingsContextValue | undefined;
@@ -93,9 +135,17 @@ describe("user settings synchronization", () => {
       return null;
     }
     try {
-      await act(async () => root.render(<AppSettingsProvider><Consumer /></AppSettingsProvider>));
+      await act(async () =>
+        root.render(
+          <AppSettingsProvider>
+            <Consumer />
+          </AppSettingsProvider>,
+        ),
+      );
       expect(current?.userSettings.etaMarginOpen).toBe(30);
-      expect(api.putUserSettings).toHaveBeenCalledWith(expect.objectContaining({ etaMarginOpen: 30 }));
+      expect(api.putUserSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ etaMarginOpen: 30 }),
+      );
       expect(localStorage.getItem("user_settings_account")).toBe("user");
     } finally {
       act(() => root.unmount());
@@ -103,13 +153,29 @@ describe("user settings synchronization", () => {
   });
 
   it("ignores a settings fetch that completes after an account switch", async () => {
-    Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", { value: true, configurable: true });
-    saveSettingsToStorage(normalizeUserSettings({ etaMarginOpen: 30, updatedAt: "2026-07-01T00:00:00.000Z" }));
+    Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", {
+      value: true,
+      configurable: true,
+    });
+    saveSettingsToStorage(
+      normalizeUserSettings({
+        etaMarginOpen: 30,
+        updatedAt: "2026-07-01T00:00:00.000Z",
+      }),
+    );
     // The first account's fetch is held back until after the switch.
     let resolveFirst: (raw: Record<string, unknown>) => void = () => {};
     api.fetchUserSettings
-      .mockImplementationOnce(() => new Promise((resolve) => { resolveFirst = resolve; }))
-      .mockResolvedValueOnce({ etaMarginOpen: 50, updatedAt: "2026-08-01T00:00:00.000Z" });
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveFirst = resolve;
+          }),
+      )
+      .mockResolvedValueOnce({
+        etaMarginOpen: 50,
+        updatedAt: "2026-08-01T00:00:00.000Z",
+      });
     const host = document.createElement("div");
     const root = createRoot(host);
     let current: AppSettingsContextValue | undefined;
@@ -118,14 +184,32 @@ describe("user settings synchronization", () => {
       return null;
     }
     try {
-      await act(async () => root.render(<AppSettingsProvider><Consumer /></AppSettingsProvider>));
+      await act(async () =>
+        root.render(
+          <AppSettingsProvider>
+            <Consumer />
+          </AppSettingsProvider>,
+        ),
+      );
       expect(current?.user?.id).toBe("user");
-      await act(async () => current?.setUser({ id: "other", email: "", name: "", avatar_url: null }));
+      await act(async () =>
+        current?.setUser({
+          id: "other",
+          email: "",
+          name: "",
+          avatar_url: null,
+        }),
+      );
       expect(current?.userSettings.etaMarginOpen).toBe(50);
       expect(localStorage.getItem("user_settings_account")).toBe("other");
 
       // An older account copy: acted on, the device copy would win and upload.
-      await act(async () => resolveFirst({ etaMarginOpen: 10, updatedAt: "2026-06-01T00:00:00.000Z" }));
+      await act(async () =>
+        resolveFirst({
+          etaMarginOpen: 10,
+          updatedAt: "2026-06-01T00:00:00.000Z",
+        }),
+      );
       expect(api.putUserSettings).not.toHaveBeenCalled();
       expect(current?.userSettings.etaMarginOpen).toBe(50);
       expect(localStorage.getItem("user_settings_account")).toBe("other");
@@ -138,12 +222,16 @@ describe("user settings synchronization", () => {
 describe("feature flags from the auth sync", () => {
   afterEach(() => {
     localStorage.clear();
-    delete (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT;
+    delete (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean })
+      .IS_REACT_ACT_ENVIRONMENT;
     vi.clearAllMocks();
   });
 
   async function flagsAfterSync(flags: Record<string, boolean>) {
-    Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", { value: true, configurable: true });
+    Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", {
+      value: true,
+      configurable: true,
+    });
     api.syncUser.mockResolvedValueOnce({ flags });
     const host = document.createElement("div");
     const root = createRoot(host);
@@ -153,7 +241,13 @@ describe("feature flags from the auth sync", () => {
       return null;
     }
     try {
-      await act(async () => root.render(<AppSettingsProvider><Consumer /></AppSettingsProvider>));
+      await act(async () =>
+        root.render(
+          <AppSettingsProvider>
+            <Consumer />
+          </AppSettingsProvider>,
+        ),
+      );
       expect(api.syncUser).toHaveBeenCalledWith("token");
       return current;
     } finally {
@@ -161,16 +255,28 @@ describe("feature flags from the auth sync", () => {
     }
   }
 
-  const GOOGLE_OFF = { enable_google_maps: false, enable_google_places: false, enable_google_geocoding: false };
+  const GOOGLE_OFF = {
+    enable_google_maps: false,
+    enable_google_places: false,
+    enable_google_geocoding: false,
+  };
 
   it("turns the AI assistant and realtime view on when the account has them", async () => {
-    const current = await flagsAfterSync({ ...GOOGLE_OFF, enable_realtime_view: true, enable_ai_assistant: true });
+    const current = await flagsAfterSync({
+      ...GOOGLE_OFF,
+      enable_realtime_view: true,
+      enable_ai_assistant: true,
+    });
     expect(current?.enableAiAssistant).toBe(true);
     expect(current?.enableRealtimeView).toBe(true);
   });
 
   it("keeps the AI assistant off when the flag is false", async () => {
-    const current = await flagsAfterSync({ ...GOOGLE_OFF, enable_realtime_view: true, enable_ai_assistant: false });
+    const current = await flagsAfterSync({
+      ...GOOGLE_OFF,
+      enable_realtime_view: true,
+      enable_ai_assistant: false,
+    });
     expect(current?.enableAiAssistant).toBe(false);
     expect(current?.enableRealtimeView).toBe(true);
   });
@@ -184,7 +290,10 @@ describe("feature flags from the auth sync", () => {
 
 describe("the cached Realtime flag", () => {
   const KEY = "ultra-cycling-planner-flag-realtime-user";
-  const NO_SESSION = { data: { session: null }, error: { name: "AuthRetryableFetchError" } };
+  const NO_SESSION = {
+    data: { session: null },
+    error: { name: "AuthRetryableFetchError" },
+  };
   const flags = (realtime: boolean) => ({
     flags: {
       enable_google_maps: true,
@@ -193,20 +302,27 @@ describe("the cached Realtime flag", () => {
       enable_realtime_view: realtime,
     },
   });
-  const session = (id: string) => ({ user: { id, email: "" }, access_token: `token-${id}` });
+  const session = (id: string) => ({
+    user: { id, email: "" },
+    access_token: `token-${id}`,
+  });
   let root: ReturnType<typeof createRoot>;
   let current: AppSettingsContextValue;
   let seen: (string | null)[];
 
   beforeEach(() => {
-    Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", { value: true, configurable: true });
+    Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", {
+      value: true,
+      configurable: true,
+    });
     root = createRoot(document.createElement("div"));
     seen = [];
   });
   afterEach(() => {
     act(() => root.unmount());
     localStorage.clear();
-    delete (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT;
+    delete (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean })
+      .IS_REACT_ACT_ENVIRONMENT;
     vi.clearAllMocks();
   });
 
@@ -216,8 +332,15 @@ describe("the cached Realtime flag", () => {
     return null;
   }
   const open = () =>
-    act(async () => root.render(<AppSettingsProvider><Consumer /></AppSettingsProvider>));
-  const emit = (event: string, value: unknown) => act(async () => auth.emit(event, value));
+    act(async () =>
+      root.render(
+        <AppSettingsProvider>
+          <Consumer />
+        </AppSettingsProvider>,
+      ),
+    );
+  const emit = (event: string, value: unknown) =>
+    act(async () => auth.emit(event, value));
 
   it("is on from the first render after a reload, and stays on when sync agrees", async () => {
     api.syncUser.mockResolvedValueOnce(flags(true));
@@ -231,7 +354,10 @@ describe("the cached Realtime flag", () => {
     api.syncUser.mockResolvedValueOnce(flags(true));
     await open();
     expect(new Set(seen)).toEqual(new Set(["user"]));
-    expect(current).toMatchObject({ enableRealtimeView: true, realtimeUserId: "user" });
+    expect(current).toMatchObject({
+      enableRealtimeView: true,
+      realtimeUserId: "user",
+    });
   });
 
   it("survives a token refresh that can't get through", async () => {
@@ -239,7 +365,11 @@ describe("the cached Realtime flag", () => {
     auth.getSession.mockResolvedValue(NO_SESSION);
     await open();
     await emit("INITIAL_SESSION", null);
-    expect(current).toMatchObject({ user: null, enableRealtimeView: true, realtimeUserId: "user" });
+    expect(current).toMatchObject({
+      user: null,
+      enableRealtimeView: true,
+      realtimeUserId: "user",
+    });
     expect(current.enableGoogleMaps).toBe(false);
     expect(localStorage.getItem(KEY)).toBe("user");
     expect(rides.forgetRides).not.toHaveBeenCalled();
@@ -247,7 +377,10 @@ describe("the cached Realtime flag", () => {
     // Back online.
     await emit("TOKEN_REFRESHED", session("user"));
     expect(rides.wakeRides).toHaveBeenCalledWith("user");
-    expect(current).toMatchObject({ user: { id: "user" }, realtimeUserId: "user" });
+    expect(current).toMatchObject({
+      user: { id: "user" },
+      realtimeUserId: "user",
+    });
     expect(new Set(seen)).toEqual(new Set(["user"]));
   });
 
@@ -255,9 +388,14 @@ describe("the cached Realtime flag", () => {
     localStorage.setItem(KEY, "user");
     auth.getSession.mockResolvedValue({ data: { session: null }, error: null });
     await open();
-    expect(current).toMatchObject({ enableRealtimeView: false, realtimeUserId: null });
+    expect(current).toMatchObject({
+      enableRealtimeView: false,
+      realtimeUserId: null,
+    });
     expect(localStorage.getItem(KEY)).toBeNull();
-    expect(rides.forgetRides).toHaveBeenCalledWith("user", { keepUnsent: true });
+    expect(rides.forgetRides).toHaveBeenCalledWith("user", {
+      keepUnsent: true,
+    });
   });
 
   it("stays on when the sync itself fails", async () => {
@@ -271,7 +409,10 @@ describe("the cached Realtime flag", () => {
     localStorage.setItem(KEY, "user");
     api.syncUser.mockResolvedValueOnce(flags(false));
     await open();
-    expect(current).toMatchObject({ enableRealtimeView: false, realtimeUserId: null });
+    expect(current).toMatchObject({
+      enableRealtimeView: false,
+      realtimeUserId: null,
+    });
     expect(localStorage.getItem(KEY)).toBeNull();
   });
 
@@ -280,8 +421,13 @@ describe("the cached Realtime flag", () => {
     auth.getSession.mockResolvedValue(NO_SESSION);
     await open();
     await emit("SIGNED_OUT", null);
-    expect(current).toMatchObject({ enableRealtimeView: false, realtimeUserId: null });
-    expect(rides.forgetRides).toHaveBeenCalledWith("user", { keepUnsent: true });
+    expect(current).toMatchObject({
+      enableRealtimeView: false,
+      realtimeUserId: null,
+    });
+    expect(rides.forgetRides).toHaveBeenCalledWith("user", {
+      keepUnsent: true,
+    });
     expect(localStorage.getItem(KEY)).toBeNull();
   });
 
@@ -298,11 +444,21 @@ describe("the cached Realtime flag", () => {
     auth.getSession.mockResolvedValue(NO_SESSION);
     await open();
     let answer: (value: unknown) => void = () => {};
-    api.syncUser.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    api.syncUser.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
     await emit("SIGNED_IN", session("other"));
-    expect(current).toMatchObject({ enableRealtimeView: false, realtimeUserId: null });
+    expect(current).toMatchObject({
+      enableRealtimeView: false,
+      realtimeUserId: null,
+    });
     expect(localStorage.getItem(KEY)).toBeNull();
-    expect(rides.forgetRides).toHaveBeenCalledWith("user", { keepUnsent: true });
+    expect(rides.forgetRides).toHaveBeenCalledWith("user", {
+      keepUnsent: true,
+    });
     expect(current.flagsLoading).toBe(false);
     rides.wakeRides.mockClear();
     await act(async () => answer(flags(true)));
@@ -313,7 +469,12 @@ describe("the cached Realtime flag", () => {
 
   it("ignores a sync answer for a user who has since signed out", async () => {
     let answer: (value: unknown) => void = () => {};
-    api.syncUser.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    api.syncUser.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
     await open();
     await emit("SIGNED_OUT", null);
     await act(async () => answer(flags(true)));
@@ -323,11 +484,23 @@ describe("the cached Realtime flag", () => {
 
   it("says the flags are loading until the first sync answers or fails", async () => {
     let answer: (value: unknown) => void = () => {};
-    api.syncUser.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    api.syncUser.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
     await open();
-    expect(current).toMatchObject({ authLoading: false, flagsLoading: true, enableRealtimeView: false });
+    expect(current).toMatchObject({
+      authLoading: false,
+      flagsLoading: true,
+      enableRealtimeView: false,
+    });
     await act(async () => answer(flags(true)));
-    expect(current).toMatchObject({ flagsLoading: false, enableRealtimeView: true });
+    expect(current).toMatchObject({
+      flagsLoading: false,
+      enableRealtimeView: true,
+    });
     act(() => root.unmount());
 
     root = createRoot(document.createElement("div"));
@@ -355,7 +528,9 @@ describe("the cached Realtime flag", () => {
 
 describe("auth sync on load", () => {
   const FLAGS = {
-    enable_google_maps: true, enable_google_places: true, enable_google_geocoding: true,
+    enable_google_maps: true,
+    enable_google_places: true,
+    enable_google_geocoding: true,
   };
   const SESSION = SIGNED_IN.data.session;
   let current: AppSettingsContextValue | undefined;
@@ -366,10 +541,19 @@ describe("auth sync on load", () => {
   }
   const mount = () =>
     act(async () =>
-      root.render(<StrictMode><AppSettingsProvider><Consumer /></AppSettingsProvider></StrictMode>),
+      root.render(
+        <StrictMode>
+          <AppSettingsProvider>
+            <Consumer />
+          </AppSettingsProvider>
+        </StrictMode>,
+      ),
     );
   beforeEach(() => {
-    Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", { value: true, configurable: true });
+    Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", {
+      value: true,
+      configurable: true,
+    });
     vi.clearAllMocks();
     api.syncUser.mockResolvedValue({ flags: FLAGS });
     root = createRoot(document.createElement("div"));
@@ -378,7 +562,8 @@ describe("auth sync on load", () => {
     act(() => root.unmount());
     vi.useRealTimers();
     localStorage.clear();
-    delete (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT;
+    delete (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean })
+      .IS_REACT_ACT_ENVIRONMENT;
     vi.clearAllMocks();
   });
 
@@ -415,7 +600,12 @@ describe("auth sync on load", () => {
 
   it("drops an answer that comes after a sign-out", async () => {
     let answer: (res: unknown) => void = () => {};
-    api.syncUser.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    api.syncUser.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
     await mount();
     await act(async () => auth.emit("SIGNED_OUT", null));
     await act(async () => answer({ flags: FLAGS }));

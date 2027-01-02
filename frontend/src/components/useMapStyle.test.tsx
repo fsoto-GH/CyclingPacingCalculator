@@ -5,9 +5,14 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { MapTileLayerKey } from "../calculator/mapTileLayers";
 
 const settings = vi.hoisted(() => ({
-  current: {} as { enableGoogleMaps: boolean; userSettings: { defaultMapStyle?: string } },
+  current: {} as {
+    enableGoogleMaps: boolean;
+    userSettings: { defaultMapStyle?: string };
+  },
 }));
-vi.mock("../AppSettingsContext", () => ({ useAppSettings: () => settings.current }));
+vi.mock("../AppSettingsContext", () => ({
+  useAppSettings: () => settings.current,
+}));
 import { useMapStyle } from "./useMapStyle";
 
 let root: Root;

@@ -157,8 +157,14 @@ export function useSearchBarLayout(canvasRef: RefObject<HTMLElement | null>) {
     const c = canvas.getBoundingClientRect();
     const b = bar.getBoundingClientRect();
     return b.top - c.top < c.height / 2
-      ? { paddingTopLeft: [20, b.bottom - c.top + 10], paddingBottomRight: [20, 20] }
-      : { paddingTopLeft: [20, 20], paddingBottomRight: [20, c.bottom - b.top + 10] };
+      ? {
+          paddingTopLeft: [20, b.bottom - c.top + 10],
+          paddingBottomRight: [20, 20],
+        }
+      : {
+          paddingTopLeft: [20, 20],
+          paddingBottomRight: [20, c.bottom - b.top + 10],
+        };
   };
 
   /** Padding for fitting a search circle, clear of the bar. */

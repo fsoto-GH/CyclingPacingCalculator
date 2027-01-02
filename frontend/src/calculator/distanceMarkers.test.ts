@@ -27,7 +27,8 @@ function input(
 ): LayoutInput {
   const total = samples[samples.length - 1].km;
   const locate = (km: number) => {
-    const s = samples.find((p) => p.km >= km - 1e-9) ?? samples[samples.length - 1];
+    const s =
+      samples.find((p) => p.km >= km - 1e-9) ?? samples[samples.length - 1];
     return { lat: s.lat, lon: s.lon };
   };
   return {
@@ -75,12 +76,19 @@ describe("layoutDistanceMarkers", () => {
     const r = layoutDistanceMarkers(
       input(straightRoute(100), 30, { rangeStartKm: 42, rangeEndKm: 61 }),
     );
-    expect(r.labels.map((l) => l.label)).toEqual(["45 km", "50 km", "55 km", "60 km"]);
+    expect(r.labels.map((l) => l.label)).toEqual([
+      "45 km",
+      "50 km",
+      "55 km",
+      "60 km",
+    ]);
   });
 
   it("only places markers where the route is in view", () => {
     const r = layoutDistanceMarkers(
-      input(straightRoute(100), 30, { inView: (_la, lo) => lo >= 20 && lo <= 40 }),
+      input(straightRoute(100), 30, {
+        inView: (_la, lo) => lo >= 20 && lo <= 40,
+      }),
     );
     const kms = r.labels.map((l) => l.km);
     expect(Math.min(...kms)).toBeGreaterThanOrEqual(20);
@@ -145,7 +153,10 @@ describe("layoutDistanceMarkers", () => {
 describe("visibleRuns", () => {
   it("splits the route into separate in-view stretches", () => {
     const samples = straightRoute(10);
-    const runs = visibleRuns(samples, (_la, lo) => (lo > 2 && lo < 3) || lo > 8);
+    const runs = visibleRuns(
+      samples,
+      (_la, lo) => (lo > 2 && lo < 3) || lo > 8,
+    );
     expect(runs).toHaveLength(2);
     expect(runs[0][0]).toBeLessThanOrEqual(2.05);
     expect(runs[1][1]).toBeCloseTo(10);

@@ -48,7 +48,9 @@ export default function SearchAlongRouteModal({
       onClose={onClose}
     >
       <div className="legend-header">
-        <TitleWithHelp help="nearby-stops"><h2>Search Along Route</h2></TitleWithHelp>
+        <TitleWithHelp help="nearby-stops">
+          <h2>Search Along Route</h2>
+        </TitleWithHelp>
         <button className="legend-close" onClick={onClose} aria-label="Close">
           ✕
         </button>

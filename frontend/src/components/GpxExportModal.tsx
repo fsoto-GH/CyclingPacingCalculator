@@ -359,7 +359,9 @@ export default function GpxExportModal({
   return (
     <dialog ref={dialogRef} className="gpx-export-modal" onClose={onClose}>
       <div className="gpx-export-header">
-        <TitleWithHelp help="gpx-export"><h2>Export GPX Splits</h2></TitleWithHelp>
+        <TitleWithHelp help="gpx-export">
+          <h2>Export GPX Splits</h2>
+        </TitleWithHelp>
         <button
           className="legend-close"
           onClick={onClose}

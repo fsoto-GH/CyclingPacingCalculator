@@ -2,7 +2,10 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AppSettingsContext, type AppSettingsContextValue } from "../AppSettingsContext";
+import {
+  AppSettingsContext,
+  type AppSettingsContextValue,
+} from "../AppSettingsContext";
 import { CHAT_PREFIX, saveChat } from "../ai/chatStore";
 import { getKey, hasKey, setKey } from "../ai/keyStore";
 import { USER_SETTINGS_DEFAULTS, type UserSettings } from "../userSettings";
@@ -12,7 +15,10 @@ let host: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
-  Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", { value: true, configurable: true });
+  Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", {
+    value: true,
+    configurable: true,
+  });
   localStorage.clear();
   host = document.createElement("div");
   document.body.append(host);
@@ -27,7 +33,10 @@ afterEach(() => {
 
 const update = vi.fn(async () => {});
 
-function renderModal(enableAiAssistant: boolean, stored: Partial<UserSettings> = {}) {
+function renderModal(
+  enableAiAssistant: boolean,
+  stored: Partial<UserSettings> = {},
+) {
   update.mockClear();
   const context: AppSettingsContextValue = {
     enableServerFunctions: true,
@@ -44,16 +53,26 @@ function renderModal(enableAiAssistant: boolean, stored: Partial<UserSettings> =
     userSettings: { ...USER_SETTINGS_DEFAULTS, ...stored },
     updateUserSettings: update,
   };
-  act(() => root.render(
-    <AppSettingsContext.Provider value={context}>
-      <UserSettingsModal open onClose={() => {}} unitSystem="metric" initialTab="assistant" />
-    </AppSettingsContext.Provider>,
-  ));
+  act(() =>
+    root.render(
+      <AppSettingsContext.Provider value={context}>
+        <UserSettingsModal
+          open
+          onClose={() => {}}
+          unitSystem="metric"
+          initialTab="assistant"
+        />
+      </AppSettingsContext.Provider>,
+    ),
+  );
 }
 
-const selected = () => host.querySelector('[role="tab"][aria-selected="true"]')!.textContent;
+const selected = () =>
+  host.querySelector('[role="tab"][aria-selected="true"]')!.textContent;
 const button = (label: string) =>
-  [...host.querySelectorAll("button")].find((b) => b.textContent?.trim() === label)!;
+  [...host.querySelectorAll("button")].find(
+    (b) => b.textContent?.trim() === label,
+  )!;
 
 describe("Settings: Assistant tab", () => {
   it("is there only when the account has the assistant", () => {
@@ -68,7 +87,10 @@ describe("Settings: Assistant tab", () => {
     renderModal(true);
     const input = host.querySelector<HTMLInputElement>("#assistant-key")!;
     act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, " sk-ant-secretsecret-a1b2 ");
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )!.set!.call(input, " sk-ant-secretsecret-a1b2 ");
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
     act(() => button("Save key").click());
@@ -83,11 +105,17 @@ describe("Settings: Assistant tab", () => {
 
   it("clears the key and every saved chat", () => {
     setKey("sk-ant-secretsecret-a1b2", "alice");
-    saveChat("alice", "plan:1", { items: [{ kind: "user", text: "hi" }], history: [], cache: null });
+    saveChat("alice", "plan:1", {
+      items: [{ kind: "user", text: "hi" }],
+      history: [],
+      cache: null,
+    });
     renderModal(true);
     act(() => button("Clear key and chats").click());
     expect(getKey()).toBeNull();
-    expect(Object.keys(localStorage).filter((k) => k.startsWith(CHAT_PREFIX))).toEqual([]);
+    expect(
+      Object.keys(localStorage).filter((k) => k.startsWith(CHAT_PREFIX)),
+    ).toEqual([]);
     expect(host.querySelector("#assistant-key")).not.toBeNull();
   });
 
@@ -103,13 +131,17 @@ describe("Settings: Assistant tab", () => {
     pick("Haiku");
     pick("Medium");
     await act(async () => button("Save").click());
-    expect(update).toHaveBeenCalledWith(expect.objectContaining({ aiModel: "haiku", aiEffort: "medium" }));
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ aiModel: "haiku", aiEffort: "medium" }),
+    );
   });
 });
 
 describe("Settings: plan review limits", () => {
   const field = (label: string) => {
-    const found = [...host.querySelectorAll("label")].find((l) => l.textContent === label);
+    const found = [...host.querySelectorAll("label")].find(
+      (l) => l.textContent === label,
+    );
     return host.querySelector<HTMLInputElement>(`#${found?.htmlFor}`)!;
   };
   const note = () => field("No open stop: note after (h)");
@@ -118,11 +150,17 @@ describe("Settings: plan review limits", () => {
   const values = () => [note(), warn(), sleep()].map((i) => i.value);
   const fill = (input: HTMLInputElement, value: string) =>
     act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )!.set!.call(input, value);
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
   const save = () => act(async () => button("Save").click());
-  const errors = () => [...host.querySelectorAll("#usm-panel-assistant .field-error")].map((e) => e.textContent);
+  const errors = () =>
+    [...host.querySelectorAll("#usm-panel-assistant .field-error")].map(
+      (e) => e.textContent,
+    );
   const stored = { gapNoteHours: 2.5, gapWarnHours: 5, noSleepHours: 30 };
 
   it("shows the defaults, or what's stored", () => {
@@ -142,11 +180,17 @@ describe("Settings: plan review limits", () => {
     fill(warn(), "7,5");
     fill(sleep(), "20");
     await save();
-    expect(update).toHaveBeenCalledWith(expect.objectContaining({
-      reviewLimits: { gapNoteHours: 4.5, gapWarnHours: 7.5, noSleepHours: 20 },
-      aiModel: "haiku",
-      aiEffort: "medium",
-    }));
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reviewLimits: {
+          gapNoteHours: 4.5,
+          gapWarnHours: 7.5,
+          noSleepHours: 20,
+        },
+        aiModel: "haiku",
+        aiEffort: "medium",
+      }),
+    );
     expect(getKey()).toBe("sk-ant-secretsecret-a1b2");
   });
 
@@ -154,7 +198,9 @@ describe("Settings: plan review limits", () => {
     renderModal(true, { reviewLimits: stored });
     fill(host.querySelector<HTMLInputElement>("#usm-eta-open")!, "20");
     await save();
-    expect(update).toHaveBeenCalledWith(expect.objectContaining({ etaMarginOpen: 20, reviewLimits: stored }));
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ etaMarginOpen: 20, reviewLimits: stored }),
+    );
   });
 
   it("saves a blank limit as its default", async () => {
@@ -163,23 +209,29 @@ describe("Settings: plan review limits", () => {
     fill(sleep(), " ");
     expect(note().placeholder).toBe("3");
     await save();
-    expect(update).toHaveBeenCalledWith(expect.objectContaining({
-      reviewLimits: { gapNoteHours: 3, gapWarnHours: 5, noSleepHours: 24 },
-    }));
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reviewLimits: { gapNoteHours: 3, gapWarnHours: 5, noSleepHours: 24 },
+      }),
+    );
   });
 
-  it.each(["0.4", "49", "-3", "abc", "1.2.3"])("rejects %s and opens the tab holding it", async (bad) => {
-    renderModal(true);
-    fill(note(), bad);
-    act(() => host.querySelector<HTMLButtonElement>("#usm-tab-map")!.click());
-    await save();
-    expect(update).not.toHaveBeenCalled();
-    expect(selected()).toBe("Assistant");
-    expect(errors()).toEqual(["Must be between 0.5 and 48 hours"]);
-    expect(note().getAttribute("aria-invalid")).toBe("true");
-    expect(host.querySelector(".legend-footer .fnm-validation-error")?.textContent)
-      .toBe("The no-open-stop note must be between 0.5 and 48 hours.");
-  });
+  it.each(["0.4", "49", "-3", "abc", "1.2.3"])(
+    "rejects %s and opens the tab holding it",
+    async (bad) => {
+      renderModal(true);
+      fill(note(), bad);
+      act(() => host.querySelector<HTMLButtonElement>("#usm-tab-map")!.click());
+      await save();
+      expect(update).not.toHaveBeenCalled();
+      expect(selected()).toBe("Assistant");
+      expect(errors()).toEqual(["Must be between 0.5 and 48 hours"]);
+      expect(note().getAttribute("aria-invalid")).toBe("true");
+      expect(
+        host.querySelector(".legend-footer .fnm-validation-error")?.textContent,
+      ).toBe("The no-open-stop note must be between 0.5 and 48 hours.");
+    },
+  );
 
   it("has its own range for the time without sleep", async () => {
     renderModal(true);

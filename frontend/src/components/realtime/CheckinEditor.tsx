@@ -4,11 +4,7 @@ import {
   inferCheckinInstant,
   leftBeforeArriving,
 } from "../../calculator/realtimeRide";
-import type {
-  Checkin,
-  Checkins,
-  RideSnapshot,
-} from "../../realtime/types";
+import type { Checkin, Checkins, RideSnapshot } from "../../realtime/types";
 import { tzLocalStringToUtcIso } from "../../utils";
 import { localDate, localTime, zoneAbbr } from "./rideFormat";
 import RideDialog from "./RideDialog";
@@ -53,7 +49,11 @@ function draftIso(
     // The nearest to 12 hours ago is that one, but for a day that isn't 24 h.
     const last = [12, 36]
       .map((h) =>
-        inferCheckinInstant(d.time, tz, new Date(now - h * HOUR_MS).toISOString()),
+        inferCheckinInstant(
+          d.time,
+          tz,
+          new Date(now - h * HOUR_MS).toISOString(),
+        ),
       )
       .find((iso) => Date.parse(iso) <= now);
     // Not if that is before a time already logged.
@@ -125,7 +125,10 @@ export default function CheckinEditor({
   // A departure is expected the planned stop after the arrival being typed.
   const plannedStopMs =
     cp.plannedArrival && cp.plannedDeparture
-      ? Math.max(0, Date.parse(cp.plannedDeparture) - Date.parse(cp.plannedArrival))
+      ? Math.max(
+          0,
+          Date.parse(cp.plannedDeparture) - Date.parse(cp.plannedArrival),
+        )
       : 0;
   const expectedDeparture = arrivedAt
     ? new Date(Date.parse(arrivedAt) + plannedStopMs).toISOString()
@@ -160,7 +163,14 @@ export default function CheckinEditor({
     set: (d: Draft) => void,
   ) => {
     const problem = iso
-      ? checkinProblem(snapshot, { ...checkins, [idx]: draft }, idx, key, iso, Date.now())
+      ? checkinProblem(
+          snapshot,
+          { ...checkins, [idx]: draft },
+          idx,
+          key,
+          iso,
+          Date.now(),
+        )
       : null;
     const id = `ride-${key}`;
     const time =
@@ -199,7 +209,9 @@ export default function CheckinEditor({
                     : ""
               }
               disabled={!time}
-              onChange={(e) => set({ kind: "typed", time, date: e.target.value })}
+              onChange={(e) =>
+                set({ kind: "typed", time, date: e.target.value })
+              }
               // Left empty: back to the date worked out from the time.
               onBlur={() => {
                 if (value.kind === "typed" && value.date === "")
@@ -210,7 +222,9 @@ export default function CheckinEditor({
           <button
             type="button"
             className="ghost-btn"
-            onClick={() => set({ kind: "exact", iso: new Date().toISOString() })}
+            onClick={() =>
+              set({ kind: "exact", iso: new Date().toISOString() })
+            }
           >
             Now
           </button>
@@ -221,7 +235,10 @@ export default function CheckinEditor({
             id={`${id}-problem`}
             role="status"
           >
-            <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />{" "}
+            <i
+              className="fa-solid fa-triangle-exclamation"
+              aria-hidden="true"
+            />{" "}
             {problem}
           </p>
         )}
@@ -233,7 +250,14 @@ export default function CheckinEditor({
     <RideDialog title={cp.name} onClose={onClose}>
       <form onSubmit={submit}>
         {!isStart &&
-          field("arrivedAt", "Arrived", arrival, arrivedAt, expectedArrival, setArrival)}
+          field(
+            "arrivedAt",
+            "Arrived",
+            arrival,
+            arrivedAt,
+            expectedArrival,
+            setArrival,
+          )}
         {!isFinish &&
           field(
             "departedAt",

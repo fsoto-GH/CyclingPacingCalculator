@@ -68,7 +68,11 @@ const hours = (opens: string, closes: string): DayHoursEntry => ({
   closes,
 });
 const H24: DayHoursEntry = { mode: "24h", opens: "0:00", closes: "24:00" };
-const CLOSED: DayHoursEntry = { mode: "closed", opens: "0:00", closes: "24:00" };
+const CLOSED: DayHoursEntry = {
+  mode: "closed",
+  opens: "0:00",
+  closes: "24:00",
+};
 
 function daily(entry: DayHoursEntry, name = "Shop"): RideStop {
   return {
@@ -154,8 +158,20 @@ const run = (s: RideSnapshot, c: Record<number, Checkin>, now: string) =>
 const night = ride(
   cp("Start", 0, null, "Fri 07:00"),
   cp("Manitowoc", 160, "Fri 19:20", "Fri 19:40", at(H24)),
-  cp("Green Bay", 202, "Fri 22:35", "Fri 22:35", at(hours("06:00", "23:00"), "Kwik Trip")),
-  cp("Marinette", 254, "Sat 00:50", "Sat 00:50", at(hours("06:00", "01:00"), "BP")),
+  cp(
+    "Green Bay",
+    202,
+    "Fri 22:35",
+    "Fri 22:35",
+    at(hours("06:00", "23:00"), "Kwik Trip"),
+  ),
+  cp(
+    "Marinette",
+    254,
+    "Sat 00:50",
+    "Sat 00:50",
+    at(hours("06:00", "01:00"), "BP"),
+  ),
   cp("Escanaba", 312, "Sat 06:40", "Sat 06:40", at(H24, "Shell")),
   cp("Finish", 400, "Sat 13:00", null),
 );
@@ -168,7 +184,10 @@ function segment(overrides: Partial<SegmentForm>): SegmentForm {
   return { ...makeDefaultSegment(), ...overrides };
 }
 /** 20 mph with no down time: 3 minutes a mile. Starts Fri 06:00 in Chicago. */
-function course(segments: SegmentForm[], extra: Partial<CourseForm> = {}): CourseForm {
+function course(
+  segments: SegmentForm[],
+  extra: Partial<CourseForm> = {},
+): CourseForm {
   return {
     unitSystem: "imperial",
     mode: "distance",
@@ -225,7 +244,12 @@ describe("buildRideSnapshot", () => {
           distance: "10",
           differentTimezone: true,
           timezone: "America/Detroit",
-          rest_stop: { ...cloneRestStop(), enabled: true, name: "Dock Cafe", address: "Pier 1" },
+          rest_stop: {
+            ...cloneRestStop(),
+            enabled: true,
+            name: "Dock Cafe",
+            address: "Pier 1",
+          },
           intermediate_stop: {
             ...cloneIntermediateRestStop(),
             enabled: true,
@@ -255,9 +279,15 @@ describe("buildRideSnapshot", () => {
       ["transit", "Ferry", t("Fri 21:00"), t("Fri 22:00")],
       ["ride", "C", t("Fri 23:00"), null],
     ]);
-    expect(s.checkpoints.map((c) => c.adjustmentSec)).toEqual([0, 1800, 0, 0, 0]);
-    expect(s.checkpoints.map((c) => c.sleepSec)).toEqual([0, 0, 28800, 3600, 0]);
-    expect(s.checkpoints.map((c) => c.courseDistance)).toEqual([0, 40, 100, 110, 130]);
+    expect(s.checkpoints.map((c) => c.adjustmentSec)).toEqual([
+      0, 1800, 0, 0, 0,
+    ]);
+    expect(s.checkpoints.map((c) => c.sleepSec)).toEqual([
+      0, 0, 28800, 3600, 0,
+    ]);
+    expect(s.checkpoints.map((c) => c.courseDistance)).toEqual([
+      0, 40, 100, 110, 130,
+    ]);
     expect(s.checkpoints.map((c) => c.distance)).toEqual([0, 40, 60, 10, 20]);
     expect(s.checkpoints.map((c) => [c.segIdx, c.splitIdx])).toEqual([
       [null, null],
@@ -266,7 +296,13 @@ describe("buildRideSnapshot", () => {
       [1, 0],
       [2, 0],
     ]);
-    expect(s.checkpoints.map(hasPlannedStop)).toEqual([false, true, true, true, false]);
+    expect(s.checkpoints.map(hasPlannedStop)).toEqual([
+      false,
+      true,
+      true,
+      true,
+      false,
+    ]);
   });
 
   it("resolves time zones as the Race Sheet does", () => {
@@ -403,7 +439,10 @@ describe("buildRideSnapshot", () => {
     expect(c.distance).toBe(60);
     expect(c.courseDistance).toBe(100);
     expect(c.intermediateStop?.courseDistance).toBeCloseTo(60, 9);
-    expect(Date.parse(c.intermediateStop!.plannedEta!)).toBeCloseTo(ms("Fri 09:00"), -1);
+    expect(Date.parse(c.intermediateStop!.plannedEta!)).toBeCloseTo(
+      ms("Fri 09:00"),
+      -1,
+    );
   });
 
   it("uses the plan's own unit for a metric plan", () => {
@@ -418,7 +457,10 @@ describe("buildRideSnapshot", () => {
         segment({ name: "Prologue", splits: [split({ distance: "20" })] }),
         segment({
           name: "Main",
-          splits: [split({ distance: "20" }), split({ distance: "20", name: " Town " })],
+          splits: [
+            split({ distance: "20" }),
+            split({ distance: "20", name: " Town " }),
+          ],
         }),
       ]),
     );
@@ -437,13 +479,18 @@ describe("Mishigami example", () => {
   /** The bundled route, read without a DOM parser. */
   function loadTrack(): GpxTrackPoint[] {
     const xml = readFileSync(
-      new URL("../../public/examples/Mishigami-2025_Official.gpx", import.meta.url),
+      new URL(
+        "../../public/examples/Mishigami-2025_Official.gpx",
+        import.meta.url,
+      ),
       "utf8",
     );
     const rad = Math.PI / 180;
     const track: GpxTrackPoint[] = [];
     let cumDist = 0;
-    for (const [, lat, lon] of xml.matchAll(/<trkpt lat="([-\d.]+)" lon="([-\d.]+)"/g)) {
+    for (const [, lat, lon] of xml.matchAll(
+      /<trkpt lat="([-\d.]+)" lon="([-\d.]+)"/g,
+    )) {
       const p = { lat: Number(lat), lon: Number(lon) };
       const prev = track[track.length - 1];
       if (prev) {
@@ -459,7 +506,9 @@ describe("Mishigami example", () => {
     return track;
   }
   const track = loadTrack();
-  const markers = form.segments.map((s) => s.splits.map((x) => Number(x.distance)));
+  const markers = form.segments.map((s) =>
+    s.splits.map((x) => Number(x.distance)),
+  );
   let previous = 0;
   const profiles = computeAllProfiles(
     track,
@@ -501,7 +550,9 @@ describe("Mishigami example", () => {
     expect(last.lon).toBeCloseTo(end.lon, 2);
     expect(snapshot.checkpoints.every((c) => c.lat !== undefined)).toBe(true);
     // A plan without a route has no positions, rather than wrong ones.
-    expect(buildRideSnapshot(form, result, null, null).checkpoints[1]).not.toHaveProperty("lat");
+    expect(
+      buildRideSnapshot(form, result, null, null).checkpoints[1],
+    ).not.toHaveProperty("lat");
   });
 
   it("matches times worked out by hand from the plan's speeds", () => {
@@ -532,10 +583,9 @@ describe("Mishigami example", () => {
       else expect(c.plannedDeparture).toBeNull();
     });
     expect(snapshot.checkpoints[6].kind).toBe("transit");
-    expect(snapshot.checkpoints.filter(hasPlannedStop).map((c) => c.name)).toEqual([
-      "Blaney Park to St Ignace",
-      "Manistee to Beechwood",
-    ]);
+    expect(
+      snapshot.checkpoints.filter(hasPlannedStop).map((c) => c.name),
+    ).toEqual(["Blaney Park to St Ignace", "Manistee to Beechwood"]);
     expect(snapshot.checkpoints[5].sleepSec).toBe(36_000);
     expect(snapshot.checkpoints[9].adjustmentSec).toBe(1800);
   });
@@ -567,8 +617,8 @@ describe("Mishigami example", () => {
       lat: p.lat,
       lon: p.lon,
     };
-    const stop = buildRideSnapshot(edited, result, profiles, track).checkpoints[2]
-      .intermediateStop!;
+    const stop = buildRideSnapshot(edited, result, profiles, track)
+      .checkpoints[2].intermediateStop!;
     expect(stop.courseDistance).toBeCloseTo(p.cumDist / 1.60934, 3);
     expect(stop.timezone).toBe(CHI);
     // 1.15 h of elapsed time per 16.25 mi, from mile 114.3.
@@ -585,7 +635,10 @@ describe("Mishigami example", () => {
     const c: Record<number, Checkin> = {};
     snapshot.checkpoints.forEach((cp, i) => {
       if (i <= 4)
-        c[i] = { arrivedAt: cp.plannedArrival, departedAt: cp.plannedDeparture };
+        c[i] = {
+          arrivedAt: cp.plannedArrival,
+          departedAt: cp.plannedDeparture,
+        };
     });
     const s = computeRideStatus(
       snapshot,
@@ -611,7 +664,10 @@ describe("computeRideStatus: delay and later times", () => {
     cp("Start", 0, null, "Fri 07:00"),
     cp("A", 50, "Fri 10:00", "Fri 10:00"),
     cp("B", 100, "Fri 13:00", "Fri 13:30"),
-    cp("Ferry", 105, "Fri 14:05", "Fri 22:05", { kind: "transit", sleepSec: 28800 }),
+    cp("Ferry", 105, "Fri 14:05", "Fri 22:05", {
+      kind: "transit",
+      sleepSec: 28800,
+    }),
     cp("Finish", 150, "Sat 01:05", null),
   );
   const times = (s: ReturnType<typeof run>) =>
@@ -654,7 +710,11 @@ describe("computeRideStatus: delay and later times", () => {
   });
 
   it("shifts later times by the delay; sleep and transit keep their length", () => {
-    const s = run(plain, { 0: left("Fri 07:10"), 1: arrived("Fri 10:18") }, "Fri 10:20");
+    const s = run(
+      plain,
+      { 0: left("Fri 07:10"), 1: arrived("Fri 10:18") },
+      "Fri 10:20",
+    );
     expect(s).toMatchObject({
       phase: "riding",
       latestIdx: 1,
@@ -676,7 +736,13 @@ describe("computeRideStatus: delay and later times", () => {
       "upcoming",
       "upcoming",
     ]);
-    expect(s.checkpoints.map((c) => c.deltaSec)).toEqual([600, 1080, null, null, null]);
+    expect(s.checkpoints.map((c) => c.deltaSec)).toEqual([
+      600,
+      1080,
+      null,
+      null,
+      null,
+    ]);
   });
 
   it("works when ahead", () => {
@@ -699,7 +765,11 @@ describe("computeRideStatus: delay and later times", () => {
   });
 
   it("uses the furthest checkpoint logged and marks the gaps before it", () => {
-    const s = run(plain, { 0: left("Fri 07:00"), 2: arrived("Fri 13:40") }, "Fri 13:41");
+    const s = run(
+      plain,
+      { 0: left("Fri 07:00"), 2: arrived("Fri 13:40") },
+      "Fri 13:41",
+    );
     expect(s.latestIdx).toBe(2);
     expect(s.checkpoints[1]).toEqual({
       idx: 1,
@@ -743,10 +813,18 @@ describe("computeRideStatus: delay and later times", () => {
   });
 
   it("is stopped only where a stop is planned", () => {
-    expect(run(plain, { 2: arrived("Fri 13:00") }, "Fri 13:01").phase).toBe("stopped");
-    expect(run(plain, { 1: arrived("Fri 10:00") }, "Fri 10:01").phase).toBe("riding");
-    expect(run(plain, { 2: left("Fri 13:30") }, "Fri 13:31").phase).toBe("riding");
-    expect(run(plain, { 0: left("Fri 07:00") }, "Fri 07:01").phase).toBe("riding");
+    expect(run(plain, { 2: arrived("Fri 13:00") }, "Fri 13:01").phase).toBe(
+      "stopped",
+    );
+    expect(run(plain, { 1: arrived("Fri 10:00") }, "Fri 10:01").phase).toBe(
+      "riding",
+    );
+    expect(run(plain, { 2: left("Fri 13:30") }, "Fri 13:31").phase).toBe(
+      "riding",
+    );
+    expect(run(plain, { 0: left("Fri 07:00") }, "Fri 07:01").phase).toBe(
+      "riding",
+    );
   });
 
   it("staying past the planned departure doesn't move later times", () => {
@@ -771,7 +849,11 @@ describe("computeRideStatus: delay and later times", () => {
   });
 
   it("is finished once the finish is logged", () => {
-    const s = run(plain, { 1: arrived("Fri 10:00"), 4: arrived("Sat 00:45") }, "Sun 12:00");
+    const s = run(
+      plain,
+      { 1: arrived("Fri 10:00"), 4: arrived("Sat 00:45") },
+      "Sun 12:00",
+    );
     expect(s).toMatchObject({
       phase: "arrived",
       latestIdx: 4,
@@ -824,7 +906,8 @@ describe("timeAdvice", () => {
   const advice = (s: RideSnapshot, c: Record<number, Checkin>, now: string) =>
     timeAdvice(s, run(s, c, now), ms(now));
   /** Riding on from A, logged at `text`. */
-  const fromA = (s: RideSnapshot, text: string) => advice(s, { 1: left(text) }, "Fri 10:40");
+  const fromA = (s: RideSnapshot, text: string) =>
+    advice(s, { 1: left(text) }, "Fri 10:40");
   const B = (minutes: number) => ({ idx: 2, minutes });
   const C = (minutes: number) => ({ idx: 3, minutes });
 
@@ -867,7 +950,9 @@ describe("timeAdvice", () => {
       ifLeavingNow: false,
       stops: [C(20)],
     });
-    const gone = { 2: { arrivedAt: t("Fri 13:06"), departedAt: t("Fri 13:16") } };
+    const gone = {
+      2: { arrivedAt: t("Fri 13:06"), departedAt: t("Fri 13:16") },
+    };
     expect(advice(s, gone, "Fri 13:17")).toEqual({
       behindMin: 6,
       ifLeavingNow: false,
@@ -878,7 +963,10 @@ describe("timeAdvice", () => {
   it("adds the time stayed too long, as if leaving now", () => {
     const s = plan(30, 20);
     const c = { 2: arrived("Fri 13:18") };
-    expect(advice(s, c, "Fri 13:48")).toMatchObject({ behindMin: 18, ifLeavingNow: false });
+    expect(advice(s, c, "Fri 13:48")).toMatchObject({
+      behindMin: 18,
+      ifLeavingNow: false,
+    });
     // Planned to leave at 13:30.
     expect(advice(s, c, "Fri 13:58")).toEqual({
       behindMin: 28,
@@ -888,7 +976,10 @@ describe("timeAdvice", () => {
     // On time or ahead on arrival, the stay alone can put them behind.
     const early = { 2: arrived("Fri 12:50") };
     expect(advice(s, early, "Fri 13:35")).toBeNull();
-    expect(advice(s, early, "Fri 13:36")).toMatchObject({ behindMin: 6, ifLeavingNow: true });
+    expect(advice(s, early, "Fri 13:36")).toMatchObject({
+      behindMin: 6,
+      ifLeavingNow: true,
+    });
   });
 
   it("never cuts into planned sleep", () => {
@@ -951,8 +1042,10 @@ describe("stopStatusAt", () => {
       spareSec: 420,
     });
     expect(
-      stopStatusAt(day, t("Fri 21:40"), CHI, { etaMarginOpen: 15, etaMarginClose: 30 })
-        .state,
+      stopStatusAt(day, t("Fri 21:40"), CHI, {
+        etaMarginOpen: 15,
+        etaMarginClose: 30,
+      }).state,
     ).toBe("closing-soon");
   });
 
@@ -960,13 +1053,19 @@ describe("stopStatusAt", () => {
     const near = (time: string, etaMarginOpen: number) =>
       stopStatusAt(day, t(time), CHI, { etaMarginOpen, etaMarginClose: 7 });
     expect(near("Fri 05:44", 15).nearOpen).toBe(false);
-    expect(near("Fri 05:45", 15)).toMatchObject({ state: "not-open-yet", nearOpen: true });
+    expect(near("Fri 05:45", 15)).toMatchObject({
+      state: "not-open-yet",
+      nearOpen: true,
+    });
     expect(near("Fri 06:15:40", 15)).toMatchObject({
       state: "open",
       nearOpen: true,
       opensAt: t("Fri 06:00"),
     });
-    expect(near("Fri 06:16", 15)).toMatchObject({ nearOpen: false, opensAt: null });
+    expect(near("Fri 06:16", 15)).toMatchObject({
+      nearOpen: false,
+      opensAt: null,
+    });
     expect(near("Fri 05:15", 45).nearOpen).toBe(true);
     expect(near("Fri 05:59", 0).nearOpen).toBe(false);
   });
@@ -1032,7 +1131,9 @@ describe("stopStatusAt", () => {
         state: "open",
         closesAt: t("Sun 00:00"),
       });
-    expect(status(daily(hours("06:00", "24:00")), t("Fri 23:55"))).toMatchObject({
+    expect(
+      status(daily(hours("06:00", "24:00")), t("Fri 23:55")),
+    ).toMatchObject({
       state: "closing-soon",
       closesAt: t("Sat 00:00"),
     });
@@ -1111,7 +1212,10 @@ describe("stopStatusAt", () => {
   });
 
   it("never opens", () => {
-    for (const s of [daily(CLOSED), weekly(Array.from({ length: 7 }, () => CLOSED))])
+    for (const s of [
+      daily(CLOSED),
+      weekly(Array.from({ length: 7 }, () => CLOSED)),
+    ])
       expect(status(s, t("Fri 12:00"))).toMatchObject({
         state: "closed",
         closedForSec: null,
@@ -1128,11 +1232,15 @@ describe("stopStatusAt", () => {
       ),
     );
     Object.keys(DAY).forEach((name, i) =>
-      expect(status(s, t(`${name} 07:00`)).closesAt).toBe(t(`${name} ${10 + i}:00`)),
+      expect(status(s, t(`${name} 07:00`)).closesAt).toBe(
+        t(`${name} ${10 + i}:00`),
+      ),
     );
     expect(
-      status({ ...s, sameHoursEveryDay: true, allDays: hours("06:00", "20:00") }, t("Mon 07:00"))
-        .closesAt,
+      status(
+        { ...s, sameHoursEveryDay: true, allDays: hours("06:00", "20:00") },
+        t("Mon 07:00"),
+      ).closesAt,
     ).toBe(t("Mon 20:00"));
   });
 
@@ -1199,7 +1307,10 @@ describe("closed stops ahead", () => {
       changedByDelay: true,
       eta: t("Sat 01:08"),
     });
-    expect(escanaba.stop).toMatchObject({ state: "open", changedByDelay: false });
+    expect(escanaba.stop).toMatchObject({
+      state: "open",
+      changedByDelay: false,
+    });
     // Green Bay to Escanaba: 110 mi, 22:35 to 6:40.
     expect(s.warning).toMatchObject({
       kind: "stock-up",
@@ -1226,7 +1337,11 @@ describe("closed stops ahead", () => {
       stockUpAt: {
         checkpointIdx: 2,
         // Judged on being there now, not on the arrival.
-        evaluation: { eta: t("Fri 22:54"), state: "closing-soon", spareSec: 360 },
+        evaluation: {
+          eta: t("Fri 22:54"),
+          state: "closing-soon",
+          spareSec: 360,
+        },
       },
       closed: [{ checkpointIdx: 3 }],
       nextOpen: { checkpointIdx: 4 },
@@ -1236,7 +1351,10 @@ describe("closed stops ahead", () => {
 
   it("stops saying it once the stop the rider is at has closed", () => {
     const s = run(night, { 2: arrived("Fri 22:53") }, "Fri 23:01");
-    expect(s.checkpoints[2].stop).toMatchObject({ state: "closed", closedForSec: 60 });
+    expect(s.checkpoints[2].stop).toMatchObject({
+      state: "closed",
+      closedForSec: 60,
+    });
     expect(s.warning).toMatchObject({
       kind: "next-closed",
       stockUpAt: null,
@@ -1271,7 +1389,9 @@ describe("closed stops ahead", () => {
       distance: 100,
     });
     // Leaving is final.
-    expect(run(s, { 1: left("Fri 10:20") }, "Fri 10:21").warning?.kind).toBe("next-closed");
+    expect(run(s, { 1: left("Fri 10:20") }, "Fri 10:21").warning?.kind).toBe(
+      "next-closed",
+    );
   });
 
   it("while stopped at a planned stop, stays 'here' until a departure", () => {
@@ -1300,7 +1420,9 @@ describe("closed stops ahead", () => {
     );
     const w = run(s, { 1: arrived("Fri 19:30") }, "Fri 19:31").warning!;
     expect(w.stockUpAt?.checkpointIdx).toBe(2);
-    expect(w.closed.map((c) => [c.checkpointIdx, c.evaluation.changedByDelay])).toEqual([
+    expect(
+      w.closed.map((c) => [c.checkpointIdx, c.evaluation.changedByDelay]),
+    ).toEqual([
       [3, false],
       [4, true],
       [5, true],
@@ -1318,14 +1440,16 @@ describe("closed stops ahead", () => {
       // The hotel at the finish isn't somewhere to stock up for the ride.
       cp("Finish", 150, "Sat 01:00", null, at(H24)),
     );
-    expect(run(s, { 0: left("Fri 07:20") }, "Fri 07:21").warning).toMatchObject({
-      kind: "stock-up",
-      stockUpAt: { checkpointIdx: 1 },
-      closed: [{ checkpointIdx: 2 }],
-      nextOpen: null,
-      distance: 100,
-      durationSec: 6 * 3600,
-    });
+    expect(run(s, { 0: left("Fri 07:20") }, "Fri 07:21").warning).toMatchObject(
+      {
+        kind: "stock-up",
+        stockUpAt: { checkpointIdx: 1 },
+        closed: [{ checkpointIdx: 2 }],
+        nextOpen: null,
+        distance: 100,
+        durationSec: 6 * 3600,
+      },
+    );
   });
 
   it("next stop closed, and none open before it", () => {
@@ -1335,15 +1459,17 @@ describe("closed stops ahead", () => {
       cp("B", 92, "Sat 01:00", "Sat 01:00", at(H24)),
       cp("Finish", 150, "Sat 05:00", null),
     );
-    expect(run(s, { 0: left("Fri 19:15") }, "Fri 20:00").warning).toMatchObject({
-      kind: "next-closed",
-      stockUpAt: null,
-      closed: [{ checkpointIdx: 1 }],
-      nextOpen: { checkpointIdx: 2 },
-      // From the start, the last known point.
-      distance: 92,
-      durationSec: 6 * 3600,
-    });
+    expect(run(s, { 0: left("Fri 19:15") }, "Fri 20:00").warning).toMatchObject(
+      {
+        kind: "next-closed",
+        stockUpAt: null,
+        closed: [{ checkpointIdx: 1 }],
+        nextOpen: { checkpointIdx: 2 },
+        // From the start, the last known point.
+        distance: 92,
+        durationSec: 6 * 3600,
+      },
+    );
   });
 
   it("a closed stop on plan too isn't news", () => {
@@ -1408,7 +1534,10 @@ describe("closed stops ahead", () => {
       etaMarginOpen: 30,
       etaMarginClose: 7,
     });
-    expect(at30.checkpoints[1].stop).toMatchObject({ state: "closed", opensInSec: 1500 });
+    expect(at30.checkpoints[1].stop).toMatchObject({
+      state: "closed",
+      opensInSec: 1500,
+    });
     expect(at30.warning).toBeNull();
     expect(run(s, c, "Fri 22:21").warning?.kind).toBe("next-closed");
   });
@@ -1425,18 +1554,27 @@ describe("closed stops ahead", () => {
     const r = run(s, c, "Fri 23:50");
     expect(r).toMatchObject({ phase: "stopped", delaySec: 0, overdue: false });
     expect(r.checkpoints[2].arrival).toBe(t("Sat 00:50"));
-    expect(r.checkpoints[2].stop).toMatchObject({ state: "open", changedByDelay: false });
+    expect(r.checkpoints[2].stop).toMatchObject({
+      state: "open",
+      changedByDelay: false,
+    });
     // 1 h 55 min from B: 1:45.
     expect(r.warning).toMatchObject({
       kind: "stock-up",
       atStockUpNow: true,
       assumesLeavingNow: true,
-      closed: [{ checkpointIdx: 2, evaluation: { eta: t("Sat 01:45"), closedForSec: 900 } }],
+      closed: [
+        {
+          checkpointIdx: 2,
+          evaluation: { eta: t("Sat 01:45"), closedForSec: 900 },
+        },
+      ],
       nextOpen: null,
     });
-    expect(run(night, { 1: arrived("Fri 19:38") }, "Fri 19:39").warning?.assumesLeavingNow).toBe(
-      false,
-    );
+    expect(
+      run(night, { 1: arrived("Fri 19:38") }, "Fri 19:39").warning
+        ?.assumesLeavingNow,
+    ).toBe(false);
   });
 
   it("no longer takes the rider to be at a stop once the next is overdue", () => {
@@ -1481,7 +1619,9 @@ describe("closed stops ahead", () => {
         i === 2 ? { ...c, plannedDeparture: t("Sat 05:00") } : c,
       ),
     );
-    expect(run(quick, { 0: left("Fri 12:18") }, "Fri 12:19").warning).toMatchObject({
+    expect(
+      run(quick, { 0: left("Fri 12:18") }, "Fri 12:19").warning,
+    ).toMatchObject({
       stockUpAt: { checkpointIdx: 1 },
       closed: [{ checkpointIdx: 2 }],
     });
@@ -1498,7 +1638,9 @@ describe("closed stops ahead", () => {
         cp("Finish", 250, "Sat 07:00", null),
       );
     // B was shut by 22:20: C, closed on plan, now matters.
-    expect(run(s(), { 2: left("Fri 22:20") }, "Fri 22:21").warning).toMatchObject({
+    expect(
+      run(s(), { 2: left("Fri 22:20") }, "Fri 22:21").warning,
+    ).toMatchObject({
       kind: "next-closed",
       closed: [{ checkpointIdx: 3, evaluation: { changedByDelay: false } }],
       nextOpen: { checkpointIdx: 4 },
@@ -1537,7 +1679,10 @@ describe("closed stops ahead", () => {
       cp("Finish", 200, "Sat 12:00", null),
     );
     const r = run(s, { 0: left("Fri 23:30") }, "Fri 23:31");
-    expect(r.checkpoints[1].stop).toMatchObject({ state: "open", changedByDelay: false });
+    expect(r.checkpoints[1].stop).toMatchObject({
+      state: "open",
+      changedByDelay: false,
+    });
   });
 
   it("counts affected stops beyond the warning, and only warns about the next gap", () => {
@@ -1568,11 +1713,13 @@ describe("closed stops ahead", () => {
       cp("D", 200, "Fri 19:50", "Fri 19:50", at(hours("06:00", "20:00"))),
       cp("Finish", 300, "Sat 02:00", null),
     );
-    expect(run(s, { 0: left("Fri 07:20") }, "Fri 07:21").warning).toMatchObject({
-      stockUpAt: { checkpointIdx: 3 },
-      closed: [{ checkpointIdx: 4 }],
-      nextOpen: null,
-    });
+    expect(run(s, { 0: left("Fri 07:20") }, "Fri 07:21").warning).toMatchObject(
+      {
+        stockUpAt: { checkpointIdx: 3 },
+        closed: [{ checkpointIdx: 4 }],
+        nextOpen: null,
+      },
+    );
   });
 
   it("when the next stop's time has passed unlogged, later stops are judged from now", () => {
@@ -1586,7 +1733,10 @@ describe("closed stops ahead", () => {
     expect(run(s, c, "Fri 12:00").warning).toBeNull();
     const r = run(s, c, "Fri 12:40");
     expect(r).toMatchObject({ overdue: true, delaySec: 0, pace: "on-time" });
-    expect(r.checkpoints[2].stop).toMatchObject({ state: "closed", closedForSec: 600 });
+    expect(r.checkpoints[2].stop).toMatchObject({
+      state: "closed",
+      closedForSec: 600,
+    });
     expect(r.warning).toMatchObject({
       kind: "stock-up",
       stockUpAt: { checkpointIdx: 1 },
@@ -1608,7 +1758,11 @@ describe("intermediate stops", () => {
   const late = { 0: left("Fri 07:20") };
 
   it("an open one inside the gap ends it", () => {
-    const w = run(base(via("Gas", 120, "Fri 23:50", H24)), late, "Fri 07:21").warning;
+    const w = run(
+      base(via("Gas", 120, "Fri 23:50", H24)),
+      late,
+      "Fri 07:21",
+    ).warning;
     expect(w).toMatchObject({
       stockUpAt: { checkpointIdx: 1 },
       nextOpen: { checkpointIdx: 3, where: "intermediate", name: "Gas" },
@@ -1624,16 +1778,29 @@ describe("intermediate stops", () => {
         ...via("Farm shop", 30, "Fri 09:00", H24),
         ...at(hours("06:00", "10:10")),
       }),
-      cp("B", 100, "Fri 13:00", "Fri 13:00", via("Kiosk", 80, "Fri 12:00", hours("08:00", "12:05"))),
+      cp(
+        "B",
+        100,
+        "Fri 13:00",
+        "Fri 13:00",
+        via("Kiosk", 80, "Fri 12:00", hours("08:00", "12:05")),
+      ),
       cp("Finish", 150, "Fri 16:00", null),
     );
     const w = run(s, late, "Fri 07:21").warning!;
-    expect(w.stockUpAt).toMatchObject({ where: "intermediate", name: "Farm shop" });
+    expect(w.stockUpAt).toMatchObject({
+      where: "intermediate",
+      name: "Farm shop",
+    });
     expect(w.closed.map((c) => [c.checkpointIdx, c.where])).toEqual([
       [1, "checkpoint"],
       [2, "intermediate"],
     ]);
-    expect(w).toMatchObject({ nextOpen: null, distance: 120, durationSec: 7 * 3600 });
+    expect(w).toMatchObject({
+      nextOpen: null,
+      distance: 120,
+      durationSec: 7 * 3600,
+    });
   });
 
   it("one that can't be placed is unknown and never counts as open", () => {
@@ -1644,7 +1811,10 @@ describe("intermediate stops", () => {
       changedByDelay: false,
       eta: null,
     });
-    expect(r.warning?.nextOpen).toMatchObject({ checkpointIdx: 3, where: "checkpoint" });
+    expect(r.warning?.nextOpen).toMatchObject({
+      checkpointIdx: 3,
+      where: "checkpoint",
+    });
   });
 
   it("drops out once its time has passed, with ten minutes' grace or 15% of the time since the last log", () => {
@@ -1663,7 +1833,10 @@ describe("intermediate stops", () => {
     const after = run(s, late, "Fri 09:42");
     expect(after.checkpoints[1].intermediateStop).toBeNull();
     expect(after.checkpoints[1].arrival).toBe(t("Fri 10:20"));
-    expect(after.warning).toMatchObject({ kind: "next-closed", nextOpen: null });
+    expect(after.warning).toMatchObject({
+      kind: "next-closed",
+      nextOpen: null,
+    });
     // Soon after a log the grace is 10 minutes.
     const short = ride(
       cp("Start", 0, null, "Fri 07:00"),
@@ -1682,7 +1855,9 @@ describe("intermediate stops", () => {
       cp("A", 50, "Fri 10:00", null, via("Kiosk", 49, "Fri 09:58", H24)),
     );
     const c = { 0: left("Fri 07:00") };
-    expect(run(s, c, "Fri 10:00").checkpoints[1].intermediateStop?.state).toBe("open");
+    expect(run(s, c, "Fri 10:00").checkpoints[1].intermediateStop?.state).toBe(
+      "open",
+    );
     expect(run(s, c, "Fri 10:01").checkpoints[1].intermediateStop).toBeNull();
   });
 
@@ -1690,7 +1865,13 @@ describe("intermediate stops", () => {
     const s = ride(
       cp("Start", 0, null, "Fri 07:00"),
       cp("A", 50, "Fri 10:00", "Fri 10:30"),
-      cp("B", 100, "Fri 13:30", "Fri 13:30", via("Kiosk", 55, "Fri 10:50", H24)),
+      cp(
+        "B",
+        100,
+        "Fri 13:30",
+        "Fri 13:30",
+        via("Kiosk", 55, "Fri 10:50", H24),
+      ),
       cp("Finish", 150, "Fri 16:00", null),
     );
     const r = run(s, { 1: arrived("Fri 10:00") }, "Fri 11:30");
@@ -1735,20 +1916,28 @@ describe("intermediate stops", () => {
 
 describe("inferCheckinInstant", () => {
   it("picks the date nearest the expected time, across midnight", () => {
-    expect(inferCheckinInstant("00:20", CHI, t("Fri 23:50"))).toBe(t("Sat 00:20"));
-    expect(inferCheckinInstant("23:40", CHI, t("Sat 00:10"))).toBe(t("Fri 23:40"));
-    expect(inferCheckinInstant("9:05", CHI, t("Fri 08:00"))).toBe(t("Fri 09:05"));
-    expect(inferCheckinInstant("18:00", CHI, t("Sat 05:00"))).toBe(t("Fri 18:00"));
+    expect(inferCheckinInstant("00:20", CHI, t("Fri 23:50"))).toBe(
+      t("Sat 00:20"),
+    );
+    expect(inferCheckinInstant("23:40", CHI, t("Sat 00:10"))).toBe(
+      t("Fri 23:40"),
+    );
+    expect(inferCheckinInstant("9:05", CHI, t("Fri 08:00"))).toBe(
+      t("Fri 09:05"),
+    );
+    expect(inferCheckinInstant("18:00", CHI, t("Sat 05:00"))).toBe(
+      t("Fri 18:00"),
+    );
   });
 
   it("reads the time in the checkpoint's zone", () => {
     // 23:50 in Chicago is already 0:50 on Saturday in Detroit.
-    expect(inferCheckinInstant("00:55", "America/Detroit", t("Fri 23:50"))).toBe(
-      t("Sat 00:55", -4),
-    );
-    expect(inferCheckinInstant("01:00", "Pacific/Auckland", t("Fri 08:00"))).toBe(
-      "2026-07-10T13:00:00.000Z",
-    );
+    expect(
+      inferCheckinInstant("00:55", "America/Detroit", t("Fri 23:50")),
+    ).toBe(t("Sat 00:55", -4));
+    expect(
+      inferCheckinInstant("01:00", "Pacific/Auckland", t("Fri 08:00")),
+    ).toBe("2026-07-10T13:00:00.000Z");
   });
 
   it("is right around the clock changes", () => {
@@ -1770,8 +1959,12 @@ describe("inferCheckinInstant", () => {
   });
 
   it("refuses text that isn't a time", () => {
-    expect(() => inferCheckinInstant("", CHI, t("Fri 08:00"))).toThrow(RangeError);
-    expect(() => inferCheckinInstant("9:75", CHI, t("Fri 08:00"))).toThrow(RangeError);
+    expect(() => inferCheckinInstant("", CHI, t("Fri 08:00"))).toThrow(
+      RangeError,
+    );
+    expect(() => inferCheckinInstant("9:75", CHI, t("Fri 08:00"))).toThrow(
+      RangeError,
+    );
   });
 });
 
@@ -1794,8 +1987,12 @@ describe("checkinProblem", () => {
   });
 
   it("warns about the future", () => {
-    expect(problem({}, 5, "arrivedAt", "Sat 08:01")).toBe("This time is in the future.");
-    expect(checkinProblem(night, {}, 5, "arrivedAt", t("Sat 08:00:30"), now)).toBeNull();
+    expect(problem({}, 5, "arrivedAt", "Sat 08:01")).toBe(
+      "This time is in the future.",
+    );
+    expect(
+      checkinProblem(night, {}, 5, "arrivedAt", t("Sat 08:00:30"), now),
+    ).toBeNull();
   });
 
   it("warns about a time before the previous one logged", () => {
@@ -1810,18 +2007,18 @@ describe("checkinProblem", () => {
     expect(problem(logged, 2, "departedAt", "Sat 01:30")).toMatch(
       /^This is after the time logged at Marinette \(1:08\sAM\)\.$/,
     );
-    expect(problem({ 1: left("Fri 19:55") }, 2, "arrivedAt", "Thu 22:53")).toMatch(
-      /Manitowoc \(Fri 7:55\sPM\)/,
-    );
+    expect(
+      problem({ 1: left("Fri 19:55") }, 2, "arrivedAt", "Thu 22:53"),
+    ).toMatch(/Manitowoc \(Fri 7:55\sPM\)/);
   });
 
   it("warns about leaving before arriving, from either field", () => {
-    expect(problem({ 2: arrived("Fri 22:53") }, 2, "departedAt", "Fri 22:40")).toMatch(
-      /^This is before you arrived here \(10:53\sPM\)\.$/,
-    );
-    expect(problem({ 2: left("Fri 22:53") }, 2, "arrivedAt", "Fri 23:10")).toMatch(
-      /^This is after you left here \(10:53\sPM\)\.$/,
-    );
+    expect(
+      problem({ 2: arrived("Fri 22:53") }, 2, "departedAt", "Fri 22:40"),
+    ).toMatch(/^This is before you arrived here \(10:53\sPM\)\.$/);
+    expect(
+      problem({ 2: left("Fri 22:53") }, 2, "arrivedAt", "Fri 23:10"),
+    ).toMatch(/^This is after you left here \(10:53\sPM\)\.$/);
   });
 
   it("warns about a time it can't read", () => {
@@ -1835,7 +2032,8 @@ describe("random rides", () => {
   // Repeatable pseudo-random numbers.
   let seed = 20260710;
   const rand = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
-  const int = (lo: number, hi: number) => lo + Math.floor(rand() * (hi - lo + 1));
+  const int = (lo: number, hi: number) =>
+    lo + Math.floor(rand() * (hi - lo + 1));
   const chance = (p: number) => rand() < p;
   const hhmm = (min: number) =>
     `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
@@ -1869,10 +2067,13 @@ describe("random rides", () => {
     return h * 60 + m;
   };
   function isOpen(stop: RideStop, at: number, tz: string): boolean {
-    const [, name, h, m] = /(\w{3}).*?(\d\d):(\d\d)/.exec(clocks.get(tz)!.format(at))!;
+    const [, name, h, m] = /(\w{3}).*?(\d\d):(\d\d)/.exec(
+      clocks.get(tz)!.format(at),
+    )!;
     const today = WEEK.indexOf(name);
     const minute = Number(h) * 60 + Number(m);
-    const on = (d: number) => (stop.sameHoursEveryDay ? stop.allDays : stop.perDay[d]);
+    const on = (d: number) =>
+      stop.sameHoursEveryDay ? stop.allDays : stop.perDay[d];
     const covers = (e: DayHoursEntry, at: number) => {
       if (e.mode === "closed") return false;
       const from = e.mode === "24h" ? 0 : mins(e.opens);
@@ -1880,10 +2081,21 @@ describe("random rides", () => {
       if (to <= from) to += 1440;
       return at >= from && at < to;
     };
-    return covers(on(today), minute) || covers(on((today + 6) % 7), minute + 1440);
+    return (
+      covers(on(today), minute) || covers(on((today + 6) % 7), minute + 1440)
+    );
   }
-  function usable(stop: RideStop, eta: number, leave: number, tz: string): boolean {
-    for (let at = eta; at <= eta + margins.etaMarginOpen * MIN || at < leave; at += MIN)
+  function usable(
+    stop: RideStop,
+    eta: number,
+    leave: number,
+    tz: string,
+  ): boolean {
+    for (
+      let at = eta;
+      at <= eta + margins.etaMarginOpen * MIN || at < leave;
+      at += MIN
+    )
       if (isOpen(stop, at, tz)) return true;
     return false;
   }
@@ -1898,7 +2110,8 @@ describe("random rides", () => {
           const from = at;
           if (i) at += int(30, 400) * MIN;
           const arrival = at;
-          if (i && chance(0.5)) at += (chance(0.3) ? int(200, 600) : int(5, 60)) * MIN;
+          if (i && chance(0.5))
+            at += (chance(0.3) ? int(200, 600) : int(5, 60)) * MIN;
           return {
             ...cp(`P${i}`, i * 50, null, null),
             kind: i ? "ride" : "start",
@@ -1911,7 +2124,9 @@ describe("random rides", () => {
                 ? {
                     ...place(),
                     courseDistance: i * 50 - 25,
-                    plannedEta: iso(from + int(0, (arrival - from) / MIN) * MIN),
+                    plannedEta: iso(
+                      from + int(0, (arrival - from) / MIN) * MIN,
+                    ),
                     timezone: zone(),
                   }
                 : null,
@@ -1919,7 +2134,8 @@ describe("random rides", () => {
         }),
       );
       const c: Record<number, Checkin> = {};
-      let now = Date.parse(s.checkpoints[0].plannedDeparture!) + int(-60, 60) * MIN;
+      let now =
+        Date.parse(s.checkpoints[0].plannedDeparture!) + int(-60, 60) * MIN;
       const latest = int(-1, count - 2);
       if (latest >= 0) {
         const planned = s.checkpoints[latest];
@@ -1969,9 +2185,10 @@ describe("random rides", () => {
               Date.parse(point.plannedArrival!);
         const stop = via ? point.intermediateStop! : point.stop!;
         const tz = via ? point.intermediateStop!.timezone : point.timezone;
-        expect(usable(stop, eta, leave, tz), `ride ${n}, checkpoint ${i} ${where}`).toBe(
-          !w.closed.includes(ref!),
-        );
+        expect(
+          usable(stop, eta, leave, tz),
+          `ride ${n}, checkpoint ${i} ${where}`,
+        ).toBe(!w.closed.includes(ref!));
       }
     }
     // The check means little if these never came up.
@@ -1995,7 +2212,9 @@ describe("a long ride", () => {
           stop: i ? daily(hours("06:00", "22:00")) : null,
           intermediateStop: i
             ? {
-                ...weekly(Array.from({ length: 7 }, () => hours("18:00", "02:00"))),
+                ...weekly(
+                  Array.from({ length: 7 }, () => hours("18:00", "02:00")),
+                ),
                 courseDistance: i * 15 - 7,
                 plannedEta: eta,
                 timezone: CHI,
@@ -2004,7 +2223,12 @@ describe("a long ride", () => {
         };
       }),
     );
-    const c = { 0: { arrivedAt: null, departedAt: new Date(start + 30 * MIN).toISOString() } };
+    const c = {
+      0: {
+        arrivedAt: null,
+        departedAt: new Date(start + 30 * MIN).toISOString(),
+      },
+    };
     computeRideStatus(big, c, start + 31 * MIN, margins);
     const RealFormat = Intl.DateTimeFormat;
     let built = 0;

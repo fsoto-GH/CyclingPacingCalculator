@@ -1,4 +1,13 @@
-import { lazy, Suspense, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  lazy,
+  Suspense,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { AmenityContext } from "../amenityContext";
 import { useAppSettings } from "../AppSettingsContext";
 import { AMENITY_LIST } from "../calculator/nearbyStops";
@@ -46,42 +55,163 @@ type NutritionField = {
   optional?: boolean;
 };
 
-const NUTRITION_GROUPS: { title: string; hint?: string; sweatLog?: boolean; fields: NutritionField[] }[] = [
+const NUTRITION_GROUPS: {
+  title: string;
+  hint?: string;
+  sweatLog?: boolean;
+  fields: NutritionField[];
+}[] = [
   {
     title: "Hourly targets",
     hint: "Starting rates for every hour of a new plan; change any hour in the planner. Leave fluid or sodium blank to fill it from your sweat test.",
     fields: [
-      { key: "targetCarbsGph", label: "Carbs (g/h)", description: "Blank starts at 0.", min: 0, step: "any", optional: true },
-      { key: "targetSodiumMgph", label: "Sodium (mg/h)", description: "Blank uses the sweat test, else 0.", min: 0, step: "any", optional: true },
-      { key: "targetFluidMlph", label: "Fluid (ml/h)", description: "Blank uses the sweat test, else 0.", min: 0, step: "any", optional: true },
+      {
+        key: "targetCarbsGph",
+        label: "Carbs (g/h)",
+        description: "Blank starts at 0.",
+        min: 0,
+        step: "any",
+        optional: true,
+      },
+      {
+        key: "targetSodiumMgph",
+        label: "Sodium (mg/h)",
+        description: "Blank uses the sweat test, else 0.",
+        min: 0,
+        step: "any",
+        optional: true,
+      },
+      {
+        key: "targetFluidMlph",
+        label: "Fluid (ml/h)",
+        description: "Blank uses the sweat test, else 0.",
+        min: 0,
+        step: "any",
+        optional: true,
+      },
     ],
   },
   {
     title: "Sweat test",
     sweatLog: true,
     fields: [
-      { key: "sweatRateLph", label: "Sweat rate (L/h)", description: "Fluid lost per hour. Typed in, it replaces your sweat log; blank uses the log.", min: 0, step: "any", optional: true },
-      { key: "allowedDeficitL", label: "Allowed fluid deficit (L)", description: "Fluid loss allowed in each split, spread over its hours; a ride with several splits allows it in every one. Blank means no deficit.", min: 0, step: "any", optional: true },
-      { key: "sweatSodiumMgL", label: "Sweat sodium (mg/L)", description: "Sodium per litre of sweat. Blank uses the average of logged tests that have it.", min: 0, step: "any", optional: true },
-      { key: "sodiumSharePct", label: "Sodium replaced (%)", description: "Share of sweat sodium that filled sodium targets put back; 100 replaces all of it.", min: 0, max: 100, step: 5 },
-      { key: "sweatPlanTempC", label: "Planning temperature (°C)", description: "Temperature new plans read your sweat log at. Blank uses your tests' average.", min: -30, max: 55, step: 0.5, optional: true },
-      { key: "sweatHeatSlopeLphPerC", label: "Heat sensitivity (L/h per °C)", description: "Blank lets the log work it out from tests at least 5 °C apart; until then the rate stays flat.", min: 0, max: 0.2, step: 0.005, optional: true },
-      { key: "sweatLogHalfLifeDays", label: "Recency half-life (days)", description: "A test this many days old counts half as much. Blank counts every test equally.", min: 1, max: 730, step: 1, optional: true },
+      {
+        key: "sweatRateLph",
+        label: "Sweat rate (L/h)",
+        description:
+          "Fluid lost per hour. Typed in, it replaces your sweat log; blank uses the log.",
+        min: 0,
+        step: "any",
+        optional: true,
+      },
+      {
+        key: "allowedDeficitL",
+        label: "Allowed fluid deficit (L)",
+        description:
+          "Fluid loss allowed in each split, spread over its hours; a ride with several splits allows it in every one. Blank means no deficit.",
+        min: 0,
+        step: "any",
+        optional: true,
+      },
+      {
+        key: "sweatSodiumMgL",
+        label: "Sweat sodium (mg/L)",
+        description:
+          "Sodium per litre of sweat. Blank uses the average of logged tests that have it.",
+        min: 0,
+        step: "any",
+        optional: true,
+      },
+      {
+        key: "sodiumSharePct",
+        label: "Sodium replaced (%)",
+        description:
+          "Share of sweat sodium that filled sodium targets put back; 100 replaces all of it.",
+        min: 0,
+        max: 100,
+        step: 5,
+      },
+      {
+        key: "sweatPlanTempC",
+        label: "Planning temperature (°C)",
+        description:
+          "Temperature new plans read your sweat log at. Blank uses your tests' average.",
+        min: -30,
+        max: 55,
+        step: 0.5,
+        optional: true,
+      },
+      {
+        key: "sweatHeatSlopeLphPerC",
+        label: "Heat sensitivity (L/h per °C)",
+        description:
+          "Blank lets the log work it out from tests at least 5 °C apart; until then the rate stays flat.",
+        min: 0,
+        max: 0.2,
+        step: 0.005,
+        optional: true,
+      },
+      {
+        key: "sweatLogHalfLifeDays",
+        label: "Recency half-life (days)",
+        description:
+          "A test this many days old counts half as much. Blank counts every test equally.",
+        min: 1,
+        max: 730,
+        step: 1,
+        optional: true,
+      },
     ],
   },
   {
     title: "Schedule",
     fields: [
-      { key: "sipCadenceMin", label: "Sip cadence (min)", description: "Time between scheduled drink sips.", min: 1, max: 60, step: 1 },
-      { key: "solidOffsetMin", label: "Solid offset (min)", description: "Time after a sip to schedule a gel or chew; must be less than the cadence.", min: 0.01, step: "any" },
-      { key: "minSolidGapMin", label: "Minimum solid gap (min)", description: "Minimum time between gels and chews. Item-specific rules may require longer.", min: 0, max: 180, step: "any" },
+      {
+        key: "sipCadenceMin",
+        label: "Sip cadence (min)",
+        description: "Time between scheduled drink sips.",
+        min: 1,
+        max: 60,
+        step: 1,
+      },
+      {
+        key: "solidOffsetMin",
+        label: "Solid offset (min)",
+        description:
+          "Time after a sip to schedule a gel or chew; must be less than the cadence.",
+        min: 0.01,
+        step: "any",
+      },
+      {
+        key: "minSolidGapMin",
+        label: "Minimum solid gap (min)",
+        description:
+          "Minimum time between gels and chews. Item-specific rules may require longer.",
+        min: 0,
+        max: 180,
+        step: "any",
+      },
     ],
   },
   {
     title: "Absorption limits",
     fields: [
-      { key: "concentrationCapPct", label: "Concentration cap (%)", description: "Maximum rolling carbohydrate-to-fluid concentration.", min: 5, max: 30, step: 0.5 },
-      { key: "rollingWindowMin", label: "Rolling window (min)", description: "Time window used to calculate concentration.", min: 10, max: 240, step: 10 },
+      {
+        key: "concentrationCapPct",
+        label: "Concentration cap (%)",
+        description: "Maximum rolling carbohydrate-to-fluid concentration.",
+        min: 5,
+        max: 30,
+        step: 0.5,
+      },
+      {
+        key: "rollingWindowMin",
+        label: "Rolling window (min)",
+        description: "Time window used to calculate concentration.",
+        min: 10,
+        max: 240,
+        step: 10,
+      },
     ],
   },
 ];
@@ -91,46 +221,133 @@ const NUTRITION_GROUPS: { title: string; hint?: string; sweatLog?: boolean; fiel
  * temperature and heat sensitivity in °F instead. These convert the two
  * draft fields between the stored and the shown units.
  */
-function convertDraftText(text: string, convert: (n: number) => number, places: number): string {
+function convertDraftText(
+  text: string,
+  convert: (n: number) => number,
+  places: number,
+): string {
   if (text.trim() === "" || !Number.isFinite(Number(text))) return text;
-  return String(Math.round(convert(Number(text)) * 10 ** places) / 10 ** places);
+  return String(
+    Math.round(convert(Number(text)) * 10 ** places) / 10 ** places,
+  );
 }
 
-function shownNutritionDraft(draft: NutritionSettingsDraft, imperial: boolean): NutritionSettingsDraft {
+function shownNutritionDraft(
+  draft: NutritionSettingsDraft,
+  imperial: boolean,
+): NutritionSettingsDraft {
   if (!imperial) return draft;
   return {
     ...draft,
     sweatPlanTempC: convertDraftText(draft.sweatPlanTempC, cToF, 1),
-    sweatHeatSlopeLphPerC: convertDraftText(draft.sweatHeatSlopeLphPerC, (perC) => perC * 5 / 9, 4),
+    sweatHeatSlopeLphPerC: convertDraftText(
+      draft.sweatHeatSlopeLphPerC,
+      (perC) => (perC * 5) / 9,
+      4,
+    ),
   };
 }
 
-function storedNutritionDraft(draft: NutritionSettingsDraft, imperial: boolean): NutritionSettingsDraft {
+function storedNutritionDraft(
+  draft: NutritionSettingsDraft,
+  imperial: boolean,
+): NutritionSettingsDraft {
   if (!imperial) return draft;
   return {
     ...draft,
     sweatPlanTempC: convertDraftText(draft.sweatPlanTempC, fToC, 2),
-    sweatHeatSlopeLphPerC: convertDraftText(draft.sweatHeatSlopeLphPerC, (perF) => perF * 9 / 5, 5),
+    sweatHeatSlopeLphPerC: convertDraftText(
+      draft.sweatHeatSlopeLphPerC,
+      (perF) => (perF * 9) / 5,
+      5,
+    ),
   };
 }
 
 /** Labels and help for the two temperature fields on an imperial course. */
-const IMPERIAL_FIELD_TEXT: Partial<Record<keyof NutritionSettingsDraft, Pick<NutritionField, "label" | "description" | "min" | "max" | "step">>> = {
-  sweatPlanTempC: { label: "Planning temperature (°F)", description: "Temperature new plans read your sweat log at. Blank uses your tests' average.", min: -22, max: 131, step: 1 },
-  sweatHeatSlopeLphPerC: { label: "Heat sensitivity (L/h per °F)", description: "Blank lets the log work it out from tests at least 9 °F apart; until then the rate stays flat.", min: 0, max: 0.11, step: 0.0025 },
+const IMPERIAL_FIELD_TEXT: Partial<
+  Record<
+    keyof NutritionSettingsDraft,
+    Pick<NutritionField, "label" | "description" | "min" | "max" | "step">
+  >
+> = {
+  sweatPlanTempC: {
+    label: "Planning temperature (°F)",
+    description:
+      "Temperature new plans read your sweat log at. Blank uses your tests' average.",
+    min: -22,
+    max: 131,
+    step: 1,
+  },
+  sweatHeatSlopeLphPerC: {
+    label: "Heat sensitivity (L/h per °F)",
+    description:
+      "Blank lets the log work it out from tests at least 9 °F apart; until then the rate stays flat.",
+    min: 0,
+    max: 0.11,
+    step: 0.0025,
+  },
 };
 
 // ── Tabs ─────────────────────────────────────────────────────────────────────
 
-export type SettingsTab = "stops" | "map" | "raceSheet" | "fueling" | "sweat" | "assistant";
+export type SettingsTab =
+  | "stops"
+  | "map"
+  | "raceSheet"
+  | "fueling"
+  | "sweat"
+  | "assistant";
 
-const ALL_TABS: { id: SettingsTab; label: string; icon: string; hint: string; help: string }[] = [
-  { id: "stops", label: "Rest stops", icon: "fa-store", hint: "How rest stops are found along the course, and when their ETA badges warn you.", help: "nearby-stops" },
-  { id: "map", label: "Map", icon: "fa-map", hint: "Applied as the starting map style for all map views.", help: "course-map" },
-  { id: "raceSheet", label: "Race Sheet", icon: "fa-file-alt", hint: "Which climbs count, and what each split's course cues list.", help: "course-cues" },
-  { id: "fueling", label: "Fueling", icon: "fa-bottle-water", hint: "Defaults for new fueling plans. Plans you already made keep their own values.", help: "nutrition-settings" },
-  { id: "sweat", label: "Sweat", icon: "fa-droplet", hint: "Your sweat test and sweat log set the fluid and sodium that new plans start from.", help: "sweat-log" },
-  { id: "assistant", label: "Assistant", icon: "fa-comments", hint: "Your API key, how much thinking (and money) each answer takes, and when plan reviews speak up.", help: "ai-assistant-models" },
+const ALL_TABS: {
+  id: SettingsTab;
+  label: string;
+  icon: string;
+  hint: string;
+  help: string;
+}[] = [
+  {
+    id: "stops",
+    label: "Rest stops",
+    icon: "fa-store",
+    hint: "How rest stops are found along the course, and when their ETA badges warn you.",
+    help: "nearby-stops",
+  },
+  {
+    id: "map",
+    label: "Map",
+    icon: "fa-map",
+    hint: "Applied as the starting map style for all map views.",
+    help: "course-map",
+  },
+  {
+    id: "raceSheet",
+    label: "Race Sheet",
+    icon: "fa-file-alt",
+    hint: "Which climbs count, and what each split's course cues list.",
+    help: "course-cues",
+  },
+  {
+    id: "fueling",
+    label: "Fueling",
+    icon: "fa-bottle-water",
+    hint: "Defaults for new fueling plans. Plans you already made keep their own values.",
+    help: "nutrition-settings",
+  },
+  {
+    id: "sweat",
+    label: "Sweat",
+    icon: "fa-droplet",
+    hint: "Your sweat test and sweat log set the fluid and sodium that new plans start from.",
+    help: "sweat-log",
+  },
+  {
+    id: "assistant",
+    label: "Assistant",
+    icon: "fa-comments",
+    hint: "Your API key, how much thinking (and money) each answer takes, and when plan reviews speak up.",
+    help: "ai-assistant-models",
+  },
 ];
 
 // ── Course cue cut-off (stored in km, typed in the course unit) ─────────────
@@ -158,7 +375,9 @@ function parseCueMin(text: string, unitSystem: UnitSystem): number | null {
   const km = unitSystem === "imperial" ? v * KM_PER_MI : v;
   const [lo, hi] = CUE_UNPAVED_MIN_KM_RANGE;
   // The shown bounds are rounded, so allow a hair either side.
-  return km >= lo - 0.02 && km <= hi + 0.02 ? Math.min(hi, Math.max(lo, km)) : null;
+  return km >= lo - 0.02 && km <= hi + 0.02
+    ? Math.min(hi, Math.max(lo, km))
+    : null;
 }
 
 // ── Plan review limits (hours; blank = the default) ─────────────────────────
@@ -169,7 +388,9 @@ const REVIEW_LIMIT_NAMES: Record<keyof ReviewLimits, string> = {
   noSleepHours: "no-sleep warning",
 };
 
-function reviewLimitsDraft(limits: ReviewLimits = REVIEW_LIMIT_DEFAULTS): ReviewLimitsDraft {
+function reviewLimitsDraft(
+  limits: ReviewLimits = REVIEW_LIMIT_DEFAULTS,
+): ReviewLimitsDraft {
   return {
     gapNoteHours: String(limits.gapNoteHours),
     gapWarnHours: String(limits.gapWarnHours),
@@ -193,7 +414,11 @@ function parseReviewLimits(draft: ReviewLimitsDraft): {
     if (n >= lo && n <= hi) limits[key] = n;
     else errors[key] = `Must be between ${lo} and ${hi} hours`;
   }
-  if (!errors.gapNoteHours && !errors.gapWarnHours && limits.gapWarnHours <= limits.gapNoteHours) {
+  if (
+    !errors.gapNoteHours &&
+    !errors.gapWarnHours &&
+    limits.gapWarnHours <= limits.gapNoteHours
+  ) {
     errors.gapWarnHours = `Must be more than the note's ${limits.gapNoteHours} hours`;
   }
   return { limits, errors };
@@ -201,7 +426,11 @@ function parseReviewLimits(draft: ReviewLimitsDraft): {
 
 /** The tab holding the field a nutrition error is about. */
 function nutritionErrorTab(error: string): SettingsTab {
-  return /^(Sweat rate|Sodium replaced|Planning temperature|Heat sensitivity|Recency)/.test(error) ? "sweat" : "fueling";
+  return /^(Sweat rate|Sodium replaced|Planning temperature|Heat sensitivity|Recency)/.test(
+    error,
+  )
+    ? "sweat"
+    : "fueling";
 }
 
 // ── Radius helpers (mirrored from FindNearbyModal) ───────────────────────────
@@ -263,12 +492,8 @@ export default function UserSettingsModal({
     enableGooglePlaces,
     enableAiAssistant,
   } = useAppSettings();
-  const {
-    selectedTypes,
-    radiusM,
-    setSelectedTypes,
-    setRadiusM,
-  } = useContext(AmenityContext);
+  const { selectedTypes, radiusM, setSelectedTypes, setRadiusM } =
+    useContext(AmenityContext);
 
   const dialogRef = useRef<HTMLDialogElement>(null);
 
@@ -305,14 +530,19 @@ export default function UserSettingsModal({
   const [validationError, setValidationError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [nutritionDraft, setNutritionDraft] = useState(() =>
-    shownNutritionDraft(nutritionSettingsDraft(userSettings.nutrition), unitSystem === "imperial"),
+    shownNutritionDraft(
+      nutritionSettingsDraft(userSettings.nutrition),
+      unitSystem === "imperial",
+    ),
   );
 
   // The tab shown; kept across opens, since the dialog stays mounted.
   const [chosenTab, setTab] = useState<SettingsTab>("stops");
   // The Assistant tab needs the account flag, which can go away.
   const showAssistant = enableAiAssistant && user != null;
-  const SETTINGS_TABS = ALL_TABS.filter((t) => t.id !== "assistant" || showAssistant);
+  const SETTINGS_TABS = ALL_TABS.filter(
+    (t) => t.id !== "assistant" || showAssistant,
+  );
   const tab = chosenTab === "assistant" && !showAssistant ? "stops" : chosenTab;
   const [aiChoice, setAiChoice] = useState({
     model: userSettings.aiModel ?? DEFAULT_MODEL,
@@ -322,7 +552,9 @@ export default function UserSettingsModal({
     reviewLimitsDraft(userSettings.reviewLimits),
   );
   const review = parseReviewLimits(reviewDraft);
-  const tabRefs = useRef<Partial<Record<SettingsTab, HTMLButtonElement | null>>>({});
+  const tabRefs = useRef<
+    Partial<Record<SettingsTab, HTMLButtonElement | null>>
+  >({});
   const bodyRef = useRef<HTMLDivElement>(null);
   const [sweatLogOpen, setSweatLogOpen] = useState(false);
 
@@ -331,7 +563,12 @@ export default function UserSettingsModal({
     if (!open) return;
     setEtaOpen(String(userSettings.etaMarginOpen));
     setEtaClose(String(userSettings.etaMarginClose));
-    setNutritionDraft(shownNutritionDraft(nutritionSettingsDraft(userSettings.nutrition), unitSystem === "imperial"));
+    setNutritionDraft(
+      shownNutritionDraft(
+        nutritionSettingsDraft(userSettings.nutrition),
+        unitSystem === "imperial",
+      ),
+    );
     setSliderIndex(closestStepIndex(radiusM, steps));
     setCueMin(cueMinDraft(userSettings.cueUnpavedMinKm, unitSystem));
     setClimbMinCat(userSettings.climbMinCat ?? DEFAULT_CLIMB_MIN_CAT);
@@ -368,9 +605,12 @@ export default function UserSettingsModal({
 
   // On a phone the tabs scroll sideways: keep the chosen one in view.
   useEffect(() => {
-    if (open) tabRefs.current[tab]?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    if (open)
+      tabRefs.current[tab]?.scrollIntoView?.({
+        block: "nearest",
+        inline: "nearest",
+      });
   }, [open, tab]);
-
 
   function handleSelectAll() {
     const allSelected = AMENITY_LIST.every((t) => selectedTypes.has(t));
@@ -426,16 +666,18 @@ export default function UserSettingsModal({
       return;
     }
 
-    const nutrition = parseNutritionSettings(storedNutritionDraft(nutritionDraft, unitSystem === "imperial"));
+    const nutrition = parseNutritionSettings(
+      storedNutritionDraft(nutritionDraft, unitSystem === "imperial"),
+    );
     if (nutrition.error) {
       setTab(nutritionErrorTab(nutrition.error));
       setValidationError(nutrition.error);
       return;
     }
 
-    const badLimit = (Object.keys(REVIEW_LIMIT_NAMES) as (keyof ReviewLimits)[]).find(
-      (key) => review.errors[key],
-    );
+    const badLimit = (
+      Object.keys(REVIEW_LIMIT_NAMES) as (keyof ReviewLimits)[]
+    ).find((key) => review.errors[key]);
     if (showAssistant && badLimit) {
       setTab("assistant");
       setValidationError(
@@ -461,13 +703,19 @@ export default function UserSettingsModal({
         climbSteepPct: steepOn ? steepN : null,
         nutrition: nutrition.settings,
         ...(showAssistant
-          ? { aiModel: aiChoice.model, aiEffort: aiChoice.effort, reviewLimits: review.limits }
+          ? {
+              aiModel: aiChoice.model,
+              aiEffort: aiChoice.effort,
+              reviewLimits: review.limits,
+            }
           : {}),
       });
       onClose();
     } catch (error) {
       console.error("[user_settings] upsert failed:", error);
-      setValidationError("Could not sync settings to your account. Check your connection and try again.");
+      setValidationError(
+        "Could not sync settings to your account. Check your connection and try again.",
+      );
     } finally {
       setSaving(false);
     }
@@ -475,22 +723,28 @@ export default function UserSettingsModal({
 
   const currentRadiusM = steps[sliderIndex];
   // The fit settings as typed so far, so the log reflects them before Save.
-  const draftNutrition = parseNutritionSettings(storedNutritionDraft(nutritionDraft, unitSystem === "imperial")).settings
-    ?? userSettings.nutrition;
+  const draftNutrition =
+    parseNutritionSettings(
+      storedNutritionDraft(nutritionDraft, unitSystem === "imperial"),
+    ).settings ?? userSettings.nutrition;
   const sweatTests = userSettings.sweatTests ?? [];
   const sweat = planSweat(draftNutrition, sweatTests);
   const imperial = unitSystem === "imperial";
   let sweatSummary: string;
   if (!sweatTests.length) sweatSummary = "No sweat tests logged yet.";
-  else if (sweat.rateSource === "settings") sweatSummary = `${sweatTests.length} test${sweatTests.length === 1 ? "" : "s"} logged; the sweat rate below replaces them.`;
-  else if (sweat.rateLph == null) sweatSummary = `${sweatTests.length} test${sweatTests.length === 1 ? "" : "s"} logged, none in use.`;
+  else if (sweat.rateSource === "settings")
+    sweatSummary = `${sweatTests.length} test${sweatTests.length === 1 ? "" : "s"} logged; the sweat rate below replaces them.`;
+  else if (sweat.rateLph == null)
+    sweatSummary = `${sweatTests.length} test${sweatTests.length === 1 ? "" : "s"} logged, none in use.`;
   else {
     const at = sweat.atTempC ?? 0;
     sweatSummary = `${sweatTests.length} test${sweatTests.length === 1 ? "" : "s"} logged. New plans use ${sweat.rateLph.toFixed(2)} L/h at ${Math.round(imperial ? cToF(at) : at)} ${imperial ? "°F" : "°C"}.`;
   }
 
   const renderNutritionField = (baseField: NutritionField) => {
-    const field = imperial ? { ...baseField, ...IMPERIAL_FIELD_TEXT[baseField.key] } : baseField;
+    const field = imperial
+      ? { ...baseField, ...IMPERIAL_FIELD_TEXT[baseField.key] }
+      : baseField;
     const id = `usm-nutrition-${field.key}`;
     return (
       <div className="field" key={field.key}>
@@ -504,10 +758,12 @@ export default function UserSettingsModal({
           value={nutritionDraft[field.key]}
           placeholder={field.optional ? "Not set" : undefined}
           aria-describedby={`${id}-help`}
-          onChange={(e) => setNutritionDraft((prev) => ({
-            ...prev,
-            [field.key]: e.target.value,
-          }))}
+          onChange={(e) =>
+            setNutritionDraft((prev) => ({
+              ...prev,
+              [field.key]: e.target.value,
+            }))
+          }
         />
         <p className="nutrition-setting-description" id={`${id}-help`}>
           {field.description}
@@ -585,12 +841,10 @@ export default function UserSettingsModal({
             </button>
           </div>
           <StopTypeChecks
-          selected={selectedTypes}
-          onChange={setSelectedTypes}
-          googlePlaces={enableGooglePlaces}
-        />
-
-
+            selected={selectedTypes}
+            onChange={setSelectedTypes}
+            googlePlaces={enableGooglePlaces}
+          />
         </section>
         <section className="nutrition-settings-group" aria-label="ETA margins">
           <h4 className="nutrition-settings-heading">ETA margins</h4>
@@ -663,94 +917,96 @@ export default function UserSettingsModal({
           value={mapStyle}
           onChange={(e) => setMapStyle(e.target.value as MapTileLayerKey)}
         >
-          {(Object.keys(MAP_TILE_LAYERS) as MapTileLayerKey[]).map(
-            (key) => {
-              const isGoogle = GOOGLE_TILE_LAYER_KEYS.has(key);
-              if (isGoogle && !enableGoogleMaps) return null;
-              return (
-                <option key={key} value={key}>
-                  {MAP_TILE_LAYERS[key].label}
-                </option>
-              );
-            },
-          )}
+          {(Object.keys(MAP_TILE_LAYERS) as MapTileLayerKey[]).map((key) => {
+            const isGoogle = GOOGLE_TILE_LAYER_KEYS.has(key);
+            if (isGoogle && !enableGoogleMaps) return null;
+            return (
+              <option key={key} value={key}>
+                {MAP_TILE_LAYERS[key].label}
+              </option>
+            );
+          })}
         </select>
       </div>
     ),
     raceSheet: (
       <>
-      <section className="nutrition-settings-group" aria-label="Climbs">
-        <h4 className="nutrition-settings-heading">Climbs</h4>
-        <p className="nutrition-setting-description">
-          Climbs average at least 3% over at least 0.5 km (0.3 mi). Their
-          category comes from length × grade, as on Strava. Listed climbs are
-          counted in split and segment headers and shown in the course cues.
-        </p>
-        <div className="field">
-          <label htmlFor="usm-climb-min-cat">Show climbs from</label>
-          <select
-            id="usm-climb-min-cat"
-            value={climbMinCat}
-            onChange={(e) => setClimbMinCat(e.target.value as ClimbMinCat)}
-          >
-            <option value="all">All climbs</option>
-            <option value="4">Cat 4 and harder</option>
-            <option value="3">Cat 3 and harder</option>
-            <option value="2">Cat 2 and harder</option>
-          </select>
-        </div>
-        <div className="field">
-          <label className="usm-check">
+        <section className="nutrition-settings-group" aria-label="Climbs">
+          <h4 className="nutrition-settings-heading">Climbs</h4>
+          <p className="nutrition-setting-description">
+            Climbs average at least 3% over at least 0.5 km (0.3 mi). Their
+            category comes from length × grade, as on Strava. Listed climbs are
+            counted in split and segment headers and shown in the course cues.
+          </p>
+          <div className="field">
+            <label htmlFor="usm-climb-min-cat">Show climbs from</label>
+            <select
+              id="usm-climb-min-cat"
+              value={climbMinCat}
+              onChange={(e) => setClimbMinCat(e.target.value as ClimbMinCat)}
+            >
+              <option value="all">All climbs</option>
+              <option value="4">Cat 4 and harder</option>
+              <option value="3">Cat 3 and harder</option>
+              <option value="2">Cat 2 and harder</option>
+            </select>
+          </div>
+          <div className="field">
+            <label className="usm-check">
+              <input
+                id="usm-climb-steep-on"
+                type="checkbox"
+                checked={steepOn}
+                disabled={climbMinCat === "all"}
+                onChange={(e) => setSteepOn(e.target.checked)}
+              />{" "}
+              Also list shorter climbs with a pitch of at least
+            </label>
             <input
-              id="usm-climb-steep-on"
-              type="checkbox"
-              checked={steepOn}
-              disabled={climbMinCat === "all"}
-              onChange={(e) => setSteepOn(e.target.checked)}
-            />{" "}
-            Also list shorter climbs with a pitch of at least
-          </label>
-          <input
-            id="usm-climb-steep-pct"
-            type="number"
-            min={CLIMB_STEEP_PCT_RANGE[0]}
-            max={CLIMB_STEEP_PCT_RANGE[1]}
-            step={1}
-            value={steepPct}
-            disabled={!steepOn || climbMinCat === "all"}
-            aria-label="Steep pitch grade (%)"
-            aria-describedby="usm-climb-steep-help"
-            onChange={(e) => setSteepPct(e.target.value)}
-          />
-          <p className="nutrition-setting-description" id="usm-climb-steep-help">
-            Grade (%) over the steepest 100 m. Catches short walls that score
-            below the category, such as a 0.5 mi climb that hits 15%. Lower it
-            if 8% already feels steep to you.
-          </p>
-        </div>
-      </section>
-      <section className="nutrition-settings-group" aria-label="Course cues">
-        <h4 className="nutrition-settings-heading">Course cues</h4>
-        <div className="field">
-          <label htmlFor="usm-cue-min">
-            Shortest unpaved stretch ({unitSystem === "imperial" ? "mi" : "km"})
-          </label>
-          <input
-            id="usm-cue-min"
-            type="number"
-            min={0.1}
-            step={0.1}
-            value={cueMin}
-            aria-describedby="usm-cue-min-help"
-            onChange={(e) => setCueMin(e.target.value)}
-          />
-          <p className="nutrition-setting-description" id="usm-cue-min-help">
-            Unpaved stretches at least this long are listed in each split&rsquo;s
-            course cues (RideWithGPS routes). Highway stretches are always
-            listed.
-          </p>
-        </div>
-      </section>
+              id="usm-climb-steep-pct"
+              type="number"
+              min={CLIMB_STEEP_PCT_RANGE[0]}
+              max={CLIMB_STEEP_PCT_RANGE[1]}
+              step={1}
+              value={steepPct}
+              disabled={!steepOn || climbMinCat === "all"}
+              aria-label="Steep pitch grade (%)"
+              aria-describedby="usm-climb-steep-help"
+              onChange={(e) => setSteepPct(e.target.value)}
+            />
+            <p
+              className="nutrition-setting-description"
+              id="usm-climb-steep-help"
+            >
+              Grade (%) over the steepest 100 m. Catches short walls that score
+              below the category, such as a 0.5 mi climb that hits 15%. Lower it
+              if 8% already feels steep to you.
+            </p>
+          </div>
+        </section>
+        <section className="nutrition-settings-group" aria-label="Course cues">
+          <h4 className="nutrition-settings-heading">Course cues</h4>
+          <div className="field">
+            <label htmlFor="usm-cue-min">
+              Shortest unpaved stretch (
+              {unitSystem === "imperial" ? "mi" : "km"})
+            </label>
+            <input
+              id="usm-cue-min"
+              type="number"
+              min={0.1}
+              step={0.1}
+              value={cueMin}
+              aria-describedby="usm-cue-min-help"
+              onChange={(e) => setCueMin(e.target.value)}
+            />
+            <p className="nutrition-setting-description" id="usm-cue-min-help">
+              Unpaved stretches at least this long are listed in each
+              split&rsquo;s course cues (RideWithGPS routes). Highway stretches
+              are always listed.
+            </p>
+          </div>
+        </section>
       </>
     ),
     fueling: (
@@ -762,24 +1018,36 @@ export default function UserSettingsModal({
               id="usm-nutrition-fluidUnits"
               value={nutritionDraft.fluidUnits}
               aria-describedby="usm-nutrition-fluidUnits-help"
-              onChange={(e) => setNutritionDraft((prev) => ({
-                ...prev,
-                fluidUnits: e.target.value,
-              }))}
+              onChange={(e) =>
+                setNutritionDraft((prev) => ({
+                  ...prev,
+                  fluidUnits: e.target.value,
+                }))
+              }
             >
               <option value="course">Match course units</option>
               <option value="ml">Millilitres (ml)</option>
               <option value="floz">Fluid ounces (fl oz)</option>
             </select>
-            <p className="nutrition-setting-description" id="usm-nutrition-fluidUnits-help">
-              How the fueling planner shows volumes. Flipping its ml / fl oz switch sets this too.
+            <p
+              className="nutrition-setting-description"
+              id="usm-nutrition-fluidUnits-help"
+            >
+              How the fueling planner shows volumes. Flipping its ml / fl oz
+              switch sets this too.
             </p>
           </div>
         </div>
         {NUTRITION_GROUPS.filter((group) => !group.sweatLog).map((group) => (
-          <section className="nutrition-settings-group" key={group.title} aria-label={group.title}>
+          <section
+            className="nutrition-settings-group"
+            key={group.title}
+            aria-label={group.title}
+          >
             <h4 className="nutrition-settings-heading">{group.title}</h4>
-            {group.hint && <p className="nutrition-setting-description">{group.hint}</p>}
+            {group.hint && (
+              <p className="nutrition-setting-description">{group.hint}</p>
+            )}
             <div className="fields-grid fields-grid--2col">
               {group.fields.map(renderNutritionField)}
             </div>
@@ -791,14 +1059,24 @@ export default function UserSettingsModal({
       <>
         <div className="sweat-log-summary-row">
           <p>{sweatSummary}</p>
-          <button type="button" className="action-btn" onClick={() => setSweatLogOpen(true)}>
+          <button
+            type="button"
+            className="action-btn"
+            onClick={() => setSweatLogOpen(true)}
+          >
             Open sweat log
           </button>
         </div>
         {NUTRITION_GROUPS.filter((group) => group.sweatLog).map((group) => (
-          <section className="nutrition-settings-group" key={group.title} aria-label={group.title}>
+          <section
+            className="nutrition-settings-group"
+            key={group.title}
+            aria-label={group.title}
+          >
             <h4 className="nutrition-settings-heading">{group.title}</h4>
-            {group.hint && <p className="nutrition-setting-description">{group.hint}</p>}
+            {group.hint && (
+              <p className="nutrition-setting-description">{group.hint}</p>
+            )}
             <div className="fields-grid fields-grid--2col">
               {group.fields.map(renderNutritionField)}
             </div>
@@ -809,16 +1087,26 @@ export default function UserSettingsModal({
   };
 
   function handleTabKey(e: KeyboardEvent) {
-    const keys = ["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft", "Home", "End"];
+    const keys = [
+      "ArrowDown",
+      "ArrowRight",
+      "ArrowUp",
+      "ArrowLeft",
+      "Home",
+      "End",
+    ];
     if (!keys.includes(e.key)) return;
     e.preventDefault();
     const i = SETTINGS_TABS.findIndex((t) => t.id === tab);
     const n = SETTINGS_TABS.length;
     const next =
-      e.key === "Home" ? 0
-      : e.key === "End" ? n - 1
-      : e.key === "ArrowDown" || e.key === "ArrowRight" ? (i + 1) % n
-      : (i - 1 + n) % n;
+      e.key === "Home"
+        ? 0
+        : e.key === "End"
+          ? n - 1
+          : e.key === "ArrowDown" || e.key === "ArrowRight"
+            ? (i + 1) % n
+            : (i - 1 + n) % n;
     const id = SETTINGS_TABS[next].id;
     setTab(id);
     tabRefs.current[id]?.focus();
@@ -831,7 +1119,9 @@ export default function UserSettingsModal({
       onClose={onClose}
     >
       <div className="legend-header">
-        <TitleWithHelp help="settings-dialog"><h2>Settings</h2></TitleWithHelp>
+        <TitleWithHelp help="settings-dialog">
+          <h2>Settings</h2>
+        </TitleWithHelp>
         <button className="legend-close" onClick={onClose} aria-label="Close">
           ✕
         </button>
@@ -848,7 +1138,9 @@ export default function UserSettingsModal({
           {SETTINGS_TABS.map((t) => (
             <button
               key={t.id}
-              ref={(el) => { tabRefs.current[t.id] = el; }}
+              ref={(el) => {
+                tabRefs.current[t.id] = el;
+              }}
               type="button"
               role="tab"
               id={`usm-tab-${t.id}`}
@@ -881,7 +1173,9 @@ export default function UserSettingsModal({
               className="settings-panel"
               hidden={tab !== t.id}
             >
-              <TitleWithHelp help={t.help}><h3 className="settings-panel-title">{t.label}</h3></TitleWithHelp>
+              <TitleWithHelp help={t.help}>
+                <h3 className="settings-panel-title">{t.label}</h3>
+              </TitleWithHelp>
               <p className="user-settings-hint">{t.hint}</p>
               {panels[t.id]}
             </section>

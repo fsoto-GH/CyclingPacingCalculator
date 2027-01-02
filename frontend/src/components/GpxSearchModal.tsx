@@ -503,7 +503,9 @@ export default function GpxSearchModal({
     <dialog ref={dialogRef} className="legend-modal" onClose={onClose}>
       <div className="legend-header">
         <div>
-          <TitleWithHelp help="ridewithgps"><h2>Find a route</h2></TitleWithHelp>
+          <TitleWithHelp help="ridewithgps">
+            <h2>Find a route</h2>
+          </TitleWithHelp>
           <p className="gpx-subtitle">Ride with GPS</p>
         </div>
         <button className="legend-close" onClick={onClose} aria-label="Close">

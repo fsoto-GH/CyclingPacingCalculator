@@ -1,14 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { GUIDE_CATEGORIES } from "./guideContent";
 import { buildGuideMarkdown, buildLlmsTxt } from "./guideExport";
-import { parseBlocks, parseInline, toSearchText, toStandardMarkdown } from "./markdown";
+import {
+  parseBlocks,
+  parseInline,
+  toSearchText,
+  toStandardMarkdown,
+} from "./markdown";
 import { resolveGuideTarget } from "./guideRoute";
 
 const sections = GUIDE_CATEGORIES.flatMap((c) => c.sections);
 
 describe("guide markdown dialect", () => {
   it("parses inline marks and custom tokens", () => {
-    expect(parseInline("**Save** the `x` {{icon fa-solid fa-gear}} {{color #fff Green}} {{kbd Ctrl+P}}")).toEqual([
+    expect(
+      parseInline(
+        "**Save** the `x` {{icon fa-solid fa-gear}} {{color #fff Green}} {{kbd Ctrl+P}}",
+      ),
+    ).toEqual([
       { kind: "bold", children: [{ kind: "text", text: "Save" }] },
       { kind: "text", text: " the " },
       { kind: "code", text: "x" },
@@ -51,7 +60,13 @@ describe("guide markdown dialect", () => {
         items: [
           {
             text: "First",
-            children: [{ kind: "list", ordered: false, items: [{ text: "nested", children: [] }] }],
+            children: [
+              {
+                kind: "list",
+                ordered: false,
+                items: [{ text: "nested", children: [] }],
+              },
+            ],
           },
           { text: "Second", children: [] },
         ],
@@ -72,7 +87,11 @@ describe("guide markdown dialect", () => {
 
     it("keeps a numbered list with blank lines between items as one list", () => {
       expect(parseBlocks("1. One\n\n2. Two\n\n\n3. Three")).toEqual([
-        { kind: "list", ordered: true, items: [item("One"), item("Two"), item("Three")] },
+        {
+          kind: "list",
+          ordered: true,
+          items: [item("One"), item("Two"), item("Three")],
+        },
       ]);
     });
 
@@ -83,12 +102,18 @@ describe("guide markdown dialect", () => {
         { kind: "paragraph", text: "A note." },
         { kind: "list", ordered: true, start: 2, items: [item("Two")] },
       ]);
-      expect(toStandardMarkdown("1. One\n\nA note.\n\n2. Two")).toBe("1. One\n\nA note.\n\n2. Two");
+      expect(toStandardMarkdown("1. One\n\nA note.\n\n2. Two")).toBe(
+        "1. One\n\nA note.\n\n2. Two",
+      );
     });
 
     it("joins an indented line after a blank line to the item above", () => {
       expect(parseBlocks("1. One\n\n   more about one\n2. Two")).toEqual([
-        { kind: "list", ordered: true, items: [item("One more about one"), item("Two")] },
+        {
+          kind: "list",
+          ordered: true,
+          items: [item("One more about one"), item("Two")],
+        },
       ]);
     });
 
@@ -98,7 +123,16 @@ describe("guide markdown dialect", () => {
           kind: "list",
           ordered: false,
           items: [
-            { text: "A", children: [{ kind: "list", ordered: false, items: [item("a1"), item("a2")] }] },
+            {
+              text: "A",
+              children: [
+                {
+                  kind: "list",
+                  ordered: false,
+                  items: [item("a1"), item("a2")],
+                },
+              ],
+            },
             item("B"),
           ],
         },
@@ -122,7 +156,9 @@ describe("guide markdown dialect", () => {
         { kind: "list", ordered: true, items: [item("A"), item("B")] },
       ]);
       // Bold at the start of a line is not a bullet.
-      expect(parseBlocks("**Bold** start")).toEqual([{ kind: "paragraph", text: "**Bold** start" }]);
+      expect(parseBlocks("**Bold** start")).toEqual([
+        { kind: "paragraph", text: "**Bold** start" },
+      ]);
     });
 
     it("reads # to ###### headings alike and drops closing #s", () => {
@@ -133,11 +169,17 @@ describe("guide markdown dialect", () => {
         { kind: "heading", text: "Six" },
       ]);
       // "#guide/…" and "#7" are not headings.
-      expect(parseBlocks("#7 on the list")).toEqual([{ kind: "paragraph", text: "#7 on the list" }]);
+      expect(parseBlocks("#7 on the list")).toEqual([
+        { kind: "paragraph", text: "#7 on the list" },
+      ]);
     });
 
     it("allows one level of parentheses in a link's URL", () => {
-      expect(parseInline("[Wiki](https://en.wikipedia.org/wiki/Brevet_(cycling)) after")).toEqual([
+      expect(
+        parseInline(
+          "[Wiki](https://en.wikipedia.org/wiki/Brevet_(cycling)) after",
+        ),
+      ).toEqual([
         {
           kind: "link",
           href: "https://en.wikipedia.org/wiki/Brevet_(cycling)",
@@ -149,15 +191,20 @@ describe("guide markdown dialect", () => {
   });
 
   it("drops icons and colours from standard Markdown", () => {
-    expect(toStandardMarkdown("**Go** ({{icon fas fa-arrow-down}}) {{color #a855f7 purple}} {{kbd Ctrl+P}}")).toBe(
-      "**Go** purple `Ctrl+P`",
-    );
+    expect(
+      toStandardMarkdown(
+        "**Go** ({{icon fas fa-arrow-down}}) {{color #a855f7 purple}} {{kbd Ctrl+P}}",
+      ),
+    ).toBe("**Go** purple `Ctrl+P`");
   });
 });
 
 describe("guide content", () => {
   it("has unique, URL-safe ids", () => {
-    const ids = [...GUIDE_CATEGORIES.map((c) => c.id), ...sections.map((s) => s.id)];
+    const ids = [
+      ...GUIDE_CATEGORIES.map((c) => c.id),
+      ...sections.map((s) => s.id),
+    ];
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids) expect(id).toMatch(/^[a-z0-9-]+$/);
   });
@@ -190,7 +237,9 @@ describe("guide content", () => {
   });
 
   it("points every in-guide link at a real section or category", () => {
-    const targets = sections.flatMap((s) => [...s.body.matchAll(/\]\(#guide\/([\w-]+)\)/g)].map((m) => m[1]));
+    const targets = sections.flatMap((s) =>
+      [...s.body.matchAll(/\]\(#guide\/([\w-]+)\)/g)].map((m) => m[1]),
+    );
     expect(targets.length).toBeGreaterThan(0);
     for (const id of targets) expect(resolveGuideTarget(id), id).not.toBeNull();
   });
@@ -198,7 +247,9 @@ describe("guide content", () => {
 
 describe("guide export", () => {
   it("turns in-app Guide links into guide.md anchors", () => {
-    expect(toStandardMarkdown("See [Split](#guide/split).")).toBe("See [Split](#split).");
+    expect(toStandardMarkdown("See [Split](#guide/split).")).toBe(
+      "See [Split](#split).",
+    );
     expect(buildGuideMarkdown()).not.toContain("](#guide/");
   });
 
@@ -206,7 +257,9 @@ describe("guide export", () => {
     const md = buildGuideMarkdown({ version: "9.9.9" });
     expect(md).toContain("App version 9.9.9");
     for (const section of sections) {
-      expect(md).toContain(`<a id="${section.id}"></a>\n\n### ${section.title}`);
+      expect(md).toContain(
+        `<a id="${section.id}"></a>\n\n### ${section.title}`,
+      );
     }
   });
 

@@ -15,7 +15,9 @@ const api = vi.hoisted(() => ({
 vi.mock("../api", () => api);
 
 const http = (status: number, detail?: unknown) =>
-  Object.assign(new Error(`HTTP ${status}`), { response: { status, data: { detail } } });
+  Object.assign(new Error(`HTTP ${status}`), {
+    response: { status, data: { detail } },
+  });
 const OFFLINE = new Error("Network Error");
 
 const T0 = Date.parse("2026-06-14T12:00:00Z");
@@ -41,7 +43,11 @@ function plan(stops: [number, number][], start = 0): RideSnapshot {
     checkpoints: cps as RideCheckpoint[],
   };
 }
-const PLAN = plan([[50, 2], [100, 4], [150, 6]]);
+const PLAN = plan([
+  [50, 2],
+  [100, 4],
+  [150, 6],
+]);
 
 const theRide = () => server.ride as RideDto;
 const makeRide = (over: Partial<RideDto> = {}): RideDto => ({
@@ -102,20 +108,23 @@ beforeEach(async () => {
     return theRide();
   });
   api.putCheckin.mockReset().mockRejectedValue(OFFLINE);
-  api.updateRacePlan.mockReset().mockImplementation(async (id: string, { ride: change }) => {
-    if (server.ride && change?.id !== theRide().id) throw http(409, { code: "ride_exists" });
-    if (change?.action === "erase") server.ride = null;
-    if (change?.action === "update") {
-      server.ride = {
-        ...theRide(),
-        snapshot: change.snapshot,
-        revision: theRide().revision + 1,
-        checkpoint_count: change.snapshot.checkpoints.length,
-        updated_at: new Date().toISOString(),
-      };
-    }
-    return { plan: { id, name: "Mishigami" }, ride: server.ride };
-  });
+  api.updateRacePlan
+    .mockReset()
+    .mockImplementation(async (id: string, { ride: change }) => {
+      if (server.ride && change?.id !== theRide().id)
+        throw http(409, { code: "ride_exists" });
+      if (change?.action === "erase") server.ride = null;
+      if (change?.action === "update") {
+        server.ride = {
+          ...theRide(),
+          snapshot: change.snapshot,
+          revision: theRide().revision + 1,
+          checkpoint_count: change.snapshot.checkpoints.length,
+          updated_at: new Date().toISOString(),
+        };
+      }
+      return { plan: { id, name: "Mishigami" }, ride: server.ride };
+    });
   vi.resetModules();
   store = await import("./rideStore");
   updates = await import("./planUpdate");
@@ -128,7 +137,11 @@ afterEach(() => {
 
 describe("updatePlanWithRide", () => {
   it("finds a ride that this page didn't know of, and brings it along", async () => {
-    const next = plan([[50, 2], [120, 5], [150, 7]]);
+    const next = plan([
+      [50, 2],
+      [120, 5],
+      [150, 7],
+    ]);
     const { plan: saved, notes } = await save({ snapshot: next });
     expect(saved.id).toBe("p1");
     expect(notes).toEqual([]);
@@ -138,25 +151,59 @@ describe("updatePlanWithRide", () => {
   });
 
   it("leaves the ride alone when the checkpoints didn't change", async () => {
-    server.ride = makeRide({ finished_at: hour(7), checkins: loggedAt(0, 1, 2, 3) });
+    server.ride = makeRide({
+      finished_at: hour(7),
+      checkins: loggedAt(0, 1, 2, 3),
+    });
     // As calculated here, without the route, the plan isn't quite the ride's.
-    await save({ sameCheckpoints: true, routeLoading: true, snapshot: plan([[50, 3], [100, 5], [150, 8]]) });
+    await save({
+      sameCheckpoints: true,
+      routeLoading: true,
+      snapshot: plan([
+        [50, 3],
+        [100, 5],
+        [150, 8],
+      ]),
+    });
     expect(asked()).toEqual({ id: "r1", action: "keep" });
   });
 
   it("without Realtime it only saves the plan", async () => {
     server.ride = null;
     await save({ userId: null });
-    expect(api.updateRacePlan).toHaveBeenCalledWith("p1", expect.not.objectContaining({ ride: expect.anything() }));
+    expect(api.updateRacePlan).toHaveBeenCalledWith(
+      "p1",
+      expect.not.objectContaining({ ride: expect.anything() }),
+    );
     expect(api.listRides).not.toHaveBeenCalled();
   });
 
   it("asks the rider when logged times wouldn't fit, and saves nothing", async () => {
     server.ride = makeRide({ checkins: loggedAt(0, 1) });
-    const conflict = save({ snapshot: plan([[50, 3], [100, 5], [150, 7]], 1) });
-    await expect(conflict).rejects.toMatchObject({ reason: "start", rideId: "r1", loggedCount: 2 });
+    const conflict = save({
+      snapshot: plan(
+        [
+          [50, 3],
+          [100, 5],
+          [150, 7],
+        ],
+        1,
+      ),
+    });
+    await expect(conflict).rejects.toMatchObject({
+      reason: "start",
+      rideId: "r1",
+      loggedCount: 2,
+    });
     await expect(conflict).rejects.toBeInstanceOf(updates.RideConflictError);
-    await expect(save({ snapshot: plan([[80, 3], [150, 6]]) })).rejects.toMatchObject({ reason: "places" });
+    await expect(
+      save({
+        snapshot: plan([
+          [80, 3],
+          [150, 6],
+        ]),
+      }),
+    ).rejects.toMatchObject({ reason: "places" });
     expect(theRide().revision).toBe(1);
   });
 
@@ -164,7 +211,14 @@ describe("updatePlanWithRide", () => {
     await save({ sameCheckpoints: true });
     store.logCheckin("u1", "r1", 2, { arrivedAt: hour(4), departedAt: null });
     await flush();
-    await expect(save({ snapshot: plan([[50, 2], [150, 6]]) })).rejects.toMatchObject({
+    await expect(
+      save({
+        snapshot: plan([
+          [50, 2],
+          [150, 6],
+        ]),
+      }),
+    ).rejects.toMatchObject({
       reason: "places",
       loggedCount: 1,
     });
@@ -172,29 +226,55 @@ describe("updatePlanWithRide", () => {
 
   it("counts a time logged on another device meanwhile", async () => {
     await save({ sameCheckpoints: true });
-    server.ride = { ...makeRide({ checkins: loggedAt(0, 1, 2) }), updated_at: hour(1) };
-    await expect(save({ snapshot: plan([[50, 2], [150, 6]]) })).rejects.toMatchObject({ reason: "places" });
+    server.ride = {
+      ...makeRide({ checkins: loggedAt(0, 1, 2) }),
+      updated_at: hour(1),
+    };
+    await expect(
+      save({
+        snapshot: plan([
+          [50, 2],
+          [150, 6],
+        ]),
+      }),
+    ).rejects.toMatchObject({ reason: "places" });
     // And the one that comes in between the look and the save.
     server.ride = makeRide();
     api.updateRacePlan.mockImplementationOnce(async () => {
-      server.ride = makeRide({ checkins: loggedAt(0, 1, 2), updated_at: hour(2) });
+      server.ride = makeRide({
+        checkins: loggedAt(0, 1, 2),
+        updated_at: hour(2),
+      });
       throw http(409, { code: "ride_conflict", reason: "places" });
     });
-    await expect(save({ snapshot: plan([[50, 2], [150, 6]]) })).rejects.toMatchObject({ reason: "places" });
+    await expect(
+      save({
+        snapshot: plan([
+          [50, 2],
+          [150, 6],
+        ]),
+      }),
+    ).rejects.toMatchObject({ reason: "places" });
   });
 
   it("erases the ride that the rider agreed to, with every trace of it here", async () => {
     server.ride = makeRide({ checkins: loggedAt(0) });
-    await expect(save({ snapshot: plan([[50, 3]], 1) })).rejects.toBeInstanceOf(updates.RideConflictError);
+    await expect(save({ snapshot: plan([[50, 3]], 1) })).rejects.toBeInstanceOf(
+      updates.RideConflictError,
+    );
     await save({ snapshot: plan([[50, 3]], 1), eraseRideId: "r1" });
     expect(asked()).toEqual({ id: "r1", action: "erase" });
     expect(store.planRideView("u1", "p1").ride).toBeNull();
-    expect(Object.keys(localStorage).filter((key) => key.includes(":ride:"))).toEqual([]);
+    expect(
+      Object.keys(localStorage).filter((key) => key.includes(":ride:")),
+    ).toEqual([]);
   });
 
   it("doesn't erase another ride than that one", async () => {
     server.ride = makeRide({ id: "r2", checkins: loggedAt(0) });
-    await expect(save({ snapshot: plan([[50, 3]], 1), eraseRideId: "r1" })).rejects.toMatchObject({
+    await expect(
+      save({ snapshot: plan([[50, 3]], 1), eraseRideId: "r1" }),
+    ).rejects.toMatchObject({
       rideId: "r2",
     });
   });
@@ -207,7 +287,9 @@ describe("updatePlanWithRide", () => {
   });
 
   it("waits for the route, but only if the ride needs it", async () => {
-    await expect(save({ routeLoading: true })).rejects.toBeInstanceOf(updates.RouteLoadingError);
+    await expect(save({ routeLoading: true })).rejects.toBeInstanceOf(
+      updates.RouteLoadingError,
+    );
     server.ride = null;
     await flush();
     await save({ routeLoading: true });
@@ -228,35 +310,61 @@ describe("updatePlanWithRide", () => {
 
 describe("notes after saving", () => {
   const texts = async (over: Partial<PlanUpdate>) =>
-    (await save(over)).notes.map((note) => rideNoteText(note, T0 + 7 * 3_600_000));
+    (await save(over)).notes.map((note) =>
+      rideNoteText(note, T0 + 7 * 3_600_000),
+    );
 
   it("says that ahead and behind have moved with the plan", async () => {
     server.ride = makeRide({ checkins: loggedAt(0, 1) });
-    expect(await texts({ snapshot: plan([[50, 3], [100, 5], [150, 7]]) })).toEqual([
-      expect.stringContaining("measured against the updated plan"),
-    ]);
+    expect(
+      await texts({
+        snapshot: plan([
+          [50, 3],
+          [100, 5],
+          [150, 7],
+        ]),
+      }),
+    ).toEqual([expect.stringContaining("measured against the updated plan")]);
   });
 
   it("says when a phone last sent a time, if a checkpoint ahead is gone", async () => {
     server.ride = makeRide({ checkins: loggedAt(0, 1) });
-    expect(await texts({ snapshot: plan([[50, 2], [150, 6]]) })).toEqual([
+    expect(
+      await texts({
+        snapshot: plan([
+          [50, 2],
+          [150, 6],
+        ]),
+      }),
+    ).toEqual([
       "A checkpoint ahead is gone from the ride too. The last time logged was at Km 50, 5 h ago. A phone with no signal may have newer ones to send.",
     ]);
   });
 
   it("says that a plan which can't be calculated left the ride as it was", async () => {
-    expect(await texts({ snapshot: null })).toEqual([expect.stringContaining("its ride wasn't changed")]);
+    expect(await texts({ snapshot: null })).toEqual([
+      expect.stringContaining("its ride wasn't changed"),
+    ]);
     expect(asked()).toEqual({ id: "r1", action: "keep" });
   });
 
   it("says when stops can't be timed any more, and takes them back when they can", async () => {
     const timed = structuredClone(PLAN);
-    const via = { courseDistance: 70, plannedEta: hour(3) } as RideCheckpoint["intermediateStop"];
+    const via = {
+      courseDistance: 70,
+      plannedEta: hour(3),
+    } as RideCheckpoint["intermediateStop"];
     timed.checkpoints[2].intermediateStop = via;
     const untimed = structuredClone(timed);
-    untimed.checkpoints[2].intermediateStop = { ...via!, courseDistance: null, plannedEta: null };
+    untimed.checkpoints[2].intermediateStop = {
+      ...via!,
+      courseDistance: null,
+      plannedEta: null,
+    };
     server.ride = makeRide({ snapshot: timed });
-    expect(await texts({ snapshot: untimed })).toEqual([expect.stringContaining("1 stop along the way can't be timed")]);
+    expect(await texts({ snapshot: untimed })).toEqual([
+      expect.stringContaining("1 stop along the way can't be timed"),
+    ]);
     // Loading the route is no change to the plan, but it is news for the ride.
     expect(await texts({ snapshot: timed, sameCheckpoints: true })).toEqual([]);
     expect(theRide().snapshot).toEqual(timed);

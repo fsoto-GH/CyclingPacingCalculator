@@ -166,14 +166,20 @@ function CueList({
 }) {
   const units = useContext(FluidUnitsContext);
   const [detailed, setDetailed] = useState(false);
-  const cues = detailed ? planCues(document, true, units) : planSchedule(document, units);
+  const cues = detailed
+    ? planCues(document, true, units)
+    : planSchedule(document, units);
   return (
     <details className="fueling-cues">
       <summary>
         Cue list · {cues.length} {cues.length === 1 ? "cue" : "cues"}
         {detailed ? ", every event" : ""}
       </summary>
-      <div className="fueling-cue-modes" role="group" aria-label="Cue list detail">
+      <div
+        className="fueling-cue-modes"
+        role="group"
+        aria-label="Cue list detail"
+      >
         <button
           type="button"
           className={`fueling-cue-mode${detailed ? "" : " fueling-cue-mode--active"}`}
@@ -216,7 +222,11 @@ function CueList({
  * What the rider packs for the whole course (carried from the start) and
  * buys on the route, from every saved plan.
  */
-function PackListPanel({ plans }: { plans: { name: string; document: NutritionPlanDocument }[] }) {
+function PackListPanel({
+  plans,
+}: {
+  plans: { name: string; document: NutritionPlanDocument }[];
+}) {
   const units = useContext(FluidUnitsContext);
   const list = useMemo(() => packList(plans, units), [plans, units]);
   if (!list.carried.length && !list.bought.length) return null;
@@ -228,14 +238,20 @@ function PackListPanel({ plans }: { plans: { name: string; document: NutritionPl
           {lines.map((line) => (
             <li
               key={`${title}-${line.name}-${line.detail}`}
-              className={line.status === "ok" ? undefined : `fueling-pack-${line.status}`}
+              className={
+                line.status === "ok" ? undefined : `fueling-pack-${line.status}`
+              }
             >
               <span className="fueling-pack-count">{line.count}</span>
               <span className="fueling-pack-item">
                 <strong>{line.name}</strong>{" "}
                 <span className="fueling-muted">{line.detail}</span>
-                {line.note && <span className="fueling-pack-note"> · {line.note}</span>}
-                <span className="fueling-pack-splits">{line.splits.join(", ")}</span>
+                {line.note && (
+                  <span className="fueling-pack-note"> · {line.note}</span>
+                )}
+                <span className="fueling-pack-splits">
+                  {line.splits.join(", ")}
+                </span>
               </span>
             </li>
           ))}
@@ -505,9 +521,10 @@ function FuelingSplit({
               dimmed={status.kind === "stale"}
             />
           )}
-          {(status.kind === "current" || status.kind === "stale") && row.formSplit?.nutrition && (
-            <Leftovers document={row.formSplit.nutrition} />
-          )}
+          {(status.kind === "current" || status.kind === "stale") &&
+            row.formSplit?.nutrition && (
+              <Leftovers document={row.formSplit.nutrition} />
+            )}
           {status.kind === "current" && row.formSplit?.nutrition && (
             <CueList
               document={row.formSplit.nutrition}
@@ -629,13 +646,23 @@ export default function FuelingView({
   // Saved plans for the pack list. A split name used in more than one
   // segment is prefixed with its segment so the list says which.
   const packPlans = useMemo(() => {
-    const rows = segments.flatMap((seg) => seg.rows.map((row) => ({ seg, row })));
+    const rows = segments.flatMap((seg) =>
+      seg.rows.map((row) => ({ seg, row })),
+    );
     const nameCount = new Map<string, number>();
-    for (const { row } of rows) nameCount.set(row.name, (nameCount.get(row.name) ?? 0) + 1);
+    for (const { row } of rows)
+      nameCount.set(row.name, (nameCount.get(row.name) ?? 0) + 1);
     return rows.flatMap(({ seg, row }) => {
       const document = row.formSplit?.nutrition;
-      if (!document || (row.status.kind !== "current" && row.status.kind !== "stale")) return [];
-      const name = (nameCount.get(row.name) ?? 0) > 1 ? `${seg.title} · ${row.name}` : row.name;
+      if (
+        !document ||
+        (row.status.kind !== "current" && row.status.kind !== "stale")
+      )
+        return [];
+      const name =
+        (nameCount.get(row.name) ?? 0) > 1
+          ? `${seg.title} · ${row.name}`
+          : row.name;
       return [{ name, document }];
     });
   }, [segments]);

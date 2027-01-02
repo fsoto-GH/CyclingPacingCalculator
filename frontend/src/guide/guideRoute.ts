@@ -12,8 +12,12 @@ import { GUIDE_CATEGORIES } from "./guideContent";
 
 export const GUIDE_HASH = "#guide";
 
-const SECTION_IDS = new Set(GUIDE_CATEGORIES.flatMap((c) => c.sections.map((s) => s.id)));
-const CATEGORY_FIRST_SECTION = new Map(GUIDE_CATEGORIES.map((c) => [c.id, c.sections[0]?.id]));
+const SECTION_IDS = new Set(
+  GUIDE_CATEGORIES.flatMap((c) => c.sections.map((s) => s.id)),
+);
+const CATEGORY_FIRST_SECTION = new Map(
+  GUIDE_CATEGORIES.map((c) => [c.id, c.sections[0]?.id]),
+);
 
 export interface GuideRoute {
   open: boolean;
@@ -28,7 +32,8 @@ export function resolveGuideTarget(id: string): string | null {
 }
 
 export function parseGuideHash(hash: string): GuideRoute {
-  if (hash === GUIDE_HASH || hash === `${GUIDE_HASH}/`) return { open: true, section: null };
+  if (hash === GUIDE_HASH || hash === `${GUIDE_HASH}/`)
+    return { open: true, section: null };
   const match = /^#guide\/([\w-]+)$/.exec(hash);
   if (!match) return { open: false, section: null };
   return { open: true, section: resolveGuideTarget(match[1]) };
@@ -56,14 +61,20 @@ function urlWithHash(hash: string): string {
 let lastSection: string | null = null;
 
 export function useGuideRoute() {
-  const [route, setRoute] = useState<GuideRoute>(() => parseGuideHash(window.location.hash));
+  const [route, setRoute] = useState<GuideRoute>(() =>
+    parseGuideHash(window.location.hash),
+  );
 
   useEffect(() => {
     const sync = (event: Event) => {
       const next = parseGuideHash(window.location.hash);
       // A plain link to #guide/... added this entry; claim it so closing steps back.
       if (next.open && event.type === "hashchange" && !ownsEntry()) {
-        window.history.replaceState({ ...(window.history.state ?? {}), [ENTRY_KEY]: true }, "", window.location.href);
+        window.history.replaceState(
+          { ...(window.history.state ?? {}), [ENTRY_KEY]: true },
+          "",
+          window.location.href,
+        );
       }
       setRoute(next);
     };

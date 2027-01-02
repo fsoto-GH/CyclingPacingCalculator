@@ -61,7 +61,9 @@ function copyStop(stop: RestStopForm | IntermediateRestStopForm): RideStop {
     perDay: (stop.perDay ?? []).map((d) => ({ ...d })),
     ...(stop.hoursCheckedAt ? { hoursCheckedAt: stop.hoursCheckedAt } : {}),
     ...(stop.googlePlaceId ? { googlePlaceId: stop.googlePlaceId } : {}),
-    ...(stop.lat != null && stop.lon != null ? { lat: stop.lat, lon: stop.lon } : {}),
+    ...(stop.lat != null && stop.lon != null
+      ? { lat: stop.lat, lon: stop.lon }
+      : {}),
   };
 }
 
@@ -193,7 +195,9 @@ export function buildRideSnapshot(
           ? Math.round((segment.sleep_time_hours ?? 0) * 3600)
           : 0,
       timezone,
-      stop: formSplit?.rest_stop?.enabled ? copyStop(formSplit.rest_stop) : null,
+      stop: formSplit?.rest_stop?.enabled
+        ? copyStop(formSplit.rest_stop)
+        : null,
       intermediateStop,
       ...(end ? { lat: end.lat, lon: end.lon } : {}),
     });
@@ -340,7 +344,8 @@ function findGapWarning(
     stockUp?.plannedDepartureMs ??
     parseMs(lastKnown.plannedDeparture ?? lastKnown.plannedArrival) ??
     0;
-  const toMs = nextOpen?.plannedArrivalMs ?? parseMs(finish.plannedArrival) ?? 0;
+  const toMs =
+    nextOpen?.plannedArrivalMs ?? parseMs(finish.plannedArrival) ?? 0;
   const fromDistance = stockUp?.ref.courseDistance ?? lastKnown.courseDistance;
   const toDistance = nextOpen?.ref.courseDistance ?? finish.courseDistance;
   return {
@@ -503,7 +508,8 @@ export function computeRideStatus(
   // A stop along the current split can't be logged, so take it as ridden past
   // once it is overdue by more than the estimate could be out, which grows
   // with the time since the last log. It isn't passed while still "here".
-  const sinceLogMs = nowMs - Math.max(arrivedAt ?? -Infinity, departedAt ?? -Infinity);
+  const sinceLogMs =
+    nowMs - Math.max(arrivedAt ?? -Infinity, departedAt ?? -Infinity);
   const graceMs = Math.max(10 * MIN_MS, 0.15 * sinceLogMs);
   const viaEta =
     nextIdx == null
@@ -555,10 +561,9 @@ export function computeRideStatus(
     here,
     [...warnedAhead.values()].filter(
       (p) =>
-        p.usable != null &&
-        refKey(p.ref) !== placeKey(finishIdx, "checkpoint"),
+        p.usable != null && refKey(p.ref) !== placeKey(finishIdx, "checkpoint"),
     ),
-    latestIdx != null && 
+    latestIdx != null &&
       missedStockUp(cps, checkins, latestIdx, viaPassed, margins),
     latestCp,
     cps[finishIdx],
@@ -678,7 +683,11 @@ export function timeAdvice(
   if (over > 0 ? behindMin * 60 <= ON_TIME_SEC : pace !== "behind") return null;
 
   const stops: TimeAdvice["stops"] = [];
-  for (let idx = here ? latestIdx : latestIdx + 1; idx < cps.length - 1; idx++) {
+  for (
+    let idx = here ? latestIdx : latestIdx + 1;
+    idx < cps.length - 1;
+    idx++
+  ) {
     // An old snapshot may lack these fields.
     let minutes = Math.floor(Math.max(0, cps[idx].adjustmentSec ?? 0) / 60);
     if (here && idx === latestIdx) {
@@ -739,7 +748,9 @@ const isMinuteBefore = (a: number, b: number) =>
 export function leftBeforeArriving(checkin: Checkin): boolean {
   const arrived = parseMs(checkin.arrivedAt);
   const departed = parseMs(checkin.departedAt);
-  return arrived != null && departed != null && isMinuteBefore(departed, arrived);
+  return (
+    arrived != null && departed != null && isMinuteBefore(departed, arrived)
+  );
 }
 
 /**
@@ -764,9 +775,17 @@ export function checkinProblem(
   const own = checkins[idx];
   const arrived = parseMs(own?.arrivedAt);
   const departed = parseMs(own?.departedAt);
-  if (field === "departedAt" && arrived != null && isMinuteBefore(value, arrived))
+  if (
+    field === "departedAt" &&
+    arrived != null &&
+    isMinuteBefore(value, arrived)
+  )
     return `This is before you arrived here (${show(arrived)}).`;
-  if (field === "arrivedAt" && departed != null && isMinuteBefore(departed, value))
+  if (
+    field === "arrivedAt" &&
+    departed != null &&
+    isMinuteBefore(departed, value)
+  )
     return `This is after you left here (${show(departed)}).`;
   if (isMinuteBefore(nowMs, value)) return "This time is in the future.";
 

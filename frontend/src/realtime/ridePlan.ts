@@ -5,12 +5,7 @@
  * The server checks the same rules (routes/cycling/ride_snapshot.py). Both are
  * tested against ridePlan.cases.json.
  */
-import type {
-  Checkins,
-  CheckpointKind,
-  RideSnapshot,
-  RideStop,
-} from "./types";
+import type { Checkins, CheckpointKind, RideSnapshot, RideStop } from "./types";
 
 const KM_PER_MILE = 1.609344;
 /** A checkpoint that moved no further than this is still the same place. */
@@ -97,9 +92,11 @@ export function comparePlans(
   const [old, now] = [before.checkpoints, after.checkpoints];
   const conflict = (): RideConflict | null => {
     if (last === null && !finished) return null;
-    if (!sameTime(old[0].plannedDeparture, now[0].plannedDeparture)) return "start";
+    if (!sameTime(old[0].plannedDeparture, now[0].plannedDeparture))
+      return "start";
     const end = finished ? old.length - 1 : last!;
-    if (now.length <= end || (finished && now.length !== old.length)) return "places";
+    if (now.length <= end || (finished && now.length !== old.length))
+      return "places";
     for (let i = 0; i <= end; i++) {
       if (!samePlace(placeOf(before, i), placeOf(after, i))) return "places";
     }
@@ -125,7 +122,10 @@ export function comparePlans(
   );
   const upcomingGone = old
     .map((_, i) => i)
-    .filter((i) => i > (last ?? -1) && findPlace(after, placeOf(before, i), i) === null);
+    .filter(
+      (i) =>
+        i > (last ?? -1) && findPlace(after, placeOf(before, i), i) === null,
+    );
   return { conflict: null, passedTimesMoved, upcomingGone };
 }
 
@@ -152,7 +152,9 @@ function endsOf(name: string): { from: string; to: string } | null {
  * there: "Push to Summit" on its own is just a name.
  */
 export function withPlaceNames(snapshot: RideSnapshot): RideSnapshot {
-  const ends = snapshot.checkpoints.map((cp, i) => (i === 0 ? null : endsOf(cp.name)));
+  const ends = snapshot.checkpoints.map((cp, i) =>
+    i === 0 ? null : endsOf(cp.name),
+  );
   const same = (a?: string, b?: string) =>
     !!a && !!b && a.toLowerCase() === b.toLowerCase();
   return {

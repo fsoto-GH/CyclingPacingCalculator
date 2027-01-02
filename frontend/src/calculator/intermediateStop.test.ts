@@ -22,7 +22,9 @@ function stop(
 }
 
 /** A 100 km split from km 50, ridden in 5 h: 3 min per km. */
-function input(overrides: Partial<IntermediateStopInput>): IntermediateStopInput {
+function input(
+  overrides: Partial<IntermediateStopInput>,
+): IntermediateStopInput {
   return {
     stop: stop({ distance: "20" }),
     split: {
@@ -104,7 +106,9 @@ describe("locateIntermediateStop", () => {
   });
 
   it("keeps the ETA within the split when the distance is past its end", () => {
-    const at = locateIntermediateStop(input({ stop: stop({ distance: "130" }) }));
+    const at = locateIntermediateStop(
+      input({ stop: stop({ distance: "130" }) }),
+    );
     expect(at.etaIso).toBe("2026-07-10T17:00:00.000Z");
     expect(at.distanceIntoSplit).toBe(100);
   });

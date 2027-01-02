@@ -25,7 +25,10 @@ function split(distance: string, name = "") {
   return sp;
 }
 
-function seg(splits: ReturnType<typeof split>[], over: Partial<SegmentForm> = {}): SegmentForm {
+function seg(
+  splits: ReturnType<typeof split>[],
+  over: Partial<SegmentForm> = {},
+): SegmentForm {
   return { splits, ...over } as unknown as SegmentForm;
 }
 
@@ -54,9 +57,12 @@ function settings(over: Partial<AutoNameSettings> = {}): AutoNameSettings {
 
 function names(form: CourseForm, s = settings()) {
   return Object.fromEntries(
-    buildAutoNameItems({ form, cityLabels: labels, startCity: "Chicago, IL", settings: s }).map(
-      (it) => [it.id, it.proposed],
-    ),
+    buildAutoNameItems({
+      form,
+      cityLabels: labels,
+      startCity: "Chicago, IL",
+      settings: s,
+    }).map((it) => [it.id, it.proposed]),
   );
 }
 
@@ -74,7 +80,10 @@ describe("auto-name templates", () => {
   it("numbers riding legs apart from transit", () => {
     const n = names(
       mishigami(),
-      settings({ segmentTemplate: "L{segment_num}", transitTemplate: "{transit_num}" }),
+      settings({
+        segmentTemplate: "L{segment_num}",
+        transitTemplate: "{transit_num}",
+      }),
     );
     expect([n.s0, n.s1, n.s2]).toEqual(["L1", "T1", "L2"]);
   });
@@ -84,7 +93,10 @@ describe("auto-name templates", () => {
       mishigami(),
       settings({
         segmentTemplate: "L{segment_num}",
-        options: { ...DEFAULT_AUTO_NAME_SETTINGS.options, separateTransit: false },
+        options: {
+          ...DEFAULT_AUTO_NAME_SETTINGS.options,
+          separateTransit: false,
+        },
       }),
     );
     expect([n.s0, n.s1, n.s2]).toEqual(["L1", "L2", "L3"]);
@@ -92,8 +104,15 @@ describe("auto-name templates", () => {
 
   it("fills distance, cumulative distance and stop", () => {
     const form = mishigami();
-    form.segments[0].splits[1].rest_stop = { ...cloneRestStop(), enabled: true, name: "Kwik Trip" };
-    const n = names(form, settings({ splitTemplate: "{stop} @ {cum_distance} ({distance})" }));
+    form.segments[0].splits[1].rest_stop = {
+      ...cloneRestStop(),
+      enabled: true,
+      name: "Kwik Trip",
+    };
+    const n = names(
+      form,
+      settings({ splitTemplate: "{stop} @ {cum_distance} ({distance})" }),
+    );
     expect(n["0.0"]).toBe("Milwaukee @ 92 mi (92 mi)");
     expect(n["0.1"]).toBe("Kwik Trip @ 180 mi (88 mi)");
     expect(n["2.1"]).toBe("Chicago @ 403 mi (99 mi)");
@@ -108,16 +127,31 @@ describe("auto-name templates", () => {
         form,
         cityLabels: [["A, WI", "B, WI"], ["C, MI"]],
         startCity: "S, IL",
-        settings: settings({ splitTemplate: "{distance}/{cum_distance}", options: { ...DEFAULT_AUTO_NAME_SETTINGS.options, skipSoleSplit: false } }),
+        settings: settings({
+          splitTemplate: "{distance}/{cum_distance}",
+          options: {
+            ...DEFAULT_AUTO_NAME_SETTINGS.options,
+            skipSoleSplit: false,
+          },
+        }),
       }).map((it) => [it.id, it.proposed]),
     );
-    expect([n["0.0"], n["0.1"], n["1.0"]]).toEqual(["92 mi/92 mi", "88 mi/180 mi", "70 mi/250 mi"]);
+    expect([n["0.0"], n["0.1"], n["1.0"]]).toEqual([
+      "92 mi/92 mi",
+      "88 mi/180 mi",
+      "70 mi/250 mi",
+    ]);
   });
 
   it("adds states only where the route crosses a state line", () => {
     const n = names(
       mishigami(),
-      settings({ options: { ...DEFAULT_AUTO_NAME_SETTINGS.options, statesOnCrossing: true } }),
+      settings({
+        options: {
+          ...DEFAULT_AUTO_NAME_SETTINGS.options,
+          statesOnCrossing: true,
+        },
+      }),
     );
     expect(n["0.0"]).toBe("Chicago, IL - Milwaukee, WI");
     expect(n["2.0"]).toBe("Mackinaw City - Muskegon");
@@ -140,9 +174,9 @@ describe("auto-name templates", () => {
   });
 
   it("leaves unknown tokens as typed", () => {
-    expect(names(mishigami(), settings({ splitTemplate: "{nope} {route}" }))["0.0"]).toBe(
-      "{nope} Chicago - Milwaukee",
-    );
+    expect(
+      names(mishigami(), settings({ splitTemplate: "{nope} {route}" }))["0.0"],
+    ).toBe("{nope} Chicago - Milwaukee");
   });
 
   it("can't name an item whose place hasn't been looked up", () => {
@@ -158,8 +192,14 @@ describe("auto-name templates", () => {
   });
 
   it("reads City, State labels whose city has a comma", () => {
-    expect(splitPlaceLabel("Washington, D.C., DC")).toEqual({ city: "Washington, D.C.", state: "DC" });
-    expect(splitPlaceLabel("Michigan")).toEqual({ city: "Michigan", state: "" });
+    expect(splitPlaceLabel("Washington, D.C., DC")).toEqual({
+      city: "Washington, D.C.",
+      state: "DC",
+    });
+    expect(splitPlaceLabel("Michigan")).toEqual({
+      city: "Michigan",
+      state: "",
+    });
   });
 });
 
@@ -167,17 +207,37 @@ describe("selection, applying and outdated names", () => {
   it("doesn't tick a name the rider typed", () => {
     const form = mishigami();
     form.segments[0].splits[0].name = "Lakefront path";
-    const items = buildAutoNameItems({ form, cityLabels: labels, startCity: "Chicago, IL", settings: settings() });
-    expect(isSelectedByDefault(items.find((it) => it.id === "0.0")!)).toBe(false);
-    expect(isSelectedByDefault(items.find((it) => it.id === "0.1")!)).toBe(true);
+    const items = buildAutoNameItems({
+      form,
+      cityLabels: labels,
+      startCity: "Chicago, IL",
+      settings: settings(),
+    });
+    expect(isSelectedByDefault(items.find((it) => it.id === "0.0")!)).toBe(
+      false,
+    );
+    expect(isSelectedByDefault(items.find((it) => it.id === "0.1")!)).toBe(
+      true,
+    );
   });
 
   it("stores the name it gave and the settings", () => {
     const form = mishigami();
     const s = settings();
-    const items = buildAutoNameItems({ form, cityLabels: labels, startCity: "Chicago, IL", settings: s });
-    const next = applyAutoNames(form, items, new Set(["0.0", "s0"]), s, ["Chicago, IL", ...labels.flat()]);
-    expect(next.segments[0].splits[0]).toMatchObject({ name: "Chicago - Milwaukee", autoName: "Chicago - Milwaukee" });
+    const items = buildAutoNameItems({
+      form,
+      cityLabels: labels,
+      startCity: "Chicago, IL",
+      settings: s,
+    });
+    const next = applyAutoNames(form, items, new Set(["0.0", "s0"]), s, [
+      "Chicago, IL",
+      ...labels.flat(),
+    ]);
+    expect(next.segments[0].splits[0]).toMatchObject({
+      name: "Chicago - Milwaukee",
+      autoName: "Chicago - Milwaukee",
+    });
     expect(next.segments[0].name).toBe("Chicago - Doyle");
     expect(next.segments[0].splits[1].autoName).toBeUndefined();
     expect(next.autoName?.splitTemplate).toBe("{route}");
@@ -186,14 +246,26 @@ describe("selection, applying and outdated names", () => {
   it("flags an auto-name whose place changed, but not a typed one", () => {
     let form = mishigami();
     const s = settings();
-    const items = buildAutoNameItems({ form, cityLabels: labels, startCity: "Chicago, IL", settings: s });
-    form = applyAutoNames(form, items, new Set(items.map((it) => it.id)), s, ["Chicago, IL", ...labels.flat()]);
+    const items = buildAutoNameItems({
+      form,
+      cityLabels: labels,
+      startCity: "Chicago, IL",
+      settings: s,
+    });
+    form = applyAutoNames(form, items, new Set(items.map((it) => it.id)), s, [
+      "Chicago, IL",
+      ...labels.flat(),
+    ]);
     form.segments[2].splits[1].name = "Home";
 
     const moved = labels.map((r) => [...r]);
     moved[0][0] = "Racine, WI";
     moved[2][0] = "Muskegon, MI";
-    const outdated = findOutdatedAutoNames({ form, cityLabels: moved, startCity: "Chicago, IL" });
+    const outdated = findOutdatedAutoNames({
+      form,
+      cityLabels: moved,
+      startCity: "Chicago, IL",
+    });
     expect(outdated.map((it) => [it.id, it.proposed])).toEqual([
       ["0.0", "Chicago - Racine"],
       ["0.1", "Racine - Doyle"],
@@ -203,7 +275,13 @@ describe("selection, applying and outdated names", () => {
 
   it("flags nothing while a place is missing or before Auto-Name has run", () => {
     const form = mishigami();
-    expect(findOutdatedAutoNames({ form, cityLabels: labels, startCity: "Chicago, IL" })).toEqual([]);
+    expect(
+      findOutdatedAutoNames({
+        form,
+        cityLabels: labels,
+        startCity: "Chicago, IL",
+      }),
+    ).toEqual([]);
   });
 
   it("stops flagging names the rider keeps", () => {
@@ -211,12 +289,22 @@ describe("selection, applying and outdated names", () => {
     form.segments[0].splits[0].autoName = "Old";
     form.segments[0].splits[0].name = "Old";
     form.autoName = settings();
-    const outdated = findOutdatedAutoNames({ form, cityLabels: labels, startCity: "Chicago, IL" });
+    const outdated = findOutdatedAutoNames({
+      form,
+      cityLabels: labels,
+      startCity: "Chicago, IL",
+    });
     expect(outdated).toHaveLength(1);
     const kept = keepCurrentNames(form, outdated);
     expect(kept.segments[0].splits[0].name).toBe("Old");
     expect(kept.segments[0].splits[0].autoName).toBeUndefined();
-    expect(findOutdatedAutoNames({ form: kept, cityLabels: labels, startCity: "Chicago, IL" })).toEqual([]);
+    expect(
+      findOutdatedAutoNames({
+        form: kept,
+        cityLabels: labels,
+        startCity: "Chicago, IL",
+      }),
+    ).toEqual([]);
   });
 });
 
@@ -225,14 +313,29 @@ describe("place corrections", () => {
 
   it("drops corrections that change nothing or are empty", () => {
     expect(
-      pruneOverrides({ "Doyle Township, MI": "Doyle", "Manistee, MI": " ", "Gladstone, MI": "Gladstone" }, opts, [null]),
+      pruneOverrides(
+        {
+          "Doyle Township, MI": "Doyle",
+          "Manistee, MI": " ",
+          "Gladstone, MI": "Gladstone",
+        },
+        opts,
+        [null],
+      ),
     ).toEqual({});
   });
 
   it("drops unused corrections only once every place is known", () => {
-    const o = { "Doyle Township, MI": "Manistique", "Elk Rapids Township, MI": "Elk Rapids Village" };
-    expect(Object.keys(pruneOverrides(o, opts, ["Doyle Township, MI", null]))).toHaveLength(2);
-    expect(pruneOverrides(o, opts, ["Doyle Township, MI", "Chicago, IL"])).toEqual({
+    const o = {
+      "Doyle Township, MI": "Manistique",
+      "Elk Rapids Township, MI": "Elk Rapids Village",
+    };
+    expect(
+      Object.keys(pruneOverrides(o, opts, ["Doyle Township, MI", null])),
+    ).toHaveLength(2);
+    expect(
+      pruneOverrides(o, opts, ["Doyle Township, MI", "Chicago, IL"]),
+    ).toEqual({
       "Doyle Township, MI": "Manistique",
     });
     expect(Object.keys(pruneOverrides(o, opts, []))).toHaveLength(2);
@@ -240,7 +343,12 @@ describe("place corrections", () => {
 
   it("keeps one of keys that differ only in case, spacing or Unicode form", () => {
     const out = pruneOverrides(
-      { "Doyle Township, MI": "A", "doyle  township, mi ": "B", "Sault Ste. Marie, MI": "x", "Sault Ste. Marie, MI": "y" },
+      {
+        "Doyle Township, MI": "A",
+        "doyle  township, mi ": "B",
+        "Sault Ste. Marie, MI": "x",
+        "Sault Ste. Marie, MI": "y",
+      },
       opts,
       [null],
     );
@@ -248,7 +356,9 @@ describe("place corrections", () => {
   });
 
   it("caps the number of corrections", () => {
-    const many = Object.fromEntries(Array.from({ length: 250 }, (_, i) => [`Place ${i}, MI`, `Town ${i}`]));
+    const many = Object.fromEntries(
+      Array.from({ length: 250 }, (_, i) => [`Place ${i}, MI`, `Town ${i}`]),
+    );
     const out = pruneOverrides(many, opts, [null]);
     expect(Object.keys(out)).toHaveLength(200);
     expect(out["Place 249, MI"]).toBe("Town 249");
@@ -268,7 +378,11 @@ describe("reading saved plans", () => {
       splitTemplate: "x".repeat(500),
       transitTemplate: "Ferry\u0000 {route}",
       options: { dropTownship: "yes", mergeSamePlace: false },
-      placeOverrides: { "Doyle Township, MI": 7, "Gladstone, MI": "Escanaba\n", "": "x" },
+      placeOverrides: {
+        "Doyle Township, MI": 7,
+        "Gladstone, MI": "Escanaba\n",
+        "": "x",
+      },
     })!;
     expect(s.segmentTemplate).toBe("{route}");
     expect(s.splitTemplate).toBe("{route}");
@@ -282,15 +396,27 @@ describe("reading saved plans", () => {
     const form = mishigami() as unknown as Record<string, unknown>;
     form.autoName = { placeOverrides: "broken" };
     (form.segments as Record<string, unknown>[])[0].autoName = 12;
-    ((form.segments as SegmentForm[])[0].splits[0] as unknown as Record<string, unknown>).autoName = "  ";
-    ((form.segments as SegmentForm[])[0].splits[1] as unknown as Record<string, unknown>).autoName = "Fine";
+    (
+      (form.segments as SegmentForm[])[0].splits[0] as unknown as Record<
+        string,
+        unknown
+      >
+    ).autoName = "  ";
+    (
+      (form.segments as SegmentForm[])[0].splits[1] as unknown as Record<
+        string,
+        unknown
+      >
+    ).autoName = "Fine";
     (form.segments as unknown[]).push(null);
     const out = sanitizeLoadedAutoName(form as unknown as CourseForm);
     expect(out.autoName?.placeOverrides).toEqual({});
     expect("autoName" in out.segments[0]).toBe(false);
     expect("autoName" in out.segments[0].splits[0]).toBe(false);
     expect(out.segments[0].splits[1].autoName).toBe("Fine");
-    expect(() => sanitizeLoadedAutoName({ segments: "nope" } as unknown as CourseForm)).not.toThrow();
+    expect(() =>
+      sanitizeLoadedAutoName({ segments: "nope" } as unknown as CourseForm),
+    ).not.toThrow();
   });
 });
 
@@ -300,8 +426,19 @@ describe("undo", () => {
     form.segments[0].splits[0].name = "Typed";
     const snap = snapshotNames(form);
     const s = settings();
-    const items = buildAutoNameItems({ form, cityLabels: labels, startCity: "Chicago, IL", settings: s });
-    const renamed = applyAutoNames(form, items, new Set(items.map((it) => it.id)), s, []);
+    const items = buildAutoNameItems({
+      form,
+      cityLabels: labels,
+      startCity: "Chicago, IL",
+      settings: s,
+    });
+    const renamed = applyAutoNames(
+      form,
+      items,
+      new Set(items.map((it) => it.id)),
+      s,
+      [],
+    );
     renamed.segments[0].splits[1].distance = "77";
     const back = restoreNames(renamed, snap);
     expect(back.segments[0].splits[0].name).toBe("Typed");

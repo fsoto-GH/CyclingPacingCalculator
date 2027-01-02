@@ -143,7 +143,10 @@ export function StopResultPopup({
   return (
     <div className="split-map-popup">
       <div className="split-map-popup-title">
-        <AmenityFaIcon amenity={a.amenity} className="split-map-popup-type-icon" />
+        <AmenityFaIcon
+          amenity={a.amenity}
+          className="split-map-popup-type-icon"
+        />
         {a.placeId ? (
           <a
             href={googlePlaceUrl(a.placeId)}
@@ -346,7 +349,10 @@ export function StopResultsHeader({
 export function ShowMoreResults({ more }: { more: MoreResults }) {
   if (more.failed) {
     return (
-      <div className="split-map-amenity-more split-map-amenity-more--failed" role="status">
+      <div
+        className="split-map-amenity-more split-map-amenity-more--failed"
+        role="status"
+      >
         Couldn't load more results. Search again to retry.
       </div>
     );
@@ -402,8 +408,12 @@ function ResultSortSelect({ sort }: { sort: ResultSortControl }) {
         onChange={(e) => sort.set(e.target.value as ResultSort)}
         aria-label="Sort results"
       >
-        <option value="default">{sort.route ? "riding order" : "best match"}</option>
-        <option value="distance">{sort.route ? "off route" : "distance"}</option>
+        <option value="default">
+          {sort.route ? "riding order" : "best match"}
+        </option>
+        <option value="distance">
+          {sort.route ? "off route" : "distance"}
+        </option>
         {sort.etaAvailable && <option value="eta">open at ETA</option>}
       </select>
     </label>
@@ -430,9 +440,15 @@ function DistanceFilterSelect({
       <select
         value={filter.limitM ?? ""}
         onChange={(e) =>
-          filter.setLimitM(e.target.value === "" ? null : Number(e.target.value))
+          filter.setLimitM(
+            e.target.value === "" ? null : Number(e.target.value),
+          )
         }
-        aria-label={filter.route ? "Show results this far off the route" : "Show results within"}
+        aria-label={
+          filter.route
+            ? "Show results this far off the route"
+            : "Show results within"
+        }
       >
         <option value="">any distance</option>
         {filter.steps.map((m) => (
@@ -583,7 +599,10 @@ export function ResultEtaChip({
   long?: boolean;
 }) {
   const extra = long
-    ? [eta.nearDetail, eta.hoursLabel && eta.status !== "closed" ? eta.hoursLabel : null]
+    ? [
+        eta.nearDetail,
+        eta.hoursLabel && eta.status !== "closed" ? eta.hoursLabel : null,
+      ]
         .filter(Boolean)
         .join(" · ")
     : "";
@@ -739,11 +758,7 @@ export function StopConfirmDialog({
       onClose={onCancel}
     >
       <div className="legend-header">
-        <h2>
-          {replaces
-            ? `Replace ${replaces.noun}?`
-            : "Hours Unknown"}
-        </h2>
+        <h2>{replaces ? `Replace ${replaces.noun}?` : "Hours Unknown"}</h2>
         <button
           className="legend-close"
           onClick={() => ref.current?.close()}
@@ -762,9 +777,9 @@ export function StopConfirmDialog({
         {hoursUnknown && (
           <>
             <p>
-              <strong>{stop.name}</strong> has no listed hours in
-              OpenStreetMap. Visit its Google Maps page to look up hours, then
-              enter them manually after adding the stop.
+              <strong>{stop.name}</strong> has no listed hours in OpenStreetMap.
+              Visit its Google Maps page to look up hours, then enter them
+              manually after adding the stop.
             </p>
             <a
               href={googleMapsSearchUrl(
@@ -920,7 +935,11 @@ export function PlaceCard({
             >
               <i className="fa-solid fa-chevron-left" aria-hidden="true" />
             </button>
-            <button type="button" onClick={() => onStep(1)} aria-label="Next stop">
+            <button
+              type="button"
+              onClick={() => onStep(1)}
+              aria-label="Next stop"
+            >
               <i className="fa-solid fa-chevron-right" aria-hidden="true" />
             </button>
           </div>

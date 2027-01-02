@@ -69,7 +69,16 @@ describe("helpers", () => {
   it("isNumeric accepts plain numbers only", () => {
     for (const ok of ["15", " 15 ", "-0.5", ".5", "2.", "1e3", "0"])
       expect(isNumeric(ok), ok).toBe(true);
-    for (const bad of ["", " ", "15 min", "1,5", "abc", "Infinity", "--1", "+1"])
+    for (const bad of [
+      "",
+      " ",
+      "15 min",
+      "1,5",
+      "abc",
+      "Infinity",
+      "--1",
+      "+1",
+    ])
       expect(isNumeric(bad), bad).toBe(false);
   });
 
@@ -153,7 +162,9 @@ describe("computeFieldErrors", () => {
   it("checks split adjustment time is a number, negative allowed", () => {
     const f = (adjustment_time: string) =>
       computeFieldErrors(
-        course({ segments: [segment({ splits: [split({ adjustment_time })] })] }),
+        course({
+          segments: [segment({ splits: [split({ adjustment_time })] })],
+        }),
       )["seg0-split0-adj-time"];
     expect(f("")).toBeUndefined();
     expect(f("-15")).toBeUndefined();
@@ -207,7 +218,9 @@ describe("computeFieldErrors", () => {
             moving_speed: "",
             min_moving_speed: "",
             sleep_time: "",
-            splits: [split({ moving_speed: "", down_time: "", adjustment_time: "" })],
+            splits: [
+              split({ moving_speed: "", down_time: "", adjustment_time: "" }),
+            ],
           }),
         ],
       }),
@@ -224,7 +237,10 @@ describe("computeFieldErrors", () => {
           segment({
             splits: [
               split({
-                ...withStop("rest_stop", { sameHoursEveryDay: true, allDays: bad }),
+                ...withStop("rest_stop", {
+                  sameHoursEveryDay: true,
+                  allDays: bad,
+                }),
               }),
               split({
                 ...withStop("intermediate_stop", {
@@ -255,7 +271,14 @@ describe("computeFieldErrors", () => {
       computeFieldErrors(
         course({
           segments: [
-            segment({ splits: [split({ distance: "50", ...withStop("intermediate_stop", patch) })] }),
+            segment({
+              splits: [
+                split({
+                  distance: "50",
+                  ...withStop("intermediate_stop", patch),
+                }),
+              ],
+            }),
           ],
         }),
       );
@@ -263,15 +286,21 @@ describe("computeFieldErrors", () => {
     const nowhere = { lat: undefined, lon: undefined, distance: "" };
 
     expect(errors({})).toEqual({});
-    expect(errors({ ...nowhere, address: "" })).toEqual({ [address]: "Required" });
+    expect(errors({ ...nowhere, address: "" })).toEqual({
+      [address]: "Required",
+    });
     expect(errors(nowhere)).toEqual({
-      [address]: expect.stringContaining("No map location for this address yet"),
+      [address]: expect.stringContaining(
+        "No map location for this address yet",
+      ),
     });
     expect(errors({ distance: "0.000" })).toEqual({
       [address]: expect.stringContaining("at the start of the split"),
     });
     expect(errors({ distance: "50.5" })).toEqual({
-      [address]: expect.stringContaining("past the end of the split (50.00 mi)"),
+      [address]: expect.stringContaining(
+        "past the end of the split (50.00 mi)",
+      ),
     });
   });
 
@@ -299,10 +328,14 @@ describe("computeFieldErrors", () => {
   // 6. course-level sub-split defaults, split fields only when overriding
   it("validates course sub-split defaults", () => {
     expect(
-      computeFieldErrors(course({ sub_split_mode: "even", sub_split_count: "0" })),
+      computeFieldErrors(
+        course({ sub_split_mode: "even", sub_split_count: "0" }),
+      ),
     ).toEqual({ "course-ss-count": "Must be ≥ 1" });
     expect(
-      computeFieldErrors(course({ sub_split_mode: "even", sub_split_count: "2.5" })),
+      computeFieldErrors(
+        course({ sub_split_mode: "even", sub_split_count: "2.5" }),
+      ),
     ).toEqual({ "course-ss-count": "Must be a whole number" });
     expect(
       computeFieldErrors(
@@ -325,7 +358,9 @@ describe("computeFieldErrors", () => {
     });
     // Fields for other modes are ignored.
     expect(
-      computeFieldErrors(course({ sub_split_mode: "hour", sub_split_count: "" })),
+      computeFieldErrors(
+        course({ sub_split_mode: "hour", sub_split_count: "" }),
+      ),
     ).toEqual({});
   });
 
@@ -333,7 +368,9 @@ describe("computeFieldErrors", () => {
     const f = course({ sub_split_mode: "fixed" });
     delete f.sub_split_distance;
     delete f.last_sub_split_threshold;
-    expect(computeFieldErrors(f)).toEqual({ "course-ss-distance": "Must be > 0" });
+    expect(computeFieldErrors(f)).toEqual({
+      "course-ss-distance": "Must be > 0",
+    });
   });
 
   it("ignores stale sub-split fields on splits that inherit", () => {
@@ -347,7 +384,9 @@ describe("computeFieldErrors", () => {
     ).toEqual({});
     const overriding = { ...stale, sub_split_override: true };
     expect(
-      computeFieldErrors(course({ segments: [segment({ splits: [overriding] })] })),
+      computeFieldErrors(
+        course({ segments: [segment({ splits: [overriding] })] }),
+      ),
     ).toEqual({ "seg0-split0-ss-count": "Must be ≥ 1" });
   });
 
@@ -480,15 +519,17 @@ describe("computeFieldErrors", () => {
     expect(computeFieldErrors(course({ start_time: "" }))).toEqual({
       "course-start-time": "Required",
     });
-    expect(computeFieldErrors(course({ start_time: "2026-02-30T06:00" }))).toEqual({
+    expect(
+      computeFieldErrors(course({ start_time: "2026-02-30T06:00" })),
+    ).toEqual({
       "course-start-time": "Invalid date",
     });
     expect(computeFieldErrors(course({ start_time: "tomorrow" }))).toEqual({
       "course-start-time": "Invalid date",
     });
-    expect(computeFieldErrors(course({ start_time: "2026-06-01T06:00:00" }))).toEqual(
-      {},
-    );
+    expect(
+      computeFieldErrors(course({ start_time: "2026-06-01T06:00:00" })),
+    ).toEqual({});
     expect(computeFieldErrors(course({ timezone: "" }))).toEqual({
       "course-tz": "Required",
     });
@@ -516,7 +557,10 @@ describe("checkFormConsistency", () => {
   });
 
   it("skips counts that are mid-edit", () => {
-    const f = course({ segmentCount: "", segments: [segment({ splitCount: "" })] });
+    const f = course({
+      segmentCount: "",
+      segments: [segment({ splitCount: "" })],
+    });
     expect(checkFormConsistency(f)).toEqual([]);
   });
 });

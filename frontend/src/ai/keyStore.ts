@@ -16,7 +16,8 @@ const changed = () => listeners.forEach((f) => f());
 /** Calls `f` when the key changes, here or in another tab. */
 export function subscribeKey(f: () => void): () => void {
   const onStorage = (e: StorageEvent) => {
-    if (e.key === null || e.key === KEY_STORAGE || e.key === KEY_OWNER_STORAGE) f();
+    if (e.key === null || e.key === KEY_STORAGE || e.key === KEY_OWNER_STORAGE)
+      f();
   };
   listeners.add(f);
   window.addEventListener("storage", onStorage);

@@ -21,12 +21,13 @@ import {
 } from "./rideFormat";
 import { MainStopLine, WayStopLine } from "./StopStatus";
 
-const STATE: Record<CheckpointStatus["state"], { icon: string; text: string }> = {
-  logged: { icon: "fa-check", text: "Logged" },
-  skipped: { icon: "fa-minus", text: "Not logged" },
-  next: { icon: "fa-caret-right", text: "Next" },
-  upcoming: { icon: "", text: "Ahead" },
-};
+const STATE: Record<CheckpointStatus["state"], { icon: string; text: string }> =
+  {
+    logged: { icon: "fa-check", text: "Logged" },
+    skipped: { icon: "fa-minus", text: "Not logged" },
+    next: { icon: "fa-caret-right", text: "Next" },
+    upcoming: { icon: "", text: "Ahead" },
+  };
 
 interface Row {
   st: CheckpointStatus;
@@ -71,7 +72,8 @@ function byDay(snapshot: RideSnapshot, checkpoints: CheckpointStatus[]): Day[] {
     // Named on a change only, and beside both when the clocks change between.
     const planAbbr = plan ? zoneAbbr(plan, tz) : null;
     const actualAbbr = actual ? zoneAbbr(actual, tz) : planAbbr;
-    const planZone = planAbbr !== zone || actualAbbr !== planAbbr ? planAbbr : null;
+    const planZone =
+      planAbbr !== zone || actualAbbr !== planAbbr ? planAbbr : null;
     const actualZone = actualAbbr !== planAbbr ? actualAbbr : null;
     zone = actualAbbr ?? zone;
 
@@ -87,7 +89,8 @@ function byDay(snapshot: RideSnapshot, checkpoints: CheckpointStatus[]): Day[] {
       actualZone,
     };
     // Never back a day: a checkpoint that was skipped only has its plan's.
-    if (iso && (!last || date > last.date)) days.push({ date, iso, tz, rows: [row] });
+    if (iso && (!last || date > last.date))
+      days.push({ date, iso, tz, rows: [row] });
     else last?.rows.push(row);
   }
   return days;
@@ -107,7 +110,9 @@ function Time({
   zone: string | null;
   approx?: boolean;
 }) {
-  const sub = [localDate(iso, tz) !== date && weekday(iso, tz), zone].filter(Boolean);
+  const sub = [localDate(iso, tz) !== date && weekday(iso, tz), zone].filter(
+    Boolean,
+  );
   return (
     <>
       <span className="ride-time">
@@ -147,10 +152,16 @@ const CheckpointList = forwardRef<
     nowMs: number;
     onEdit: (idx: number) => void;
   }
->(function CheckpointList({ snapshot, checkins, checkpoints, nowMs, onEdit }, ref) {
+>(function CheckpointList(
+  { snapshot, checkins, checkpoints, nowMs, onEdit },
+  ref,
+) {
   const nowIso = new Date(nowMs).toISOString();
 
-  const row = ({ st, plan, actual, left, planZone, actualZone }: Row, date: string) => {
+  const row = (
+    { st, plan, actual, left, planZone, actualZone }: Row,
+    date: string,
+  ) => {
     const cp = snapshot.checkpoints[st.idx];
     const tz = cp.timezone;
     const mid = cp.intermediateStop;
@@ -168,7 +179,10 @@ const CheckpointList = forwardRef<
         >
           <span className="ride-row-icon">
             {STATE[st.state].icon && (
-              <i className={`fa-solid ${STATE[st.state].icon}`} aria-hidden="true" />
+              <i
+                className={`fa-solid ${STATE[st.state].icon}`}
+                aria-hidden="true"
+              />
             )}
             <span className="sr-only">{STATE[st.state].text}: </span>
           </span>
@@ -193,7 +207,9 @@ const CheckpointList = forwardRef<
                   approx={st.state !== "logged"}
                 />
                 {left && (
-                  <span className="ride-time-sub">left {clockFrom(left, tz, actual)}</span>
+                  <span className="ride-time-sub">
+                    left {clockFrom(left, tz, actual)}
+                  </span>
                 )}
               </>
             ) : (
@@ -236,7 +252,8 @@ const CheckpointList = forwardRef<
                         weekday(midState.eta, mid.timezone),
                       `~${clock(midState.eta, mid.timezone)}`,
                       actual &&
-                        zoneAbbr(midState.eta, mid.timezone) !== zoneAbbr(actual, tz) &&
+                        zoneAbbr(midState.eta, mid.timezone) !==
+                          zoneAbbr(actual, tz) &&
                         zoneAbbr(midState.eta, mid.timezone),
                     ]
                       .filter(Boolean)

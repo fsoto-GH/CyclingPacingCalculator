@@ -86,8 +86,14 @@ describe("routeDistances", () => {
   it("matches the course form's own sums", () => {
     const layouts = [
       [["40", "60"], ["20"]],
-      [["40", ""], ["x", "33.3"]],
-      [["40", "100"], ["120", ""]],
+      [
+        ["40", ""],
+        ["x", "33.3"],
+      ],
+      [
+        ["40", "100"],
+        ["120", ""],
+      ],
       [["40.1", "500", "90"], ["110.05"]],
       [["12 km", "-5"], ["97.95"]],
       [[], ["100"]],
@@ -98,7 +104,16 @@ describe("routeDistances", () => {
     for (const segments of layouts)
       for (const mode of ["distance", "target_distance"] as const)
         for (const unitSystem of ["metric", "imperial"] as const)
-          for (const km of [null, 99.95, 100, 100.04, 110.1, 120, 160.934, 193.1]) {
+          for (const km of [
+            null,
+            99.95,
+            100,
+            100.04,
+            110.1,
+            120,
+            160.934,
+            193.1,
+          ]) {
             const form = plan(segments, { mode, unitSystem });
             const t = km == null ? null : track(km);
             expect(routeDistances(form, t).statuses).toEqual(before(form, t));

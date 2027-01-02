@@ -5,7 +5,11 @@ const MI = 1609.344;
 
 describe("distanceFilterSteps", () => {
   it("offers only steps that keep some results and hide others", () => {
-    const steps = distanceFilterSteps([0.3 * MI, 1.5 * MI, 4 * MI], false, "imperial");
+    const steps = distanceFilterSteps(
+      [0.3 * MI, 1.5 * MI, 4 * MI],
+      false,
+      "imperial",
+    );
     expect(steps.map((s) => s / MI)).toEqual([0.5, 1, 2, 3]);
   });
 
@@ -20,6 +24,8 @@ describe("distanceFilterSteps", () => {
   });
 
   it("keeps a step equal to the nearest result", () => {
-    expect(distanceFilterSteps([1000, 5000], false, "metric")).toEqual([1000, 2000, 3000]);
+    expect(distanceFilterSteps([1000, 5000], false, "metric")).toEqual([
+      1000, 2000, 3000,
+    ]);
   });
 });

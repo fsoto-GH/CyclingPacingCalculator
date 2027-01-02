@@ -12,7 +12,11 @@ const hours = (opens: string, closes: string): DayHoursEntry => ({
   opens,
   closes,
 });
-const closed: DayHoursEntry = { mode: "closed", opens: "00:00", closes: "00:00" };
+const closed: DayHoursEntry = {
+  mode: "closed",
+  opens: "00:00",
+  closes: "00:00",
+};
 const allDay: DayHoursEntry = { mode: "24h", opens: "00:00", closes: "00:00" };
 
 const daily = (entry: DayHoursEntry): StopHours => ({

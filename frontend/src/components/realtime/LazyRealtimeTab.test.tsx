@@ -34,7 +34,9 @@ it("survives a failed load, and Try again loads it again", async () => {
       />,
     ),
   );
-  expect(host.querySelector("[role=alert]")!.textContent).toContain("Couldn't open the Realtime tab");
+  expect(host.querySelector("[role=alert]")!.textContent).toContain(
+    "Couldn't open the Realtime tab",
+  );
   await act(async () => host.querySelector("button")!.click());
   expect(host.textContent).toBe("The tab");
   expect(code.loadRealtimeTab).toHaveBeenCalledTimes(2);

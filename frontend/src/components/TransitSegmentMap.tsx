@@ -243,12 +243,8 @@ export default function TransitSegmentMap({
   );
 
   // ── Nearby search state ────────────────────────────────────────────────────
-  const {
-    enableServerFunctions,
-    enableGoogleMaps,
-    enableGooglePlaces,
-    user,
-  } = useAppSettings();
+  const { enableServerFunctions, enableGoogleMaps, enableGooglePlaces, user } =
+    useAppSettings();
   const [mapStyle, setMapStyle] = useMapStyle();
   const [amenities, setAmenities] = useState<NearbyAmenity[] | null>(null);
   // "Show more" for text searches (Google pages of 20).
@@ -417,7 +413,8 @@ export default function TransitSegmentMap({
   // Pins on the map, so distance labels can keep clear of them.
   const markerAvoid = useMemo(() => {
     const pins: Array<{ lat: number; lon: number; shape?: "dot" }> = [];
-    for (const p of [startPoint, endPoint]) if (p) pins.push({ ...p, shape: "dot" });
+    for (const p of [startPoint, endPoint])
+      if (p) pins.push({ ...p, shape: "dot" });
     if (restStopCoords) pins.push(restStopCoords);
     return pins;
   }, [startPoint, endPoint, restStopCoords]);
@@ -532,7 +529,13 @@ export default function TransitSegmentMap({
         let results: NearbyAmenity[];
         if (what.mode === "text") {
           const query = what.text.trim();
-          const page = await searchPlacesText(query, lat, lon, radius, ctrl.signal);
+          const page = await searchPlacesText(
+            query,
+            lat,
+            lon,
+            radius,
+            ctrl.signal,
+          );
           if (ctrl.signal.aborted) return;
           results = page.results
             .map(fromApiResult)
@@ -584,7 +587,14 @@ export default function TransitSegmentMap({
         if (!ctrl.signal.aborted) setSearchLoading(false);
       }
     },
-    [enableServerFunctions, enableGooglePlaces, user, openList, startPages, stopPages],
+    [
+      enableServerFunctions,
+      enableGooglePlaces,
+      user,
+      openList,
+      startPages,
+      stopPages,
+    ],
   );
 
   /** Runs a search from the bar around the search point. */
@@ -650,8 +660,7 @@ export default function TransitSegmentMap({
   const card = usePlaceCard(safeAmenities, mapRef, placement === "sheet");
   // Elsewhere a row click opens its pin's popup and the open pin's row is lit.
   const focus = useResultFocus(safeAmenities, mapRef);
-  const selectedStop =
-    placement === "sheet" ? card.stop : focus.focused;
+  const selectedStop = placement === "sheet" ? card.stop : focus.focused;
   const cardPick = (a: NearbyAmenity, key: StopTarget["key"]) => {
     picker.pick(a, key);
     card.close();
@@ -689,64 +698,62 @@ export default function TransitSegmentMap({
   };
   const listPanel =
     showNearby && amenities !== null ? (
-          <div
-            className={`split-map-amenity-list split-map-amenity-list--${placement}`}
-          >
-            <StopResultsHeader
-              count={validAmenities?.length ?? 0}
-              filter={distanceFilter}
-              sort={{
-                value: activeSort,
-                set: setSortBy,
-                route: false,
-                etaAvailable: !!etaContext,
-              }}
-              unitSystem={unitSystem}
-              summary={lastSummary}
-              scoutUrl={scoutMapsUrl(
-                searchMode === "text" ? textQuery : null,
-                selectedTypes,
-                anchorPoint.lat,
-                anchorPoint.lon,
-              )}
-              onHide={externalList ? undefined : () => setShowList(false)}
-              onClear={() => setShowNearby(false)}
-              onEditSearch={
-                placement === "sheet" ? editSearchFromSheet : undefined
-              }
-            />
-            {(safeAmenities?.length ?? 0) === 0 ? (
-              <div className="split-map-amenity-empty">
-                No stops found within {fmtDist(radiusM, unitSystem)}. Try
-                adjusting your search radius or stop types.
-              </div>
-            ) : (
-              safeAmenities?.map((a) => (
-                <StopResultRow
-                  key={a.id}
-                  a={a}
-                  unitSystem={unitSystem}
-                  eta={etaOf(a)}
-                  targets={stopTargets}
-                  onPick={picker.pick}
-                  flashed={picker.flashed}
-                onOpen={
-                  placement === "sheet"
-                    ? () => card.show(a)
-                    : () => focus.focus(a)
-                }
-                openLabel={
-                  placement === "sheet" ? undefined : `Show ${a.name} on the map`
-                }
-                selected={selectedStop?.id === a.id}
-                />
-              ))
-            )}
-            <ShowMoreResults more={more} />
-            {safeAmenities && safeAmenities.length > 0 && (
-              <ResultCredits results={safeAmenities} />
-            )}
+      <div
+        className={`split-map-amenity-list split-map-amenity-list--${placement}`}
+      >
+        <StopResultsHeader
+          count={validAmenities?.length ?? 0}
+          filter={distanceFilter}
+          sort={{
+            value: activeSort,
+            set: setSortBy,
+            route: false,
+            etaAvailable: !!etaContext,
+          }}
+          unitSystem={unitSystem}
+          summary={lastSummary}
+          scoutUrl={scoutMapsUrl(
+            searchMode === "text" ? textQuery : null,
+            selectedTypes,
+            anchorPoint.lat,
+            anchorPoint.lon,
+          )}
+          onHide={externalList ? undefined : () => setShowList(false)}
+          onClear={() => setShowNearby(false)}
+          onEditSearch={placement === "sheet" ? editSearchFromSheet : undefined}
+        />
+        {(safeAmenities?.length ?? 0) === 0 ? (
+          <div className="split-map-amenity-empty">
+            No stops found within {fmtDist(radiusM, unitSystem)}. Try adjusting
+            your search radius or stop types.
           </div>
+        ) : (
+          safeAmenities?.map((a) => (
+            <StopResultRow
+              key={a.id}
+              a={a}
+              unitSystem={unitSystem}
+              eta={etaOf(a)}
+              targets={stopTargets}
+              onPick={picker.pick}
+              flashed={picker.flashed}
+              onOpen={
+                placement === "sheet"
+                  ? () => card.show(a)
+                  : () => focus.focus(a)
+              }
+              openLabel={
+                placement === "sheet" ? undefined : `Show ${a.name} on the map`
+              }
+              selected={selectedStop?.id === a.id}
+            />
+          ))
+        )}
+        <ShowMoreResults more={more} />
+        {safeAmenities && safeAmenities.length > 0 && (
+          <ResultCredits results={safeAmenities} />
+        )}
+      </div>
     ) : null;
 
   return (
@@ -757,134 +764,76 @@ export default function TransitSegmentMap({
       <div
         className={`split-map-body${placement === "side" && listShown ? " split-map-body--side" : ""}`}
       >
-      <div
-        className={`transit-segment-map-canvas${interactive && barDocked ? " map-canvas--docked-bar" : ""}`}
-        ref={canvasRef}
-      >
-        <MapContainer
-          ref={mapRef}
-          bounds={bounds}
-          boundsOptions={{ padding: [24, 24] }}
-          attributionControl={false}
-          style={{ height: "100%", width: "100%" }}
+        <div
+          className={`transit-segment-map-canvas${interactive && barDocked ? " map-canvas--docked-bar" : ""}`}
+          ref={canvasRef}
         >
-          <AttributionControl position="bottomleft" />
-          <FitBoundsOnMount bounds={bounds} options={fitOptions} />
-          <MapVisibilityInvalidator />
-          <ScrollWheelActivator />
-          {activeTileUrl != null && (
-            <TileLayer
-              key={mapStyle}
-              url={activeTileUrl}
-              attribution={MAP_TILE_LAYERS[mapStyle].attribution}
-              {...tileZoomProps(mapStyle)}
-            />
-          )}
+          <MapContainer
+            ref={mapRef}
+            bounds={bounds}
+            boundsOptions={{ padding: [24, 24] }}
+            attributionControl={false}
+            style={{ height: "100%", width: "100%" }}
+          >
+            <AttributionControl position="bottomleft" />
+            <FitBoundsOnMount bounds={bounds} options={fitOptions} />
+            <MapVisibilityInvalidator />
+            <ScrollWheelActivator />
+            {activeTileUrl != null && (
+              <TileLayer
+                key={mapStyle}
+                url={activeTileUrl}
+                attribution={MAP_TILE_LAYERS[mapStyle].attribution}
+                {...tileZoomProps(mapStyle)}
+              />
+            )}
 
-          {/* Dashed transit route */}
-          {polyline.length >= 2 && (
-            <Polyline
-              positions={polyline as LatLngExpression[]}
+            {/* Dashed transit route */}
+            {polyline.length >= 2 && (
+              <Polyline
+                positions={polyline as LatLngExpression[]}
+                pathOptions={{
+                  color: segmentColor,
+                  weight: 4,
+                  opacity: 0.9,
+                  dashArray: "12 12",
+                }}
+              />
+            )}
+
+            {/* Distance labels and direction arrows, spaced for the view */}
+            {showMarkers && minKm != null && maxKm != null && (
+              <RouteDistanceMarkers
+                gpxTrack={gpxTrack}
+                startKm={minKm}
+                endKm={maxKm}
+                unitSystem={unitSystem}
+                avoid={markerAvoid}
+              />
+            )}
+
+            {/* Transit start marker */}
+            <CircleMarker
+              center={[startPoint.lat, startPoint.lon]}
+              radius={8}
               pathOptions={{
                 color: segmentColor,
-                weight: 4,
-                opacity: 0.9,
-                dashArray: "12 12",
+                weight: 2,
+                fillColor: "#ffffff",
+                fillOpacity: 1,
               }}
-            />
-          )}
-
-          {/* Distance labels and direction arrows, spaced for the view */}
-          {showMarkers && minKm != null && maxKm != null && (
-            <RouteDistanceMarkers
-              gpxTrack={gpxTrack}
-              startKm={minKm}
-              endKm={maxKm}
-              unitSystem={unitSystem}
-              avoid={markerAvoid}
-            />
-          )}
-
-          {/* Transit start marker */}
-          <CircleMarker
-            center={[startPoint.lat, startPoint.lon]}
-            radius={8}
-            pathOptions={{
-              color: segmentColor,
-              weight: 2,
-              fillColor: "#ffffff",
-              fillOpacity: 1,
-            }}
-          >
-            <Popup>
-              <strong>Transit start</strong>
-              <br />
-              {formatDistFromKm(safeStartKm ?? 0, unitSystem)}
-              <br />
-              <div className="split-map-popup-links">
-                <a
-                  href={googleMapsSearchUrl(
-                    "Transit start",
-                    startPoint.lat,
-                    startPoint.lon,
-                  )}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Google Maps ↗
-                </a>
-              </div>
-            </Popup>
-          </CircleMarker>
-
-          {/* Transit end marker */}
-          <CircleMarker
-            center={[endPoint.lat, endPoint.lon]}
-            radius={8}
-            pathOptions={{
-              color: "#ffffff",
-              weight: 2,
-              fillColor: segmentColor,
-              fillOpacity: 1,
-            }}
-          >
-            <Popup>
-              <strong>Transit end</strong>
-              <br />
-              {formatDistFromKm(safeEndKm ?? 0, unitSystem)}
-              <br />
-              <div className="split-map-popup-links">
-                <a
-                  href={googleMapsSearchUrl("Transit end", endLat, endLon)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Google Maps ↗
-                </a>
-              </div>
-            </Popup>
-          </CircleMarker>
-
-          {/* Rest stop marker */}
-          {restStop?.enabled && restStopCoords && (
-            <Marker
-              position={[restStopCoords.lat, restStopCoords.lon]}
-              icon={restStopIcon}
             >
               <Popup>
-                <strong>Rest Stop</strong>
+                <strong>Transit start</strong>
                 <br />
-                {restStop?.name || restStop?.address}
+                {formatDistFromKm(safeStartKm ?? 0, unitSystem)}
                 <br />
                 <div className="split-map-popup-links">
                   <a
                     href={googleMapsSearchUrl(
-                      restStop?.name ||
-                        restStop?.address ||
-                        `${restStopCoords.lat},${restStopCoords.lon}`,
-                      restStopCoords.lat,
-                      restStopCoords.lon,
-                      restStop?.googlePlaceId,
+                      "Transit start",
+                      startPoint.lat,
+                      startPoint.lon,
                     )}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -893,132 +842,190 @@ export default function TransitSegmentMap({
                   </a>
                 </div>
               </Popup>
-            </Marker>
-          )}
+            </CircleMarker>
 
-          {/* Search area: the radius around the search point (dotted for
+            {/* Transit end marker */}
+            <CircleMarker
+              center={[endPoint.lat, endPoint.lon]}
+              radius={8}
+              pathOptions={{
+                color: "#ffffff",
+                weight: 2,
+                fillColor: segmentColor,
+                fillOpacity: 1,
+              }}
+            >
+              <Popup>
+                <strong>Transit end</strong>
+                <br />
+                {formatDistFromKm(safeEndKm ?? 0, unitSystem)}
+                <br />
+                <div className="split-map-popup-links">
+                  <a
+                    href={googleMapsSearchUrl("Transit end", endLat, endLon)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Google Maps ↗
+                  </a>
+                </div>
+              </Popup>
+            </CircleMarker>
+
+            {/* Rest stop marker */}
+            {restStop?.enabled && restStopCoords && (
+              <Marker
+                position={[restStopCoords.lat, restStopCoords.lon]}
+                icon={restStopIcon}
+              >
+                <Popup>
+                  <strong>Rest Stop</strong>
+                  <br />
+                  {restStop?.name || restStop?.address}
+                  <br />
+                  <div className="split-map-popup-links">
+                    <a
+                      href={googleMapsSearchUrl(
+                        restStop?.name ||
+                          restStop?.address ||
+                          `${restStopCoords.lat},${restStopCoords.lon}`,
+                        restStopCoords.lat,
+                        restStopCoords.lon,
+                        restStop?.googlePlaceId,
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Google Maps ↗
+                    </a>
+                  </div>
+                </Popup>
+              </Marker>
+            )}
+
+            {/* Search area: the radius around the search point (dotted for
               text search, where it is only a preference), and the radius
               option under the pointer */}
-          {interactive &&
-            (barExpanded || (showNearby && amenities !== null)) && (
+            {interactive &&
+              (barExpanded || (showNearby && amenities !== null)) && (
+                <Circle
+                  center={[anchorPoint.lat, anchorPoint.lon]}
+                  radius={radiusM}
+                  pathOptions={{
+                    color: "#7fb2f5",
+                    weight: 1.5,
+                    opacity: 0.75,
+                    fillOpacity: 0.04,
+                    dashArray: searchMode === "text" ? "2 6" : undefined,
+                    interactive: false,
+                  }}
+                />
+              )}
+            {interactive && previewRadiusM != null && (
               <Circle
                 center={[anchorPoint.lat, anchorPoint.lon]}
-                radius={radiusM}
+                radius={previewRadiusM}
                 pathOptions={{
-                  color: "#7fb2f5",
+                  color: "#f5a623",
                   weight: 1.5,
-                  opacity: 0.75,
-                  fillOpacity: 0.04,
-                  dashArray: searchMode === "text" ? "2 6" : undefined,
+                  fillOpacity: 0.05,
+                  dashArray: "2 6",
                   interactive: false,
                 }}
               />
             )}
-          {interactive && previewRadiusM != null && (
-            <Circle
-              center={[anchorPoint.lat, anchorPoint.lon]}
-              radius={previewRadiusM}
-              pathOptions={{
-                color: "#f5a623",
-                weight: 1.5,
-                fillOpacity: 0.05,
-                dashArray: "2 6",
-                interactive: false,
-              }}
-            />
-          )}
 
-          {/* Nearby amenity pins */}
-          {showNearby &&
-            safeAmenities?.map((a) => (
-              <Marker
-                key={a.id}
-                position={[a.lat, a.lon]}
-                icon={amenityPin(a)}
-                ref={focus.markerRef(a.id)}
-                zIndexOffset={selectedStop?.id === a.id ? 1000 : 0}
-                eventHandlers={
-                  placement === "sheet"
-                    ? {
-                        click: () => {
-                          card.show(a);
-                          setShowList(true);
-                        },
-                      }
-                    : focus.markerHandlers(a)
-                }
-              >
-                {placement !== "sheet" && (
-                  <Popup>
-                    <StopResultPopup
-                      a={a}
-                      unitSystem={unitSystem}
-                      targets={stopTargets}
-                      onPick={picker.pick}
-                      eta={etaOf(a)}
-                    />
-                  </Popup>
-                )}
-              </Marker>
-            ))}
-          {selectedStop && (
-            <CircleMarker
-              center={[selectedStop.lat, selectedStop.lon]}
-              radius={18}
-              pathOptions={{
-                color: "#4ade80",
-                weight: 3,
-                fill: false,
-                interactive: false,
-              }}
-            />
-          )}
-        </MapContainer>
-
-        {interactive && (
-          <NearbySearchBar
-            {...barProps}
-            unitSystem={unitSystem}
-            where="around"
-            anchorLabel={anchorPoint.label}
-            onWhereChange={() => {}}
-            canAlong={false}
-            loading={searchLoading}
-            expanded={barExpanded}
-            onExpandedChange={setBarExpanded}
-            panel={barPanel}
-            onPanelChange={setBarPanel}
-            narrow={narrowMap}
-            docked={barDocked}
-            onSearch={() => runSearch()}
-            onRecent={runRecent}
-            onPreviewRadius={setPreviewRadiusM}
-            anchorOptions={anchorOptions}
-            anchorKind={anchor}
-            onAnchorChange={changeAnchor}
-          />
-        )}
-
-        <div className="split-map-controls-stack">
-          <select
-            className="split-map-tile-select"
-            value={mapStyle}
-            onChange={(e) => setMapStyle(e.target.value as MapTileLayerKey)}
-            title="Map style"
-            aria-label="Map style"
-          >
-            {(Object.keys(MAP_TILE_LAYERS) as MapTileLayerKey[])
-              .filter(
-                (key) => !GOOGLE_TILE_LAYER_KEYS.has(key) || enableGoogleMaps,
-              )
-              .map((key) => (
-                <option key={key} value={key}>
-                  {MAP_TILE_LAYERS[key].label}
-                </option>
+            {/* Nearby amenity pins */}
+            {showNearby &&
+              safeAmenities?.map((a) => (
+                <Marker
+                  key={a.id}
+                  position={[a.lat, a.lon]}
+                  icon={amenityPin(a)}
+                  ref={focus.markerRef(a.id)}
+                  zIndexOffset={selectedStop?.id === a.id ? 1000 : 0}
+                  eventHandlers={
+                    placement === "sheet"
+                      ? {
+                          click: () => {
+                            card.show(a);
+                            setShowList(true);
+                          },
+                        }
+                      : focus.markerHandlers(a)
+                  }
+                >
+                  {placement !== "sheet" && (
+                    <Popup>
+                      <StopResultPopup
+                        a={a}
+                        unitSystem={unitSystem}
+                        targets={stopTargets}
+                        onPick={picker.pick}
+                        eta={etaOf(a)}
+                      />
+                    </Popup>
+                  )}
+                </Marker>
               ))}
-          </select>
-          {/* Fullscreen button */}
-          <button
+            {selectedStop && (
+              <CircleMarker
+                center={[selectedStop.lat, selectedStop.lon]}
+                radius={18}
+                pathOptions={{
+                  color: "#4ade80",
+                  weight: 3,
+                  fill: false,
+                  interactive: false,
+                }}
+              />
+            )}
+          </MapContainer>
+
+          {interactive && (
+            <NearbySearchBar
+              {...barProps}
+              unitSystem={unitSystem}
+              where="around"
+              anchorLabel={anchorPoint.label}
+              onWhereChange={() => {}}
+              canAlong={false}
+              loading={searchLoading}
+              expanded={barExpanded}
+              onExpandedChange={setBarExpanded}
+              panel={barPanel}
+              onPanelChange={setBarPanel}
+              narrow={narrowMap}
+              docked={barDocked}
+              onSearch={() => runSearch()}
+              onRecent={runRecent}
+              onPreviewRadius={setPreviewRadiusM}
+              anchorOptions={anchorOptions}
+              anchorKind={anchor}
+              onAnchorChange={changeAnchor}
+            />
+          )}
+
+          <div className="split-map-controls-stack">
+            <select
+              className="split-map-tile-select"
+              value={mapStyle}
+              onChange={(e) => setMapStyle(e.target.value as MapTileLayerKey)}
+              title="Map style"
+              aria-label="Map style"
+            >
+              {(Object.keys(MAP_TILE_LAYERS) as MapTileLayerKey[])
+                .filter(
+                  (key) => !GOOGLE_TILE_LAYER_KEYS.has(key) || enableGoogleMaps,
+                )
+                .map((key) => (
+                  <option key={key} value={key}>
+                    {MAP_TILE_LAYERS[key].label}
+                  </option>
+                ))}
+            </select>
+            {/* Fullscreen button */}
+            <button
               type="button"
               className="split-map-fullscreen-btn"
               onClick={toggleExpanded}
@@ -1047,78 +1054,85 @@ export default function TransitSegmentMap({
                 </svg>
               )}
             </button>
-          {/* Reset view button */}
-          <button
-            type="button"
-            className="split-map-reset-btn"
-            onClick={() => mapRef.current?.fitBounds(bounds, fitOptions())}
-            title="Reset view"
-            aria-label="Reset map view"
-          >
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
-              <path d="M15 3l2.3 2.3-2.89 2.87 1.42 1.42L18.7 6.7 21 9V3h-6zM3 9l2.3-2.3 2.87 2.89 1.42-1.42L6.7 5.3 9 3H3v6zm6 12l-2.3-2.3 2.89-2.87-1.42-1.42L5.3 17.3 3 15v6h6zm12-6l-2.3 2.3-2.87-2.89-1.42 1.42 2.89 2.87L15 21h6v-6z" />
-            </svg>
-          </button>
-          {/* Distance markers toggle */}
-          <button
-            type="button"
-            className="split-map-markers-btn"
-            onClick={() => setShowMarkers((v) => !v)}
-            title={
-              showMarkers ? "Hide distance markers" : "Show distance markers"
-            }
-            aria-label={
-              showMarkers ? "Hide distance markers" : "Show distance markers"
-            }
-            style={{ opacity: showMarkers ? 1 : 0.5 }}
-          >
-            <i className="fa-solid fa-map-location-dot" />
-          </button>
-          {/* List toggle — shown only once results are loaded */}
-          {showNearby && amenities !== null && (
+            {/* Reset view button */}
             <button
               type="button"
-              className={`split-map-list-toggle${listShown ? " split-map-list-toggle--active" : ""}`}
-              onClick={() =>
-                externalList ? onShowList?.() : setShowList((v) => !v)
-              }
-              title={
-                externalList || !showList ? "Show stop list" : "Hide stop list"
-              }
+              className="split-map-reset-btn"
+              onClick={() => mapRef.current?.fitBounds(bounds, fitOptions())}
+              title="Reset view"
+              aria-label="Reset map view"
             >
-              <i className="fa-solid fa-list" aria-hidden="true" />
+              <svg
+                viewBox="0 0 24 24"
+                width="14"
+                height="14"
+                fill="currentColor"
+              >
+                <path d="M15 3l2.3 2.3-2.89 2.87 1.42 1.42L18.7 6.7 21 9V3h-6zM3 9l2.3-2.3 2.87 2.89 1.42-1.42L6.7 5.3 9 3H3v6zm6 12l-2.3-2.3 2.89-2.87-1.42-1.42L5.3 17.3 3 15v6h6zm12-6l-2.3 2.3-2.87-2.89-1.42 1.42 2.89 2.87L15 21h6v-6z" />
+              </svg>
             </button>
-          )}
+            {/* Distance markers toggle */}
+            <button
+              type="button"
+              className="split-map-markers-btn"
+              onClick={() => setShowMarkers((v) => !v)}
+              title={
+                showMarkers ? "Hide distance markers" : "Show distance markers"
+              }
+              aria-label={
+                showMarkers ? "Hide distance markers" : "Show distance markers"
+              }
+              style={{ opacity: showMarkers ? 1 : 0.5 }}
+            >
+              <i className="fa-solid fa-map-location-dot" />
+            </button>
+            {/* List toggle — shown only once results are loaded */}
+            {showNearby && amenities !== null && (
+              <button
+                type="button"
+                className={`split-map-list-toggle${listShown ? " split-map-list-toggle--active" : ""}`}
+                onClick={() =>
+                  externalList ? onShowList?.() : setShowList((v) => !v)
+                }
+                title={
+                  externalList || !showList
+                    ? "Show stop list"
+                    : "Hide stop list"
+                }
+              >
+                <i className="fa-solid fa-list" aria-hidden="true" />
+              </button>
+            )}
+          </div>
         </div>
-      </div>
-      {/* end canvas */}
-      {placement === "side" && listShown && listPanel}
-      {placement === "sheet" && listPanel && (
-        <ResultsSheet
-          open={showList}
-          count={amenities?.length ?? 0}
-          summary={lastSummary}
-          onOpen={() => setShowList(true)}
-          onEditSearch={editSearchFromSheet}
-          card={
-            card.stop && (
-              <PlaceCard
-                a={card.stop}
-                index={card.index}
-                total={safeAmenities?.length ?? 0}
-                unitSystem={unitSystem}
-                targets={stopTargets}
-                onPick={cardPick}
-                onBack={card.close}
-                onStep={card.step}
-                eta={etaOf(card.stop)}
-              />
-            )
-          }
-        >
-          {listPanel}
-        </ResultsSheet>
-      )}
+        {/* end canvas */}
+        {placement === "side" && listShown && listPanel}
+        {placement === "sheet" && listPanel && (
+          <ResultsSheet
+            open={showList}
+            count={amenities?.length ?? 0}
+            summary={lastSummary}
+            onOpen={() => setShowList(true)}
+            onEditSearch={editSearchFromSheet}
+            card={
+              card.stop && (
+                <PlaceCard
+                  a={card.stop}
+                  index={card.index}
+                  total={safeAmenities?.length ?? 0}
+                  unitSystem={unitSystem}
+                  targets={stopTargets}
+                  onPick={cardPick}
+                  onBack={card.close}
+                  onStep={card.step}
+                  eta={etaOf(card.stop)}
+                />
+              )
+            }
+          >
+            {listPanel}
+          </ResultsSheet>
+        )}
       </div>
 
       {/* Search error */}

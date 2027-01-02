@@ -74,7 +74,12 @@ function equalTenths(t: number, n: number): number[] {
 }
 
 /** How many pieces dividing `t` by unit `u` makes, before building them. */
-function pieceCount(t: number, u: number, rule: LeftoverRule, fold: number): number {
+function pieceCount(
+  t: number,
+  u: number,
+  rule: LeftoverRule,
+  fold: number,
+): number {
   const n = Math.floor(t / u);
   const rem = t - n * u;
   if (n === 0) return 1;
@@ -85,7 +90,12 @@ function pieceCount(t: number, u: number, rule: LeftoverRule, fold: number): num
 }
 
 /** Divide `t` tenths into pieces of `u` tenths; the leftover follows `rule`. */
-function divideTenths(t: number, u: number, rule: LeftoverRule, fold: number): number[] {
+function divideTenths(
+  t: number,
+  u: number,
+  rule: LeftoverRule,
+  fold: number,
+): number[] {
   const n = Math.floor(t / u);
   const rem = t - n * u;
   if (n === 0) return [t];
@@ -136,7 +146,10 @@ export function planQuickSetup(layout: QuickSetupLayout): QuickSetupPlan {
       .filter((c) => c > 0 && c < total)
       .sort((a, b) => a - b);
     if (cuts.length + 1 > MAX_SEGMENTS)
-      return { ok: false, error: `Pick at most ${MAX_SEGMENTS - 1} route points.` };
+      return {
+        ok: false,
+        error: `Pick at most ${MAX_SEGMENTS - 1} route points.`,
+      };
     segLens = [];
     let prev = 0;
     for (const c of cuts) {
@@ -147,14 +160,19 @@ export function planQuickSetup(layout: QuickSetupLayout): QuickSetupPlan {
   } else if (layout.segmentMode === "count") {
     const n = Math.floor(layout.segmentValue);
     if (!(n >= 1)) return { ok: false, error: "Enter how many segments." };
-    if (n > MAX_SEGMENTS) return { ok: false, error: `Use at most ${MAX_SEGMENTS} segments.` };
-    if (n > total) return { ok: false, error: "Too many segments for this distance." };
+    if (n > MAX_SEGMENTS)
+      return { ok: false, error: `Use at most ${MAX_SEGMENTS} segments.` };
+    if (n > total)
+      return { ok: false, error: "Too many segments for this distance." };
     segLens = equalTenths(total, n);
   } else {
     const u = toTenths(layout.segmentValue);
     if (!(u > 0)) return { ok: false, error: "Enter a segment length." };
     if (pieceCount(total, u, layout.leftover, fold) > MAX_SEGMENTS)
-      return { ok: false, error: `That makes more than ${MAX_SEGMENTS} segments. Use longer segments.` };
+      return {
+        ok: false,
+        error: `That makes more than ${MAX_SEGMENTS} segments. Use longer segments.`,
+      };
     segLens = divideTenths(total, u, layout.leftover, fold);
   }
 
@@ -170,16 +188,27 @@ export function planQuickSetup(layout: QuickSetupLayout): QuickSetupPlan {
       parts = [len];
     } else if (layout.splitMode === "count") {
       const k = Math.floor(layout.splitValue);
-      if (!(k >= 1)) return { ok: false, error: "Enter how many splits per segment." };
-      if (k > len) return { ok: false, error: "Too many splits for a segment this short." };
+      if (!(k >= 1))
+        return { ok: false, error: "Enter how many splits per segment." };
+      if (k > len)
+        return {
+          ok: false,
+          error: "Too many splits for a segment this short.",
+        };
       if (splitCount + k > MAX_SPLITS)
-        return { ok: false, error: `That makes more than ${MAX_SPLITS} splits.` };
+        return {
+          ok: false,
+          error: `That makes more than ${MAX_SPLITS} splits.`,
+        };
       parts = equalTenths(len, k);
     } else {
       const u = toTenths(layout.splitValue);
       if (!(u > 0)) return { ok: false, error: "Enter a split length." };
       if (splitCount + pieceCount(len, u, layout.leftover, fold) > MAX_SPLITS)
-        return { ok: false, error: `That makes more than ${MAX_SPLITS} splits. Use longer splits.` };
+        return {
+          ok: false,
+          error: `That makes more than ${MAX_SPLITS} splits. Use longer splits.`,
+        };
       parts = divideTenths(len, u, layout.leftover, fold);
     }
     splitCount += parts.length;
@@ -232,7 +261,8 @@ export function buildQuickSetupSegments(
         distance: isTarget ? distanceString(cursor) : distanceString(len),
       };
     });
-    const sleep = seg.transit || (last && opts.skipLastSleep) ? "0" : opts.sleep || "0";
+    const sleep =
+      seg.transit || (last && opts.skipLastSleep) ? "0" : opts.sleep || "0";
     return {
       ...makeDefaultSegment(),
       sleep_time: sleep,
@@ -335,13 +365,27 @@ export function collectRoutePoints(
     if (cp.description?.trim().toLowerCase() !== "control") return;
     const pt = cp.cueTrackIndex != null ? track[cp.cueTrackIndex] : undefined;
     if (!pt) return;
-    out.push({ id: `c${i}`, name: cp.name || "Control", kind: "control", at: toUnits(pt.cumDist) });
+    out.push({
+      id: `c${i}`,
+      name: cp.name || "Control",
+      kind: "control",
+      at: toUnits(pt.cumDist),
+    });
   });
-  const near = (list: GpxWaypoint[], kind: RoutePoint["kind"], prefix: string) =>
+  const near = (
+    list: GpxWaypoint[],
+    kind: RoutePoint["kind"],
+    prefix: string,
+  ) =>
     list.forEach((wp, i) => {
       const hit = placeOnTrack(track, wp.lat, wp.lon, 0, totalKm);
       if (!hit || hit.offRouteM > MAX_OFF_ROUTE_M) return;
-      out.push({ id: `${prefix}${i}`, name: wp.name || "Waypoint", kind, at: toUnits(hit.km) });
+      out.push({
+        id: `${prefix}${i}`,
+        name: wp.name || "Waypoint",
+        kind,
+        at: toUnits(hit.km),
+      });
     });
   near(sources.waypoints, "waypoint", "w");
   near(sources.pois, "poi", "p");
@@ -352,7 +396,9 @@ export function collectRoutePoints(
 
 /** km → plan units, rounded to a tenth. */
 export function kmToUnits(km: number, unitSystem: UnitSystem): number {
-  return Math.round((unitSystem === "imperial" ? km / KM_PER_MI : km) * 10) / 10;
+  return (
+    Math.round((unitSystem === "imperial" ? km / KM_PER_MI : km) * 10) / 10
+  );
 }
 
 /** Plan units → km. */

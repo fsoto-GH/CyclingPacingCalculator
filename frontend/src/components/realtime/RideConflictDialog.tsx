@@ -25,7 +25,8 @@ export default function RideConflictDialog({
   onClose: () => void;
 }) {
   const { reason, loggedCount } = conflict;
-  const times = loggedCount > 0 ? `, with times at ${checkpointCount(loggedCount)}` : "";
+  const times =
+    loggedCount > 0 ? `, with times at ${checkpointCount(loggedCount)}` : "";
   return (
     <RideDialog title="This plan has a ride" onClose={onClose} locked={busy}>
       <p>
@@ -33,15 +34,20 @@ export default function RideConflictDialog({
         wouldn&apos;t fit the changed plan.
       </p>
       <p>
-        <b>Save as a copy</b> keeps both. You&apos;ll be on the copy, which has no
-        ride yet. The ride stays with the original plan.
+        <b>Save as a copy</b> keeps both. You&apos;ll be on the copy, which has
+        no ride yet. The ride stays with the original plan.
       </p>
       <p>
-        <b>Erase ride and update</b> deletes the ride{loggedCount > 0 && " and its times"}{" "}
-        for good.
+        <b>Erase ride and update</b> deletes the ride
+        {loggedCount > 0 && " and its times"} for good.
       </p>
       <div className="confirm-modal__actions ride-dialog-actions">
-        <button type="button" className="ghost-btn" onClick={onClose} disabled={busy}>
+        <button
+          type="button"
+          className="ghost-btn"
+          onClick={onClose}
+          disabled={busy}
+        >
           Cancel
         </button>
         <button

@@ -9,7 +9,9 @@ import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 export function fitTextarea(el: HTMLTextAreaElement): number {
   const before = el.offsetHeight;
   const style = getComputedStyle(el);
-  const borders = (parseFloat(style.borderTopWidth) || 0) + (parseFloat(style.borderBottomWidth) || 0);
+  const borders =
+    (parseFloat(style.borderTopWidth) || 0) +
+    (parseFloat(style.borderBottomWidth) || 0);
   const max = parseFloat(style.maxHeight); // NaN for "none"
   el.style.height = "auto";
   const wanted = el.scrollHeight + borders;

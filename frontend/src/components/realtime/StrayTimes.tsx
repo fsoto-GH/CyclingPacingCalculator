@@ -43,7 +43,11 @@ export default function StrayTimes({
     ].filter(Boolean);
     const isInPlan = findPlace(snapshot, place, nearIdx ?? 0) !== null;
     return (
-      <section key={key} className="ride-warning" aria-label={`Unused time, ${place.name}`}>
+      <section
+        key={key}
+        className="ride-warning"
+        aria-label={`Unused time, ${place.name}`}
+      >
         <h3>
           <i className="fa-solid fa-clock-rotate-left" aria-hidden="true" />{" "}
           {place.name}: {times.join(", ")}
@@ -56,11 +60,19 @@ export default function StrayTimes({
         </p>
         <div className="ride-card-actions">
           {nearIdx !== null && (
-            <button type="button" className="ghost-btn" onClick={() => onUse(stray, nearIdx)}>
+            <button
+              type="button"
+              className="ghost-btn"
+              onClick={() => onUse(stray, nearIdx)}
+            >
               Use for {snapshot.checkpoints[nearIdx].name}
             </button>
           )}
-          <button type="button" className="ghost-btn" onClick={() => onDiscard(stray)}>
+          <button
+            type="button"
+            className="ghost-btn"
+            onClick={() => onDiscard(stray)}
+          >
             Discard
           </button>
         </div>

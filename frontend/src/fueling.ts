@@ -15,13 +15,15 @@ const ML_PER_FL_OZ = 29.5735295625;
 
 /** A small volume as the planner writes it: whole ml, or fl oz to one decimal. */
 export function formatFluid(ml: number, units: FluidUnits): string {
-  if (units === "floz") return `${(Math.round((ml / ML_PER_FL_OZ) * 10) / 10).toLocaleString()} fl oz`;
+  if (units === "floz")
+    return `${(Math.round((ml / ML_PER_FL_OZ) * 10) / 10).toLocaleString()} fl oz`;
   return `${Math.round(ml).toLocaleString()} ml`;
 }
 
 /** A split or course total: litres to two decimals, or whole fl oz. */
 export function formatFluidTotal(ml: number, units: FluidUnits): string {
-  if (units === "floz") return `${Math.round(ml / ML_PER_FL_OZ).toLocaleString()} fl oz`;
+  if (units === "floz")
+    return `${Math.round(ml / ML_PER_FL_OZ).toLocaleString()} fl oz`;
   return `${(ml / 1000).toFixed(2)} L`;
 }
 
@@ -175,7 +177,11 @@ export function planCues(
   }
   const cues = [...byMinute].map(([tMin, items]) => ({ tMin, items }));
   const makeUp = planMakeUp(document, units);
-  if (makeUp) cues.push({ tMin: Math.floor(document.config.durationMin), items: [`At the stop · make up ${makeUp}`] });
+  if (makeUp)
+    cues.push({
+      tMin: Math.floor(document.config.durationMin),
+      items: [`At the stop · make up ${makeUp}`],
+    });
   return cues;
 }
 
@@ -184,7 +190,11 @@ export function planCues(
  * e.g. "4 sips (120 ml)". Amounts that aren't whole sips (plans saved before
  * vest water was planned in sips) show only the amount.
  */
-function vestAmount(ml: number, sipMl: number | undefined, units: FluidUnits): string {
+function vestAmount(
+  ml: number,
+  sipMl: number | undefined,
+  units: FluidUnits,
+): string {
   const amount = formatFluid(ml, units);
   if (!sipMl || sipMl <= 0) return amount;
   const sips = Math.round(ml / sipMl);
@@ -197,7 +207,10 @@ function vestAmount(ml: number, sipMl: number | undefined, units: FluidUnits): s
  * of its targets the plan ends ("12 g carbs, 200 mg sodium"). Null when it
  * ends on target. Gaps within rounding (the planner's tolerances) don't count.
  */
-export function planMakeUp(document: NutritionPlanDocument, units: FluidUnits = "ml"): string | null {
+export function planMakeUp(
+  document: NutritionPlanDocument,
+  units: FluidUnits = "ml",
+): string | null {
   const { planned, target } = planTotals(document);
   const tolerance: NutrientTotals = {
     carbs: Math.max(5, target.carbs * 0.01),
@@ -205,10 +218,13 @@ export function planMakeUp(document: NutritionPlanDocument, units: FluidUnits = 
     fluid: Math.max(document.config.vestSipMl, target.fluid * 0.01),
   };
   const short = (key: keyof NutrientTotals) =>
-    target[key] - planned[key] > tolerance[key] ? target[key] - planned[key] : 0;
+    target[key] - planned[key] > tolerance[key]
+      ? target[key] - planned[key]
+      : 0;
   const parts = [
     short("carbs") && `${Math.round(short("carbs"))} g carbs`,
-    short("sodium") && `${Math.round(short("sodium")).toLocaleString()} mg sodium`,
+    short("sodium") &&
+      `${Math.round(short("sodium")).toLocaleString()} mg sodium`,
     short("fluid") && formatFluid(short("fluid"), units),
   ].filter(Boolean);
   return parts.length ? parts.join(", ") : null;
@@ -232,13 +248,20 @@ export function planLeftovers(
   if (vestLeft >= 0.5) left.push(`${formatFluid(vestLeft, units)} vest water`);
   config.bottles.forEach((bottle, index) => {
     const drunk = events
-      .filter((event) => event.kind === "sip" && event.bottleNumber === index + 1)
+      .filter(
+        (event) => event.kind === "sip" && event.bottleNumber === index + 1,
+      )
       .reduce((sum, event) => sum + event.qty, 0);
     const sipsLeft = bottle.sips - drunk;
     if (sipsLeft <= 0) return;
-    const name = bottle.label?.trim() ? `Bottle ${index + 1} · ${bottle.label.trim()}` : `Bottle ${index + 1}`;
-    const sips = sipsLeft === bottle.sips ? "all" : `${sipsLeft} of ${bottle.sips}`;
-    left.push(`${sips} sips of ${name} (${formatFluid((bottle.volumeMl * sipsLeft) / bottle.sips, units)})`);
+    const name = bottle.label?.trim()
+      ? `Bottle ${index + 1} · ${bottle.label.trim()}`
+      : `Bottle ${index + 1}`;
+    const sips =
+      sipsLeft === bottle.sips ? "all" : `${sipsLeft} of ${bottle.sips}`;
+    left.push(
+      `${sips} sips of ${name} (${formatFluid((bottle.volumeMl * sipsLeft) / bottle.sips, units)})`,
+    );
   });
   for (const item of config.solids) {
     const used = events
@@ -274,7 +297,8 @@ export interface PackList {
   bought: PackLine[];
 }
 
-const amountText = (value: number) => (Math.round(value * 10) / 10).toLocaleString();
+const amountText = (value: number) =>
+  (Math.round(value * 10) / 10).toLocaleString();
 
 /**
  * Everything the plans use, summed over the course: items carried from the
@@ -287,10 +311,31 @@ export function packList(
   plans: { name: string; document: NutritionPlanDocument }[],
   units: FluidUnits = "ml",
 ): PackList {
-  interface Entry { bought: boolean; bottle: boolean; order: number; name: string; count: number; planned: number; detail: (e: Entry) => string; splits: string[] }
+  interface Entry {
+    bought: boolean;
+    bottle: boolean;
+    order: number;
+    name: string;
+    count: number;
+    planned: number;
+    detail: (e: Entry) => string;
+    splits: string[];
+  }
   const entries = new Map<string, Entry>();
-  const add = (key: string, make: () => Omit<Entry, "count" | "planned" | "splits" | "order">, count: number, planned: number, split: string) => {
-    const entry = entries.get(key) ?? { ...make(), order: entries.size, count: 0, planned: 0, splits: [] };
+  const add = (
+    key: string,
+    make: () => Omit<Entry, "count" | "planned" | "splits" | "order">,
+    count: number,
+    planned: number,
+    split: string,
+  ) => {
+    const entry = entries.get(key) ?? {
+      ...make(),
+      order: entries.size,
+      count: 0,
+      planned: 0,
+      splits: [],
+    };
     entry.count += count;
     entry.planned += planned;
     if (!entry.splits.includes(split)) entry.splits.push(split);
@@ -303,7 +348,11 @@ export function packList(
       if (!(bottle.carbs > 0) && !(bottle.sodium > 0)) return; // plain water: nothing to pack
       const bought = bottle.bought === true;
       const label = bottle.label?.trim() ?? "";
-      const drunk = events.some((event) => event.kind === "sip" && event.bottleNumber === index + 1) ? 1 : 0;
+      const drunk = events.some(
+        (event) => event.kind === "sip" && event.bottleNumber === index + 1,
+      )
+        ? 1
+        : 0;
       const each = `${amountText(bottle.carbs)} g carbs, ${amountText(bottle.sodium)} mg sodium per ${formatFluid(bottle.volumeMl, units)}`;
       add(
         `bottle|${label.toLowerCase()}|${bottle.volumeMl}|${bottle.carbs}|${bottle.sodium}|${bought}`,
@@ -311,7 +360,10 @@ export function packList(
           bought,
           bottle: true,
           name: bought ? label || "Bottle" : `${label || "Bottle"} mix`,
-          detail: (e) => (bought ? each : `for ${e.count} ${e.count === 1 ? "bottle" : "bottles"} · ${each}`),
+          detail: (e) =>
+            bought
+              ? each
+              : `for ${e.count} ${e.count === 1 ? "bottle" : "bottles"} · ${each}`,
         }),
         1,
         drunk,
@@ -330,7 +382,10 @@ export function packList(
           bought,
           bottle: false,
           name: item.label.trim(),
-          detail: () => (salt ? `${amountText(item.sodium)} mg each` : `${amountText(item.carbs)} g · ${amountText(item.sodium)} mg each`),
+          detail: () =>
+            salt
+              ? `${amountText(item.sodium)} mg each`
+              : `${amountText(item.carbs)} g · ${amountText(item.sodium)} mg each`,
         }),
         item.stock,
         used,
@@ -346,11 +401,22 @@ export function packList(
     const status = unused ? "unused" : short && e.bottle ? "undrunk" : "ok";
     const note =
       status === "unused"
-        ? e.bought ? "not used" : "not used · leave home?"
-        : !short ? ""
-        : e.bottle ? `${amountText(e.count - e.planned)} not drunk`
-        : `${amountText(e.planned)} planned`;
-    return { name: e.name, count: `×${amountText(e.count)}`, detail: e.detail(e), note, status, splits: e.splits };
+        ? e.bought
+          ? "not used"
+          : "not used · leave home?"
+        : !short
+          ? ""
+          : e.bottle
+            ? `${amountText(e.count - e.planned)} not drunk`
+            : `${amountText(e.planned)} planned`;
+    return {
+      name: e.name,
+      count: `×${amountText(e.count)}`,
+      detail: e.detail(e),
+      note,
+      status,
+      splits: e.splits,
+    };
   };
   return {
     carried: lines.filter((e) => !e.bought && e.count > 0).map(line),
@@ -372,7 +438,10 @@ export function planSchedule(
   // Lines at the same minute, bottles first, then food, then water.
   const lines: { tMin: number; order: number; text: string }[] = [];
 
-  const bottles = new Map<number, { label: string; first: number; last: number; sips: number }>();
+  const bottles = new Map<
+    number,
+    { label: string; first: number; last: number; sips: number }
+  >();
   for (const event of events) {
     if (event.kind !== "sip") continue;
     const number = event.bottleNumber ?? 1;
@@ -381,41 +450,70 @@ export function planSchedule(
       bottle.last = event.tMin;
       bottle.sips += event.qty;
     } else {
-      bottles.set(number, { label: event.label || `Bottle ${number}`, first: event.tMin, last: event.tMin, sips: event.qty });
+      bottles.set(number, {
+        label: event.label || `Bottle ${number}`,
+        first: event.tMin,
+        last: event.tMin,
+        sips: event.qty,
+      });
     }
   }
   const drunk = [...bottles.values()].sort((a, b) => a.first - b.first);
   drunk.forEach((bottle, index) => {
-    const every = bottle.last > bottle.first ? Math.round((bottle.last - bottle.first) / (bottle.sips - 1)) : 0;
+    const every =
+      bottle.last > bottle.first
+        ? Math.round((bottle.last - bottle.first) / (bottle.sips - 1))
+        : 0;
     const pace = `· ${bottle.sips} ${bottle.sips === 1 ? "sip" : "sips"}${every ? `, about every ${every} min` : ""}`;
     const previous = drunk[index - 1];
-    const start = previous ? `Finish ${previous.label} · start ${bottle.label}` : `Start ${bottle.label}`;
+    const start = previous
+      ? `Finish ${previous.label} · start ${bottle.label}`
+      : `Start ${bottle.label}`;
     lines.push({ tMin: bottle.first, order: 0, text: `${start} ${pace}` });
   });
   const last = drunk[drunk.length - 1];
-  if (last && last.last > last.first) lines.push({ tMin: last.last, order: 0, text: `Finish ${last.label}` });
+  if (last && last.last > last.first)
+    lines.push({ tMin: last.last, order: 0, text: `Finish ${last.label}` });
 
   const vestByHour = new Map<number, number>();
   for (const event of events) {
     if (event.kind === "sip") continue;
     if (event.kind === "water") {
       const hour = Math.floor(event.tMin / 60);
-      vestByHour.set(hour, (vestByHour.get(hour) ?? 0) + event.fluid * event.qty);
+      vestByHour.set(
+        hour,
+        (vestByHour.get(hour) ?? 0) + event.fluid * event.qty,
+      );
       continue;
     }
-    lines.push({ tMin: event.tMin, order: 1, text: `${event.label}${event.qty > 1 ? ` ×${event.qty}` : ""}` });
+    lines.push({
+      tMin: event.tMin,
+      order: 1,
+      text: `${event.label}${event.qty > 1 ? ` ×${event.qty}` : ""}`,
+    });
   }
   for (const [hour, ml] of vestByHour) {
     if (ml < 1) continue;
     const until = Math.min((hour + 1) * 60, document.config.durationMin);
-    lines.push({ tMin: hour * 60, order: 2, text: `Vest water ${vestAmount(ml, document.config.vestSipMl, units)} before ${formatElapsedMin(until)}` });
+    lines.push({
+      tMin: hour * 60,
+      order: 2,
+      text: `Vest water ${vestAmount(ml, document.config.vestSipMl, units)} before ${formatElapsedMin(until)}`,
+    });
   }
 
   const makeUp = planMakeUp(document, units);
-  if (makeUp) lines.push({ tMin: document.config.durationMin, order: 3, text: `At the stop · make up ${makeUp}` });
+  if (makeUp)
+    lines.push({
+      tMin: document.config.durationMin,
+      order: 3,
+      text: `At the stop · make up ${makeUp}`,
+    });
 
   const byMinute = new Map<number, string[]>();
-  for (const line of lines.sort((a, b) => a.tMin - b.tMin || a.order - b.order)) {
+  for (const line of lines.sort(
+    (a, b) => a.tMin - b.tMin || a.order - b.order,
+  )) {
     const tMin = Math.floor(line.tMin);
     byMinute.set(tMin, [...(byMinute.get(tMin) ?? []), line.text]);
   }
@@ -428,15 +526,22 @@ export function planSchedule(
  * are the ones typed in Settings, else read from the sweat log (planSweat).
  * With a sweat rate, the planner fills a new plan's fluid and sodium targets.
  */
-export function plannerDefaults(settings: NutritionSettings, sweatTests?: SweatTest[], today?: string) {
+export function plannerDefaults(
+  settings: NutritionSettings,
+  sweatTests?: SweatTest[],
+  today?: string,
+) {
   const sweat = planSweat(settings, sweatTests, today);
-  const ml = (litres: number | null) => (litres == null ? undefined : litres * 1000);
+  const ml = (litres: number | null) =>
+    litres == null ? undefined : litres * 1000;
   const rates = {
     carbsGph: settings.targetCarbsGph ?? undefined,
     sodiumMgph: settings.targetSodiumMgph ?? undefined,
     fluidMlph: settings.targetFluidMlph ?? undefined,
   };
-  const set = Object.fromEntries(Object.entries(rates).filter(([, value]) => value != null));
+  const set = Object.fromEntries(
+    Object.entries(rates).filter(([, value]) => value != null),
+  );
   return {
     targets: Object.keys(set).length ? set : undefined,
     slotMin: settings.sipCadenceMin,

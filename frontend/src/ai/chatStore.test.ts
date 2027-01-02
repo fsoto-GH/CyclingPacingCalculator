@@ -25,10 +25,20 @@ const items = (text: string): ChatItem[] => [
 ];
 const history = (text: string): MessageParam[] => [
   { role: "user", content: text },
-  { role: "assistant", content: [{ type: "text", text: `Re: ${text}` }] } as MessageParam,
+  {
+    role: "assistant",
+    content: [{ type: "text", text: `Re: ${text}` }],
+  } as MessageParam,
 ];
-const chat = (text: string) => ({ items: items(text), history: history(text), cache: null });
-const chatKeys = () => Object.keys(localStorage).filter((k) => k.startsWith(CHAT_PREFIX)).sort();
+const chat = (text: string) => ({
+  items: items(text),
+  history: history(text),
+  cache: null,
+});
+const chatKeys = () =>
+  Object.keys(localStorage)
+    .filter((k) => k.startsWith(CHAT_PREFIX))
+    .sort();
 
 beforeEach(() => localStorage.clear());
 afterEach(() => localStorage.clear());
@@ -36,7 +46,10 @@ afterEach(() => localStorage.clear());
 describe("chatStore", () => {
   it("saves and loads a chat for one rider and plan only", () => {
     expect(saveChat("alice", "plan:1", chat("hello"))).toBe("saved");
-    expect(loadChat("alice", "plan:1")).toMatchObject({ items: items("hello"), history: history("hello") });
+    expect(loadChat("alice", "plan:1")).toMatchObject({
+      items: items("hello"),
+      history: history("hello"),
+    });
     // Another rider, or another plan, sees nothing.
     expect(loadChat("bob", "plan:1")).toBeNull();
     expect(loadChat("alice", "plan:2")).toBeNull();
@@ -55,7 +68,10 @@ describe("chatStore", () => {
     localStorage.setItem("unrelated", "kept");
 
     clearChats("alice");
-    expect(chatKeys()).toEqual([`${CHAT_PREFIX}alice:plan:1`, `${CHAT_PREFIX}alice:plan:2`]);
+    expect(chatKeys()).toEqual([
+      `${CHAT_PREFIX}alice:plan:1`,
+      `${CHAT_PREFIX}alice:plan:2`,
+    ]);
     clearChats();
     expect(chatKeys()).toEqual([]);
     expect(localStorage.getItem("unrelated")).toBe("kept");
@@ -110,20 +126,30 @@ describe("chatStore", () => {
   it("keeps only the most recently saved chats", () => {
     for (let i = 0; i < MAX_SAVED_CHATS + 3; i++) {
       // Older chats have older savedAt values.
-      const text = JSON.stringify({ v: 1, savedAt: 1000 + i, items: items(`c${i}`), history: [], cache: null });
+      const text = JSON.stringify({
+        v: 1,
+        savedAt: 1000 + i,
+        items: items(`c${i}`),
+        history: [],
+        cache: null,
+      });
       localStorage.setItem(`${CHAT_PREFIX}alice:plan:${i}`, text);
     }
     saveChat("alice", "plan:new", chat("newest"));
     expect(chatKeys()).toHaveLength(MAX_SAVED_CHATS);
     expect(loadChat("alice", "plan:new")).not.toBeNull();
     // The oldest went first.
-    for (const i of [0, 1, 2, 3]) expect(loadChat("alice", `plan:${i}`)).toBeNull();
+    for (const i of [0, 1, 2, 3])
+      expect(loadChat("alice", `plan:${i}`)).toBeNull();
     expect(loadChat("alice", `plan:${MAX_SAVED_CHATS + 2}`)).not.toBeNull();
   });
 
   it("ignores a malformed saved chat", () => {
     localStorage.setItem(`${CHAT_PREFIX}alice:plan:1`, "{not json");
-    localStorage.setItem(`${CHAT_PREFIX}alice:plan:2`, JSON.stringify({ v: 2, items: [] }));
+    localStorage.setItem(
+      `${CHAT_PREFIX}alice:plan:2`,
+      JSON.stringify({ v: 2, items: [] }),
+    );
     expect(loadChat("alice", "plan:1")).toBeNull();
     expect(loadChat("alice", "plan:2")).toBeNull();
   });
@@ -149,7 +175,10 @@ describe("chatStore", () => {
         content: [{ type: "tool_result", tool_use_id: "tu_1", is_error: true }],
       });
       // A finished history is left alone.
-      expect(repairHistory(history("done"))).toEqual({ history: history("done"), repaired: false });
+      expect(repairHistory(history("done"))).toEqual({
+        history: history("done"),
+        repaired: false,
+      });
     });
 
     it("loads the repaired history with a note in the chat", () => {
@@ -160,7 +189,10 @@ describe("chatStore", () => {
       });
       const loaded = loadChat("alice", "plan:1")!;
       expect(loaded.history).toHaveLength(3);
-      expect(loaded.items[loaded.items.length - 1]).toEqual({ kind: "notice", text: "The last reply was interrupted by a reload." });
+      expect(loaded.items[loaded.items.length - 1]).toEqual({
+        kind: "notice",
+        text: "The last reply was interrupted by a reload.",
+      });
     });
 
     it("notes a question that was still waiting for its reply", () => {
@@ -169,7 +201,9 @@ describe("chatStore", () => {
         history: [{ role: "user", content: "hi" }],
         cache: null,
       });
-      expect(loadChat("alice", "plan:1")!.items.slice(-1)[0]?.kind).toBe("notice");
+      expect(loadChat("alice", "plan:1")!.items.slice(-1)[0]?.kind).toBe(
+        "notice",
+      );
     });
   });
 });

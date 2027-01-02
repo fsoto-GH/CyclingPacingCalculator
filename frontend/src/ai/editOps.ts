@@ -135,7 +135,9 @@ function checkValue(
   clearable: boolean,
 ): { value: string } | { error: string } {
   if (raw !== null && typeof raw !== "string") {
-    return { error: `${label}: expected a string or null, got ${JSON.stringify(raw)}.` };
+    return {
+      error: `${label}: expected a string or null, got ${JSON.stringify(raw)}.`,
+    };
   }
   const v = raw === null ? "" : rule === "text" ? raw : raw.trim();
   if (v === "") {
@@ -145,7 +147,9 @@ function checkValue(
   }
   if (rule === "text") return { value: v };
   if (!isNumeric(v)) {
-    return { error: `${label}: "${raw}" is not a plain number (e.g. "15", no units).` };
+    return {
+      error: `${label}: "${raw}" is not a plain number (e.g. "15", no units).`,
+    };
   }
   const n = Number(v);
   if (rule === "minutes_nonneg" && n < 0) {
@@ -183,7 +187,12 @@ function segPath(si: number, seg: SegmentForm): string {
   return named("Seg", si + 1, seg.name);
 }
 
-function splitPath(si: number, seg: SegmentForm, pi: number, split: SplitForm): string {
+function splitPath(
+  si: number,
+  seg: SegmentForm,
+  pi: number,
+  split: SplitForm,
+): string {
   return `${segPath(si, seg)} / ${named("Split", pi + 1, split.name)}`;
 }
 
@@ -269,7 +278,8 @@ function isPlainObject(x: unknown): x is Record<string, unknown> {
 export function parseProposeEditsInput(
   raw: unknown,
 ): { ok: true; input: ProposeEditsInput } | { ok: false; error: string } {
-  if (!isPlainObject(raw)) return { ok: false, error: "Input must be an object." };
+  if (!isPlainObject(raw))
+    return { ok: false, error: "Input must be an object." };
   if (typeof raw.summary !== "string" || raw.summary.trim() === "") {
     return { ok: false, error: "`summary` must be a non-empty string." };
   }
@@ -305,7 +315,10 @@ export function parseProposeEditsInput(
       }
     }
     if (op.op === "set_rest_stop" && typeof op.fields.enabled !== "boolean") {
-      return { ok: false, error: `ops[${k}]: \`fields.enabled\` must be true or false.` };
+      return {
+        ok: false,
+        error: `ops[${k}]: \`fields.enabled\` must be true or false.`,
+      };
     }
   }
   return { ok: true, input: raw as unknown as ProposeEditsInput };
@@ -332,17 +345,28 @@ const onOff = (b: boolean) => (b ? "on" : "off");
 /** Says what applies where a value was cleared, from the edited form. */
 function addClearedNotes(form: CourseForm, changes: Change[]): void {
   const notes = new Map<string, string>();
-  const ratio = (r: string) => (r.trim() ? `${Math.round(Number(r) * 1000) / 10}%` : "the down-time ratio");
+  const ratio = (r: string) =>
+    r.trim() ? `${Math.round(Number(r) * 1000) / 10}%` : "the down-time ratio";
   form.segments.forEach((seg, si) => {
     const path = segPath(si, seg);
     notes.set(`${path}\u0000sleep_time`, "no sleep");
-    notes.set(`${path}\u0000down_time_ratio`, `uses the course's ${ratio(form.down_time_ratio)}`);
-    notes.set(`${path}\u0000split_delta`, `uses the course's ${form.split_delta || "0"}`);
+    notes.set(
+      `${path}\u0000down_time_ratio`,
+      `uses the course's ${ratio(form.down_time_ratio)}`,
+    );
+    notes.set(
+      `${path}\u0000split_delta`,
+      `uses the course's ${form.split_delta || "0"}`,
+    );
     notes.set(`${path}\u0000moving_speed`, "follows the course pace");
-    notes.set(`${path}\u0000min_moving_speed`, `uses the course's ${form.min_moving_speed}`);
+    notes.set(
+      `${path}\u0000min_moving_speed`,
+      `uses the course's ${form.min_moving_speed}`,
+    );
     seg.splits.forEach((split, pi) => {
       const at = splitPath(si, seg, pi, split);
-      const noEndDown = pi === seg.splits.length - 1 && !seg.include_end_down_time;
+      const noEndDown =
+        pi === seg.splits.length - 1 && !seg.include_end_down_time;
       notes.set(
         `${at}\u0000down_time`,
         noEndDown
@@ -369,7 +393,9 @@ function unknownFields(
 ): void {
   for (const key of Object.keys(fields)) {
     if (!allowed.includes(key)) {
-      errors.push(`ops[${k}]: unknown field "${key}" (allowed: ${allowed.join(", ")}).`);
+      errors.push(
+        `ops[${k}]: unknown field "${key}" (allowed: ${allowed.join(", ")}).`,
+      );
     }
   }
 }
@@ -398,9 +424,16 @@ export function applyEditOps(
           const split = seg.splits[pi];
           for (const key of keys) {
             if (!(key in fields) || fields[key] === undefined) continue;
-            const r = checkValue(SPLIT_RULES[key], fields[key] as FieldValue, key, true);
+            const r = checkValue(
+              SPLIT_RULES[key],
+              fields[key] as FieldValue,
+              key,
+              true,
+            );
             if ("error" in r) {
-              errors.push(`ops[${k}] ${splitPath(si, seg, pi, split)}: ${r.error}`);
+              errors.push(
+                `ops[${k}] ${splitPath(si, seg, pi, split)}: ${r.error}`,
+              );
               continue;
             }
             const from = split[key] ?? "";
@@ -411,14 +444,21 @@ export function applyEditOps(
         break;
       }
       case "set_segment_fields": {
-        const keys = Object.keys(SEGMENT_RULES) as (keyof typeof SEGMENT_RULES)[];
+        const keys = Object.keys(
+          SEGMENT_RULES,
+        ) as (keyof typeof SEGMENT_RULES)[];
         unknownFields(fields, [...keys, "include_end_down_time"], k, errors);
         for (const si of selectSegments(next, op.where?.segment, errors)) {
           const seg = next.segments[si];
           const path = segPath(si, seg);
           for (const key of keys) {
             if (!(key in fields) || fields[key] === undefined) continue;
-            const r = checkValue(SEGMENT_RULES[key], fields[key] as FieldValue, key, true);
+            const r = checkValue(
+              SEGMENT_RULES[key],
+              fields[key] as FieldValue,
+              key,
+              true,
+            );
             if ("error" in r) {
               errors.push(`ops[${k}] ${path}: ${r.error}`);
               continue;
@@ -429,9 +469,16 @@ export function applyEditOps(
           const ied = fields.include_end_down_time;
           if (ied !== undefined) {
             if (typeof ied !== "boolean") {
-              errors.push(`ops[${k}] ${path}: include_end_down_time must be true or false.`);
+              errors.push(
+                `ops[${k}] ${path}: include_end_down_time must be true or false.`,
+              );
             } else {
-              log.record(path, "include_end_down_time", onOff(seg.include_end_down_time), onOff(ied));
+              log.record(
+                path,
+                "include_end_down_time",
+                onOff(seg.include_end_down_time),
+                onOff(ied),
+              );
               seg.include_end_down_time = ied;
             }
           }
@@ -443,7 +490,12 @@ export function applyEditOps(
         unknownFields(fields, [...keys, "start_time"], k, errors);
         for (const key of keys) {
           if (!(key in fields) || fields[key] === undefined) continue;
-          const r = checkValue(COURSE_RULES[key], fields[key] as FieldValue, key, false);
+          const r = checkValue(
+            COURSE_RULES[key],
+            fields[key] as FieldValue,
+            key,
+            false,
+          );
           if ("error" in r) {
             errors.push(`ops[${k}] Course: ${r.error}`);
             continue;
@@ -496,7 +548,7 @@ export function applyEditOps(
     return {
       ok: false,
       errors: [
-        "No changes: every targeted value already has the requested value (or the selection matched nothing; \"all\" skips transit segments).",
+        'No changes: every targeted value already has the requested value (or the selection matched nothing; "all" skips transit segments).',
       ],
     };
   }

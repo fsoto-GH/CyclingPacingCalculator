@@ -35,7 +35,8 @@ export function searchKey(r: RecentStopSearch): string {
 function isValid(r: unknown): r is RecentStopSearch {
   if (!r || typeof r !== "object") return false;
   const x = r as RecentStopSearch;
-  if (x.mode === "text") return typeof x.text === "string" && x.text.trim() !== "";
+  if (x.mode === "text")
+    return typeof x.text === "string" && x.text.trim() !== "";
   return (
     x.mode === "types" &&
     Array.isArray(x.types) &&

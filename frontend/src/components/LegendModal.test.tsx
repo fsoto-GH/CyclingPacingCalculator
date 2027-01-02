@@ -9,7 +9,10 @@ describe("guide modal", () => {
   let root: Root;
 
   beforeEach(() => {
-    Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", { value: true, configurable: true });
+    Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", {
+      value: true,
+      configurable: true,
+    });
     host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
@@ -19,7 +22,8 @@ describe("guide modal", () => {
   afterEach(() => {
     act(() => root.unmount());
     host.remove();
-    delete (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT;
+    delete (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean })
+      .IS_REACT_ACT_ENVIRONMENT;
   });
 
   const body = (id: string) => host.querySelector<HTMLElement>(`#guide-${id}`);
@@ -31,7 +35,10 @@ describe("guide modal", () => {
 
   function search(query: string) {
     const input = host.querySelector<HTMLInputElement>(".legend-search-input")!;
-    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    const setValue = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )!.set!;
     act(() => {
       setValue.call(input, query);
       input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -49,18 +56,28 @@ describe("guide modal", () => {
   it("shows one section when its topic is picked", () => {
     click("#guide-nav-weather");
     expect(body("weather")!.hidden).toBe(false);
-    expect(host.querySelectorAll("article.guide-article:not([hidden])")).toHaveLength(1);
-    expect(host.querySelector("#guide-nav-weather")!.getAttribute("aria-current")).toBe("page");
+    expect(
+      host.querySelectorAll("article.guide-article:not([hidden])"),
+    ).toHaveLength(1);
+    expect(
+      host.querySelector("#guide-nav-weather")!.getAttribute("aria-current"),
+    ).toBe("page");
     expect(host.querySelector(".guide-home")).toBeNull();
   });
 
   it("steps through sections with Previous and Next", () => {
     click("#guide-nav-how-it-works");
-    expect(host.querySelector(".guide-pager-label")?.textContent).toBe("Next ›");
+    expect(host.querySelector(".guide-pager-label")?.textContent).toBe(
+      "Next ›",
+    );
     click(".guide-pager-btn--next");
     expect(body("how-it-works")!.hidden).toBe(true);
-    expect(host.querySelectorAll("article.guide-article:not([hidden])")).toHaveLength(1);
-    const shown = host.querySelector<HTMLElement>("article.guide-article:not([hidden])")!;
+    expect(
+      host.querySelectorAll("article.guide-article:not([hidden])"),
+    ).toHaveLength(1);
+    const shown = host.querySelector<HTMLElement>(
+      "article.guide-article:not([hidden])",
+    )!;
     click(".guide-pager-btn");
     expect(shown.hidden).toBe(true);
     expect(body("how-it-works")!.hidden).toBe(false);
@@ -68,12 +85,25 @@ describe("guide modal", () => {
 
   it("lists matching sections with snippets, and opens one", () => {
     search("rolling window");
-    expect(host.querySelector(".guide-search-status")?.textContent).toMatch(/matching section/);
-    const results = [...host.querySelectorAll<HTMLButtonElement>(".guide-result")];
-    const result = results.find((r) => r.textContent?.includes("Fueling & Sweat Settings"));
+    expect(host.querySelector(".guide-search-status")?.textContent).toMatch(
+      /matching section/,
+    );
+    const results = [
+      ...host.querySelectorAll<HTMLButtonElement>(".guide-result"),
+    ];
+    const result = results.find((r) =>
+      r.textContent?.includes("Fueling & Sweat Settings"),
+    );
     expect(result).toBeDefined();
-    expect(result!.querySelector("mark")?.textContent?.toLowerCase()).toMatch(/rolling|window/);
-    expect(results.some((r) => r.querySelector(".guide-result-title")?.textContent === "Weather")).toBe(false);
+    expect(result!.querySelector("mark")?.textContent?.toLowerCase()).toMatch(
+      /rolling|window/,
+    );
+    expect(
+      results.some(
+        (r) =>
+          r.querySelector(".guide-result-title")?.textContent === "Weather",
+      ),
+    ).toBe(false);
     act(() => result!.click());
     expect(body("nutrition-settings")!.hidden).toBe(false);
     expect(host.querySelector(".guide-results")).toBeNull();
@@ -83,16 +113,22 @@ describe("guide modal", () => {
 
   it("requires every search word to match", () => {
     search("concentration ferry");
-    expect(host.querySelector(".guide-search-status")?.textContent).toContain("No results");
+    expect(host.querySelector(".guide-search-status")?.textContent).toContain(
+      "No results",
+    );
   });
 
   it("links to the plain-text guide", () => {
-    expect(host.querySelector(".guide-md-link")?.getAttribute("href")).toBe("./guide.md");
+    expect(host.querySelector(".guide-md-link")?.getAttribute("href")).toBe(
+      "./guide.md",
+    );
   });
 
   it("follows links to other sections without leaving the Guide", () => {
     click("#guide-nav-term-transit");
-    const link = host.querySelector<HTMLAnchorElement>("#guide-term-transit a[href='#guide/transit-segments']");
+    const link = host.querySelector<HTMLAnchorElement>(
+      "#guide-term-transit a[href='#guide/transit-segments']",
+    );
     expect(link).not.toBeNull();
     act(() => link!.click());
     expect(body("transit-segments")!.hidden).toBe(false);
@@ -100,7 +136,11 @@ describe("guide modal", () => {
   });
 
   it("shows the section its section prop names", () => {
-    act(() => root.render(<LegendModal open={false} onClose={() => {}} section="weather" />));
+    act(() =>
+      root.render(
+        <LegendModal open={false} onClose={() => {}} section="weather" />,
+      ),
+    );
     expect(body("weather")!.hidden).toBe(false);
   });
 
@@ -149,7 +189,11 @@ describe("guide modal", () => {
       seen.length = 0;
       show(true, "transit-segments");
       expect(seen).toEqual(["guide-transit-segments"]);
-      expect(host.querySelector("#guide-nav-transit-segments")!.getAttribute("aria-current")).toBe("page");
+      expect(
+        host
+          .querySelector("#guide-nav-transit-segments")!
+          .getAttribute("aria-current"),
+      ).toBe("page");
     });
 
     it("opens on the overview when the URL names it", () => {

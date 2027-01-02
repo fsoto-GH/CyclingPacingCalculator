@@ -1,4 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   GUIDE_CATEGORIES,
   GUIDE_INTRO,
@@ -30,14 +37,22 @@ const SECTIONS: IndexedSection[] = GUIDE_CATEGORIES.flatMap((category) =>
       category,
       section,
       plain,
-      text: [category.title, section.title, section.summary, section.keywords ?? "", plain]
+      text: [
+        category.title,
+        section.title,
+        section.summary,
+        section.keywords ?? "",
+        plain,
+      ]
         .join(" ")
         .toLowerCase(),
     };
   }),
 );
 
-const BY_ID = new Map(SECTIONS.map((entry, i) => [entry.section.id, { ...entry, index: i }]));
+const BY_ID = new Map(
+  SECTIONS.map((entry, i) => [entry.section.id, { ...entry, index: i }]),
+);
 
 function searchTerms(query: string): string[] {
   return query.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -56,14 +71,20 @@ function escapeRegExp(text: string): string {
 function highlight(text: string, terms: string[]): ReactNode {
   if (terms.length === 0) return text;
   const pattern = new RegExp(`(${terms.map(escapeRegExp).join("|")})`, "gi");
-  return text.split(pattern).map((part, i) => (i % 2 === 1 ? <mark key={i}>{part}</mark> : part));
+  return text
+    .split(pattern)
+    .map((part, i) => (i % 2 === 1 ? <mark key={i}>{part}</mark> : part));
 }
 
 /** About 160 characters of the body around the first term it contains, or its start. */
 function snippet(plain: string, terms: string[]): string {
   const lower = plain.toLowerCase();
-  const at = terms.map((t) => lower.indexOf(t)).filter((i) => i >= 0).sort((a, b) => a - b)[0];
-  if (at === undefined) return plain.length > 160 ? `${plain.slice(0, 160)}…` : plain;
+  const at = terms
+    .map((t) => lower.indexOf(t))
+    .filter((i) => i >= 0)
+    .sort((a, b) => a - b)[0];
+  if (at === undefined)
+    return plain.length > 160 ? `${plain.slice(0, 160)}…` : plain;
   const start = Math.max(0, at - 60);
   const end = Math.min(plain.length, start + 160);
   return `${start > 0 ? "…" : ""}${plain.slice(start, end)}${end < plain.length ? "…" : ""}`;
@@ -77,14 +98,21 @@ function snippet(plain: string, terms: string[]): string {
 function useTextHighlight(root: HTMLElement | null, terms: string[]) {
   useEffect(() => {
     const css = CSS as unknown as { highlights?: Map<string, unknown> };
-    const HighlightCtor = (window as unknown as { Highlight?: new (...ranges: Range[]) => unknown }).Highlight;
-    if (!root || !css.highlights || !HighlightCtor || terms.length === 0) return;
+    const HighlightCtor = (
+      window as unknown as { Highlight?: new (...ranges: Range[]) => unknown }
+    ).Highlight;
+    if (!root || !css.highlights || !HighlightCtor || terms.length === 0)
+      return;
     const ranges: Range[] = [];
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const text = node.textContent?.toLowerCase() ?? "";
       for (const term of terms) {
-        for (let i = text.indexOf(term); i >= 0; i = text.indexOf(term, i + term.length)) {
+        for (
+          let i = text.indexOf(term);
+          i >= 0;
+          i = text.indexOf(term, i + term.length)
+        ) {
           const range = document.createRange();
           range.setStart(node, i);
           range.setEnd(node, i + term.length);
@@ -93,7 +121,9 @@ function useTextHighlight(root: HTMLElement | null, terms: string[]) {
       }
     }
     css.highlights.set("guide-search", new HighlightCtor(...ranges));
-    return () => { css.highlights?.delete("guide-search"); };
+    return () => {
+      css.highlights?.delete("guide-search");
+    };
   }, [root, terms]);
 }
 
@@ -108,7 +138,12 @@ interface LegendModalProps {
   onNavigate?: (section: string | null) => void;
 }
 
-export default function LegendModal({ open, onClose, section, onNavigate }: LegendModalProps) {
+export default function LegendModal({
+  open,
+  onClose,
+  section,
+  onNavigate,
+}: LegendModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const paneRef = useRef<HTMLDivElement>(null);
@@ -134,7 +169,11 @@ export default function LegendModal({ open, onClose, section, onNavigate }: Lege
   // so the Guide opens straight on that section instead of drawing the old
   // page first and then jumping. Closing clears the URL's section; that is
   // ignored while closed, so the Guide reopens where it was left.
-  if (section !== undefined && section !== appliedSection && (open || section !== null)) {
+  if (
+    section !== undefined &&
+    section !== appliedSection &&
+    (open || section !== null)
+  ) {
     setAppliedSection(section);
     setCurrent(section);
     setShowResults(false);
@@ -158,7 +197,10 @@ export default function LegendModal({ open, onClose, section, onNavigate }: Lege
   }, [open]);
 
   const terms = useMemo(() => searchTerms(query), [query]);
-  const results = useMemo(() => (terms.length ? searchGuide(terms) : []), [terms]);
+  const results = useMemo(
+    () => (terms.length ? searchGuide(terms) : []),
+    [terms],
+  );
   const searching = showResults && terms.length > 0;
   const entry = current ? BY_ID.get(current) : undefined;
 
@@ -181,7 +223,10 @@ export default function LegendModal({ open, onClose, section, onNavigate }: Lege
     setMarked(highlightTerms);
     setTopicsOpen(false);
     const category = id ? BY_ID.get(id)?.category.id : undefined;
-    if (category) setOpenCategories((prev) => (prev.has(category) ? prev : new Set(prev).add(category)));
+    if (category)
+      setOpenCategories((prev) =>
+        prev.has(category) ? prev : new Set(prev).add(category),
+      );
   }
 
   function toggleCategory(id: string) {
@@ -201,7 +246,10 @@ export default function LegendModal({ open, onClose, section, onNavigate }: Lege
   };
 
   const prev = entry && entry.index > 0 ? SECTIONS[entry.index - 1] : undefined;
-  const next = entry && entry.index < SECTIONS.length - 1 ? SECTIONS[entry.index + 1] : undefined;
+  const next =
+    entry && entry.index < SECTIONS.length - 1
+      ? SECTIONS[entry.index + 1]
+      : undefined;
 
   return (
     <dialog
@@ -236,7 +284,9 @@ export default function LegendModal({ open, onClose, section, onNavigate }: Lege
                 setShowResults(e.target.value.trim() !== "");
                 setTopicsOpen(false);
               }}
-              onFocus={() => { if (terms.length) setShowResults(true); }}
+              onFocus={() => {
+                if (terms.length) setShowResults(true);
+              }}
               aria-label="Search guide"
               aria-controls="guide-pane"
             />
@@ -251,14 +301,25 @@ export default function LegendModal({ open, onClose, section, onNavigate }: Lege
             <i className="fa-solid fa-file-lines" aria-hidden="true" /> Text
             version
           </a>
-          <button className="legend-close" onClick={handleClose} aria-label="Close">
+          <button
+            className="legend-close"
+            onClick={handleClose}
+            aria-label="Close"
+          >
             ✕
           </button>
         </div>
       </div>
 
-      <div className={`guide-layout${topicsOpen ? " guide-layout--topics" : ""}`}>
-        <nav id="guide-nav" ref={navRef} className="guide-nav" aria-label="Guide topics">
+      <div
+        className={`guide-layout${topicsOpen ? " guide-layout--topics" : ""}`}
+      >
+        <nav
+          id="guide-nav"
+          ref={navRef}
+          className="guide-nav"
+          aria-label="Guide topics"
+        >
           <button
             type="button"
             className="guide-nav-home"
@@ -278,8 +339,14 @@ export default function LegendModal({ open, onClose, section, onNavigate }: Lege
                   aria-expanded={expanded}
                   aria-controls={`guide-nav-${category.id}`}
                 >
-                  <i className={`fa-solid fa-chevron-right guide-nav-chevron${expanded ? " open" : ""}`} aria-hidden="true" />
-                  <i className={`${category.icon} guide-category-icon`} aria-hidden="true" />
+                  <i
+                    className={`fa-solid fa-chevron-right guide-nav-chevron${expanded ? " open" : ""}`}
+                    aria-hidden="true"
+                  />
+                  <i
+                    className={`${category.icon} guide-category-icon`}
+                    aria-hidden="true"
+                  />
                   <span>{category.title}</span>
                 </button>
                 <ul id={`guide-nav-${category.id}`} hidden={!expanded}>
@@ -289,7 +356,11 @@ export default function LegendModal({ open, onClose, section, onNavigate }: Lege
                         type="button"
                         id={`guide-nav-${section.id}`}
                         className="guide-nav-section"
-                        aria-current={current === section.id && !searching ? "page" : undefined}
+                        aria-current={
+                          current === section.id && !searching
+                            ? "page"
+                            : undefined
+                        }
                         onClick={() => openSection(section.id)}
                       >
                         {section.title}
@@ -344,10 +415,15 @@ export default function LegendModal({ open, onClose, section, onNavigate }: Lege
                       onClick={() => openSection(section.id, terms)}
                     >
                       <span className="guide-result-path">
-                        <i className={category.icon} aria-hidden="true" />{category.title}
+                        <i className={category.icon} aria-hidden="true" />
+                        {category.title}
                       </span>
-                      <span className="guide-result-title">{highlight(section.title, terms)}</span>
-                      <span className="guide-result-snippet">{highlight(snippet(plain, terms), terms)}</span>
+                      <span className="guide-result-title">
+                        {highlight(section.title, terms)}
+                      </span>
+                      <span className="guide-result-snippet">
+                        {highlight(snippet(plain, terms), terms)}
+                      </span>
                     </button>
                   </li>
                 ))}
@@ -367,12 +443,20 @@ export default function LegendModal({ open, onClose, section, onNavigate }: Lege
                     onClick={() => openSection(category.sections[0].id)}
                   >
                     <span className="guide-home-card-title">
-                      <i className={`${category.icon} guide-category-icon`} aria-hidden="true" />
+                      <i
+                        className={`${category.icon} guide-category-icon`}
+                        aria-hidden="true"
+                      />
                       {category.title}
                     </span>
                     <span className="guide-home-card-topics">
-                      {category.sections.slice(0, 3).map((s) => s.title).join(" · ")}
-                      {category.sections.length > 3 ? ` · +${category.sections.length - 3} more` : ""}
+                      {category.sections
+                        .slice(0, 3)
+                        .map((s) => s.title)
+                        .join(" · ")}
+                      {category.sections.length > 3
+                        ? ` · +${category.sections.length - 3} more`
+                        : ""}
                     </span>
                   </button>
                 ))}
@@ -394,7 +478,9 @@ export default function LegendModal({ open, onClose, section, onNavigate }: Lege
                 aria-labelledby={`guide-${section.id}-title`}
               >
                 <p className="guide-breadcrumb">
-                  <button type="button" onClick={() => openSection(null)}>Guide</button>
+                  <button type="button" onClick={() => openSection(null)}>
+                    Guide
+                  </button>
                   <span aria-hidden="true"> › </span>
                   <span>{category.title}</span>
                   {marked.length > 0 && terms.length > 0 && (
@@ -407,7 +493,12 @@ export default function LegendModal({ open, onClose, section, onNavigate }: Lege
                     </button>
                   )}
                 </p>
-                <h3 id={`guide-${section.id}-title`} className="guide-article-title">{section.title}</h3>
+                <h3
+                  id={`guide-${section.id}-title`}
+                  className="guide-article-title"
+                >
+                  {section.title}
+                </h3>
                 <p className="guide-article-summary">{section.summary}</p>
                 {section.requires && section.requires.length > 0 && (
                   <p className="guide-requires">
@@ -428,17 +519,33 @@ export default function LegendModal({ open, onClose, section, onNavigate }: Lege
           {!searching && entry && (
             <nav className="guide-pager" aria-label="Previous and next section">
               {prev ? (
-                <button type="button" className="guide-pager-btn" onClick={() => openSection(prev.section.id)}>
+                <button
+                  type="button"
+                  className="guide-pager-btn"
+                  onClick={() => openSection(prev.section.id)}
+                >
                   <span className="guide-pager-label">‹ Previous</span>
-                  <span className="guide-pager-title">{prev.section.title}</span>
+                  <span className="guide-pager-title">
+                    {prev.section.title}
+                  </span>
                 </button>
-              ) : <span />}
+              ) : (
+                <span />
+              )}
               {next ? (
-                <button type="button" className="guide-pager-btn guide-pager-btn--next" onClick={() => openSection(next.section.id)}>
+                <button
+                  type="button"
+                  className="guide-pager-btn guide-pager-btn--next"
+                  onClick={() => openSection(next.section.id)}
+                >
                   <span className="guide-pager-label">Next ›</span>
-                  <span className="guide-pager-title">{next.section.title}</span>
+                  <span className="guide-pager-title">
+                    {next.section.title}
+                  </span>
                 </button>
-              ) : <span />}
+              ) : (
+                <span />
+              )}
             </nav>
           )}
         </div>

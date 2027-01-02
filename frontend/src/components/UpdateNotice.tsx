@@ -10,7 +10,9 @@ export default function UpdateNotice() {
           <i className="fa-solid fa-arrows-rotate" aria-hidden="true" /> New
           version ready
         </span>
-        <span className="gpx-file-stats">Your current plan stays as it is.</span>
+        <span className="gpx-file-stats">
+          Your current plan stays as it is.
+        </span>
       </div>
       <button type="button" className="ghost-btn" onClick={applyUpdate}>
         Reload

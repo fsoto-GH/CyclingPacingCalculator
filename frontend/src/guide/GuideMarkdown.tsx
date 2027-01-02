@@ -11,29 +11,41 @@ function renderInline(nodes: Inline[], untrusted: boolean): ReactNode[] {
       case "text":
         return <Fragment key={i}>{node.text}</Fragment>;
       case "bold":
-        return <strong key={i}>{renderInline(node.children, untrusted)}</strong>;
+        return (
+          <strong key={i}>{renderInline(node.children, untrusted)}</strong>
+        );
       case "italic":
         return <em key={i}>{renderInline(node.children, untrusted)}</em>;
       case "code":
         return <code key={i}>{node.text}</code>;
       case "link": {
-        const external = untrusted ? SAFE_EXTERNAL.test(node.href) : /^https?:/.test(node.href);
+        const external = untrusted
+          ? SAFE_EXTERNAL.test(node.href)
+          : /^https?:/.test(node.href);
         // Untrusted text keeps any other link (javascript:, data:, relative…) as plain text.
         if (untrusted && !external && !SAFE_GUIDE.test(node.href)) {
-          return <Fragment key={i}>{renderInline(node.children, untrusted)}</Fragment>;
+          return (
+            <Fragment key={i}>
+              {renderInline(node.children, untrusted)}
+            </Fragment>
+          );
         }
         return (
           <a
             key={i}
             href={node.href}
-            {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+            {...(external
+              ? { target: "_blank", rel: "noopener noreferrer" }
+              : {})}
           >
             {renderInline(node.children, untrusted)}
           </a>
         );
       }
       case "icon":
-        return untrusted ? null : <i key={i} className={node.className} aria-hidden="true" />;
+        return untrusted ? null : (
+          <i key={i} className={node.className} aria-hidden="true" />
+        );
       case "color":
         return untrusted ? (
           <Fragment key={i}>{node.text}</Fragment>

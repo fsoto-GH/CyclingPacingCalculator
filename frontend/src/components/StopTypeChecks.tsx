@@ -40,7 +40,11 @@ export function StopTypeChecks({
         const keys = items.map((c) => c.key);
         const allOn = keys.every((k) => selected.has(k));
         return (
-          <fieldset key={group.key} className="stop-type-group" disabled={disabled}>
+          <fieldset
+            key={group.key}
+            className="stop-type-group"
+            disabled={disabled}
+          >
             <legend className="stop-type-group-legend">
               <span>{group.label}</span>
               <button

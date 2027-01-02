@@ -76,7 +76,9 @@ export interface NearbySearchResult {
 export { stopTypeHasHours };
 
 /** Every stop type key, in table order (see stopCategories.ts). */
-export const AMENITY_LIST: readonly string[] = STOP_CATEGORIES.map((c) => c.key);
+export const AMENITY_LIST: readonly string[] = STOP_CATEGORIES.map(
+  (c) => c.key,
+);
 
 function byKey<T>(pick: (c: StopCategory) => T): Record<string, T> {
   return Object.fromEntries(STOP_CATEGORIES.map((c) => [c.key, pick(c)]));
@@ -348,10 +350,13 @@ export function unavailableNotice(keys: readonly string[]): string | null {
  * Results with known hours first, then the rest, each nearest first. Stop
  * types that rarely post hours (water, toilets) count as known.
  */
-export function sortByHoursThenDistance(results: NearbyAmenity[]): NearbyAmenity[] {
+export function sortByHoursThenDistance(
+  results: NearbyAmenity[],
+): NearbyAmenity[] {
   const byDistThenName = (a: NearbyAmenity, b: NearbyAmenity) =>
     a.distanceM - b.distanceM || a.name.localeCompare(b.name);
-  const known = (r: NearbyAmenity) => r.hours != null || !stopTypeHasHours(r.amenity);
+  const known = (r: NearbyAmenity) =>
+    r.hours != null || !stopTypeHasHours(r.amenity);
   return [
     ...results.filter(known).sort(byDistThenName),
     ...results.filter((r) => !known(r)).sort(byDistThenName),

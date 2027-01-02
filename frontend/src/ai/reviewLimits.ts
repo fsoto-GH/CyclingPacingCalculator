@@ -15,17 +15,20 @@ export const REVIEW_LIMIT_DEFAULTS: ReviewLimits = {
 };
 
 /** Smallest and largest value of each limit. */
-export const REVIEW_LIMIT_RANGES: Record<keyof ReviewLimits, [number, number]> = {
-  gapNoteHours: [0.5, 48],
-  gapWarnHours: [0.5, 48],
-  noSleepHours: [12, 72],
-};
+export const REVIEW_LIMIT_RANGES: Record<keyof ReviewLimits, [number, number]> =
+  {
+    gapNoteHours: [0.5, 48],
+    gapWarnHours: [0.5, 48],
+    noSleepHours: [12, 72],
+  };
 
 /** Shorter planned sleep is a nap: it doesn't restart the time without sleep. */
 export const MIN_SLEEP_MIN = 90;
 
 /** Stored settings can hold anything; what isn't usable falls back to the default. */
-export function normalizeReviewLimits(value: unknown): ReviewLimits | undefined {
+export function normalizeReviewLimits(
+  value: unknown,
+): ReviewLimits | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   const stored = value as Partial<Record<keyof ReviewLimits, unknown>>;
   const limits = { ...REVIEW_LIMIT_DEFAULTS };

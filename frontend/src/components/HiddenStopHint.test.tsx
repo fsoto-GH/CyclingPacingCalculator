@@ -10,7 +10,10 @@ let host: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
-  Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", { value: true, configurable: true });
+  Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", {
+    value: true,
+    configurable: true,
+  });
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -34,7 +37,13 @@ function Harness({ initial }: { initial: RestStopForm }) {
 
 describe("HiddenStopHint", () => {
   it("shows only for a switched-off stop with details", () => {
-    act(() => root.render(<Harness initial={{ ...cloneRestStop(), enabled: true, name: "Shell" }} />));
+    act(() =>
+      root.render(
+        <Harness
+          initial={{ ...cloneRestStop(), enabled: true, name: "Shell" }}
+        />,
+      ),
+    );
     expect(host.querySelector(".rs-hidden-hint")).toBeNull();
     act(() => root.render(<Harness key="2" initial={cloneRestStop()} />));
     expect(host.querySelector(".rs-hidden-hint")).toBeNull();
@@ -42,14 +51,28 @@ describe("HiddenStopHint", () => {
 
   it("clears, then undoes, then lets the undo lapse", () => {
     vi.useFakeTimers();
-    act(() => root.render(<Harness initial={{ ...cloneRestStop(), name: "Shell" }} />));
-    expect(host.querySelector(".rs-hidden-hint")!.textContent).toContain("Hidden — details kept (Shell)");
-    act(() => host.querySelector<HTMLButtonElement>(".rs-hidden-hint__btn")!.click());
+    act(() =>
+      root.render(<Harness initial={{ ...cloneRestStop(), name: "Shell" }} />),
+    );
+    expect(host.querySelector(".rs-hidden-hint")!.textContent).toContain(
+      "Hidden — details kept (Shell)",
+    );
+    act(() =>
+      host.querySelector<HTMLButtonElement>(".rs-hidden-hint__btn")!.click(),
+    );
     expect(host.querySelector("[data-name]")!.textContent).toBe("");
-    expect(host.querySelector(".rs-hidden-hint")!.textContent).toContain("Details cleared");
-    act(() => host.querySelector<HTMLButtonElement>('button[aria-label="Undo clear"]')!.click());
+    expect(host.querySelector(".rs-hidden-hint")!.textContent).toContain(
+      "Details cleared",
+    );
+    act(() =>
+      host
+        .querySelector<HTMLButtonElement>('button[aria-label="Undo clear"]')!
+        .click(),
+    );
     expect(host.querySelector("[data-name]")!.textContent).toBe("Shell");
-    act(() => host.querySelector<HTMLButtonElement>(".rs-hidden-hint__btn")!.click());
+    act(() =>
+      host.querySelector<HTMLButtonElement>(".rs-hidden-hint__btn")!.click(),
+    );
     act(() => vi.advanceTimersByTime(8000));
     expect(host.querySelector(".rs-hidden-hint--leaving")).not.toBeNull();
     act(() => vi.advanceTimersByTime(250));

@@ -25,18 +25,32 @@ function Harness({
   return null;
 }
 
-const render = (userId: string | null, planId: string | null = null, authReady = true) =>
-  act(() => root.render(<Harness userId={userId} planId={planId} authReady={authReady} />));
+const render = (
+  userId: string | null,
+  planId: string | null = null,
+  authReady = true,
+) =>
+  act(() =>
+    root.render(
+      <Harness userId={userId} planId={planId} authReady={authReady} />,
+    ),
+  );
 
 const chat = (text: string) => ({
   items: [{ kind: "user" as const, text }],
   history: [{ role: "user" as const, content: text }],
   cache: null,
 });
-const chatKeys = () => Object.keys(localStorage).filter((k) => k.startsWith(CHAT_PREFIX)).sort();
+const chatKeys = () =>
+  Object.keys(localStorage)
+    .filter((k) => k.startsWith(CHAT_PREFIX))
+    .sort();
 
 beforeEach(() => {
-  Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", { value: true, configurable: true });
+  Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", {
+    value: true,
+    configurable: true,
+  });
   localStorage.clear();
   host = document.createElement("div");
   document.body.appendChild(host);

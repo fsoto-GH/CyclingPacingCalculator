@@ -6,7 +6,11 @@ import type { UnitSystem } from "./types";
  * own choice, set by flipping the planner's switch or in Settings.
  */
 export type FluidUnitsPreference = "course" | "ml" | "floz";
-export const FLUID_UNITS_PREFERENCES: FluidUnitsPreference[] = ["course", "ml", "floz"];
+export const FLUID_UNITS_PREFERENCES: FluidUnitsPreference[] = [
+  "course",
+  "ml",
+  "floz",
+];
 
 /** The planner's display units for a preference and the course's unit system. */
 export function resolveFluidUnits(
@@ -68,8 +72,11 @@ export const NUTRITION_DEFAULTS: NutritionSettings = {
 
 export type NutritionSettingsDraft = { [K in keyof NutritionSettings]: string };
 
-export function nutritionSettingsDraft(settings: NutritionSettings): NutritionSettingsDraft {
-  const optional = (value: number | null) => (value == null ? "" : String(value));
+export function nutritionSettingsDraft(
+  settings: NutritionSettings,
+): NutritionSettingsDraft {
+  const optional = (value: number | null) =>
+    value == null ? "" : String(value);
   return {
     targetCarbsGph: optional(settings.targetCarbsGph),
     targetSodiumMgph: optional(settings.targetSodiumMgph),
@@ -80,9 +87,12 @@ export function nutritionSettingsDraft(settings: NutritionSettings): NutritionSe
     minSolidGapMin: String(settings.minSolidGapMin),
     concentrationCapPct: String(settings.concentrationCapPct),
     rollingWindowMin: String(settings.rollingWindowMin),
-    sweatRateLph: settings.sweatRateLph == null ? "" : String(settings.sweatRateLph),
-    sweatSodiumMgL: settings.sweatSodiumMgL == null ? "" : String(settings.sweatSodiumMgL),
-    allowedDeficitL: settings.allowedDeficitL == null ? "" : String(settings.allowedDeficitL),
+    sweatRateLph:
+      settings.sweatRateLph == null ? "" : String(settings.sweatRateLph),
+    sweatSodiumMgL:
+      settings.sweatSodiumMgL == null ? "" : String(settings.sweatSodiumMgL),
+    allowedDeficitL:
+      settings.allowedDeficitL == null ? "" : String(settings.allowedDeficitL),
     sweatPlanTempC: optional(settings.sweatPlanTempC),
     sweatHeatSlopeLphPerC: optional(settings.sweatHeatSlopeLphPerC),
     sweatLogHalfLifeDays: optional(settings.sweatLogHalfLifeDays),
@@ -92,9 +102,13 @@ export function nutritionSettingsDraft(settings: NutritionSettings): NutritionSe
 
 export function parseNutritionSettings(
   draft: NutritionSettingsDraft,
-): { settings: NutritionSettings; error?: never } | { error: string; settings?: never } {
-  const required = (value: string) => value.trim() === "" ? NaN : Number(value);
-  const optional = (value: string) => value.trim() === "" ? null : Number(value);
+):
+  | { settings: NutritionSettings; error?: never }
+  | { error: string; settings?: never } {
+  const required = (value: string) =>
+    value.trim() === "" ? NaN : Number(value);
+  const optional = (value: string) =>
+    value.trim() === "" ? null : Number(value);
   const targetCarbsGph = optional(draft.targetCarbsGph);
   const targetSodiumMgph = optional(draft.targetSodiumMgph);
   const targetFluidMlph = optional(draft.targetFluidMlph);
@@ -111,49 +125,120 @@ export function parseNutritionSettings(
   const sweatHeatSlopeLphPerC = optional(draft.sweatHeatSlopeLphPerC);
   const sweatLogHalfLifeDays = optional(draft.sweatLogHalfLifeDays);
 
-  if ([targetCarbsGph, targetSodiumMgph, targetFluidMlph].some(
-    (value) => value !== null && (!Number.isFinite(value) || value < 0),
-  )) {
-    return { error: "Hourly carbs, sodium, and fluid must be non-negative numbers or blank." };
+  if (
+    [targetCarbsGph, targetSodiumMgph, targetFluidMlph].some(
+      (value) => value !== null && (!Number.isFinite(value) || value < 0),
+    )
+  ) {
+    return {
+      error:
+        "Hourly carbs, sodium, and fluid must be non-negative numbers or blank.",
+    };
   }
-  if (!Number.isFinite(sodiumSharePct) || sodiumSharePct < 0 || sodiumSharePct > 100) {
+  if (
+    !Number.isFinite(sodiumSharePct) ||
+    sodiumSharePct < 0 ||
+    sodiumSharePct > 100
+  ) {
     return { error: "Sodium replaced must be 0–100%." };
   }
-  if (!Number.isInteger(sipCadenceMin) || sipCadenceMin < 1 || sipCadenceMin > 60) {
-    return { error: "Sip cadence must be a whole number from 1 to 60 minutes." };
+  if (
+    !Number.isInteger(sipCadenceMin) ||
+    sipCadenceMin < 1 ||
+    sipCadenceMin > 60
+  ) {
+    return {
+      error: "Sip cadence must be a whole number from 1 to 60 minutes.",
+    };
   }
-  if (!Number.isFinite(solidOffsetMin) || solidOffsetMin < 0.01 || solidOffsetMin >= sipCadenceMin) {
-    return { error: "Solid offset must be at least 0.01 minutes and less than sip cadence." };
+  if (
+    !Number.isFinite(solidOffsetMin) ||
+    solidOffsetMin < 0.01 ||
+    solidOffsetMin >= sipCadenceMin
+  ) {
+    return {
+      error:
+        "Solid offset must be at least 0.01 minutes and less than sip cadence.",
+    };
   }
-  if (!Number.isFinite(minSolidGapMin) || minSolidGapMin < 0 || minSolidGapMin > 180) {
+  if (
+    !Number.isFinite(minSolidGapMin) ||
+    minSolidGapMin < 0 ||
+    minSolidGapMin > 180
+  ) {
     return { error: "Minimum solid gap must be between 0 and 180 minutes." };
   }
-  if (!Number.isFinite(concentrationCapPct) || concentrationCapPct < 5 || concentrationCapPct > 30 || concentrationCapPct * 2 % 1 !== 0) {
+  if (
+    !Number.isFinite(concentrationCapPct) ||
+    concentrationCapPct < 5 ||
+    concentrationCapPct > 30 ||
+    (concentrationCapPct * 2) % 1 !== 0
+  ) {
     return { error: "Concentration cap must be 5–30%, in 0.5% increments." };
   }
-  if (!Number.isInteger(rollingWindowMin) || rollingWindowMin < 10 || rollingWindowMin > 240 || rollingWindowMin % 10 !== 0) {
-    return { error: "Rolling window must be 10–240 minutes, in 10-minute increments." };
+  if (
+    !Number.isInteger(rollingWindowMin) ||
+    rollingWindowMin < 10 ||
+    rollingWindowMin > 240 ||
+    rollingWindowMin % 10 !== 0
+  ) {
+    return {
+      error: "Rolling window must be 10–240 minutes, in 10-minute increments.",
+    };
   }
-  if ([sweatRateLph, sweatSodiumMgL, allowedDeficitL].some(
-    (value) => value !== null && (!Number.isFinite(value) || value < 0),
-  )) {
-    return { error: "Sweat rate, sweat sodium, and fluid deficit must be non-negative numbers or blank." };
+  if (
+    [sweatRateLph, sweatSodiumMgL, allowedDeficitL].some(
+      (value) => value !== null && (!Number.isFinite(value) || value < 0),
+    )
+  ) {
+    return {
+      error:
+        "Sweat rate, sweat sodium, and fluid deficit must be non-negative numbers or blank.",
+    };
   }
-  if (sweatPlanTempC !== null && (!Number.isFinite(sweatPlanTempC) || sweatPlanTempC < -30 || sweatPlanTempC > 55)) {
-    return { error: "Planning temperature must be between -30 and 55 °C, or blank." };
+  if (
+    sweatPlanTempC !== null &&
+    (!Number.isFinite(sweatPlanTempC) ||
+      sweatPlanTempC < -30 ||
+      sweatPlanTempC > 55)
+  ) {
+    return {
+      error: "Planning temperature must be between -30 and 55 °C, or blank.",
+    };
   }
-  if (sweatHeatSlopeLphPerC !== null && (!Number.isFinite(sweatHeatSlopeLphPerC) || sweatHeatSlopeLphPerC < 0 || sweatHeatSlopeLphPerC > 0.2)) {
+  if (
+    sweatHeatSlopeLphPerC !== null &&
+    (!Number.isFinite(sweatHeatSlopeLphPerC) ||
+      sweatHeatSlopeLphPerC < 0 ||
+      sweatHeatSlopeLphPerC > 0.2)
+  ) {
     return { error: "Heat sensitivity must be 0–0.2 L/h per °C, or blank." };
   }
-  if (sweatLogHalfLifeDays !== null && (!Number.isFinite(sweatLogHalfLifeDays) || sweatLogHalfLifeDays < 1 || sweatLogHalfLifeDays > 730)) {
+  if (
+    sweatLogHalfLifeDays !== null &&
+    (!Number.isFinite(sweatLogHalfLifeDays) ||
+      sweatLogHalfLifeDays < 1 ||
+      sweatLogHalfLifeDays > 730)
+  ) {
     return { error: "Recency half-life must be 1–730 days, or blank." };
   }
   return {
     settings: {
-      sweatPlanTempC, sweatHeatSlopeLphPerC, sweatLogHalfLifeDays,
-      targetCarbsGph, targetSodiumMgph, targetFluidMlph, sodiumSharePct,
-      sipCadenceMin, solidOffsetMin, minSolidGapMin, concentrationCapPct,
-      rollingWindowMin, sweatRateLph, sweatSodiumMgL, allowedDeficitL,
+      sweatPlanTempC,
+      sweatHeatSlopeLphPerC,
+      sweatLogHalfLifeDays,
+      targetCarbsGph,
+      targetSodiumMgph,
+      targetFluidMlph,
+      sodiumSharePct,
+      sipCadenceMin,
+      solidOffsetMin,
+      minSolidGapMin,
+      concentrationCapPct,
+      rollingWindowMin,
+      sweatRateLph,
+      sweatSodiumMgL,
+      allowedDeficitL,
       fluidUnits: normalizeFluidUnits(draft.fluidUnits),
     },
   };

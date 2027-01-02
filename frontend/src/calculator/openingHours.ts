@@ -75,11 +75,7 @@ function dayWindow(
   }
   return {
     start: localInstants(day, opens, tz)[0],
-    end: localInstants(
-      day + Math.floor(closes / 1440),
-      closes % 1440,
-      tz,
-    )[0],
+    end: localInstants(day + Math.floor(closes / 1440), closes % 1440, tz)[0],
   };
 }
 
@@ -102,14 +98,16 @@ function openIntervals(
     const last = merged[merged.length - 1];
     // A minute's gap is not a closure: time pickers can't enter 24:00, so
     // "open to midnight" is often saved as 23:59.
-    if (last && start - last.end <= MIN_MS)
-      last.end = Math.max(last.end, end);
+    if (last && start - last.end <= MIN_MS) last.end = Math.max(last.end, end);
     else if (end > start) merged.push({ start, end });
   }
   return merged;
 }
 
-export type StopTiming = Omit<StopEvaluation, "plannedState" | "changedByDelay">;
+export type StopTiming = Omit<
+  StopEvaluation,
+  "plannedState" | "changedByDelay"
+>;
 
 /**
  * Whether a stop is open at `etaIso`, and how far that is from closing or
@@ -291,7 +289,9 @@ export function stopEtaInfo(
       (Date.parse(arrivalIso) - Date.parse(t.opensAt)) / MIN_MS,
     );
     nearDetail =
-      since === 0 ? "Arriving exactly at opening" : `${since} min after opening`;
+      since === 0
+        ? "Arriving exactly at opening"
+        : `${since} min after opening`;
   } else if (status === "closed" && t.closedForSec != null) {
     const since = Math.floor(t.closedForSec / 60);
     if (since === 0) nearDetail = "Arriving exactly at closing";

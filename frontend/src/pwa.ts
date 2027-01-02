@@ -58,7 +58,9 @@ export function applyUpdate(): void {
 /** The origin is shared with other pages, so only this site's worker counts. */
 async function ownRegistration(): Promise<ServiceWorkerRegistration | null> {
   const found = await navigator.serviceWorker.getRegistration();
-  return found?.scope === new URL("./", window.location.href).href ? found : null;
+  return found?.scope === new URL("./", window.location.href).href
+    ? found
+    : null;
 }
 
 function pageLoaded(): Promise<void> {
@@ -68,7 +70,9 @@ function pageLoaded(): Promise<void> {
   );
 }
 
-export async function startOffline(rideInProgress: () => boolean): Promise<void> {
+export async function startOffline(
+  rideInProgress: () => boolean,
+): Promise<void> {
   if (!("serviceWorker" in navigator)) return;
   const sw = navigator.serviceWorker;
   try {

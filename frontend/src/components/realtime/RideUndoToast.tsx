@@ -23,7 +23,12 @@ export default function RideUndoToast({
   onUndo: (tap: LoggedTap) => void;
   onExpired: () => void;
 }) {
-  const { leaving, paused, bind } = useUndoCountdown(tap, UNDO_MS, LEAVE_MS, onExpired);
+  const { leaving, paused, bind } = useUndoCountdown(
+    tap,
+    UNDO_MS,
+    LEAVE_MS,
+    onExpired,
+  );
   if (!tap) return null;
   return createPortal(
     <div

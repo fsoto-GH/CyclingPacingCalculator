@@ -60,7 +60,11 @@ export function AutoNameDialog(props: AutoNameDialogProps) {
   }, [props.open]);
 
   return (
-    <dialog ref={ref} className="legend-modal an-modal" onClose={props.onCancel}>
+    <dialog
+      ref={ref}
+      className="legend-modal an-modal"
+      onClose={props.onCancel}
+    >
       {props.open && <AutoNameBody {...props} />}
     </dialog>
   );
@@ -74,7 +78,9 @@ function itemLabel(it: AutoNameItem): string {
 
 function skipText(it: AutoNameItem): string {
   if (it.skipReason === "sole-split")
-    return it.isTransit ? "Not named: same as its transit" : "Not named: same as its segment";
+    return it.isTransit
+      ? "Not named: same as its transit"
+      : "Not named: same as its segment";
   if (it.skipReason === "missing-place") return "Place not found yet";
   return "No change";
 }
@@ -149,7 +155,9 @@ function AutoNameBody({
     return undefined;
   };
   const flagged = places.filter(
-    (p) => isTownship(splitPlaceLabel(p.label).city) || overrideFor(p.label) !== undefined,
+    (p) =>
+      isTownship(splitPlaceLabel(p.label).city) ||
+      overrideFor(p.label) !== undefined,
   );
   const shownPlaces = showAllPlaces ? places : flagged;
 
@@ -169,7 +177,9 @@ function AutoNameBody({
 
   const insertToken = (token: string) => {
     const field =
-      focusField === "transitTemplate" && !showTransitField ? "splitTemplate" : focusField;
+      focusField === "transitTemplate" && !showTransitField
+        ? "splitTemplate"
+        : focusField;
     const el = inputs[field].current;
     const value = settings[field];
     const start = el?.selectionStart ?? value.length;
@@ -184,7 +194,10 @@ function AutoNameBody({
 
   const templateRow = (field: TemplateField, label: string, id: string) => (
     <>
-      <label htmlFor={id} className={field === "transitTemplate" ? "an-transit-label" : undefined}>
+      <label
+        htmlFor={id}
+        className={field === "transitTemplate" ? "an-transit-label" : undefined}
+      >
         {label}
       </label>
       <input
@@ -219,7 +232,8 @@ function AutoNameBody({
               const active =
                 settings.segmentTemplate === p.segmentTemplate &&
                 settings.splitTemplate === p.splitTemplate &&
-                (!showTransitField || settings.transitTemplate === p.transitTemplate);
+                (!showTransitField ||
+                  settings.transitTemplate === p.transitTemplate);
               return (
                 <button
                   key={p.label}
@@ -243,11 +257,20 @@ function AutoNameBody({
           <div className="an-templates">
             {templateRow("segmentTemplate", "Segment", "an-tpl-seg")}
             {templateRow("splitTemplate", "Split", "an-tpl-split")}
-            {showTransitField && templateRow("transitTemplate", "Transit", "an-tpl-transit")}
+            {showTransitField &&
+              templateRow("transitTemplate", "Transit", "an-tpl-transit")}
           </div>
           <div className="an-tokens">
             <span className="an-tokens-hint">
-              Insert into {FIELD_LABELS[focusField === "transitTemplate" && !showTransitField ? "splitTemplate" : focusField]}:
+              Insert into{" "}
+              {
+                FIELD_LABELS[
+                  focusField === "transitTemplate" && !showTransitField
+                    ? "splitTemplate"
+                    : focusField
+                ]
+              }
+              :
             </span>
             {AUTO_NAME_TOKENS.map((t) => (
               <button
@@ -264,7 +287,9 @@ function AutoNameBody({
             ))}
           </div>
           <div className="an-options">
-            {OPTION_LABELS.filter(([k]) => k !== "separateTransit" || hasTransit).map(([k, label]) => (
+            {OPTION_LABELS.filter(
+              ([k]) => k !== "separateTransit" || hasTransit,
+            ).map(([k, label]) => (
               <label key={k} className="an-option">
                 <input
                   type="checkbox"
@@ -286,16 +311,23 @@ function AutoNameBody({
                   : `Place names to check (${flagged.length} of ${places.length})`}
               </h3>
               <span className="an-muted">
-                Edit a name once to change it in every split that uses it. Saved with the plan.
+                Edit a name once to change it in every split that uses it. Saved
+                with the plan.
               </span>
             </div>
             <div className="an-places">
               {shownPlaces.map((p) => {
                 const override = overrideFor(p.label);
-                const value = override ?? defaultPlaceName(p.label, settings.options);
-                const flag = isTownship(splitPlaceLabel(p.label).city) || override !== undefined;
+                const value =
+                  override ?? defaultPlaceName(p.label, settings.options);
+                const flag =
+                  isTownship(splitPlaceLabel(p.label).city) ||
+                  override !== undefined;
                 return (
-                  <div key={placeKey(p.label)} className={`an-place${flag ? " an-place--flag" : ""}`}>
+                  <div
+                    key={placeKey(p.label)}
+                    className={`an-place${flag ? " an-place--flag" : ""}`}
+                  >
                     <input
                       type="text"
                       aria-label={`Name for ${p.label}`}
@@ -305,7 +337,10 @@ function AutoNameBody({
                       size={Math.min(24, Math.max(6, value.length + 1))}
                       onChange={(e) => setOverride(p.label, e.target.value)}
                     />
-                    <span className="an-place-uses" title={`Used by ${p.uses} split ends`}>
+                    <span
+                      className="an-place-uses"
+                      title={`Used by ${p.uses} split ends`}
+                    >
                       ×{p.uses}
                     </span>
                   </div>
@@ -320,7 +355,9 @@ function AutoNameBody({
                   className="an-link-btn"
                   onClick={() => setShowAllPlaces((v) => !v)}
                 >
-                  {showAllPlaces ? "Show only ones to check" : `Show all ${places.length}`}
+                  {showAllPlaces
+                    ? "Show only ones to check"
+                    : `Show all ${places.length}`}
                 </button>
               )}
             </div>
@@ -359,15 +396,20 @@ function AutoNameBody({
                       }}
                     />
                   </th>
-                  <th scope="col" className="an-col-item">Item</th>
+                  <th scope="col" className="an-col-item">
+                    Item
+                  </th>
                   <th scope="col">Current name</th>
                   <th scope="col">New name</th>
-                  <th scope="col" className="an-col-dist">Dist</th>
+                  <th scope="col" className="an-col-dist">
+                    Dist
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((it) => {
-                  const canChange = it.proposed !== null && it.proposed !== it.currentName;
+                  const canChange =
+                    it.proposed !== null && it.proposed !== it.currentName;
                   const on = isSelected(it);
                   return (
                     <tr
@@ -381,20 +423,31 @@ function AutoNameBody({
                           checked={on}
                           disabled={!canChange}
                           onChange={(e) =>
-                            setToggled((t) => ({ ...t, [it.id]: e.target.checked }))
+                            setToggled((t) => ({
+                              ...t,
+                              [it.id]: e.target.checked,
+                            }))
                           }
                         />
                       </td>
                       <th scope="row" className="an-col-item">
                         {itemLabel(it)}
                         {it.isTransit && it.kind === "segment" && (
-                          <span className="an-badge an-badge--transit">Transit</span>
+                          <span className="an-badge an-badge--transit">
+                            Transit
+                          </span>
                         )}
                       </th>
-                      <td className={`an-name${on ? " an-name--old" : ""}`} title={it.currentName}>
+                      <td
+                        className={`an-name${on ? " an-name--old" : ""}`}
+                        title={it.currentName}
+                      >
                         {it.currentName || <span className="an-muted">—</span>}
                         {canChange && isUserNamed(it) && (
-                          <span className="an-badge" title="Typed by you; not ticked unless you tick it">
+                          <span
+                            className="an-badge"
+                            title="Typed by you; not ticked unless you tick it"
+                          >
                             Yours
                           </span>
                         )}
@@ -427,7 +480,11 @@ function AutoNameBody({
               {missingPlaces === 1
                 ? "1 place couldn't be found."
                 : `${missingPlaces} places couldn't be found.`}
-              <button type="button" className="an-link-btn" onClick={onRetryLookups}>
+              <button
+                type="button"
+                className="an-link-btn"
+                onClick={onRetryLookups}
+              >
                 Look up again
               </button>
             </>
@@ -435,7 +492,11 @@ function AutoNameBody({
             "You can undo this for a few seconds after renaming."
           )}
         </span>
-        <button type="button" className="action-btn an-btn-ghost" onClick={onCancel}>
+        <button
+          type="button"
+          className="action-btn an-btn-ghost"
+          onClick={onCancel}
+        >
           Cancel
         </button>
         <button
@@ -444,7 +505,9 @@ function AutoNameBody({
           disabled={selectedIds.size === 0}
           onClick={() => onApply(items, selectedIds, settings)}
         >
-          {selectedIds.size ? `Rename ${selectedIds.size}` : "Nothing to rename"}
+          {selectedIds.size
+            ? `Rename ${selectedIds.size}`
+            : "Nothing to rename"}
         </button>
       </div>
     </>

@@ -10,7 +10,13 @@ import {
   type TimeChange,
 } from "./rideFormat";
 
-function Change({ label, change }: { label: string; change: TimeChange | null }) {
+function Change({
+  label,
+  change,
+}: {
+  label: string;
+  change: TimeChange | null;
+}) {
   return (
     <div>
       <dt>{label}</dt>
@@ -83,7 +89,12 @@ export default function RideResult({
         <p>No times were logged.</p>
       )}
       <div className="ride-card-actions">
-        <button type="button" className="ghost-btn" disabled={busy} onClick={onReopen}>
+        <button
+          type="button"
+          className="ghost-btn"
+          disabled={busy}
+          onClick={onReopen}
+        >
           Reopen
         </button>
         <button

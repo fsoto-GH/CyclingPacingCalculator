@@ -40,7 +40,8 @@ export function guideIndex(): string {
 
 function sectionById(): Map<string, GuideSection> {
   const map = new Map<string, GuideSection>();
-  for (const c of GUIDE_CATEGORIES) for (const s of c.sections) map.set(s.id, s);
+  for (const c of GUIDE_CATEGORIES)
+    for (const s of c.sections) map.set(s.id, s);
   return map;
 }
 
@@ -70,7 +71,13 @@ export interface ReadGuideResult {
 export function readGuide(ids: unknown): ReadGuideResult {
   const byId = sectionById();
   const list = Array.isArray(ids)
-    ? [...new Set(ids.filter((x): x is string => typeof x === "string").map((x) => x.trim()))]
+    ? [
+        ...new Set(
+          ids
+            .filter((x): x is string => typeof x === "string")
+            .map((x) => x.trim()),
+        ),
+      ]
     : [];
   const known = list.filter((id) => byId.has(id));
   const unknown = list.filter((id) => !byId.has(id));
@@ -80,7 +87,8 @@ export function readGuide(ids: unknown): ReadGuideResult {
       return { id, title: s.title, body: sectionBody(s) };
     }),
   };
-  if (known.length > READ_GUIDE_MAX) result.not_read = known.slice(READ_GUIDE_MAX);
+  if (known.length > READ_GUIDE_MAX)
+    result.not_read = known.slice(READ_GUIDE_MAX);
   if (unknown.length > 0 || list.length === 0) {
     result.unknown = unknown;
     result.valid_ids = [...byId.keys()];

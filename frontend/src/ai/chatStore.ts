@@ -124,7 +124,10 @@ export function rotateLocalPlanKey(): string {
  * for Apply, or a request in flight) gets an error result, so the history
  * stays valid for the API.
  */
-export function repairHistory(history: MessageParam[]): { history: MessageParam[]; repaired: boolean } {
+export function repairHistory(history: MessageParam[]): {
+  history: MessageParam[];
+  repaired: boolean;
+} {
   const last = history[history.length - 1];
   if (!last || last.role !== "assistant" || typeof last.content === "string") {
     return { history, repaired: false };
@@ -140,7 +143,8 @@ export function repairHistory(history: MessageParam[]): { history: MessageParam[
           type: "tool_result" as const,
           tool_use_id: (c as { id: string }).id,
           is_error: true,
-          content: "Not run: the page was reloaded before this finished. Nothing was changed.",
+          content:
+            "Not run: the page was reloaded before this finished. Nothing was changed.",
         })),
       },
     ],
@@ -156,7 +160,9 @@ function isSavedChat(x: unknown): x is SavedChat {
     typeof c.savedAt === "number" &&
     Array.isArray(c.items) &&
     Array.isArray(c.history) &&
-    c.items.every((i) => i && typeof i.kind === "string" && typeof i.text === "string")
+    c.items.every(
+      (i) => i && typeof i.kind === "string" && typeof i.text === "string",
+    )
   );
 }
 
@@ -181,9 +187,13 @@ export function loadChat(userId: string, planKey: string): SavedChat | null {
   // proposal waiting at reload): say so, so the chat makes sense.
   const lastItem = parsed.items[parsed.items.length - 1];
   const interrupted =
-    repaired || (history[history.length - 1]?.role === "user" && lastItem?.kind === "user");
+    repaired ||
+    (history[history.length - 1]?.role === "user" && lastItem?.kind === "user");
   const items: ChatItem[] = interrupted
-    ? [...parsed.items, { kind: "notice", text: "The last reply was interrupted by a reload." }]
+    ? [
+        ...parsed.items,
+        { kind: "notice", text: "The last reply was interrupted by a reload." },
+      ]
     : parsed.items;
   return { ...parsed, items, history, cache: parsed.cache ?? null };
 }
@@ -204,7 +214,15 @@ export function saveChat(
   // savedAt near the start of the text, so pruning can read it without
   // parsing the whole chat.
   const { items, history, cache, settings, cost } = chat;
-  const saved: SavedChat = { v: 1, savedAt: Date.now(), items, history, cache, settings, cost };
+  const saved: SavedChat = {
+    v: 1,
+    savedAt: Date.now(),
+    items,
+    history,
+    cache,
+    settings,
+    cost,
+  };
   const text = JSON.stringify(saved);
   if (text.length > CHAT_MAX_CHARS) return "too-large";
   try {
@@ -247,7 +265,12 @@ export function deletePlanChats(planKey: string) {
  * Gives the rider's chat to another plan key: moved when an unsaved plan is
  * saved, copied when a saved plan is saved as a new one (both keep it).
  */
-export function transferChat(userId: string, from: string, to: string, mode: "move" | "copy") {
+export function transferChat(
+  userId: string,
+  from: string,
+  to: string,
+  mode: "move" | "copy",
+) {
   if (from === to) return;
   try {
     const raw = localStorage.getItem(storageKey(userId, from));
@@ -265,5 +288,6 @@ export function transferChat(userId: string, from: string, to: string, mode: "mo
  */
 export function clearChats(keepUserId?: string) {
   const keep = keepUserId ? `${CHAT_PREFIX}${keepUserId}:` : null;
-  for (const key of allChatKeys()) if (!keep || !key.startsWith(keep)) remove(key);
+  for (const key of allChatKeys())
+    if (!keep || !key.startsWith(keep)) remove(key);
 }

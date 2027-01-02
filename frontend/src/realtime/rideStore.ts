@@ -168,7 +168,8 @@ function hasRoom(length: number): boolean {
 function keysWithPrefix(prefix: string): string[] {
   const keys = new Set(memory.keys());
   try {
-    for (let i = 0; i < localStorage.length; i++) keys.add(localStorage.key(i)!);
+    for (let i = 0; i < localStorage.length; i++)
+      keys.add(localStorage.key(i)!);
   } catch {
     /* storage is off */
   }
@@ -200,7 +201,8 @@ function asRide(value: unknown, rideId?: string): RideDto | null {
   ) {
     return null;
   }
-  const isRow = (row: CheckinDto | null) => Number.isInteger(row?.checkpoint_idx);
+  const isRow = (row: CheckinDto | null) =>
+    Number.isInteger(row?.checkpoint_idx);
   return ride.checkins.every(isRow)
     ? ride
     : { ...ride, checkins: ride.checkins.filter(isRow) };
@@ -343,12 +345,20 @@ function moveEdits(userId: string, { id, revision, snapshot }: RideDto): void {
   for (const edit of edits) {
     const { at, value, planId, field } = edit;
     const idx =
-      edit.revision === revision ? edit.idx : findPlace(snapshot, edit.place, edit.idx);
+      edit.revision === revision
+        ? edit.idx
+        : findPlace(snapshot, edit.place, edit.idx);
     if (idx === null) setAside(userId, id, edit);
     // A place that has become the finish has no departure.
     else if (field === "arrivedAt" || idx < snapshot.checkpoints.length - 1) {
       const place = placeOf(snapshot, idx);
-      moved.set(editKey(userId, id, idx, field), { at, value, planId, revision, place });
+      moved.set(editKey(userId, id, idx, field), {
+        at,
+        value,
+        planId,
+        revision,
+        place,
+      });
     }
   }
   for (const [key, edit] of moved) write(key, edit);
@@ -420,7 +430,8 @@ interface RequestError {
   response?: { status?: number; data?: { detail?: unknown } };
 }
 
-const statusOf = (err: unknown) => (err as RequestError | null)?.response?.status;
+const statusOf = (err: unknown) =>
+  (err as RequestError | null)?.response?.status;
 const detailOf = (err: unknown) =>
   (err as RequestError | null)?.response?.data?.detail;
 const isUnsent = (err: unknown) =>
@@ -434,14 +445,18 @@ function isGone(err: unknown): boolean {
 /** The `code` in a refusal, e.g. "ride_exists". */
 export function refusalCode(err: unknown): string | null {
   const detail = detailOf(err) as { code?: unknown } | null | undefined;
-  return statusOf(err) === 409 && typeof detail?.code === "string" ? detail.code : null;
+  return statusOf(err) === 409 && typeof detail?.code === "string"
+    ? detail.code
+    : null;
 }
 
 /** The ride changed with its plan, and the checkpoint isn't where it was. */
 function isMoved(err: unknown, revision: number): boolean {
   const detail = detailOf(err) as { revision?: unknown } | null | undefined;
   // Only a later one has news. Loading for any other would go round in circles.
-  return refusalCode(err) === "ride_changed" && Number(detail?.revision) > revision;
+  return (
+    refusalCode(err) === "ride_changed" && Number(detail?.revision) > revision
+  );
 }
 
 /** Nothing was decided: no answer, no session, or a server that is struggling. */
@@ -460,7 +475,9 @@ function isTemporary(err: unknown): boolean {
 function mayHaveArrived(err: unknown): boolean {
   const status = statusOf(err);
   // 502 and 504 come from the proxy in front of the server.
-  return !isUnsent(err) && (status === undefined || status === 502 || status === 504);
+  return (
+    !isUnsent(err) && (status === undefined || status === 502 || status === 504)
+  );
 }
 
 /** The reason in a FastAPI error: a string, or a list of {loc, msg}. */
@@ -484,7 +501,8 @@ function errorMessage(err: unknown, failed: string): string {
   if (status === undefined) {
     return `${failed}. Check your connection and try again.`;
   }
-  if (status === 403) return `${failed}. Realtime isn't turned on for this account.`;
+  if (status === 403)
+    return `${failed}. Realtime isn't turned on for this account.`;
   if (isGone(err)) return `${failed}. This ride is no longer on the server.`;
   if (isTemporary(err)) {
     return `${failed}. The server isn't responding properly. Try again in a minute.`;
@@ -606,7 +624,9 @@ class RideChannel {
       if (waiting.length === 0) break;
       // Both fields of one edit go together.
       const { idx, at } = waiting[0];
-      const edits = waiting.filter((edit) => edit.idx === idx && edit.at === at);
+      const edits = waiting.filter(
+        (edit) => edit.idx === idx && edit.at === at,
+      );
       for (const edit of edits) tried.add(id(edit));
       if (!this.sending) {
         this.sending = true;
@@ -687,7 +707,10 @@ class RideChannel {
     const signedOut = signOutCheck();
     // Signed out or deleted meanwhile, or too old to include a time just saved.
     const dropped = () =>
-      signedOut() || !user.active || user.deleted.has(rideId) || this.savedUnseen;
+      signedOut() ||
+      !user.active ||
+      user.deleted.has(rideId) ||
+      this.savedUnseen;
     try {
       const ride = asRide(await getRide(rideId, { userId: user.id }), rideId);
       if (!ride) throw new Error("Unexpected answer for a ride.");
@@ -800,7 +823,9 @@ class UserSync {
 
   private get listIsOld(): boolean {
     return (
-      !this.list || !!this.listError || Date.now() - this.listedAt > REFRESH_AFTER_MS
+      !this.list ||
+      !!this.listError ||
+      Date.now() - this.listedAt > REFRESH_AFTER_MS
     );
   }
 
@@ -850,7 +875,8 @@ class UserSync {
     const dropped = () => signedOut() || !this.active;
     try {
       const rides = await listRides({ userId: this.id });
-      if (!Array.isArray(rides)) throw new Error("Unexpected answer for rides.");
+      if (!Array.isArray(rides))
+        throw new Error("Unexpected answer for rides.");
       if (dropped()) return;
       const before = new Map(this.list?.map((ride) => [ride.id, ride]));
       this.list = rides.map((ride) => {
@@ -1046,8 +1072,12 @@ export interface RideView {
 
 function syncState(channel: RideChannel | undefined, edits: Edit[]): SyncState {
   if (edits.length === 0) return { kind: "synced" };
-  const refusals = edits.map((edit) => channel?.refusal(edit)).filter((m) => m !== undefined);
-  const lost = edits.some((edit) => memory.has(edit.key)) ? { memoryOnly: true } : {};
+  const refusals = edits
+    .map((edit) => channel?.refusal(edit))
+    .filter((m) => m !== undefined);
+  const lost = edits.some((edit) => memory.has(edit.key))
+    ? { memoryOnly: true }
+    : {};
   if (channel?.sending && refusals.length < edits.length) {
     return { kind: "sending", count: edits.length, ...lost };
   }
@@ -1075,7 +1105,8 @@ export function rideView(userId: string, rideId: string): RideView {
       : [],
     loading: !ride && !loadError,
     // Without a signal the local copy is all there is, and that is fine.
-    error: loadError && (!ride || !loadError.temporary) ? loadError.message : null,
+    error:
+      loadError && (!ride || !loadError.temporary) ? loadError.message : null,
     sync: syncState(channel, edits),
   };
 }
@@ -1138,7 +1169,10 @@ export interface PlanRideView {
 }
 
 /** Which ride belongs to the plan that is open. */
-export function planRideView(userId: string, planId: string | null): PlanRideView {
+export function planRideView(
+  userId: string,
+  planId: string | null,
+): PlanRideView {
   const { rides, loading, error } = rideListView(userId);
   const listed = new Set(users.get(userId)?.list?.map((ride) => ride.id));
   // One that was erased elsewhere can linger here while it has unsent times.
@@ -1146,7 +1180,9 @@ export function planRideView(userId: string, planId: string | null): PlanRideVie
   return {
     ride: mine.find((ride) => listed.has(ride.id)) ?? mine[0] ?? null,
     known: !!users.get(userId)?.list,
-    others: rides?.filter((ride) => ride.plan_id !== planId && !ride.finished_at) ?? [],
+    others:
+      rides?.filter((ride) => ride.plan_id !== planId && !ride.finished_at) ??
+      [],
     loading,
     error,
   };
@@ -1250,7 +1286,9 @@ export function logCheckin(
     // Saving a refused time again is a new try.
     channel.refused.delete(key);
     if (sameInstant(value, seen?.[field] ?? null)) continue;
-    at ??= nextEditTime(ride.checkins.find((row) => row.checkpoint_idx === idx));
+    at ??= nextEditTime(
+      ride.checkins.find((row) => row.checkpoint_idx === idx),
+    );
     const edit: StoredEdit = { at, value, planId, revision, place };
     write(key, edit);
   }
@@ -1271,7 +1309,8 @@ export function takeStray(
   idx: number,
 ): void {
   const stray = read<StoredStray>(key);
-  const last = (readRide(userId, rideId)?.ride.snapshot.checkpoints.length ?? 0) - 1;
+  const last =
+    (readRide(userId, rideId)?.ride.snapshot.checkpoints.length ?? 0) - 1;
   if (!stray || idx > last) return;
   logCheckin(userId, rideId, idx, {
     arrivedAt: stray.arrivedAt,
@@ -1298,7 +1337,9 @@ export async function startRide(
     );
   }
   try {
-    const ride = asRide(await createRide({ plan_id: planId, snapshot }, { userId }));
+    const ride = asRide(
+      await createRide({ plan_id: planId, snapshot }, { userId }),
+    );
     if (!ride) throw new Error("Unexpected answer to a new ride.");
     if (!signedOut()) writeRide(userId, ride);
     notify();
@@ -1319,7 +1360,9 @@ export async function startRide(
     }
     // It may have been created after all.
     if (planRideView(userId, planId).ride) return;
-    throw new Error(`${failed}. The server didn't answer. Try again in a minute.`);
+    throw new Error(
+      `${failed}. The server didn't answer. Try again in a minute.`,
+    );
   }
 }
 
@@ -1341,7 +1384,8 @@ async function changeRide(
   };
   try {
     const summary = await patchRide(rideId, { finished }, { userId });
-    if (summary?.id !== rideId) throw new Error("Unexpected answer for a ride.");
+    if (summary?.id !== rideId)
+      throw new Error("Unexpected answer for a ride.");
     note(summary);
   } catch (err) {
     if (!mayHaveArrived(err)) throw new Error(errorMessage(err, failed));
@@ -1355,7 +1399,9 @@ async function changeRide(
     }
     note(summaryOf(ride));
     if ((ride.finished_at !== null) !== finished) {
-      throw new Error(`${failed}. The server didn't answer in time. Try again.`);
+      throw new Error(
+        `${failed}. The server didn't answer in time. Try again.`,
+      );
     }
   }
 }
@@ -1365,12 +1411,17 @@ export function setRideFinished(
   rideId: string,
   finished: boolean,
 ): Promise<void> {
-  const failed = finished ? "Couldn't finish the ride" : "Couldn't reopen the ride";
+  const failed = finished
+    ? "Couldn't finish the ride"
+    : "Couldn't reopen the ride";
   return changeRide(userId, rideId, finished, failed);
 }
 
 /** Deletes the ride on the server, then every trace of it here. */
-export async function removeRide(userId: string, rideId: string): Promise<void> {
+export async function removeRide(
+  userId: string,
+  rideId: string,
+): Promise<void> {
   const failed = "Couldn't delete the ride";
   needConnection(failed);
   try {

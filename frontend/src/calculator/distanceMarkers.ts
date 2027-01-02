@@ -212,7 +212,10 @@ const dist = (a: ScreenPoint, b: ScreenPoint) =>
   Math.hypot(a.x - b.x, a.y - b.y);
 
 const overlaps = (a: ScreenBox, b: ScreenBox, pad = 0) =>
-  a.x1 - pad < b.x2 && b.x1 - pad < a.x2 && a.y1 - pad < b.y2 && b.y1 - pad < a.y2;
+  a.x1 - pad < b.x2 &&
+  b.x1 - pad < a.x2 &&
+  a.y1 - pad < b.y2 &&
+  b.y1 - pad < a.y2;
 
 /**
  * Approximate box of a distance label (`.split-map-tick-label`: 0.62rem bold,
@@ -265,7 +268,9 @@ function stepFits(cands: Candidate[], thresholdPx: number): boolean {
 }
 
 /** Lay out labels and arrows for the current view. */
-export function layoutDistanceMarkers(input: LayoutInput): DistanceMarkerLayout {
+export function layoutDistanceMarkers(
+  input: LayoutInput,
+): DistanceMarkerLayout {
   const empty: DistanceMarkerLayout = { step: null, labels: [], arrows: [] };
   if (input.samples.length < 2 || !(input.pxPerKm > 0)) return empty;
   const runs = visibleRuns(input.samples, input.inView);
@@ -362,7 +367,12 @@ export function layoutDistanceMarkers(input: LayoutInput): DistanceMarkerLayout 
       if (avoid.some((b) => overlaps(b, box, 2))) continue;
       if (arrowPts.some((p) => dist(p, pt) < minPx * 0.4)) continue;
       arrowPts.push(pt);
-      arrows.push({ key: `a${Math.round((n + 0.5) * step * 100)}`, km, ...pos, bearing });
+      arrows.push({
+        key: `a${Math.round((n + 0.5) * step * 100)}`,
+        km,
+        ...pos,
+        bearing,
+      });
     }
   }
 

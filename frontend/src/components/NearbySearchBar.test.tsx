@@ -8,7 +8,10 @@ let host: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
-  Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", { value: true, configurable: true });
+  Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", {
+    value: true,
+    configurable: true,
+  });
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -49,13 +52,28 @@ function show(over: Partial<Props> = {}) {
     anchorOptions: [
       { kind: "end", label: "Split end", detail: "mi 52.3", available: true },
       { kind: "rest", label: "Rest stop", detail: "Shell", available: true },
-      { kind: "intermediate", label: "Intermediate stop", detail: "not set", available: false },
+      {
+        kind: "intermediate",
+        label: "Intermediate stop",
+        detail: "not set",
+        available: false,
+      },
     ],
     anchorKind: "end",
     onAnchorChange: vi.fn(),
     alongOptions: [
-      { kind: "end", label: "Whole split", detail: "mi 0.0 → end", available: true },
-      { kind: "intermediate", label: "Intermediate stop", detail: "mi 30.1", available: true },
+      {
+        kind: "end",
+        label: "Whole split",
+        detail: "mi 0.0 → end",
+        available: true,
+      },
+      {
+        kind: "intermediate",
+        label: "Intermediate stop",
+        detail: "mi 30.1",
+        available: true,
+      },
     ],
     alongKind: "end",
     onPickPoint: vi.fn(),
@@ -94,7 +112,9 @@ describe("NearbySearchBar", () => {
     const p = show();
     act(() => button("Search").click());
     expect(p.onSearch).toHaveBeenCalled();
-    expect(button("Around split end").getAttribute("aria-pressed")).toBe("true");
+    expect(button("Around split end").getAttribute("aria-pressed")).toBe(
+      "true",
+    );
   });
 
   it("needs text before a text search", () => {
@@ -106,7 +126,9 @@ describe("NearbySearchBar", () => {
     const p = show({ mode: "text", text: "Walmart" });
     const input = host.querySelector("input")!;
     act(() => {
-      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      input.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+      );
     });
     expect(p.onSearch).toHaveBeenCalled();
   });
@@ -139,9 +161,9 @@ describe("NearbySearchBar", () => {
 
   it("previews a radius under the pointer and picks it", () => {
     const p = show({ panel: "radius" });
-    const two = [...host.querySelectorAll<HTMLButtonElement>(".nsb-radius-option")].find(
-      (b) => b.textContent?.startsWith("2 mi"),
-    )!;
+    const two = [
+      ...host.querySelectorAll<HTMLButtonElement>(".nsb-radius-option"),
+    ].find((b) => b.textContent?.startsWith("2 mi"))!;
     act(() => {
       two.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
       two.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
@@ -160,7 +182,9 @@ describe("NearbySearchBar", () => {
 
   it("lists the search points, with unset stops disabled", () => {
     const p = show({ panel: "anchor" });
-    const options = [...host.querySelectorAll<HTMLButtonElement>(".nsb-anchor-option")];
+    const options = [
+      ...host.querySelectorAll<HTMLButtonElement>(".nsb-anchor-option"),
+    ];
     expect(options.map((o) => o.textContent)).toEqual([
       "✓ Split endmi 52.3",
       "Rest stopShell",
@@ -187,7 +211,9 @@ describe("NearbySearchBar", () => {
     expect(host.querySelector(".nsb-panel-title")?.textContent).toBe(
       "Search along from",
     );
-    const options = [...host.querySelectorAll<HTMLButtonElement>(".nsb-anchor-option")];
+    const options = [
+      ...host.querySelectorAll<HTMLButtonElement>(".nsb-anchor-option"),
+    ];
     expect(options.map((o) => o.textContent)).toEqual([
       "✓ Whole splitmi 0.0 → end",
       "Intermediate stopmi 30.1",
@@ -222,16 +248,27 @@ describe("NearbySearchBar", () => {
         { mode: "types", types: ["fuel", "cafe"] },
       ],
     });
-    const chips = [...host.querySelectorAll<HTMLButtonElement>(".nsb-recent-chip")];
-    expect(chips.map((c) => c.textContent)).toEqual(["Walmart", "Gas Station, Café"]);
+    const chips = [
+      ...host.querySelectorAll<HTMLButtonElement>(".nsb-recent-chip"),
+    ];
+    expect(chips.map((c) => c.textContent)).toEqual([
+      "Walmart",
+      "Gas Station, Café",
+    ]);
     act(() => chips[1].click());
-    expect(p.onRecent).toHaveBeenCalledWith({ mode: "types", types: ["fuel", "cafe"] });
+    expect(p.onRecent).toHaveBeenCalledWith({
+      mode: "types",
+      types: ["fuel", "cafe"],
+    });
     act(() => button("Clear").click());
     expect(p.onClearRecent).toHaveBeenCalled();
   });
 
   it("hides recent searches while a panel is open", () => {
-    show({ panel: "radius", recentSearches: [{ mode: "text", text: "Walmart" }] });
+    show({
+      panel: "radius",
+      recentSearches: [{ mode: "text", text: "Walmart" }],
+    });
     expect(host.querySelector(".nsb-recent-chip")).toBeNull();
   });
 
@@ -245,18 +282,27 @@ describe("NearbySearchBar", () => {
 
   it("cannot save an empty search or past the limit", () => {
     show({ mode: "text", text: "" });
-    expect(host.querySelector<HTMLButtonElement>(".nsb-save-btn")!.disabled).toBe(true);
+    expect(
+      host.querySelector<HTMLButtonElement>(".nsb-save-btn")!.disabled,
+    ).toBe(true);
     show({ savedFull: true });
-    expect(host.querySelector<HTMLButtonElement>(".nsb-save-btn")!.disabled).toBe(true);
+    expect(
+      host.querySelector<HTMLButtonElement>(".nsb-save-btn")!.disabled,
+    ).toBe(true);
     show({ savedFull: true, currentSaved: true });
-    expect(host.querySelector<HTMLButtonElement>(".nsb-save-btn")!.disabled).toBe(false);
+    expect(
+      host.querySelector<HTMLButtonElement>(".nsb-save-btn")!.disabled,
+    ).toBe(false);
   });
 
   it("lists saved searches first, without repeating them under Recent", () => {
     const walmart = { mode: "text" as const, text: "Walmart" };
     const p = show({
       savedSearches: [walmart],
-      recentSearches: [{ mode: "text", text: "walmart" }, { mode: "text", text: "Casey's" }],
+      recentSearches: [
+        { mode: "text", text: "walmart" },
+        { mode: "text", text: "Casey's" },
+      ],
     });
     const groups = [...host.querySelectorAll(".nsb-chip-group")];
     expect(groups.map((g) => g.getAttribute("aria-label"))).toEqual([
@@ -264,7 +310,9 @@ describe("NearbySearchBar", () => {
       "Recent searches",
     ]);
     expect(groups[1].textContent).not.toContain("walmart");
-    act(() => host.querySelector<HTMLButtonElement>(".nsb-saved-remove")!.click());
+    act(() =>
+      host.querySelector<HTMLButtonElement>(".nsb-saved-remove")!.click(),
+    );
     expect(p.onRemoveSaved).toHaveBeenCalledWith(walmart);
   });
 });

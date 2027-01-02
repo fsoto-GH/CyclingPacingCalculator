@@ -28,7 +28,10 @@ function Loader(props: RealtimeTabProps) {
 }
 
 /** Keeps a failure in the tab from taking the whole app down. */
-class TabErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+class TabErrorBoundary extends Component<
+  { children: ReactNode },
+  { failed: boolean }
+> {
   state = { failed: false };
 
   static getDerivedStateFromError() {
@@ -62,7 +65,10 @@ class TabErrorBoundary extends Component<{ children: ReactNode }, { failed: bool
 }
 
 /** The Realtime tab, or "Loading…" while it or the signed-in user is awaited. */
-export default function LazyRealtimeTab({ userId, ...props }: RealtimeTabProps) {
+export default function LazyRealtimeTab({
+  userId,
+  ...props
+}: RealtimeTabProps) {
   return (
     <TabErrorBoundary>
       {userId ? <Loader userId={userId} {...props} /> : <Loading />}

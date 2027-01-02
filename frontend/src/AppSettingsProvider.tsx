@@ -63,8 +63,7 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
   );
 
   // Never another account's, even in the render before a switch is handled.
-  const realtimeUserId =
-    user && user.id !== realtimeUser ? null : realtimeUser;
+  const realtimeUserId = user && user.id !== realtimeUser ? null : realtimeUser;
 
   const authUserId = useRef<string | null>(null);
 

@@ -9,7 +9,10 @@ let host: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
-  Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", { value: true, configurable: true });
+  Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", {
+    value: true,
+    configurable: true,
+  });
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -31,7 +34,11 @@ describe("AutoNameUndoToast", () => {
     const onUndoExpired = vi.fn();
     act(() =>
       root.render(
-        <AutoNameUndoToast renamedCount={3} onUndo={noop} onUndoExpired={onUndoExpired} />,
+        <AutoNameUndoToast
+          renamedCount={3}
+          onUndo={noop}
+          onUndoExpired={onUndoExpired}
+        />,
       ),
     );
     const toast = q(".an-toast")!;
@@ -54,7 +61,11 @@ describe("AutoNameUndoToast", () => {
     const onUndo = vi.fn();
     act(() =>
       root.render(
-        <AutoNameUndoToast renamedCount={1} onUndo={onUndo} onUndoExpired={onUndoExpired} />,
+        <AutoNameUndoToast
+          renamedCount={1}
+          onUndo={onUndo}
+          onUndoExpired={onUndoExpired}
+        />,
       ),
     );
     const toast = q(".an-toast")!;
@@ -68,7 +79,10 @@ describe("AutoNameUndoToast", () => {
 
     act(() => {
       toast.dispatchEvent(
-        new MouseEvent("mouseout", { bubbles: true, relatedTarget: document.body }),
+        new MouseEvent("mouseout", {
+          bubbles: true,
+          relatedTarget: document.body,
+        }),
       );
     });
     act(() => vi.advanceTimersByTime(3900));
@@ -83,8 +97,21 @@ describe("AutoNameUndoToast", () => {
 
 describe("AutoNameOutdatedBadge", () => {
   const items = [
-    { id: "s0", kind: "segment", segIdx: 0, currentName: "A to B", proposed: "A to C" },
-    { id: "s0.1", kind: "split", segIdx: 0, splitIdx: 1, currentName: "B to D", proposed: "C to D" },
+    {
+      id: "s0",
+      kind: "segment",
+      segIdx: 0,
+      currentName: "A to B",
+      proposed: "A to C",
+    },
+    {
+      id: "s0.1",
+      kind: "split",
+      segIdx: 0,
+      splitIdx: 1,
+      currentName: "B to D",
+      proposed: "C to D",
+    },
   ] as unknown as AutoNameItem[];
 
   it("shows a count that opens the list and its actions", () => {
@@ -129,7 +156,9 @@ describe("AutoNameOutdatedBadge", () => {
         />,
       ),
     );
-    act(() => host.querySelector<HTMLButtonElement>(".an-outdated-btn")!.click());
+    act(() =>
+      host.querySelector<HTMLButtonElement>(".an-outdated-btn")!.click(),
+    );
     act(() => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     });

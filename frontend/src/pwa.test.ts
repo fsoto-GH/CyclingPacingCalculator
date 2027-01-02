@@ -51,8 +51,14 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.useFakeTimers();
   sw = new FakeContainer();
-  Object.defineProperty(navigator, "serviceWorker", { value: sw, configurable: true });
-  Object.defineProperty(document, "readyState", { value: "complete", configurable: true });
+  Object.defineProperty(navigator, "serviceWorker", {
+    value: sw,
+    configurable: true,
+  });
+  Object.defineProperty(document, "readyState", {
+    value: "complete",
+    configurable: true,
+  });
   reload = vi.fn();
   vi.spyOn(window.location, "reload").mockImplementation(reload);
 });
