@@ -4,7 +4,6 @@ import {
   useRef,
   useState,
   useCallback,
-  useTransition,
   lazy,
   Suspense,
 } from "react";
@@ -75,6 +74,29 @@ function googleMapsSearchUrl(
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${lat},${lon}`)}`;
 }
 
+/** A segment, or one of its splits, by position in the plan. */
+export interface ZoomTarget {
+  segIdx: number;
+  splitIdx?: number;
+}
+
+function hasTarget(segments: SegmentForm[], { segIdx, splitIdx }: ZoomTarget) {
+  const seg = segments[segIdx];
+  return !!seg && (splitIdx == null || splitIdx < seg.splits.length);
+}
+
+function zoomRangeKm(
+  profiles: SplitGpxProfile[][] | null | undefined,
+  target: ZoomTarget | null,
+): [number, number] | null {
+  if (!target) return null;
+  const seg = profiles?.[target.segIdx];
+  if (!seg?.length) return null;
+  const first = target.splitIdx == null ? seg[0] : seg[target.splitIdx];
+  const last = target.splitIdx == null ? seg[seg.length - 1] : first;
+  return first && last ? [first.startKm, last.endKm] : null;
+}
+
 interface CourseMapProps {
   gpxTrack: GpxTrackPoint[];
   splitBoundariesKm: [number, number][][];
@@ -86,7 +108,9 @@ interface CourseMapProps {
   /** Display name shown in the elevation panel header. */
   courseName?: string;
   /** When set, zoom the map to the given segment (or split within it). */
-  zoomTarget?: { segIdx: number; splitIdx?: number; rev: number } | null;
+  zoomTarget?: ZoomTarget | null;
+  /** Called once zoomTarget has been taken, so the parent can clear it. */
+  onZoomTargetUsed?: () => void;
   /** Hourly weather points for the wind overlay and temperature chart. */
   hourlyWeather?: HourlyWeatherPoint[] | null;
   /** IANA timezone of the course start — forwarded to TemperatureChart. */
@@ -325,6 +349,7 @@ export default function CourseMap({
   onMarkerClick,
   courseName,
   zoomTarget,
+  onZoomTargetUsed,
   hourlyWeather,
   courseTz,
   segmentBoundaryTimes,
@@ -540,18 +565,17 @@ export default function CourseMap({
   const [resolvedGoogleUrl, setResolvedGoogleUrl] = useState<string | null>(
     null,
   );
-  const [selectedSegIdx, setSelectedSegIdx] = useState<number | null>(null);
   const [hoverKm, setHoverKm] = useState<number | null>(null);
   const [hoverWeatherPt, setHoverWeatherPt] =
     useState<HourlyWeatherPoint | null>(null);
-  const [elevZoomRange, setElevZoomRange] = useState<[number, number] | null>(
-    null,
+  // The segment or split the map, both charts and the legend are zoomed to.
+  // Held by index, so the range follows edits; null once it no longer exists.
+  const [zoomed, setZoomed] = useState<ZoomTarget | null>(null);
+  const zoomKey = zoomed && hasTarget(formSegments, zoomed) ? zoomed : null;
+  const elevZoomRange = useMemo(
+    () => zoomRangeKm(gpxProfiles, zoomKey),
+    [gpxProfiles, zoomKey],
   );
-  const [tempZoomKey, setTempZoomKey] = useState<{
-    segIdx: number;
-    splitIdx?: number;
-  } | null>(null);
-  const [, startSelectionTransition] = useTransition();
 
   // Throttle hover updates to one per animation frame — mousemove fires at
   // ~200 Hz but we only need ~60 fps for the map marker.
@@ -597,48 +621,41 @@ export default function CourseMap({
     };
   }, [mapStyle, setMapStyle]);
 
-  // When a segment is deleted the selected segment index may no longer be
-  // valid — reset it so handleClickKm doesn't accumulate stale state.
+  // Zoom requests from outside the map (form buttons, Race Sheet, Split
+  // Metrics). Handed back once used: this component remounts each time the
+  // Course Map is reopened, and would otherwise zoom to an old request again.
   useEffect(() => {
-    if (selectedSegIdx !== null && selectedSegIdx >= formSegments.length) {
-      setSelectedSegIdx(null);
-      setElevZoomRange(null);
-    }
-  }, [formSegments.length, selectedSegIdx]);
-
-  // React to external zoom requests from SegmentForm / SplitForm buttons.
-  const lastZoomRevRef = useRef<number | undefined>(undefined);
-  useEffect(() => {
-    if (!zoomTarget || zoomTarget.rev === lastZoomRevRef.current) return;
-    lastZoomRevRef.current = zoomTarget.rev;
-    startSelectionTransition(() => setSelectedSegIdx(zoomTarget.segIdx));
-    requestAnimationFrame(() => {
-      if (zoomTarget.splitIdx != null) {
-        fitToSplit(zoomTarget.segIdx, zoomTarget.splitIdx);
-        // Zoom elevation profile to the split's km range
-        const prof = gpxProfiles?.[zoomTarget.segIdx]?.[zoomTarget.splitIdx];
-        if (prof) {
-          setElevZoomRange([prof.startKm, prof.endKm]);
-        }
-      } else {
-        fitToSegment(zoomTarget.segIdx);
-        // Zoom elevation profile to the segment's km range
-        const segProfiles = gpxProfiles?.[zoomTarget.segIdx];
-        if (segProfiles && segProfiles.length > 0) {
-          setElevZoomRange([
-            segProfiles[0].startKm,
-            segProfiles[segProfiles.length - 1].endKm,
-          ]);
-        }
-      }
-      setTempZoomKey(
-        zoomTarget.splitIdx != null
-          ? { segIdx: zoomTarget.segIdx, splitIdx: zoomTarget.splitIdx }
-          : { segIdx: zoomTarget.segIdx },
-      );
-    });
+    if (!zoomTarget) return;
+    setZoomed(zoomTarget);
+    requestAnimationFrame(() => fitTo(zoomTarget));
+    onZoomTargetUsed?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [zoomTarget]);
+
+  // Forget a zoomed split once it's deleted, so adding one doesn't zoom again.
+  useEffect(() => {
+    if (zoomed && !zoomKey) setZoomed(null);
+  }, [zoomed, zoomKey]);
+
+  // A different route in place of this one starts at the full course.
+  const shownTrackRef = useRef(gpxTrack);
+  useEffect(() => {
+    if (shownTrackRef.current === gpxTrack) return;
+    shownTrackRef.current = gpxTrack;
+    resetZoom();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gpxTrack]);
+
+  /** Back to the full course: map, charts and legend together. */
+  function resetZoom() {
+    setZoomed(null);
+    mapRef.current?.fitBounds(bounds, { padding: [24, 24] });
+  }
+
+  function fitTo({ segIdx, splitIdx }: ZoomTarget) {
+    if (splitIdx != null) fitToSplit(segIdx, splitIdx);
+    else fitToSegment(segIdx);
+  }
 
   function toggleFullscreen() {
     if (!document.fullscreenElement) {
@@ -702,21 +719,14 @@ export default function CourseMap({
     (km: number) => {
       if (!gpxProfiles) return;
       for (let si = 0; si < gpxProfiles.length; si++) {
-        for (let sj = 0; sj < gpxProfiles[si].length; sj++) {
-          const p = gpxProfiles[si][sj];
-          if (km >= p.startKm - 0.001 && km <= p.endKm + 0.001) {
-            // Mark as low-priority so the current frame paints first.
-            startSelectionTransition(() => {
-              setSelectedSegIdx(si);
-            });
-            // Zoom elevation profile and forecast chart to this split.
-            setElevZoomRange([p.startKm, p.endKm]);
-            setTempZoomKey({ segIdx: si, splitIdx: sj });
-            // Defer the expensive sliceTrackPoints call to after paint.
-            requestAnimationFrame(() => fitToSplit(si, sj));
-            return;
-          }
-        }
+        const sj = gpxProfiles[si].findIndex(
+          (p) => km >= p.startKm - 0.01 && km <= p.endKm + 0.01,
+        );
+        if (sj < 0) continue;
+        setZoomed({ segIdx: si, splitIdx: sj });
+        // Defer the expensive sliceTrackPoints call to after paint.
+        requestAnimationFrame(() => fitToSplit(si, sj));
+        return;
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -795,9 +805,7 @@ export default function CourseMap({
           )}
           <button
             className="map-reset-btn"
-            onClick={() =>
-              mapRef.current?.fitBounds(bounds, { padding: [24, 24] })
-            }
+            onClick={resetZoom}
             title="Reset view"
             aria-label="Reset map view"
           >
@@ -1121,27 +1129,14 @@ export default function CourseMap({
           {legendSegments.map((seg, i) => (
             <div
               key={i}
-              className={`cml-item cml-item--clickable${selectedSegIdx === i ? " cml-item--active" : ""}`}
+              className={`cml-item cml-item--clickable${zoomKey?.segIdx === i ? " cml-item--active" : ""}`}
               onClick={() => {
-                fitToSegment(i);
-                startSelectionTransition(() => {
-                  setSelectedSegIdx(i);
-                });
-                // Toggle elevation zoom to this segment's range.
-                const segProfiles = gpxProfiles?.[i];
-                if (segProfiles && segProfiles.length > 0) {
-                  const segStart = segProfiles[0].startKm;
-                  const segEnd = segProfiles[segProfiles.length - 1].endKm;
-                  const alreadyZoomed =
-                    elevZoomRange &&
-                    elevZoomRange[0] === segStart &&
-                    elevZoomRange[1] === segEnd;
-                  setElevZoomRange(alreadyZoomed ? null : [segStart, segEnd]);
-                  setTempZoomKey(alreadyZoomed ? null : { segIdx: i });
+                // A second click on the zoomed segment goes back.
+                if (zoomKey?.segIdx === i && zoomKey.splitIdx == null) {
+                  resetZoom();
                 } else {
-                  // No profiles yet — clear any stale zoom.
-                  setElevZoomRange(null);
-                  setTempZoomKey(null);
+                  setZoomed({ segIdx: i });
+                  fitToSegment(i);
                 }
               }}
               title={`Zoom to ${seg.name}`}
@@ -1177,45 +1172,16 @@ export default function CourseMap({
 
           // Derive the elevation panel title from the current zoom state.
           let elevTitle = courseName ? `Elevation: ${courseName}` : "Elevation";
-          if (elevZoomRange && gpxProfiles) {
-            let zoomSegIdx: number | null = null;
-            let zoomSplitIdx: number | null = null;
-            outer: for (let si = 0; si < gpxProfiles.length; si++) {
-              const seg = gpxProfiles[si];
-              if (!seg.length) continue;
-              if (
-                Math.abs(seg[0].startKm - elevZoomRange[0]) < 0.01 &&
-                Math.abs(seg[seg.length - 1].endKm - elevZoomRange[1]) < 0.01
-              ) {
-                zoomSegIdx = si;
-                break;
-              }
-              for (let sj = 0; sj < seg.length; sj++) {
-                if (
-                  Math.abs(seg[sj].startKm - elevZoomRange[0]) < 0.01 &&
-                  Math.abs(seg[sj].endKm - elevZoomRange[1]) < 0.01
-                ) {
-                  zoomSegIdx = si;
-                  zoomSplitIdx = sj;
-                  break outer;
-                }
-              }
-            }
-            if (zoomSegIdx !== null) {
-              const segName =
-                legendSegments[zoomSegIdx]?.name ?? `Segment ${zoomSegIdx + 1}`;
-              if (zoomSplitIdx !== null) {
-                const rawSplitName =
-                  formSegments[zoomSegIdx]?.splits[zoomSplitIdx]?.name?.trim();
-                const splitLabel =
-                  rawSplitName ||
-                  (formSegments.length > 1
-                    ? `Seg ${zoomSegIdx + 1} · Split ${zoomSplitIdx + 1}`
-                    : `Split ${zoomSplitIdx + 1}`);
-                elevTitle = `Elevation: ${segName} > ${splitLabel}`;
-              } else {
-                elevTitle = `Elevation: ${segName}`;
-              }
+          if (zoomKey && elevZoomRange) {
+            const { segIdx, splitIdx } = zoomKey;
+            elevTitle = `Elevation: ${legendSegments[segIdx]?.name ?? `Segment ${segIdx + 1}`}`;
+            if (splitIdx != null) {
+              const splitName =
+                formSegments[segIdx]?.splits[splitIdx]?.name?.trim() ||
+                (formSegments.length > 1
+                  ? `Seg ${segIdx + 1} · Split ${splitIdx + 1}`
+                  : `Split ${splitIdx + 1}`);
+              elevTitle += ` > ${splitName}`;
             }
           }
 
@@ -1223,14 +1189,11 @@ export default function CourseMap({
             <div className="cml-elev-panel">
               <div className="cml-elev-header">
                 <span className="cml-elev-title">{elevTitle}</span>
-                {(elevZoomRange || tempZoomKey) && (
+                {zoomKey && (
                   <button
                     type="button"
                     className="cml-elev-reset"
-                    onClick={() => {
-                      setElevZoomRange(null);
-                      setTempZoomKey(null);
-                    }}
+                    onClick={resetZoom}
                     title="Return to full course view"
                   >
                     <i className="fa-solid fa-arrow-rotate-left" /> Reset
@@ -1246,7 +1209,6 @@ export default function CourseMap({
                   onClickKm={gpxProfiles ? handleClickKm : undefined}
                   segmentColors={activeSegColors}
                   zoomRange={elevZoomRange}
-                  onZoomChange={setElevZoomRange}
                 />
               </Suspense>
             </div>
@@ -1260,17 +1222,15 @@ export default function CourseMap({
             // Compute zoom domain from hourlyWeather when a zoom key is set
             let tempZoomDomain: [number, number] | null = null;
             let tempZoomLabel: string | undefined;
-            if (tempZoomKey) {
+            if (zoomKey) {
               const pts =
-                tempZoomKey.splitIdx !== undefined
+                zoomKey.splitIdx !== undefined
                   ? hourlyWeather.filter(
                       (p) =>
-                        p.segIdx === tempZoomKey.segIdx &&
-                        p.splitIdx === tempZoomKey.splitIdx,
+                        p.segIdx === zoomKey.segIdx &&
+                        p.splitIdx === zoomKey.splitIdx,
                     )
-                  : hourlyWeather.filter(
-                      (p) => p.segIdx === tempZoomKey.segIdx,
-                    );
+                  : hourlyWeather.filter((p) => p.segIdx === zoomKey.segIdx);
               if (pts.length >= 2) {
                 const times = pts.map((p) => new Date(p.timeIso).getTime());
                 const minMs = Math.min(...times);
@@ -1279,7 +1239,7 @@ export default function CourseMap({
                 const pad = Math.max(span * 0.05, 900_000);
                 tempZoomDomain = [minMs - pad, maxMs + pad];
                 tempZoomLabel =
-                  tempZoomKey.splitIdx !== undefined
+                  zoomKey.splitIdx !== undefined
                     ? "split view"
                     : "segment view";
               }

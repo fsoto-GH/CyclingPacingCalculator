@@ -38,8 +38,6 @@ interface Props {
    * slice. Managed by the parent so the parent can show/hide a reset button.
    */
   zoomRange?: [number, number] | null;
-  /** Called when the user clicks a split to zoom in. */
-  onZoomChange?: (range: [number, number] | null) => void;
 }
 
 /** Max chart points after downsampling (keeps paint fast). */
@@ -156,7 +154,6 @@ const ElevationProfile = memo(function ElevationProfile({
   onClickKm,
   segmentColors,
   zoomRange = null,
-  onZoomChange,
 }: Props) {
   // Track last hovered km so onClick can use it reliably (activePayload is often
   // empty at the moment of the click event in recharts).
@@ -244,8 +241,6 @@ const ElevationProfile = memo(function ElevationProfile({
                 (p) => km >= p.startKm - 0.01 && km <= p.endKm + 0.01,
               );
               if (hit) {
-                onZoomChange?.([hit.startKm, hit.endKm]);
-                // Also notify the parent (map zoom) when a handler is provided.
                 onClickKm?.(km);
               }
             }

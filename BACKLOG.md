@@ -77,6 +77,22 @@ The tab hides the course map. In this order:
 - Weather on the next-stop card.
 - ETAs from the rider's actual pace instead of the plan moved by the delay.
 
+## My Plans: archive
+
+Consider an archive flag for plans, so finished or old ones can leave the main
+list. Today the only way is to delete them, which deletes their ride too.
+
+Things to look into when it's picked up:
+
+- An `is_archived` column beside `is_pinned`, set through the same
+  `updateRacePlan` call. As with the pin, its migration has to be in place
+  before the version that uses it goes live.
+- Where archived plans show: a filter in My Plans, off by default, or a group
+  at the end of the list. Whether search finds them while they're hidden.
+- What archiving does to a pinned plan (probably unpins it), the plan that's
+  open, and one with a ride in progress.
+- Public links to an archived plan should probably keep working.
+
 ## Style clean-up: a 60-30-10 colour scheme
 
 Give the whole site one palette: about 60% background, 30% surfaces and
