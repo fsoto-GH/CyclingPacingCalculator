@@ -1648,6 +1648,7 @@ The app needs a modern browser.
 **Phones:** the phone layout is designed for **iPhone 17 / iPhone 17 Pro in portrait (402 px wide)** and is also checked on iPhone 17 Pro Max (440 px). Narrower screens aren't supported. On a phone:
 
 - The course header always shows **Export**, **Share** and **Save** in the same places; everything else (Reset, Import, Update, Forecast, GPX) is in the **⋯** menu, which lists only what the current tab offers. On any screen, the header also switches to this layout when the course name is too long to fit beside the full row of buttons.
+- The app's version is at the bottom of the ☰ menu; on wider screens it's beside the app's name.
 - Number fields open the iPhone keypad instead of showing ▲/▼ buttons.
 - Splits use the full screen width; a coloured stripe on the left shows they belong to the segment above.
 - The Race Sheet summary and its **More details** use the same two-column list, and hide rows that are zero or repeat another (Sleep, Adj Time, Transit, and Active when there's no sleep). Tap the course description to read all of it.
