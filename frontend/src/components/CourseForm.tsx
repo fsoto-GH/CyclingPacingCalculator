@@ -154,6 +154,7 @@ import {
 import { forgetRides, refusalCode, unsentCount } from "../realtime/rideStore";
 import { usePlanRideState } from "../realtime/usePlanRide";
 import { getRwgpsToken, RwgpsError } from "../rwgpsAuth";
+import { saveFile } from "../saveFile";
 import { useGuideRoute } from "../guide/guideRoute";
 import {
   forgetAssistantData,
@@ -1979,12 +1980,7 @@ export default function CourseForm() {
       }
     }
 
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `pacing-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    saveFile(blob, `pacing-${new Date().toISOString().slice(0, 10)}.json`);
   }, [form, gpxFileName]);
 
   const handleImport = useCallback(

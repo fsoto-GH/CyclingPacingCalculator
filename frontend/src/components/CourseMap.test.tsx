@@ -120,6 +120,16 @@ afterEach(async () => {
   host.remove();
 });
 
+it("fills the screen where the browser can't, as on an iPhone", async () => {
+  expect(document.fullscreenEnabled).toBeFalsy();
+  await show(plan());
+  const expanded = () => !!host.querySelector(".map-expanded .map-reset-btn");
+  await click('[aria-label="View map full screen"]');
+  expect(expanded()).toBe(true);
+  await click('[aria-label="Exit full screen map"]');
+  expect(expanded()).toBe(false);
+});
+
 it("zooms to a request once, and hands it back", async () => {
   const props = plan();
   const onZoomTargetUsed = vi.fn();

@@ -489,8 +489,8 @@ h1 {
 .legend-modal.fueling-planner-modal {
   max-width: 1200px;
   width: 96vw;
-  height: 92vh;
-  max-height: 92vh;
+  height: 92dvh;
+  max-height: 92dvh;
 }
 
 .fueling-planner-heading {
@@ -4277,7 +4277,7 @@ h4 {
 .rs-hours-modal {
   max-width: 460px;
   width: min(460px, 95vw);
-  max-height: min(88vh, 680px);
+  max-height: min(88dvh, 680px);
   border: 1px solid #3a3a3a;
   border-radius: 8px;
   background: #1e1e1e;
@@ -4747,7 +4747,7 @@ h4 {
 .gpx-export-modal {
   max-width: 620px;
   width: 92vw;
-  max-height: 80vh;
+  max-height: 80dvh;
   border: 1px solid #3a3a3a;
   border-radius: 8px;
   background: #1e1e1e;
@@ -4971,7 +4971,7 @@ h4 {
 .export-modal {
   max-width: 560px;
   width: 92vw;
-  max-height: 80vh;
+  max-height: 80dvh;
   border: 1px solid #3a3a3a;
   border-radius: 8px;
   background: #1e1e1e;
@@ -6433,7 +6433,7 @@ dialog {
 .legend-modal {
   max-width: 680px;
   width: 90vw;
-  max-height: 85vh;
+  max-height: 85dvh;
   border: 1px solid #3a3a3a;
   border-radius: 8px;
   background: #1e1e1e;
@@ -6552,7 +6552,7 @@ dialog {
 .legend-modal.qs-modal {
   max-width: 900px;
   width: 94vw;
-  max-height: 90vh;
+  max-height: 90dvh;
 }
 
 .qs-body {
@@ -6967,7 +6967,7 @@ dialog {
 .legend-modal.an-modal {
   max-width: 900px;
   width: 94vw;
-  max-height: 90vh;
+  max-height: 90dvh;
 }
 
 .an-body {
@@ -7210,7 +7210,7 @@ dialog {
 .an-table-wrap {
   border: 1px solid #333;
   border-radius: 6px;
-  max-height: 46vh;
+  max-height: 46dvh;
   overflow: auto;
 }
 
@@ -7782,7 +7782,7 @@ dialog {
   max-width: none;
   /* A fixed height, so expanding, collapsing or searching never resizes
      the dialog; the reserved scrollbar gutter keeps text from shifting. */
-  height: min(780px, 88vh);
+  height: min(780px, 88dvh);
   max-height: none;
 }
 
@@ -8081,7 +8081,7 @@ dialog {
 
 @media (max-width: 700px) {
   .legend-modal.guide-modal {
-    height: 92vh;
+    height: 92dvh;
   }
 
   .guide-topics-btn {
@@ -12162,7 +12162,7 @@ path.polyline-clickable {
 
 .race-plan-modal {
   box-sizing: border-box;
-  height: min(40rem, 85vh);
+  height: min(40rem, 85dvh);
 }
 
 .race-plan-modal .race-plan-modal-body {
@@ -12674,7 +12674,7 @@ path.polyline-clickable {
   width: min(760px, 96vw);
   max-width: none;
   /* A fixed height, so switching tabs never resizes the dialog. */
-  height: min(640px, 88vh);
+  height: min(640px, 88dvh);
   max-height: none;
 }
 
@@ -12751,7 +12751,7 @@ path.polyline-clickable {
 
 @media (max-width: 600px) {
   .legend-modal.user-settings-modal {
-    height: 92vh;
+    height: 92dvh;
   }
 
   .settings-layout {
@@ -14548,6 +14548,11 @@ button.rs-check-changes:disabled {
   border-radius: 0;
 }
 
+.course-map-container.map-expanded {
+  border: none;
+  border-radius: 0;
+}
+
 /* Expanded on a wide screen the list docks beside the map at full height. */
 .map-expanded .split-map-amenity-list--side {
   max-height: none !important;
@@ -15183,7 +15188,7 @@ button.rs-check-changes:disabled {
   display: flex;
   flex-direction: column;
   width: min(var(--assistant-w), calc(100vw - 2.5rem));
-  height: min(600px, 80vh, calc(100dvh - var(--nav-h) - 6.5rem));
+  height: min(600px, 80dvh, calc(100dvh - var(--nav-h) - 6.5rem));
   overflow: hidden;
   border: 1px solid #3a3a3a;
   border-radius: 8px;
@@ -15591,7 +15596,7 @@ html.assistant-resizing * {
   z-index: 2;
   width: 18.5rem;
   max-width: calc(100vw - 1.5rem);
-  max-height: 60vh;
+  max-height: 60dvh;
   overflow-y: auto;
   padding: 0.6rem 0.75rem;
   background: #222222;
