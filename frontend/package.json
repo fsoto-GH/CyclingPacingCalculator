@@ -1,13 +1,14 @@
 {
   "name": "frontend",
   "private": true,
-  "version": "4.10.0",
+  "version": "4.10.1",
   "type": "module",
   "engines": {
     "node": ">=21"
   },
   "scripts": {
     "dev": "vite",
+    "dev:phone": "vite --host",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"*.{ts,js,json,html}\"",

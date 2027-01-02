@@ -36,6 +36,7 @@ import { interpolateLatLon, sliceTrackPoints } from "../calculator/gpxParser";
 import { distanceLabel, SEGMENT_COLORS } from "../utils";
 import { MapVisibilityInvalidator } from "../calculator/mapUtils";
 import RouteDistanceMarkers from "./RouteDistanceMarkers";
+import { useExpandedMap } from "./useExpandedMap";
 import {
   MAP_TILE_LAYERS,
   MapTileLayerKey,
@@ -542,7 +543,7 @@ export default function CourseMap({
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<LeafletMap | null>(null);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const { expanded, toggle: toggleExpanded } = useExpandedMap(containerRef);
   const [showMarkers, setShowMarkers] = useState(true);
   const [showSplitMarkers, setShowSplitMarkers] = useState(true);
   const [showRestStops, setShowRestStops] = useState(false);
@@ -586,12 +587,6 @@ export default function CourseMap({
       rafId.current = null;
       setHoverKm(km);
     });
-  }, []);
-
-  useEffect(() => {
-    const onFsChange = () => setIsFullscreen(!!document.fullscreenElement);
-    document.addEventListener("fullscreenchange", onFsChange);
-    return () => document.removeEventListener("fullscreenchange", onFsChange);
   }, []);
 
   useEffect(() => {
@@ -655,14 +650,6 @@ export default function CourseMap({
   function fitTo({ segIdx, splitIdx }: ZoomTarget) {
     if (splitIdx != null) fitToSplit(segIdx, splitIdx);
     else fitToSegment(segIdx);
-  }
-
-  function toggleFullscreen() {
-    if (!document.fullscreenElement) {
-      containerRef.current?.requestFullscreen();
-    } else {
-      document.exitFullscreen();
-    }
   }
 
   function fitToSegment(si: number) {
@@ -752,7 +739,10 @@ export default function CourseMap({
 
   return (
     <div className="course-map-outer">
-      <div className="course-map-container" ref={containerRef}>
+      <div
+        className={`course-map-container${expanded ? " map-expanded" : ""}`}
+        ref={containerRef}
+      >
         <div className="map-controls-stack">
           <select
             className="map-tile-select"
@@ -771,38 +761,37 @@ export default function CourseMap({
                 </option>
               ))}
           </select>
-          {document.fullscreenEnabled && (
-            <button
-              className="map-fullscreen-btn"
-              onClick={toggleFullscreen}
-              title={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
-              aria-label={
-                isFullscreen ? "Exit fullscreen" : "View map fullscreen"
-              }
-            >
-              {isFullscreen ? (
-                // compress icon
-                <svg
-                  viewBox="0 0 24 24"
-                  width="16"
-                  height="16"
-                  fill="currentColor"
-                >
-                  <path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z" />
-                </svg>
-              ) : (
-                // expand icon
-                <svg
-                  viewBox="0 0 24 24"
-                  width="16"
-                  height="16"
-                  fill="currentColor"
-                >
-                  <path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z" />
-                </svg>
-              )}
-            </button>
-          )}
+          <button
+            type="button"
+            className="map-fullscreen-btn"
+            onClick={toggleExpanded}
+            title={expanded ? "Exit full screen" : "Full screen"}
+            aria-label={
+              expanded ? "Exit full screen map" : "View map full screen"
+            }
+          >
+            {expanded ? (
+              // compress icon
+              <svg
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+                fill="currentColor"
+              >
+                <path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z" />
+              </svg>
+            ) : (
+              // expand icon
+              <svg
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+                fill="currentColor"
+              >
+                <path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z" />
+              </svg>
+            )}
+          </button>
           <button
             className="map-reset-btn"
             onClick={resetZoom}

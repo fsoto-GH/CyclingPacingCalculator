@@ -138,6 +138,8 @@ export default defineConfig({
     exclude: ["fuel-hydration-scheduler", "fuel-hydration-scheduler/document"],
   },
   server: {
+    // For trying the dev server on a phone through VS Code's Ports panel.
+    allowedHosts: [".devtunnels.ms"],
     proxy: {
       "/v1": {
         target: "http://localhost:8000",

@@ -14,6 +14,7 @@ import {
   generateRacePlanHtml,
   generateRacePlanText,
 } from "../calculator/cueSheetGenerator";
+import { saveFile } from "../saveFile";
 
 // ── All 39 RwGPS POI types ──────────────────────────────────────────────────
 const RWGPS_POI_TYPES: { type: string; label: string }[] = [
@@ -325,12 +326,7 @@ export default function ExportModal({
     if (!data || hasExportErrors) return;
     const html = generateCueSheetHtml(buildOptions(), data);
     const blob = new Blob([html], { type: "text/html" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `cuesheet-${new Date().toISOString().slice(0, 10)}.html`;
-    a.click();
-    URL.revokeObjectURL(url);
+    saveFile(blob, `cuesheet-${new Date().toISOString().slice(0, 10)}.html`);
   }, [buildData, buildOptions, hasExportErrors]);
 
   const handleOpenForPrint = useCallback(() => {
@@ -374,12 +370,7 @@ export default function ExportModal({
     if (!data) return;
     const html = generateRacePlanHtml(buildRacePlanOptions(), data);
     const blob = new Blob([html], { type: "text/html" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `race-plan-${new Date().toISOString().slice(0, 10)}.html`;
-    a.click();
-    URL.revokeObjectURL(url);
+    saveFile(blob, `race-plan-${new Date().toISOString().slice(0, 10)}.html`);
   }, [buildData, buildRacePlanOptions]);
 
   const handleOpenRacePlanForPrint = useCallback(() => {
@@ -398,12 +389,7 @@ export default function ExportModal({
     if (!data) return;
     const text = generateRacePlanText(buildRacePlanOptions(), data);
     const blob = new Blob([text], { type: "text/plain" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `race-plan-${new Date().toISOString().slice(0, 10)}.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
+    saveFile(blob, `race-plan-${new Date().toISOString().slice(0, 10)}.txt`);
   }, [buildData, buildRacePlanOptions]);
 
   const racePlanPreview = useMemo(() => {

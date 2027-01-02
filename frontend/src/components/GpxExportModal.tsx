@@ -13,6 +13,7 @@ import {
   findNearestTrackPoint,
 } from "../calculator/gpxParser";
 import { distanceLabel, SEGMENT_COLORS } from "../utils";
+import { saveFile } from "../saveFile";
 import { TitleWithHelp } from "./HelpLink";
 
 /** Build a human-readable hours description from a RestStopForm for GPX export. */
@@ -332,12 +333,7 @@ export default function GpxExportModal({
         }
       }
 
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${safeFileName}.gpx`;
-      a.click();
-      URL.revokeObjectURL(url);
+      saveFile(blob, `${safeFileName}.gpx`);
     } finally {
       setExporting(false);
     }

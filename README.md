@@ -81,6 +81,13 @@ npm run dev
 
 Opens at `http://localhost:5173`. The Vite dev server proxies `/v1/...` requests to `http://localhost:8000` if you want to test against the API.
 
+To try it on a phone, run `npm run dev:phone` instead, which also answers on your network:
+
+- **Same Wi-Fi:** open the Network address Vite prints. It isn't HTTPS, so browsers block location, the compass, keeping the screen on and copying links.
+- **With HTTPS:** forward port 5173 in VS Code's Ports panel and open the address it gives. Keep the port Private: a public one opens your dev server and local API to anyone.
+
+To sign in, add the address to Supabase's redirect URLs first.
+
 ### Browser persistence
 
 The frontend uses two browser-local storage mechanisms — no server, no account required:
