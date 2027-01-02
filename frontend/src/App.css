@@ -1917,6 +1917,19 @@ h4 {
   color: #ffffff;
 }
 
+/* iPhone Safari's own style ignores the width, spills out and centres the
+   text. The picker still opens without it. */
+.field input[type="datetime-local"],
+.sweat-log-form .field input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.field input[type="datetime-local"]::-webkit-date-and-time-value,
+.sweat-log-form .field input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
+}
+
 /* ── Custom number-input stepper wrapper ── */
 .number-input-wrapper {
   position: relative;
@@ -13067,6 +13080,7 @@ path.polyline-clickable {
 
 .sweat-log-form .field input[type="date"] {
   width: 100%;
+  box-sizing: border-box;
   height: 30px;
   padding: 0 0.5rem;
   border: 1px solid #3a3a3a;
@@ -15851,12 +15865,14 @@ html.assistant-resizing * {
     padding: 0.5rem 8px;
   }
 
-  /* Text under 16px makes iPhone Safari zoom in on focus. */
-  .field input,
-  .field select,
-  .field textarea,
-  .course-description-field textarea,
-  .tz-input {
+  /* Text under 16px makes iPhone Safari zoom in on focus. !important, as many
+     fields set a smaller size of their own, in rules that would win. */
+  input,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  .field select {
     font-size: 16px;
   }
 
@@ -15865,6 +15881,10 @@ html.assistant-resizing * {
   .field input[type="datetime-local"],
   .field select,
   .tz-input {
+    height: 36px;
+  }
+
+  .sweat-log-form .field input[type="date"] {
     height: 36px;
   }
 
