@@ -26,6 +26,7 @@ it("survives a failed load, and Try again loads it again", async () => {
         userId="u1"
         etaMarginOpen={15}
         etaMarginClose={15}
+        gpxTrack={null}
         plan={null}
         startBlocked={null}
         hasUnsavedChanges={false}

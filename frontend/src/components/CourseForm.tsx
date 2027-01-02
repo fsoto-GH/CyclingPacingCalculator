@@ -6416,6 +6416,7 @@ export default function CourseForm() {
                   userId={realtimeUserId}
                   etaMarginOpen={userSettings.etaMarginOpen}
                   etaMarginClose={userSettings.etaMarginClose}
+                  gpxTrack={gpxTrack}
                   plan={
                     activePlan && {
                       id: activePlan.id,

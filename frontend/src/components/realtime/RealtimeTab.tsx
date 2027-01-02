@@ -2,6 +2,7 @@ import { useState } from "react";
 import { removeRide } from "../../realtime/rideStore";
 import type { RideSummaryDto } from "../../realtime/types";
 import { usePlanRide } from "../../realtime/usePlanRide";
+import type { GpxTrackPoint } from "../../types";
 import ConfirmModal from "../ConfirmModal";
 import RideLive from "./RideLive";
 
@@ -9,6 +10,8 @@ export interface RealtimeTabProps {
   userId: string | null;
   etaMarginOpen: number;
   etaMarginClose: number;
+  /** The route that is loaded, for the map. */
+  gpxTrack: GpxTrackPoint[] | null;
   /** The plan that is loaded, or null if it was never saved. */
   plan: { id: string; name: string; isMine: boolean } | null;
   /** Why a ride can't be started from it right now, or null. */
@@ -31,6 +34,7 @@ function PlanRide({
   userId,
   etaMarginOpen,
   etaMarginClose,
+  gpxTrack,
   plan,
   startBlocked,
   hasUnsavedChanges,
@@ -93,6 +97,7 @@ function PlanRide({
           rideId={showId}
           etaMarginOpen={etaMarginOpen}
           etaMarginClose={etaMarginClose}
+          gpxTrack={gpxTrack}
           onBack={apart ? () => setApart(null) : undefined}
           onDelete={async (id) => {
             if (userId) await removeRide(userId, id);

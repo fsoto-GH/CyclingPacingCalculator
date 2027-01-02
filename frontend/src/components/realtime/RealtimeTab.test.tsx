@@ -57,6 +57,7 @@ const showTab = (props: Partial<RealtimeTabProps> = {}) =>
         userId="u1"
         etaMarginOpen={15}
         etaMarginClose={7}
+        gpxTrack={null}
         plan={mine}
         startBlocked={null}
         hasUnsavedChanges={false}

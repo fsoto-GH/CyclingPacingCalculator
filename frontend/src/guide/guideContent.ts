@@ -1012,7 +1012,7 @@ Rides are private to your account, even when the plan is public. **My Plans** sh
         summary:
           "Logging arrivals and departures, and what the status, stop badges and warnings mean.",
         keywords:
-          "realtime ride log arrived left arrival departure behind ahead on time make up win back cut skip stop adjustment eta delay undo edit time stock up closed badge checkpoint skip finish reopen",
+          "realtime ride log arrived left arrival departure behind ahead on time make up win back cut skip stop adjustment eta delay undo edit time stock up closed badge checkpoint skip finish reopen map route next leg pin",
         requires: ["signed-in"],
         body: `
 #### Logging times
@@ -1038,6 +1038,12 @@ If the next checkpoint's time passes with nothing logged, later times keep movin
 The card shows the next checkpoint, when you should get there, how far it is from the last one, and the rest stop there, with any intermediate stop beneath it. At a stop, it shows when to leave.
 
 The list has every checkpoint by day, with planned and logged times. Times marked ~ are estimates. The numbers at the side are minutes ahead (−) or behind (+).
+
+#### The map
+
+**Map to …**, under the card, shows the way from your last logged checkpoint to the next, with the {{color #a855f7 rest stop}} there and any {{color #f59e0b intermediate stop}} on the way. It moves on as you log. On a phone it starts closed, and you move it with two fingers, so that one finger still scrolls the page. **Reset view**, the button at its top right, brings the whole leg back.
+
+The line needs this plan's route to be loaded; without it, or with another route loaded, you see only the pins. The background map needs a connection. Its style is the default in **Settings → Map**.
 
 #### Stop badges and warnings
 

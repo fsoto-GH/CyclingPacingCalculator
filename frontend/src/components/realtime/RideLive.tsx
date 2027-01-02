@@ -12,11 +12,14 @@ import type {
   RideSnapshot,
   RideStatus,
 } from "../../realtime/types";
+import type { GpxTrackPoint } from "../../types";
 import ConfirmModal from "../ConfirmModal";
 import CheckinEditor from "./CheckinEditor";
 import CheckpointList from "./CheckpointList";
 import { messageOf } from "./errorMessage";
 import RideCard, { type CardAction } from "./RideCard";
+// Not lazy: losing signal before it is first opened must not break the tab.
+import RideMap from "./RideMap";
 import RideResult from "./RideResult";
 import RideUndoToast, { type LoggedTap } from "./RideUndoToast";
 import RideWarning from "./RideWarning";
@@ -48,6 +51,8 @@ export interface RideLiveProps {
   rideId: string;
   etaMarginOpen: number;
   etaMarginClose: number;
+  /** The route that is loaded, which may not be this ride's. */
+  gpxTrack: GpxTrackPoint[] | null;
   /** Out of a ride whose plan isn't the one that is loaded. */
   onBack?: () => void;
   /** Deletes the ride and leaves this view. Rejects without a connection. */
@@ -98,6 +103,7 @@ function RideBoard({
   setFinished,
   etaMarginOpen,
   etaMarginClose,
+  gpxTrack,
   onBack,
   onDelete,
 }: RideLiveProps &
@@ -350,6 +356,12 @@ function RideBoard({
                 busy={busy}
                 onAction={act}
                 onEdit={(idx, focus) => setEditing({ idx, focus })}
+              />
+              <RideMap
+                snapshot={snapshot}
+                latestIdx={status.latestIdx}
+                nextIdx={status.nextIdx}
+                gpxTrack={gpxTrack}
               />
             </>
           )}
