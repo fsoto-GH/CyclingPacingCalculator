@@ -30,6 +30,8 @@ export interface RideLeg {
   to: number;
   pins: RidePin[];
   transit: boolean;
+  /** How far along the route the stop on the way is, in km, if known. */
+  wayKm: number | null;
   /** The way between them, or null without the ride's own route. */
   line: {
     points: [number, number][];
@@ -95,12 +97,14 @@ export function rideLeg(
   const stopAt = stop && placeOn(stop);
   if (stopAt) pins.push({ role: "stop", name: stop.name, at: stopAt, stop });
   // One that was typed in has no place of its own, only a distance.
-  const wayOnRoute =
-    line && track && way && way.courseDistance !== null
-      ? interpolateLatLon(track, way.courseDistance * unitKm)
+  const wayKm =
+    line && way && way.courseDistance !== null
+      ? way.courseDistance * unitKm
       : null;
+  const wayOnRoute =
+    track && wayKm !== null ? interpolateLatLon(track, wayKm) : null;
   const wayAt = way && (placeOn(way) ?? (wayOnRoute && placeOn(wayOnRoute)));
   if (wayAt) pins.push({ role: "way", name: way.name, at: wayAt, stop: way });
 
-  return { from, to, pins, transit: end.kind === "transit", line };
+  return { from, to, pins, transit: end.kind === "transit", wayKm, line };
 }

@@ -365,6 +365,14 @@ function RideBoard({
                 latestIdx={status.latestIdx}
                 nextIdx={status.nextIdx}
                 gpxTrack={gpxTrack}
+                leftAt={
+                  status.checkpoints[status.latestIdx ?? 0].departure ?? null
+                }
+                dueAt={
+                  status.nextIdx === null
+                    ? null
+                    : status.checkpoints[status.nextIdx].arrival
+                }
               />
             </>
           )}

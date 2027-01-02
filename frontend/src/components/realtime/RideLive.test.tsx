@@ -34,7 +34,9 @@ vi.mock("react-leaflet", () => {
     Polyline: Nothing,
     Popup: Nothing,
     TileLayer: Nothing,
+    Circle: Nothing,
     useMap: Nothing,
+    useMapEvents: Nothing,
   };
 });
 

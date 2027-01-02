@@ -1028,6 +1028,70 @@ h1 {
   isolation: isolate;
 }
 
+.ride-locate-btn.ride-locate-btn--once {
+  border-color: #60a5fa;
+  color: #60a5fa;
+}
+
+.ride-locate-btn.ride-locate-btn--follow {
+  border-color: #2563eb;
+  background: #2563eb;
+  color: #fff;
+}
+
+/* Following, but the map was moved away. */
+.ride-locate-btn.ride-locate-btn--follow.ride-locate-btn--moved {
+  background: #181818;
+  color: #60a5fa;
+}
+
+.ride-rider {
+  position: relative;
+  width: 44px;
+  height: 44px;
+}
+
+.ride-rider span {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  width: 16px;
+  height: 16px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #2563eb;
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.6);
+}
+
+.ride-where {
+  padding: 0.6rem 1rem;
+}
+
+.ride-where ul {
+  margin: 0;
+  padding: 0;
+  color: #f2f2f2;
+  font-size: 1.1rem;
+  font-weight: 600;
+  line-height: 1.35;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.ride-tab .ride-where p {
+  margin: 0.2rem 0;
+}
+
+.ride-where-links a {
+  text-decoration: none;
+}
+
+.ride-where-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+}
+
 .ride-tab .ride-map-note {
   margin: 0;
   padding: 0.5rem 1rem;
@@ -16093,6 +16157,23 @@ html.assistant-resizing * {
 
   .action-btn.ride-main-btn {
     min-height: 60px;
+  }
+
+  /* Easier to hit on the road. */
+  .ride-map-canvas .map-reset-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .ride-map-canvas .leaflet-touch .leaflet-bar a,
+  .ride-map-canvas .leaflet-bar a {
+    width: 44px;
+    height: 44px;
+    line-height: 44px;
+  }
+
+  .ride-where {
+    padding-inline: 0.75rem;
   }
 
   .ride-map-toggle {

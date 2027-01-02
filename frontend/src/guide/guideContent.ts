@@ -1012,7 +1012,7 @@ Rides are private to your account, even when the plan is public. **My Plans** sh
         summary:
           "Logging arrivals and departures, and what the status, stop badges and warnings mean.",
         keywords:
-          "realtime ride log arrived left arrival departure behind ahead on time make up win back cut skip stop adjustment eta delay undo edit time stock up closed badge checkpoint skip finish reopen map route next leg pin",
+          "realtime ride log arrived left arrival departure behind ahead on time make up win back cut skip stop adjustment eta delay undo edit time stock up closed badge checkpoint skip finish reopen map route next leg pin gps location position where am i follow compass direction past battery",
         requires: ["signed-in"],
         body: `
 #### Logging times
@@ -1042,6 +1042,18 @@ The list has every checkpoint by day, with planned and logged times. Times marke
 #### The map
 
 **Map to …**, under the card, shows the way from your last logged checkpoint to the next, with the {{color #a855f7 rest stop}} there and any {{color #f59e0b intermediate stop}} on the way. It moves on as you log. On a phone it starts closed, and you move it with two fingers, so that one finger still scrolls the page. **Reset view**, the button at its top right, brings the whole leg back.
+
+**{{icon fa-solid fa-location-crosshairs}} Your location** is off until you tap it. Each tap goes to the next step:
+
+1. **Show** — finds you once. **Update** finds you again.
+2. **Follow** ({{icon fa-solid fa-location-arrow}}) — keeps up with you, and keeps the screen on where the browser can. The map keeps you and what's next in view: the intermediate stop until about a mile after it, then the rest stop or the checkpoint. It zooms in as you get closer. If you move the map yourself it stays there until you tap the button.
+3. **Off**.
+
+Under the map you see how far it is *to* each place, or how far you are *past* it, along the route. Off the route, or without one loaded, it's the straight-line distance and compass direction. **Directions** opens Google Maps from where you are.
+
+The arrow on the dot is the way you're moving or, when you've stopped, the way the phone points. iPhones ask before sharing the compass, and a metal mount or a magnet can throw it off. Where the route uses the same road twice, your logged times and the plan decide which pass you're on, so check it makes sense.
+
+Following uses more battery. It stops when you log an arrival, close the map, leave the tab or lock the phone. Your position stays on your phone: it isn't saved, or sent to the app's server. As always, the map's provider can tell which area is on screen. GPS works without signal; the background map and directions don't.
 
 The line needs this plan's route to be loaded; without it, or with another route loaded, you see only the pins. The background map needs a connection. Its style is the default in **Settings → Map**.
 
