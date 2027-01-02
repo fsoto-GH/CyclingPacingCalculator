@@ -1041,7 +1041,9 @@ The list has every checkpoint by day, with planned and logged times. Times marke
 
 #### The map
 
-**Map to …**, under the card, shows the way from your last logged checkpoint to the next, with the {{color #a855f7 rest stop}} there and any {{color #f59e0b intermediate stop}} on the way. It moves on as you log. On a phone it starts closed, and you move it with two fingers, so that one finger still scrolls the page. **Reset view**, the button at its top right, brings the whole leg back.
+**Map to …**, under the card, shows the way from your last logged checkpoint to the next, with the {{color #a855f7 rest stop}} there and any {{color #f59e0b intermediate stop}} on the way. It moves on as you log. On a phone it starts closed, and you move it with two fingers, so that one finger still scrolls the page.
+
+The buttons are the same as on the Race Sheet's maps: map style, full screen (where one finger moves the map), reset to the whole leg, distance markers ({{icon fa-solid fa-map-location-dot}}), and zoom to the checkpoint ({{icon fa-solid fa-flag-checkered}}), the {{color #a855f7 rest stop}} or the {{color #f59e0b intermediate stop}}. Your location comes last.
 
 **{{icon fa-solid fa-location-crosshairs}} Your location** is off until you tap it. Each tap goes to the next step:
 
@@ -1055,7 +1057,7 @@ The arrow on the dot is the way you're moving or, when you've stopped, the way t
 
 Following uses more battery. It stops when you log an arrival, close the map, leave the tab or lock the phone. Your position stays on your phone: it isn't saved, or sent to the app's server. As always, the map's provider can tell which area is on screen. GPS works without signal; the background map and directions don't.
 
-The line needs this plan's route to be loaded; without it, or with another route loaded, you see only the pins. The background map needs a connection. Its style is the default in **Settings → Map**.
+The line needs this plan's route to be loaded; without it, or with another route loaded, you see only the pins. The background map needs a connection. It starts in the default style from **Settings → Map**.
 
 #### Stop badges and warnings
 
