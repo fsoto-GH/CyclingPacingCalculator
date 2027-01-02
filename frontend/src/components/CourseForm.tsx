@@ -5070,6 +5070,7 @@ export default function CourseForm() {
                 title="Switch unit system?"
                 message={`Switching from ${form.unitSystem === "imperial" ? "Imperial" : "Metric"} to ${pendingUnitSystem === "imperial" ? "Imperial" : "Metric"}. Convert existing distance and speed values to the new system, or keep the current numbers as-is?`}
                 confirmLabel="Convert values"
+                tone="primary"
                 cancelLabel="Keep values"
                 onConfirm={handleConvertUnitSystem}
                 onCancel={handleKeepUnitSystemValues}
@@ -6416,6 +6417,7 @@ export default function CourseForm() {
                   userId={realtimeUserId}
                   etaMarginOpen={userSettings.etaMarginOpen}
                   etaMarginClose={userSettings.etaMarginClose}
+                  gpxTrack={gpxTrack}
                   plan={
                     activePlan && {
                       id: activePlan.id,

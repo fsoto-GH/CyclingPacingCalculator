@@ -12,11 +12,14 @@ import type {
   RideSnapshot,
   RideStatus,
 } from "../../realtime/types";
+import type { GpxTrackPoint } from "../../types";
 import ConfirmModal from "../ConfirmModal";
 import CheckinEditor from "./CheckinEditor";
 import CheckpointList from "./CheckpointList";
 import { messageOf } from "./errorMessage";
 import RideCard, { type CardAction } from "./RideCard";
+// Not lazy: losing signal before it is first opened must not break the tab.
+import RideMap from "./RideMap";
 import RideResult from "./RideResult";
 import RideUndoToast, { type LoggedTap } from "./RideUndoToast";
 import RideWarning from "./RideWarning";
@@ -48,6 +51,8 @@ export interface RideLiveProps {
   rideId: string;
   etaMarginOpen: number;
   etaMarginClose: number;
+  /** The route that is loaded, which may not be this ride's. */
+  gpxTrack: GpxTrackPoint[] | null;
   /** Out of a ride whose plan isn't the one that is loaded. */
   onBack?: () => void;
   /** Deletes the ride and leaves this view. Rejects without a connection. */
@@ -98,6 +103,7 @@ function RideBoard({
   setFinished,
   etaMarginOpen,
   etaMarginClose,
+  gpxTrack,
   onBack,
   onDelete,
 }: RideLiveProps &
@@ -125,6 +131,8 @@ function RideBoard({
     title: string;
     message: string;
     label: string;
+    /** Red, unless it loses nothing. */
+    tone?: "primary";
     onYes: () => void;
   } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -200,6 +208,7 @@ function RideBoard({
       title: `Already at ${snapshot.checkpoints[action.idx].name}?`,
       message: why,
       label: "Yes, I'm there",
+      tone: "primary",
       onYes: () => log(action, iso),
     });
   };
@@ -351,6 +360,20 @@ function RideBoard({
                 onAction={act}
                 onEdit={(idx, focus) => setEditing({ idx, focus })}
               />
+              <RideMap
+                snapshot={snapshot}
+                latestIdx={status.latestIdx}
+                nextIdx={status.nextIdx}
+                gpxTrack={gpxTrack}
+                leftAt={
+                  status.checkpoints[status.latestIdx ?? 0].departure ?? null
+                }
+                dueAt={
+                  status.nextIdx === null
+                    ? null
+                    : status.checkpoints[status.nextIdx].arrival
+                }
+              />
             </>
           )}
         </div>
@@ -376,6 +399,7 @@ function RideBoard({
                       message:
                         "The finish isn't logged yet. You can still finish the ride now, and reopen it later.",
                       label: "Finish ride",
+                      tone: "primary",
                       onYes: finish,
                     })
                   }
@@ -420,6 +444,7 @@ function RideBoard({
         title={confirm?.title ?? ""}
         message={confirm?.message ?? ""}
         confirmLabel={confirm?.label}
+        tone={confirm?.tone}
         onConfirm={() => {
           setConfirm(null);
           confirm?.onYes();

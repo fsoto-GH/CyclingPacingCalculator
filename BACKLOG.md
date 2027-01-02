@@ -61,16 +61,6 @@ A way to try a ride without touching the plan's own: practise logging, or see
 how the tab behaves, and throw it away afterwards. A plan has one ride at most,
 so this needs a mark on the ride or a place of its own.
 
-## Realtime: map and position
-
-The tab hides the course map. In this order:
-
-1. A small map under the next-stop card, from the last checkpoint to the next,
-   collapsed on the phone. Checkpoints already carry `lat` and `lon`; the line
-   itself comes from the plan's route, which may not be loaded.
-2. The rider's position on it, asked for once and kept on the phone. Where the
-   route overlaps itself, the last logged checkpoint tells which pass it is.
-
 ## Realtime: smaller ideas
 
 - A view-only link for the crew.

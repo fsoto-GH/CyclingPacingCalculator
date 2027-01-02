@@ -24,6 +24,22 @@ vi.mock("../../calculator/realtimeRide", () => calc);
 const store = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
 vi.mock("../../realtime/useRide", () => ({ useRide: () => store.current }));
 
+// Leaflet needs a real layout; what is drawn is covered by rideMapLeg.test.ts.
+vi.mock("react-leaflet", () => {
+  const Nothing = () => null;
+  return {
+    MapContainer: () => <div data-testid="map" />,
+    Marker: Nothing,
+    Pane: Nothing,
+    Polyline: Nothing,
+    Popup: Nothing,
+    TileLayer: Nothing,
+    Circle: Nothing,
+    useMap: Nothing,
+    useMapEvents: Nothing,
+  };
+});
+
 import RideLive from "./RideLive";
 
 let host: HTMLDivElement;
@@ -71,6 +87,7 @@ function show(
         rideId="r1"
         etaMarginOpen={15}
         etaMarginClose={7}
+        gpxTrack={null}
         onBack={opts.apart ? onBack : undefined}
         onDelete={onDelete}
       />,
@@ -321,7 +338,9 @@ describe("phases", () => {
     expect(setFinished).not.toHaveBeenCalled();
     await act(async () =>
       document
-        .querySelector<HTMLElement>("dialog[open] .confirm-modal__confirm-btn")!
+        .querySelector<HTMLElement>(
+          "dialog[open] .confirm-modal__actions .ghost-btn--primary",
+        )!
         .click(),
     );
     expect(host.querySelector("[role=alert]")!.textContent).toContain(
@@ -849,5 +868,56 @@ describe("a plan that changed on the way", () => {
     });
     expect(button("Undo")).toBeUndefined();
     expect(document.querySelector("dialog[open]")).toBeNull();
+  });
+});
+
+describe("the map", () => {
+  const placed = ride({
+    snapshot: {
+      ...snapshot,
+      checkpoints: snapshot.checkpoints.map((cp, i) => ({
+        ...cp,
+        lat: 43 + i,
+        lon: -87,
+      })),
+    },
+  });
+  const map = () => host.querySelector("[data-testid=map]");
+  const toggle = () => host.querySelector(".ride-map-toggle");
+
+  it("names the next checkpoint and can be closed", () => {
+    show(late(), { ride: placed, checkins: LATE });
+    expect(toggle()!.textContent).toContain("Map to Green Bay");
+    expect(map()).not.toBeNull();
+    expect(text()).toContain("once this plan's route is loaded");
+    click(toggle()!);
+    expect(map()).toBeNull();
+  });
+
+  it("starts closed on a phone", () => {
+    const wide = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes("max-width: 599px"),
+      addEventListener() {},
+      removeEventListener() {},
+    })) as unknown as typeof window.matchMedia;
+    try {
+      show(late(), { ride: placed, checkins: LATE });
+      expect(map()).toBeNull();
+      click(toggle()!);
+      expect(map()).not.toBeNull();
+    } finally {
+      window.matchMedia = wide;
+    }
+  });
+
+  it("is left out of a finished ride, and of a plan without a route", () => {
+    show(late(), {
+      ride: { ...placed, finished_at: at("20:00") },
+      checkins: LATE,
+    });
+    expect(toggle()).toBeNull();
+    show(late(), { checkins: LATE });
+    expect(toggle()).toBeNull();
   });
 });
